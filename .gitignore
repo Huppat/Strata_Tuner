@@ -1,0 +1,6 @@
+# Messprotokolle, Merkzettel und erzeugte Tabellen — kommen aus den Extract-Skripten
+# und aus den eigenen Läufen neu dazu.
+laeufe/
+daten/
+data/
+__pycache__/

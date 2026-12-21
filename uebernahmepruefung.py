@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Prüft, was das „Anwenden" einer Option darf — ohne zu messen.
+
+Drei Tests, alle am 20.12.2026 falsch:
+
+  1. Eine Option, die nicht in der Config steht, sondern vom laufenden Server oder von der
+     Anfrage kommt (`reasoning_effort`), wird beim Anwenden abgelehnt und nennt den Grund.
+     Sie gehört in den Messplan, nicht in die Config-Übernahme.
+  2. Die Optionsliste selbst sagt zu jeder Option, ob sie in die Config geschrieben werden kann.
+  3. Ein Wert aus der festen Werteliste (zum Beispiel `dflash2` bei `drafting`) wird aktiert;
+     bisher ist er an der Zahlumrechnung gescheitert.
+
+Ein Modellstart geschieht dabei nicht. Geschrieben wird nur in eine Abschrift der Config.
+
+Aufruf:  python3 uebernahmepruefung.py [mit_ordner]    (Vorgabe: der eigene Ordner)
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+WURZEL = Path(__file__).parent
+ECHTE_CONFIG = Path.home() / ".local/state/strata/launch/iq3_s-324k-dflash2.json"
+
+
+def _Import_vorlegen(mit_ordner: str | None) -> None:
+    """Die Module der gewählten Fassung zuerst suchen, damit die Gegenprüfung helfen kann."""
+    wenn = Path(mit_ordner).resolve() if mit_ordner else WURZEL
+    sys.path.insert(0, str(wenn))
+
+
+def _abschrift(verzeichnis: Path, name: str = "probe.json") -> Path:
+    """Eine Abschrift der laufenden Config, damit die echte Datei unberührt bleibt."""
+    ziel = verzeichnis / name
+    shutil.copy2(ECHTE_CONFIG, ziel)
+    return ziel
+
+
+# --------------------------------------------------------------------------- 1. Live-Option gehört nicht in die Config
+
+
+def grund_option_geht_nicht_in_die_Config() -> list[str]:
+    """Nur die Klasse „pro Anfrage" hat keinen Platz in der Datei; die „sofort"-Optionen dagegen
+    werden geschrieben (reasoning_effort oben in die Config, serve/server.py:10529 liest sie)."""
+    import tuner
+
+    with tempfile.TemporaryDirectory() as ordner:
+        pfad = _abschrift(Path(ordner))
+        antwort = tuner.anwenden(str(pfad),
+                                [{"name": "reasoning_effort", "klasse": "live", "wert": "high"},
+                                 {"name": "sampling.temperature", "klasse": "live", "wert": "0.4"},
+                                 {"name": "presence_penalty", "klasse": "anfrage", "wert": "1.2"}],
+                                neu_starten=False)
+        protokoll = {e["name"]: str(e.get("erg", "")) for e in antwort["protokoll"]}
+        funde: list[str] = []
+        if not protokoll.get("reasoning_effort", "").startswith("gesetzt"):
+            funde.append(f"reasoning_effort: {protokoll.get('reasoning_effort')!r}")
+        if not protokoll.get("sampling.temperature", "").startswith("gesetzt"):
+            funde.append(f"sampling.temperature: {protokoll.get('sampling.temperature')!r}")
+        if not protokoll.get("presence_penalty", "").startswith("abgelehnt"):
+            funde.append(f"presence_penalty (pro Anfrage) wird angenommen: {protokoll.get('presence_penalty')!r}")
+        daten = json.loads(pfad.read_text(encoding="utf-8"))
+        if daten.get("reasoning_effort") != "high":
+            funde.append(f"reasoning_effort in der Datei: {daten.get('reasoning_effort')!r}")
+        if (daten.get("sampling") or {}).get("temperature") != 0.4:
+            funde.append(f"temperature im sampling-Block: {(daten.get('sampling') or {}).get('temperature')!r}")
+        if "presence_penalty" in daten:
+            funde.append("presence_penalty steht in der Datei, obwohl es nur in der Anfrage steht")
+        if sorted(daten) != sorted(json.loads(pfad.read_text(encoding='utf-8'))):
+            funde.append("die Abschrift hat nach dem Schreiben andere Schlüssel")
+        return funde
+
+
+# --------------------------------------------------------------------------- 2. die Liste kennt den Unterschied
+
+
+def options_liste_kennt_die_Übernahme() -> list[str]:
+    import katalog
+
+    for name, klasse, erwartet in (("reasoning_effort", "live", True),
+                                   ("sampling.temperature", "live", True),
+                                   ("presence_penalty", "anfrage", False),
+                                   ("drafting", "server", True),
+                                   ("--kv-grow", "engine", True)):
+        opt = katalog.BY_NAME.get((name, klasse))
+        if opt is None:
+            return [f"{name} ({klasse}) steht nicht im Katalog"]
+        if opt.to_dict().get("uebernehmbar") is not erwartet:
+            return [f"{name} ({klasse}): uebernehmbar = {opt.to_dict().get('uebernehmbar')}, "
+                    f"erwartet {erwartet}"]
+    return []
+
+
+# --------------------------------------------------------------------------- 3. Textwerte aus der Werteliste
+
+
+def textwert_aus_der_Liste() -> list[str]:
+    import tuner
+
+    funde: list[str] = []
+    with tempfile.TemporaryDirectory() as ordner:
+        # der Config-Schlüssel drafting (Klasse server)
+        pfad = _abschrift(Path(ordner))
+        antwort = tuner.anwenden(str(pfad), [{"name": "drafting", "klasse": "server", "wert": "dflash2"}],
+                                 neu_starten=False)
+        erg = antwort["protokoll"][0]
+        if not str(erg.get("erg", "")).startswith("gesetzt"):
+            funde.append(f"drafting=dflash2 abgelehnt: {erg.get('erg')}")
+        else:
+            daten = json.loads(pfad.read_text(encoding="utf-8"))
+            if daten.get("drafting") != "dflash2":
+                funde.append(f"drafting steht in der Abschrift als {daten.get('drafting')!r}")
+
+        # ein Engine-Flag mit fester Werteliste
+        pfad = _abschrift(Path(ordner), "flag.json")
+        antwort = tuner.anwenden(str(pfad), [{"name": "--rope-scaling", "klasse": "engine", "wert": "linear"}],
+                                 neu_starten=False)
+        erg = antwort["protokoll"][0]
+        if not str(erg.get("erg", "")).startswith("gesetzt"):
+            funde.append(f"--rope-scaling=linear abgelehnt: {erg.get('erg')}")
+    return funde
+
+
+def main() -> int:
+    _Import_vorlegen(sys.argv[1] if len(sys.argv) > 1 else None)
+    funde = 0
+    for nam, probe in (("Grund-Option nicht in die Config", grund_option_geht_nicht_in_die_Config),
+                       ("Liste kennt Übernahme", options_liste_kennt_die_Übernahme),
+                       ("Textwert aus der Werteliste", textwert_aus_der_Liste)):
+        try:
+            fehl = probe()
+        except (ImportError, AttributeError, AssertionError, KeyError, TypeError) as exc:
+            print(f"  {nam}: {exc}")
+            funde += 1
+            continue
+        if fehl:
+            for grund in fehl:
+                print(f"  {nam}: {grund}")
+            funde += 1
+        else:
+            print(f"  {nam}: in Ordnung")
+    print(f"Funde: {funde}")
+    return 1 if funde else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

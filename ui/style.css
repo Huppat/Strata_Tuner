@@ -1,0 +1,313 @@
+:root {
+  --grund: #f6f7f9;
+  --flaeche: #ffffff;
+  --rand: #d9dee6;
+  --text: #1a2028;
+  --text-mild: #5b6675;
+  --akzent: #1f5fbf;
+  --akzent-text: #ffffff;
+  --geht: #1c7a4a;
+  --geht-flaeche: #e6f4ec;
+  --warnt: #96601a;
+  --warn-flaeche: #fbf1e2;
+  --zu: #7d1f1f;
+  --zu-flaeche: #fbeaea;
+  --neutral: #4a5563;
+  --neutral-flaeche: #eceff3;
+  --schrift: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --grund: #12161c;
+    --flaeche: #1a2028;
+    --rand: #2c343f;
+    --text: #e8ecf1;
+    --text-mild: #99a5b4;
+    --akzent: #5b9bea;
+    --akzent-text: #0d1218;
+    --geht: #56c48c;
+    --geht-flaeche: #17301f;
+    --warnt: #d6a25c;
+    --warn-flaeche: #2e2415;
+    --zu: #e08585;
+    --zu-flaeche: #311a1a;
+    --neutral: #9aa7b6;
+    --neutral-flaeche: #232b35;
+  }
+}
+
+:root[data-theme="dark"] {
+  --grund: #12161c;
+  --flaeche: #1a2028;
+  --rand: #2c343f;
+  --text: #e8ecf1;
+  --text-mild: #99a5b4;
+  --akzent: #5b9bea;
+  --akzent-text: #0d1218;
+  --geht: #56c48c;
+  --geht-flaeche: #17301f;
+  --warnt: #d6a25c;
+  --warn-flaeche: #2e2415;
+  --zu: #e08585;
+  --zu-flaeche: #311a1a;
+  --neutral: #9aa7b6;
+  --neutral-flaeche: #232b35;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--grund);
+  color: var(--text);
+  font: 15px/1.5 var(--schrift);
+  padding: 0 16px 40px;
+}
+
+h1 { font-size: 20px; margin: 0; letter-spacing: .01em; }
+h2 { font-size: 15px; margin: 0 0 6px; }
+
+/* Die obere Leiste bleibt stehen: Konfiguration, Modell-Anzeige und darunter die Spaltenköpfe.
+   Ihre Höhe steht in --leistenhoehe, damit der Spaltenkopf direkt darunter klebt. */
+.leiste {
+  position: sticky; top: 0; z-index: 6;
+  margin: 0 -16px; padding: 0 16px;
+  background: var(--grund);
+  box-shadow: 0 10px 16px -14px rgba(0, 0, 0, .5);
+}
+/* Wird der Platz knapp, bricht die Leiste nicht um: sie bleibt samt Inhalt lesbar. */
+@media (max-height: 700px) {
+  .leiste { max-height: 58vh; overflow: auto; }
+}
+
+.kopf {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline;
+  justify-content: space-between;
+  padding: 18px 0 12px; border-bottom: 1px solid var(--rand);
+}
+.kurz { margin: 2px 0 0; color: var(--text-mild); font-size: 13px; }
+.kopf-rechts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.lauf {
+  font-family: var(--mono); font-size: 12px; color: var(--text-mild);
+  border: 1px solid var(--rand); border-radius: 999px; padding: 4px 12px; background: var(--flaeche);
+}
+.lauf.an { color: var(--geht); border-color: var(--geht); }
+
+.werkzeug {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: end;
+  padding: 14px 0; border-bottom: 1px solid var(--rand);
+}
+.feld { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-mild); }
+.feld > span { text-transform: uppercase; letter-spacing: .04em; font-size: 10.5px; }
+.schalterfeld { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: 13px; }
+.schalterfeld > span { text-transform: none; letter-spacing: 0; font-size: 13px; }
+
+select, input[type="text"], input[type="number"], .pfad {
+  background: var(--flaeche); color: var(--text); border: 1px solid var(--rand);
+  border-radius: 6px; padding: 7px 9px; font: inherit; font-size: 13px; min-width: 0;
+}
+.pfad { flex: 1 1 260px; font-family: var(--mono); font-size: 12px; }
+select { max-width: 320px; }
+
+/* Eine echte Schrittweite macht einen Wert außerhalb der Schrittfolge technisch „unzulässig“.
+   Der Tuner prüft jeden Wert selbst und meldt ihn im Protokoll; die Browser-Markierung soll
+   deshalb nicht stören. */
+input[type="number"]:invalid { box-shadow: none; }
+input[type="number"]:-moz-ui-invalid { box-shadow: none; }
+
+button {
+  font: inherit; font-size: 13px; border-radius: 6px; padding: 8px 14px; cursor: pointer;
+  border: 1px solid var(--akzent); background: var(--akzent); color: var(--akzent-text);
+}
+button.sekundaer { background: var(--flaeche); color: var(--text); border-color: var(--rand); }
+button.primary { font-weight: 600; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:where(:focus-visible, .focus) { outline: 2px solid var(--akzent); outline-offset: 2px; }
+
+.steckbrief {
+  display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px 0; font-size: 12.5px;
+  color: var(--text-mild); border-bottom: 1px solid var(--rand);
+}
+.steckbrief b { color: var(--text); font-weight: 600; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 22px; margin-top: 18px; align-items: start; }
+.spalte { min-width: 0; }
+
+.zeilenkopf, .zeile {
+  display: grid;
+  grid-template-columns: minmax(126px, 1fr) minmax(200px, 2.1fr) minmax(92px, .75fr) minmax(92px, .75fr) 130px 90px minmax(190px, 1.35fr);
+  gap: 10px; align-items: center;
+}
+.zeilenkopf {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-mild);
+  padding: 6px 8px; border-bottom: 1px solid var(--rand);
+  /* klebt unter der Leiste: dieselbe Höhe, die app.js einmisst */
+  position: sticky; top: calc(var(--leistenhoehe, 0px) - 1px); z-index: 4;
+  background: var(--grund);
+}
+.optionen { display: flex; flex-direction: column; }
+.zeile { padding: 9px 8px; border-bottom: 1px solid var(--rand); }
+.zeile:hover { background: var(--flaeche); }
+.zeile.nicht { opacity: .55; }
+
+.trenner {
+  margin-top: 14px; padding: 7px 8px 5px; border-top: 2px solid var(--rand);
+  font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-mild);
+}
+.trenner.klasse { font-size: 12.5px; letter-spacing: .04em; color: var(--text); font-weight: 600; }
+.trenner.klasse.live { color: var(--geht); }
+.trenner.klasse.server, .trenner.klasse.engine { color: var(--warnt); }
+.trenner.gruppe { margin-top: 10px; border-top: 1px solid var(--rand); }
+
+.erklaerung { display: block; }
+.werte, .schalter {
+  display: block; margin-top: 3px; color: var(--text-mild); font-size: 11.5px;
+  font-family: var(--mono);
+}
+.schalter { font-family: var(--schrift); font-style: italic; }
+.vorgabe { font-family: var(--mono); font-size: 12px; color: var(--text-mild); }
+.name { font-family: var(--mono); font-size: 12.5px; word-break: break-word; }
+.name small { display: block; color: var(--text-mild); font-family: var(--schrift); font-size: 11.5px; }
+.tun { color: var(--text-mild); font-size: 13px; }
+.heute { font-family: var(--mono); font-size: 12px; color: var(--text-mild); }
+.heute .basis {
+  display: block; font-family: var(--schrift); font-size: 10.5px; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--text-mild); opacity: .8; margin-bottom: 2px;
+}
+.heute .bwert { color: var(--text); }
+.neu input, .neu select { width: 100%; }
+.klasse {
+  font-size: 10.5px; padding: 3px 7px; border-radius: 999px; white-space: nowrap;
+  background: var(--neutral-flaeche); color: var(--neutral); text-align: center;
+}
+.klasse.live { background: var(--geht-flaeche); color: var(--geht); }
+.klasse.anfrage { background: var(--geht-flaeche); color: var(--geht); }
+.klasse.engine { background: var(--warn-flaeche); color: var(--warnt); }
+.klasse.server { background: var(--warn-flaeche); color: var(--warnt); }
+.urteil { font-size: 12px; }
+.urteil .grund { color: var(--zu); }
+.urteil .warn { color: var(--warnt); }
+.urteil .ok { color: var(--geht); }
+
+.karte { background: var(--flaeche); border: 1px solid var(--rand); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+.hinweis { margin: 0 0 10px; color: var(--text-mild); font-size: 12.5px; }
+.warnung { margin: 0 0 10px; color: var(--warnung, #b42318); font-size: 12.5px; }
+.aktionen { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+.ergebnis { font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; margin: 10px 0 0; color: var(--text-mild); }
+.verborgen { display: none; }
+
+/* Die Reiter über dem Inhalt: Optionen und Ergebnis. */
+.reiter { display: flex; gap: 8px; padding: 12px 0 0; }
+.reiter a, .reiter button { background: var(--neutral-flaeche); color: var(--text); border: 1px solid var(--rand);
+  border-radius: 8px; padding: 6px 12px; font-size: 13.5px; text-decoration: none; }
+.reiter a.reiter-aktuell, .reiter button.reiter-aktuell { background: var(--akzent); color: var(--akzent-text);
+  border-color: var(--akzent); }
+.link { color: var(--akzent); font-size: 13.5px; text-decoration: underline; align-self: center; }
+section.ansicht { display: block; margin-top: 18px; }
+
+/* Die Ergebnisseite: je Kandidat eine Karte mit den drei Stufen und den Testantworten. */
+.ergebnis-kopf h2 { margin: 0 0 6px; font-size: 17px; }
+.ergebnis-seite { display: grid; gap: 4px; }
+.kandidat h3 { margin: 0 0 10px; font-size: 14px; font-family: var(--mono); }
+.urteilzeile { font-size: 12.5px; color: var(--text-mild); margin: 10px 0 0; }
+.tests { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.test { border-left: 3px solid var(--rand); padding: 6px 10px; font-size: 12.5px; }
+.test.bestanden { border-color: var(--geht); background: var(--geht-flaeche); }
+.test.falsch { border-color: var(--zu); background: var(--zu-flaeche); }
+.test.ungetestet { border-color: var(--neutral); background: var(--neutral-flaeche); }
+.antworttext.gedacht { color: var(--text-mild); font-style: italic; }
+.test .antworttext {
+  margin: 6px 0 0; padding: 6px 8px; background: var(--grund); border-radius: 6px;
+  font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; word-break: break-word;
+}
+
+.koerb { display: flex; flex-direction: column; gap: 6px; }
+.stueck {
+  display: flex; gap: 8px; align-items: center; justify-content: space-between;
+  border: 1px solid var(--rand); border-radius: 6px; padding: 6px 8px; font-size: 12.5px;
+}
+.stueck .wert { font-family: var(--mono); }
+.stueck button { padding: 2px 8px; font-size: 11px; }
+.leer { color: var(--text-mild); font-size: 12.5px; }
+
+.vram-zeile { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.vram-zeile input { flex: 1 1 70px; min-width: 0; padding: 4px 6px; font-size: 12px; }
+.vram-zeile button { padding: 3px 9px; font-size: 11.5px; }
+.plan { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.plan-zeile { display: grid; grid-template-columns: 1.4fr repeat(3, minmax(52px, .6fr)) 34px; gap: 6px; align-items: center; }
+.plan-zeile.test { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 34px minmax(88px, 104px); }
+.plan-zeile input { width: 100%; }
+.plan-steuerung { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+.sweep { margin-top: 12px; font-size: 12.5px; }
+.fortschritt { height: 6px; background: var(--neutral-flaeche); border-radius: 999px; overflow: hidden; margin: 8px 0; }
+.fortschritt > div { height: 100%; background: var(--akzent); transition: width .3s; }
+.tabelle { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+.tabelle th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-mild); padding: 4px 6px; border-bottom: 1px solid var(--rand); }
+.tabelle td { padding: 5px 6px; border-bottom: 1px solid var(--rand); font-family: var(--mono); font-size: 11.5px; }
+.tabelle td.gewinn.plus { color: var(--geht); }
+.tabelle td.gewinn.minus { color: var(--zu); }
+.ereignisse { font-family: var(--mono); font-size: 11px; color: var(--text-mild); max-height: 160px; overflow: auto; margin-top: 8px; white-space: pre-wrap; }
+details.ereignisse.klein { margin: 6px 0; font-size: 11.5px; }
+details.ereignisse.klein summary { cursor: pointer; color: var(--text-mild); }
+
+.fuss { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--rand); color: var(--text-mild); font-size: 11.5px; font-family: var(--mono); }
+
+@media (max-width: 1180px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+  .zeilenkopf, .zeile {
+    grid-template-columns: minmax(112px, 1fr) minmax(170px, 1.8fr) 88px 88px 118px 84px minmax(160px, 1.3fr);
+    gap: 8px;
+  }
+}
+
+@media (max-width: 860px) {
+  .zeilenkopf { display: none; }
+  .zeile { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 10px; }
+  .zeile .tun { grid-column: 1 / -1; }
+  .zeile .urteil { grid-column: 1 / -1; }
+  .plan-zeile { grid-template-columns: 1.2fr repeat(3, minmax(44px, .6fr)) 30px; }
+  .plan-zeile.test { grid-template-columns: 1.2fr minmax(0, 1fr) 30px 84px; }
+}
+
+/* Die Gesamtbewertung: das Wichtigste am Lauf, deshalb oben und in großen Zahlen. */
+section.bewertung { border: 1px solid var(--rand); border-radius: 10px; padding: 14px 16px; margin: 0 0 18px;
+  background: color-mix(in srgb, var(--flaeche, transparent) 60%, transparent); }
+section.bewertung h2 { margin: 0 0 10px; font-size: 1.05rem; }
+div.zahlen { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 10px; }
+div.zahl { min-width: 120px; border: 1px solid var(--rand); border-radius: 8px; padding: 8px 12px;
+  display: flex; flex-direction: column; }
+div.zahl b { font-size: 1.4rem; }
+div.zahl span { font-size: .8rem; opacity: .75; }
+div.zahl.zu b { color: var(--erfolg, #1a7f37); }
+div.zahl.ab b { color: var(--warnung, #b42318); }
+ul.punkte { margin: 0; padding-left: 20px; }
+ul.punkte li { margin: 2px 0; }
+
+/* Die früheren Messläufe untereinander, jeder für sich auf- und zuklappbar. */
+h2.verlauf { margin: 26px 0 8px; font-size: 1.1rem; }
+details.lauf { border: 1px solid var(--rand); border-radius: 10px; margin: 0 0 10px; padding: 0 14px; }
+details.lauf[open] { padding-bottom: 12px; }
+summary.laufkopf { cursor: pointer; padding: 10px 0; font-weight: 600; list-style: none; }
+summary.laufkopf::-webkit-details-marker { display: none; }
+span.bewertungskurz { font-weight: 400; opacity: .8; }
+button.loeschen { margin-left: 10px; border: 1px solid var(--rand); background: transparent; color: inherit;
+  border-radius: 6px; width: 26px; height: 26px; cursor: pointer; }
+button.loeschen:hover { border-color: var(--warnung, #b42318); color: var(--warnung, #b42318); }
+button.loeschen[data-sicher="1"] { border-color: var(--warnung, #b42318); color: var(--warnung, #b42318); }
+
+/* Die zweite Zahl an jeder Stufe: die beste Runde. */
+span.best { font-size: .85em; opacity: .75; white-space: nowrap; }
+div.zahl i { font-size: .85rem; font-style: normal; opacity: .8; }
+
+/* Die Häkchenliste der Tempo-Optionen. */
+label.option { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline;
+  padding: 6px 0; border-bottom: 1px solid var(--rand); }
+label.option:last-child { border-bottom: none; }
+label.option input { grid-row: 1 / span 3; }
+label.option span { grid-column: 2; }
+span.optionkopf { font-size: .95rem; }
+span.klein { font-size: .8rem; opacity: .78; }
+span.optionherkunft { font-style: italic; }

@@ -1,0 +1,611 @@
+"""Der automatisierte Tuning-Lauf: die geänderten Werte gemeinsam messen.
+
+Ablauf eines Laufes:
+
+  1. Die Basis messen (mehrere Runden; Median und beste Runde daraus).
+  2. Die Gruppe der geänderten Werte gemeinsam einstellen und messen. Ein Wertebereich variiert
+     dabei genau diese eine Option; die übrigen Änderungen bleiben in jedem Kandidaten gesetzt.
+  3. Am Ende die Ergebnisse nebeneinander stellen und eine Gesamtbewertung schicken (Tempo,
+     Antwortqualität, Empfehlung); genommen wird nur, was über dem eigenen Rauschen liegt und die
+     drei Testanfragen weiter beantwortet. Angewendet wird erst auf Knopfdruck.
+
+Gemessen wird gegen das laufende Modell auf dem freien Port — die Engine wird nicht für die Basis
+angehalten, sondern erst für die Kandidaten. Das Modell aus einem früheren Tuner-Lauf wird dabei
+ebenfalls angehalten (das Terminal kennt es nicht), und ein Lauf bricht ab, wenn ein Server auf dem
+Port dient, den der Tuner nicht anhalten darf.
+
+Knöpfe, die keine Neustarts brauchen (Sampling, Denken, Grafikspeicher zurückgeben), werden immer
+zuerst und ohne jede Unterbrechung durchlaufen.
+"""
+from __future__ import annotations
+
+import copy
+import itertools
+import re
+import json
+import shutil
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import messung
+import strata_io
+
+ARBEITS_ORDNER = Path(__file__).resolve().parent / "laeufe"
+KANDIDATENGRENZE = 24
+
+
+# --------------------------------------------------------------------------- der Plan
+
+@dataclass
+class Aenderung:
+    """Eine feste Änderung der Gruppe: ein Name, ein Wert, eine Wirkungsklasse."""
+    name: str
+    klasse: str                     # live | anfrage | engine
+    wert: Any = None
+    aktion: str = ""                # anfrage | settings | vram (nur bei live/anfrage)
+
+    def beschreibung(self) -> str:
+        return f"{self.name} = {self.wert}"
+
+
+@dataclass
+class Knopf:
+    """Ein Wertebereich, der innerhalb der Gruppe durchprobiert wird."""
+    name: str
+    klasse: str                     # live | anfrage | engine
+    werte: list[Any] = field(default_factory=list)
+    aktion: str = ""                # anfrage | settings | vram (nur bei live/anfrage)
+
+    def beschreibung(self) -> str:
+        return f"{self.name} = {', '.join(str(v) for v in self.werte)}"
+
+
+def kandidat_zahl(variiere: list[Knopf]) -> int:
+    """Wie viele Kandidaten die Wertebereiche ergeben: das Produkt, mindestens einer."""
+    if not variiere:
+        return 1
+    anzahl = 1
+    for knopf in variiere:
+        anzahl *= max(1, len(knopf.werte))
+    return anzahl
+
+
+def werte_bereich(min_wert: float, max_wert: float, schritte: int, *, ganzzahlig: bool = False) -> list[Any]:
+    """Die Werte zwischen von und bis, gleichmäßig verteilt, ohne Duplikate."""
+    schritte = max(1, int(schritte))
+    out: list[Any] = []
+    for i in range(schritte):
+        wert = min_wert + (max_wert - min_wert) * (i / (schritte - 1) if schritte > 1 else 0)
+        out.append(int(round(wert)) if ganzzahlig else round(wert, 6))
+    eindeutig: list[Any] = []
+    for w in out:
+        if w not in eindeutig:
+            eindeutig.append(w)
+    return eindeutig
+
+
+# --------------------------------------------------------------------------- der Lauf
+
+# Die Runden je Kandidat stehen an einer Stelle: die Seite holt die Vorgabe vom Helfer, der Lauf
+# nimmt sie als Standard, und ein dritter Ort in der Oberfläche ist überflüssig. Zwei Runden mehr
+# als früher (Vorgabe war 3): das Rauschen der Basis ist die Vergleichsschwelle des Laufes, also
+# hilft mitzählen mehr als alles andere (21.12.2026, Läufe mit 27,6 % und 36,5 % Rauschen).
+RUNDEN_VORGABE = 5
+
+
+class Lauf:
+    """Ein Sweep. Liefert Fortschritt als Wörterbuch, damit die Oberfläche ihn abfragen kann."""
+
+    def __init__(self, *, config_pfad: str, gruppe: list[Aenderung], variiere: list[Knopf] | None = None,
+                 modus: str = "übernehmen",
+                 runden: int = RUNDEN_VORGABE, schwelle: float = 3.0, schluessel: str | None = None,
+                 zeit_budget_s: float | None = None,
+                 profil: str | None = None, pausen_s: float = 1.5) -> None:
+        self.config_pfad = str(config_pfad)
+        self.gruppe = gruppe                      # die geänderten Werte, immer gemeinsam gesetzt
+        self.variiere = variiere or []            # Wertebereiche, die innerhalb der Gruppe durchlaufen
+        self.modus = modus
+        self.runden = int(runden)
+        self.schwelle = float(schwelle)
+        self.schluessel = schluessel
+        self.profil = profil
+        self.pausen_s = float(pausen_s)
+        self.status = "wartet"
+        self.schritt = ""
+        self.fortschritt = 0.0
+        self.ergebnisse: list[dict[str, Any]] = []
+        self.basis: dict[str, Any] = {}
+        self.rauschen_prozent = 0.0
+        self.ereignisse: list[str] = []
+        self.zeit_budget_s = None            # Sekunden; None = so viele Kandidaten wie passen
+        self.kandidaten_gesamt = kandidat_zahl(self.variiere)
+        self.zeit_budget_s = (float(zeit_budget_s) * 60.0 if zeit_budget_s else None)
+        self.kandidaten_dauer_s: list[float] = []
+        self.ausschlag = float(schwelle)
+        self._abbruch = threading.Event()
+        self._arbeiter: strata_io.Arbeiter | None = None
+        # Ob der Lauf die echte Config-Datei verändert hat und ob er das laufende Modell angehalten
+        # hat: beides entscheidet am Ende über Zurücksetzen und Wiederhochfahren (und nicht die
+        # Betriebsart, die ein Automatiklauf nie bekommt — Lauf vom 20.12.2026, 19:17).
+        self._config_geschrieben = False
+        self._uebernommen_gewaehlt = False
+        self._port_uebernommen = 0
+        self.konfiguration_basis = strata_io.lies_config(self.config_pfad)
+        self.startzeit = time.time()
+        # Jeder Lauf bleibt für die Ergebnisseite erhalten: ein Lauf wird dazugeschrieben, nicht
+        # überschrieben, und lässt sich dort einzeln wieder löschen.
+        self.lauf_id = time.strftime("%Y%m%d-%H%M%S")
+        self.name = Path(self.config_pfad).stem
+
+    # ------------------------------------------------------------------ Fortschritt
+
+    def stand(self) -> dict[str, Any]:
+        return {"lauf_id": self.lauf_id, "name": self.name, "pfad": self.config_pfad,
+                "zeitpunkt": time.strftime("%Y-%m-%d %H:%M", time.localtime(self.startzeit)),
+                "status": self.status, "schritt": self.schritt, "fortschritt": round(self.fortschritt, 3),
+                "laufzeit_s": round(time.time() - self.startzeit, 1), "basis": self.basis,
+                "rauschen_warnt": messung.rauschen_warnt(self.rauschen_prozent),
+                "rauschen_prozent": round(self.rauschen_prozent, 2),
+                "schwelle_wirksam": round(messung.schwelle_wirksam(self.ausschlag,
+                                                                   self.rauschen_prozent), 2),
+                "ergebnisse": self.ergebnisse,
+                "ereignisse": self.ereignisse[-40:], "modus": self.modus,
+                "kandidaten": self.kandidaten_gesamt,
+                "bewertung": messung.gesamturteil(self.basis, self.ergebnisse,
+                                                  schwelle=self.ausschlag,
+                                                  rauschen_prozent=self.rauschen_prozent),
+                "gruppe": [a.beschreibung() for a in self.gruppe],
+                "variiere": [k.beschreibung() for k in self.variiere],
+                "knopfe": [a.beschreibung() for a in self.gruppe] + [k.beschreibung() for k in self.variiere]}
+
+    def abbrechen(self) -> None:
+        self._abbruch.set()
+
+    def _sage(self, text: str) -> None:
+        self.ereignisse.append(f"{time.strftime('%H:%M:%S')} {text}")
+
+    # ------------------------------------------------------------------ der Kern
+
+    def durchlauf(self) -> None:
+        self.status = "läuft"
+        try:
+            self._ausfuehren()
+            if self._abbruch.is_set():
+                self.status = "abgebrochen"
+            elif self.status == "läuft":
+                self.status = "fertig"
+        except strata_io.PortBelegtError as exc:
+            self.status = f"Port belegt: {exc}"
+            self._sage(f"Port belegt: {exc}")
+        except Exception as exc:                                     # noqa: BLE001 - der Grund gehört in den Bildschirm
+            self.status = f"Fehler: {exc}"
+            self._sage(f"Fehler: {exc}")
+        finally:
+            self._aufraeumen()
+            self._schreibe_stand()
+
+    def _ausfuehren(self) -> None:
+        port = self._start_basis()
+        if port is None:
+            return
+        self._sage("Basis messen (drei Stufen, dann die Testanfragen)")
+        self.basis = self._messen(port, "Basis", None)
+        if self.basis.get("fehler"):
+            self.status = f"Basis gemessen fehlgeschlagen: {self.basis['fehler']}"
+            return
+        streuung = float(self.basis.get("decode_streuung") or 0.0)
+        decode = float(self.basis.get("decode_tok_s") or 0.0)
+        self.rauschen_prozent = (streuung / decode * 100.0) if decode else 0.0
+        # Verglichen wird gegen den größeren Wert aus eingetragenem Ausschlag und dem Rauschen der
+        # Basis (`messung.schwelle_wirksam`): was unter der Schwankung derselben Konfiguration
+        # bleibt, ist kein Gewinn. Der Ausschlag bleibt darunter die Untergrenze.
+        schwelle = self.schwelle
+        self.ausschlag = schwelle
+        self._sage(f"Basis: {decode:.1f} Wörter/s, Messrauschen {self.rauschen_prozent:.1f} %, "
+                   f"Ausschlag {schwelle:.1f} %")
+        if messung.rauschen_warnt(self.rauschen_prozent):
+            self._sage(f"Warnung: {self.rauschen_prozent:.1f} % Rauschen der Basis — verglichen wird "
+                       f"gegen {messung.schwelle_wirksam(schwelle, self.rauschen_prozent):.1f} %; "
+                       f"kleinere Gewinne sind in diesem Lauf nicht nachweisbar. Mehr Runden oder "
+                       f"ein ruhigerer Rechner senken das Rauschen.")
+
+        # Die Kandidaten werden der Reihe nach geholt, nicht vorab gesammelt: ein Automatiklauf
+        # fuegt seinen Kandidaten (die gewonnene Gruppe) erst hinzu, wenn die Einzelmessungen da sind.
+        varianten_alle = self._kandidaten()
+        gesamt = self.kandidaten_gesamt
+        uebrige = None
+        for kandidat_nr, varianten in enumerate(varianten_alle, 1):
+            if self.zeit_budget_s and not self._passt_ins_budget(kandidat_nr, gesamt):
+                self._sage(f"die Zeit reicht fuer die uebrigen Kandidaten nicht mehr — der Rest "
+                           f"fällt aus ({self.zeit_budget_s / 60.0:.0f} Minuten waren gesetzt)")
+                break
+            if self._abbruch.is_set():
+                break
+            self.fortschritt = kandidat_nr / max(1, gesamt)
+            self.schritt = ", ".join(a.beschreibung() for a in varianten) or "unverändert"
+            anfang = time.time()
+            mess, neu_port = self._kandidat_messen(varianten, port)
+            self.kandidaten_dauer_s.append(time.time() - anfang)
+            port = neu_port or port
+            beschreibung = ", ".join(a.beschreibung() for a in varianten) or "unverändert"
+            ergebnis = {"knopf": beschreibung, "wert": beschreibung, "klasse": self._klassen(varianten),
+                        "aenderungen": [a.beschreibung() for a in varianten],
+                        "anderungen": [{"name": a.name, "wert": a.wert, "klasse": a.klasse, "aktion": a.aktion}
+                                      for a in varianten],
+                        "messung": mess}
+            if mess.get("fehler"):
+                ergebnis["urteil"] = {"gewinn": None, "nimmt": False, "gruende": [mess.get("fehler", "")],
+                                      "felder": {}}
+            else:
+                # Die Schwelle ist das größer der beiden: eingetragen oder das Rauschen, das die
+                # Basis in diesem Lauf selbst zeigt (`messung.schwelle_wirksam`).
+                ergebnis["urteil"] = messung.vergleiche(self.basis, mess, schwelle=schwelle,
+                                                        rauschen_prozent=self.rauschen_prozent)
+            self.ergebnisse.append(ergebnis)
+            if (ergebnis["urteil"].get("nimmt") and self.basis
+                    and not self._abbruch.is_set() and ergebnis["urteil"].get("gewinn", 0) is not None):
+                self._aendern_am_gewinn(varianten)
+            if mess.get("fehler"):
+                self._sage(f"{beschreibung}: {mess['fehler']}")
+            else:
+                self._sage(f"{beschreibung}: Antworten {mess.get('decode_tok_s')} Wörter/s, "
+                           f"Lesen {mess.get('prompt_tok_s')} Wörter/s, Reaktion {mess.get('ttft_ms')} ms, "
+                           f"Gewinn {ergebnis['urteil'].get('gewinn')} %")
+            self._schreibe_stand()
+
+    def _passt_ins_budget(self, kandidat_nr: int, gesamt: int) -> bool:
+        """Ob die verbleibende Zeit für einen weiteren Kandidaten reicht. Gerechnet wird mit der
+        mittleren Dauer der bisherigen Kandidaten, sonst mit 95 Sekunden (Engine-Neustart 22 s plus
+        Messblock 70 s, gemessen an den Läufen am 20.12.2026 auf diesem Rechner)."""
+        uebrig = self.zeit_budget_s - (time.time() - self.startzeit)
+        durchschnitt = (sum(self.kandidaten_dauer_s) / len(self.kandidaten_dauer_s)
+                        if self.kandidaten_dauer_s else 95.0)
+        return uebrig >= durchschnitt * 1.3
+
+    def _aendern_am_gewinn(self, varianten: list[Aenderung]) -> None:
+        """Ein angenommener Kandidat verstärkt die Gruppe. Im normalen Messlauf tut das nichts: dort
+        steht die Gruppe schon fest und wird nur durchlaufen."""
+
+    def _eigene_neustarts(self) -> bool:
+        """Ob die Kandidaten des Laufes die Engine neu starten, obwohl Gruppe und Wertebereiche leer
+        sind. Ein normaler Messlauf verneint das; ein Automatiklauf weiß es aus seinen Optionen."""
+        return False
+
+    def _klassen(self, varianten: list[Aenderung]) -> str:
+        """Die höchste Wirkung aller Änderungen des Kandidaten: engine vor anfrage vor live."""
+        for suche in ("engine", "server", "anfrage", "live"):
+            if any(a.klasse == suche for a in varianten):
+                return suche
+        return "live"
+
+    # ------------------------------------------------------------------ ein Kandidat
+
+    def _kandidaten(self):
+        """Jede Kombination der Wertebereiche, immer mit der ganzen Gruppe darunter."""
+        if not self.variiere:
+            if self.gruppe:
+                yield list(self.gruppe)
+            return
+        bereiche = [(k.werte or [None]) for k in self.variiere]
+        for kombination in itertools.product(*bereiche):
+            varianten = list(self.gruppe)
+            for knopf, wert in zip(self.variiere, kombination):
+                varianten.append(Aenderung(name=knopf.name, klasse=knopf.klasse, wert=wert, aktion=knopf.aktion))
+            yield varianten
+
+    def _chat_vorgaben(self) -> dict[str, Any]:
+        """Die Wort-Auswahl und den Reasoning-Grund, die der laufende Server hat (Datei neben der
+        Config). Der Messblock schreibt sie in jede Anfrage, damit die Messung das einstellt, was
+        der Nutzer sonst über POST /settings einstellt."""
+        return strata_io.anfrage_vorgaben(self.konfiguration_basis)
+
+    def _messen(self, port: int, konfiguration: str, zusatz: dict[str, Any] | None,
+                qualitaet: bool = True) -> dict[str, Any]:
+        """Der Messblock in drei Stufen und danach die drei Testanfragen. Die Kontrollmessung der
+        Basis lässt die Testanfragen weg: sie fragt nur das Tempo ab, nicht die Antwort erneut ab."""
+        block = messung.messblock(port, konfiguration=konfiguration, runden=self.runden,
+                                  schluessel=self.schluessel, pausen_s=self.pausen_s, zusatz=zusatz,
+                                  vorgaben=self._chat_vorgaben())
+        if qualitaet:
+            block["qualitaet"] = messung.qualitaet_messen(port, konfiguration=konfiguration,
+                                                          schluessel=self.schluessel, pausen_s=self.pausen_s,
+                                                          zusatz=zusatz, vorgaben=self._chat_vorgaben())
+        return block
+
+    def _kandidat_messen(self, varianten: list[Aenderung], port: int) -> tuple[dict[str, Any], int | None]:
+        """Die ganze Gruppe einstellen und messen. Gibt die Messung und den (neuen) Port zurück."""
+        beschreibung = ", ".join(a.beschreibung() for a in varianten) or "unverändert"
+        fehlgeschlagen = {"fehler": "", "konfiguration": beschreibung}
+
+        engine = [a for a in varianten if a.klasse in ("engine", "server")]
+        if engine:
+            neuer_port, grund = self._engine_starten(engine)
+            if neuer_port is None:
+                fehlgeschlagen["fehler"] = f"Engine startete nicht: {grund[:400]}"
+                return fehlgeschlagen, port
+            port = neuer_port
+
+        vram = [a for a in varianten if a.aktion == "vram"]
+        for aenderung in vram:
+            code, antwort = strata_io.frage(port, "/v1/vram", methode="POST",
+                                            daten={"reserve_mib": int(aenderung.wert)}, schluessel=self.schluessel)
+            if code not in (200, 201):
+                fehlgeschlagen["fehler"] = (f"Grafikspeicher-Rückgabe mit {aenderung.wert} MiB fehlgeschlagen: "
+                                            f"{json.dumps(antwort)[:300]}")
+                return fehlgeschlagen, port
+
+        zusatz = anfrage_zusatz(varianten) or None
+        mess = self._messen(port, beschreibung, zusatz)
+        for aenderung in vram:
+            strata_io.frage(port, "/v1/vram", methode="POST", daten={"reserve_mib": None}, schluessel=self.schluessel)
+        return mess, port
+
+    def _engine_starten(self, engine: list[Aenderung]) -> tuple[int | None, str]:
+        """Die Engine mit allen Engine-Änderungen der Gruppe starten. Gibt Port und Grund zurück."""
+        beschreibung = ", ".join(a.beschreibung() for a in engine)
+        if self._arbeiter:
+            self._arbeiter.beenden()
+            self._arbeiter = None
+        port = int(self.konfiguration_basis.get("port") or 8080)
+        self._port_uebernommen = port
+        daten = copy.deepcopy(self.konfiguration_basis)
+        self._aenderungen_an(daten, engine)
+        strata_io.schreibe_config(daten, sicherung=False)     # die echte Datei; am Ende wird zurückgesetzt
+        self._config_geschrieben = True
+        self._uebernommen_gewaehlt = True
+        arbeiter = strata_io.Arbeiter(self.config_pfad, port)
+        self._arbeiter = arbeiter
+        self._sage(f"Engine auf Port {port} starten: {beschreibung}")
+        bereit, grund = arbeiter.starten(melder=self._sage)
+        if not bereit:
+            arbeiter.beenden()
+            self._arbeiter = None
+            return None, grund
+        return port, ""
+
+    # ------------------------------------------------------------------ Helfer
+
+    def _basis_neustart_grund(self, port: int) -> str:
+        """Warum die Basis nicht einfach gegen den laufenden Server gemessen werden kann. Leer heißt:
+        sie kann. Der laufende Arbeiter zählt nur dann als Basis, wenn die Config-Datei unverändert
+        ist, seit er gestartet wurde — der Tuner schreibt bei jedem Kandidaten in diese Datei, und
+        dann wäre eine Messung gegen diesen Server eine Messung mit Kandidaten-Werten.
+
+        Gemessen am 20.12.2026: ein Modell aus einem früheren Tuner-Lauf (Start 15:29:17) lief über
+        drei Messläufe mit, obwohl die Datei längst Kandidaten-Werte trug; kein Neustart kam zustande,
+        weil `strata launch --stop` ein Tuner-Modell nicht kennt."""
+        if strata_io.port_frei(port):
+            return f"auf Port {port} dient nichts"
+        pid = strata_io.arbeiter_auf_port(port)
+        if pid is None:
+            return f"auf Port {port} dient ein Server ohne Strata-Arbeiter"
+        start = strata_io.prozess_startzeit(pid)
+        if start is None:
+            return f"die Startzeit des Arbeiters auf Port {port} ist nicht zu bestimmen"
+        try:
+            datei = Path(self.config_pfad).stat().st_mtime
+        except OSError:
+            return f"die Config-Datei {self.config_pfad} ist nicht zu lesen"
+        if datei > start:
+            return (f"die Config-Datei wurde nach dem Start des Arbeiters (Prozess {pid}) geschrieben")
+        return ""
+
+    def _start_basis(self) -> int | None:
+        """Den Port bestimmen, gegen den gemessen wird.
+
+        Änderungen, die keinen Engine-Neustart brauchen, werden immer gegen den laufenden Server
+        gemessen: eine zweite Instanz wäre verschwendeter Speicher und eine andere Messgrundlage als
+        die Kandidaten sie später vorfinden."""
+        alle = list(self.gruppe) + [Aenderung(k.name, k.klasse, None, k.aktion) for k in self.variiere]
+        if not any(a.klasse in ("engine", "server") for a in alle) and not self._eigene_neustarts():
+            self.modus = "laufender Server"
+            laufende = strata_io.lauf_info()
+            port = int(laufende[0]["port"]) if laufende else int(self.konfiguration_basis.get("port") or 8080)
+            if not strata_io.warte_auf_bereit(port, 30.0):
+                self.status = f"auf Port {port} dient nichts; zuerst das Modell starten"
+                return None
+            self.schluessel = self.schluessel or _schluessel_aus_config(self.konfiguration_basis)
+            self._sage(f"gegen den laufenden Server auf Port {port} gemessen, ohne jeden Neustart")
+            return port
+        port = int(self.konfiguration_basis.get("port") or 8080)
+        laufende = strata_io.lauf_info()
+        if laufende:
+            port = int(laufende[0]["port"])
+        grund = self._basis_neustart_grund(port)
+        if not grund:
+            self._port_uebernommen = port
+            self.schluessel = self.schluessel or _schluessel_aus_config(self.konfiguration_basis)
+            self._sage(f"Basis direkt gegen den laufenden Server auf Port {port} gemessen; "
+                       f"die Engine kommt erst für die Kandidaten neu")
+            return port
+        self._sage(f"die Basis passt nicht zum laufenden Modell ({grund}) — Neustart für die Basis")
+        self._port_uebernommen = port
+        self._uebernommen_gewaehlt = True          # auch ein fehlender Start wird zurückgeholt
+        self.schluessel = self.schluessel or _schluessel_aus_config(self.konfiguration_basis)
+        self._sage(f"laufendes Modell anhalten und die Basis selbst auf Port {port} starten")
+        self._sage("das laufende Modell anhalten; der Grafikspeicher wird dabei frei")
+        halt = strata_io.stop(self.profil)
+        if not halt.get("ok"):
+            self._sage("das Terminal kennt diesen Start nicht — der Tuner hält ihn selbst an")
+        arbeiter = strata_io.Arbeiter(self.config_pfad, port)
+        self._arbeiter = arbeiter
+        bereit, grund = arbeiter.starten(melder=self._sage)
+        if not bereit:
+            self.status = f"Basis-Engine startete nicht: {grund[:400]}"
+            return None
+        return port
+
+    def _aenderungen_an(self, daten: dict[str, Any], aenderungen: list[Aenderung]) -> None:
+        """Eine Gruppe in die Config- Abschrift schreiben: Flags in user_args, alles andere oben.
+
+        Die Klasse „server“ steht in serve/runconfig.py und wird beim Start des Arbeiters gelesen;
+        sie fehlt sonst in der Gruppe und die Ergebnismeldung behauptet eine Änderung, die nie kam."""
+        for aenderung in aenderungen:
+            if aenderung.klasse == "server":
+                strata_io.setze_config(daten, aenderung.name, aenderung.wert)
+            elif aenderung.aktion == "umgebung":
+                strata_io.setze_env(daten, aenderung.name, aenderung.wert)
+            elif aenderung.name == "--draft" and strata_io.setze_entwurf(daten, aenderung.wert):
+                self._sage("--draft nicht als Flag: der Config-Schlüssel drafting ist der Schalter")
+            else:
+                strata_io.setze(daten, aenderung.name, aenderung.wert)
+
+    def _aufraeumen(self) -> None:
+        """Dem Modell Port und Config zurückgeben: die Datei auf die Basis setzen und das Modell
+        wieder hochfahren.
+
+        Nicht die Betriebsart entscheidet mit, sondern was der Lauf tatsächlich getan hat: ein
+        Automatiklauf läuft in der Betriebsart „laufender Server“, hat aber die Engine neu gestartet
+        und die Config-Datei verändert. Ohne das hier bliebe das Modell mit den Kandidatenwerten
+        stehen und gar nicht mehr laufen ( Lauf vom 20.12.2026, 19:17 Uhr)."""
+        if self._arbeiter:
+            self._arbeiter.beenden()
+            self._arbeiter = None
+        if not (self._config_geschrieben or self._uebernommen_gewaehlt):
+            return
+        if self._config_geschrieben:
+            strata_io.schreibe_config(copy.deepcopy(self.konfiguration_basis), sicherung=False)
+            self._sage("Konfiguration zurückgesetzt; das Modell läuft mit den ursprünglichen Werten weiter")
+        else:
+            self._sage("die Config-Datei ist unverändert, es wird nichts zurückgesetzt")
+        port = int(self._port_uebernommen or self.konfiguration_basis.get("port") or 8080)
+        self._sage("das Modell wieder hochfahren (dauert eine knappe Minute)")
+        try:
+            bereit, grund = strata_io.Arbeiter(self.config_pfad, port).starten(timeout=900.0,
+                                                                               melder=self._sage)
+        except strata_io.PortBelegtError as exc:
+            self._sage(f"das Modell ging nicht wieder hoch: {exc}")
+            return
+        if not bereit:
+            self._sage(f"das Modell ging nicht wieder hoch: {grund[:400]}")
+
+    def _schreibe_stand(self) -> None:
+        """Den laufenden Stand zweimal ablegen: einmal für die Steuerseite (überschrieben) und einmal
+        unter seiner eigenen Kennung (für die Ergebnisseite, die alle Läufe nebeneinander zeigt)."""
+        ARBEITS_ORDNER.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(self.stand(), indent=1, ensure_ascii=False)
+        (ARBEITS_ORDNER / "letzter-lauf.json").write_text(text, encoding="utf-8")
+        (ARBEITS_ORDNER / f"lauf-{self.lauf_id}.json").write_text(text, encoding="utf-8")
+
+
+def zahl_wert(wert: Any) -> Any:
+    """Zahlen aus dem Bildschirm als Zahlen: liegt bei strata_io, damit Config und Anfrage dasselbe tun."""
+    return strata_io.zahl_wert(wert)
+
+
+def anfrage_zusatz(varianten: list["Aenderung"]) -> dict[str, Any]:
+    """Die Prüfwerte, die in die Messanfrage gehören.
+
+    Die Anfragen einer Messung nennen ihre Wort-Auswahl und den Reasoning-Grund selbst (sonst
+    wechselte die Grundlage zwischen den Runden, und eine „sofort"-Option wäre nie dieselbe, die
+    der Nutzer einstellt). Was die Klasse nach „pro Anfrage" dorthin stellt, ebenso wie die
+    „sofort"-Optionen: die über POST /settings zu stellen wäre zweierlei — die Anfrage hätte es
+    doch nicht, und der Server behielte den letzten Prüfwert als Vorgabe (20.12.2026)."""
+    zusatz: dict[str, Any] = {}
+    for aenderung in varianten:
+        if aenderung.aktion in ("anfrage", "settings"):
+            zusatz[_anfrage_zusatz(aenderung.name)] = zahl_wert(aenderung.wert)
+    return zusatz
+
+
+def _anfrage_zusatz(name: str) -> str:
+    """Der Schlüssel, den die Anfrage selbst bekommt: ohne das sampling.-Voran gestellt."""
+    return name.split(".", 1)[1] if name.startswith("sampling.") else name
+
+
+def _schluessel_aus_config(daten: dict[str, Any]) -> str | None:
+    schluessel = daten.get("api_key") or (daten.get("auth") or {}).get("api_key") if isinstance(daten.get("auth"), dict) \
+        else daten.get("api_key")
+    return str(schluessel) if schluessel else None
+
+
+# --------------------------------------------------------------------------- der Betrieb
+
+LAEUFE: dict[str, Lauf] = {}
+
+
+def starte(**kwargs: Any) -> Lauf:
+    lauf = Lauf(**kwargs)
+    LAEUFE[lauf.config_pfad] = lauf
+    faden = threading.Thread(target=lauf.durchlauf, daemon=True)
+    faden.start()
+    return lauf
+
+
+def _lauf_pfad(lauf_id: str) -> Path:
+    """Der Ablagepfad eines Laufes; die Kennung ist auf Ziffern, Buchstaben, Punkt und Bindestrich
+    beschränkt, damit ein Bildschirmwert niemals einen Pfad ergibt."""
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", str(lauf_id)):
+        raise ValueError(f"ungültige Lauf-Kennung: {lauf_id!r}")
+    return ARBEITS_ORDNER / f"lauf-{lauf_id}.json"
+
+
+def laeufe_lesen() -> list[dict[str, Any]]:
+    """Alle gespeicherten Messläufe, der neueste zuerst — die Ergebnisseite zeigt sie untereinander."""
+    found = []
+    for pfad in sorted(ARBEITS_ORDNER.glob("lauf-*.json"), reverse=True):
+        try:
+            daten = json.loads(pfad.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        daten.setdefault("lauf_id", pfad.stem[len("lauf-"):])
+        found.append(_lauf_kurz(daten))
+    return found
+
+
+def _lauf_kurz(daten: dict[str, Any]) -> dict[str, Any]:
+    """Das Nötigste aus einem Lauf für die Liste: Kopfzeile, kein Messblock."""
+    gewinne = [e.get("urteil", {}).get("gewinn") for e in daten.get("ergebnisse", [])
+               if e.get("urteil", {}).get("gewinn") is not None]
+    return {"lauf_id": daten.get("lauf_id"), "name": daten.get("name", ""),
+            "zeitpunkt": daten.get("zeitpunkt", ""), "status": daten.get("status", ""),
+            "modus": daten.get("modus", ""), "kandidaten": daten.get("kandidaten"),
+            "gruppe": daten.get("gruppe", []), "ergebnisse": len(daten.get("ergebnisse", [])),
+            "grund": (daten.get("status", "") if str(daten.get("status", "")).startswith("Port belegt") else ""),
+            "gewinn": max([g for g in gewinne if isinstance(g, (int, float))], default=None),
+            "bewertung": (daten.get("bewertung") or {}).get("kurz", "")}
+
+
+def pfad_nachtragen(stand: dict[str, Any]) -> dict[str, Any]:
+    """Der Name eines gespeicherten Laufes ist der Stamm seiner Config-Datei. Läuft ein alter Stand
+    ohne das Pfad-Feld ein, wird die Datei darüber nachgetragen; ohne sie kann die Ergebnisseite
+    gewonnene Werte nicht übernehmen."""
+    if stand.get("pfad") or not stand.get("name"):
+        return stand
+    gefunden = strata_io.config_fuer_name(str(stand["name"]))
+    if gefunden:
+        stand["pfad"] = gefunden
+    return stand
+
+
+def lauf_lesen(lauf_id: str) -> dict[str, Any]:
+    """Den ganzen Inhalt eines gespeicherten Laufes."""
+    pfad = _lauf_pfad(lauf_id)
+    if not pfad.is_file():
+        return {}
+    try:
+        return pfad_nachtragen(json.loads(pfad.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return {}
+
+
+def lauf_loeschen(lauf_id: str) -> bool:
+    """Einen gespeicherten Lauf von der Ergebnisseite nehmen."""
+    pfad = _lauf_pfad(lauf_id)
+    if not pfad.is_file():
+        return False
+    pfad.unlink()
+    return True
+
+
+def letzter_stand() -> dict[str, Any]:
+    pfad = ARBEITS_ORDNER / "letzter-lauf.json"
+    if pfad.is_file():
+        try:
+            return pfad_nachtragen(json.loads(pfad.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            return {}
+    return {}

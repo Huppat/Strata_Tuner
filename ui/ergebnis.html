@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strata Tuner — Ergebnis</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="leiste" id="leiste">
+<header class="kopf">
+  <div class="marke">
+    <h1>Ergebnis des Messlaufs</h1>
+    <p class="kurz">Die drei Stufen des Messblockes und die Antworten der Testanfragen — je Kandidat eine Karte.</p>
+  </div>
+  <div class="lauf" id="status">wartet</div>
+</header>
+
+<section class="werkzeug">
+  <a class="link" href="/">zurück zu den Optionen</a>
+  <label class="feld schalterfeld">
+    <input type="checkbox" id="auto" checked>
+    <span>alle zehn Sekunden neu laden</span>
+  </label>
+  <button id="neu" class="sekundaer">jetzt neu laden</button>
+  <span class="hinweis" id="standzeit"></span>
+</section>
+</div>
+
+<main>
+  <div id="ergebnis-seite" class="ergebnis-seite"></div>
+</main>
+
+<footer class="fuss">
+  <span id="fuss-links"></span>
+</footer>
+<script src="ergebnis.js"></script>
+</body>
+</html>

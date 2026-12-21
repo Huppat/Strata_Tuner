@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strata Tuner</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="leiste" id="leiste">
+<header class="kopf">
+  <div class="marke">
+    <h1>Strata Tuner</h1>
+    <p class="kurz">Alle Einstellungen, die Strata kennt — danach gefragt, was ohne Neustart geht.</p>
+  </div>
+  <div class="kopf-rechts">
+    <button id="engine-neu" class="sekundaer"
+            title="die geöffnete Config-Datei neu starten: erst der laufende Arbeiter vom Port weg, dann startet dieselbe Datei">Engine neu starten mit aktueller Config</button>
+    <div class="lauf" id="lauf">läuft nicht</div>
+  </div>
+</header>
+
+<section class="werkzeug">
+  <label class="feld">
+    <span>Konfiguration</span>
+    <select id="config"></select>
+  </label>
+  <button id="waehlen" class="sekundaer" title="eine Config-Datei mit dem Dateiauswahlfenster öffnen">Datei wählen …</button>
+  <input id="pfad" class="pfad" placeholder="oder Pfad zu einer strata-*.json">
+  <button id="oeffnen">Öffnen</button>
+  <label class="feld">
+    <span>Gruppe</span>
+    <select id="gruppe"></select>
+  </label>
+  <label class="feld schalterfeld">
+    <input type="checkbox" id="nur-moeglich" checked>
+    <span>nur veränderbare Optionen zeigen</span>
+  </label>
+  <label class="feld schalterfeld">
+    <input type="checkbox" id="nur-tempo">
+    <span>nur Tempo-Optionen zeigen</span>
+  </label>
+  <label class="feld schalterfeld">
+    <input type="checkbox" id="auch-diagnose">
+    <span>Diagnose und Experimente zeigen</span>
+  </label>
+</section>
+
+<section class="steckbrief" id="steckbrief"></section>
+
+<nav class="reiter" id="reiter">
+  <a class="reiter-aktuell" href="/">Optionen</a>
+  <a href="/ergebnis.html">Ergebnis</a>
+</nav>
+</div>
+
+<main class="ansicht" id="ansicht-optionen">
+  <section class="spalte haupt">
+    <div class="zeilenkopf">
+      <span>Option</span><span>Erklärung</span><span>Aktuelle Einstellung</span><span>Vorgabe</span><span>Testwert</span><span>Änderung</span><span>Ergebnis</span>
+    </div>
+    <div id="optionen" class="optionen"></div>
+  </section>
+
+  <aside class="spalte seitlich">
+    <section class="karte">
+      <h2>Direkt übernehmen</h2>
+      <p class="hinweis">Was du hier ablegst, wird beim Anwenden in die Config geschrieben — ohne Messlauf.
+        Gewöhnlich holst du dir den Wert aus dem Messlauf.</p>
+      <div id="koerb" class="koerb"></div>
+      <div class="aktionen">
+        <button id="anwenden" class="primary">Anwenden</button>
+        <label class="feld schalterfeld"><input type="checkbox" id="mit-neustart" checked>
+          <span>Engine neu starten</span></label>
+        <button id="leeren" class="sekundaer">Korb leeren</button>
+      </div>
+      <pre id="ergebnis" class="ergebnis verborgen"></pre>
+    </section>
+
+    <section class="karte">
+      <h2>Messlauf</h2>
+      <p class="hinweis">Testwerte und Wertebereiche durchlaufen, messen und vergleichen.
+        Gemessen wird gegen das laufende Modell; die Engine hält der Tuner erst für die Kandidaten an.</p>
+      <div id="plan" class="plan"></div>
+      <div class="plan-steuerung">
+        <label class="feld"><span>Runden je Kandidat</span><input id="runden" type="number" min="1" max="9" value="5"
+          title="mehr Runden mitteln die Basis; das Rauschen der Basis ist die Vergleichsschwelle des Laufes"></label>
+        <label class="feld"><span>Ausschlag in %</span><input id="schwelle" type="number" min="0" max="20" step="0.5" value="3"
+          title="verglichen wird gegen den größeren Wert aus hier und dem Rauschen, das die Basis in diesem Lauf zeigt"></label>
+      </div>
+      <div class="aktionen">
+        <button id="sweep-start" class="primary">Messlauf starten</button>
+        <button id="sweep-abbruch" class="sekundaer">Abbrechen</button>
+        <button id="schnell" class="sekundaer">Schnellmessung</button>
+        <a class="link" href="/ergebnis.html" target="_blank" rel="noopener">Ergebnis-Seite öffnen</a>
+      </div>
+      <div id="sweep" class="sweep"></div>
+    </section>
+
+    <section class="karte">
+      <h2>Automatisches Tunen</h2>
+      <p class="hinweis">Die von Strata gemessenen Tempo-Optionen werden einer nach dem anderen
+        gemessen. Gewinnt eine Option beide Zahlen (Median und beste Runde) und bestehen die
+      drei Testanfragen weiter, kommt er in die Gruppe; am Ende wird die Gruppe nachgemessen.
+      Geschrieben wird nichts — übernommen wird mit „Gruppe speichern“.</p>
+      <div id="optionen-liste" class="optionen-liste">Erst eine Config laden.</div>
+      <div class="plan-steuerung">
+        <label class="feld"><span>Zeit in Minuten</span><input id="auto-zeit" type="number"
+          min="10" max="600" step="5" value="60"></label>
+        <label class="feld schalterfeld"><input id="auto-platzierung" type="checkbox" checked>
+          <span>Aufteilungs-Optionen erlauben</span></label>
+        <label class="feld schalterfeld"><input id="auto-nichtwiederholbar" type="checkbox">
+          <span>nicht wiederholbare Optionen erlauben</span></label>
+      </div>
+      <div class="aktionen">
+        <button id="auto-start" class="primary">Auto-Tuning starten</button>
+        <button id="auto-neu" class="sekundaer">Optionen neu laden</button>
+        <span class="hinweis" id="auto-hinweis"></span>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<footer class="fuss">
+  <span id="fuss-links"></span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
