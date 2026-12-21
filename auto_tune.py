@@ -20,6 +20,7 @@ import optionen_extract
 import katalog
 import strata_io
 import sweep
+import sprache
 
 #: Die Antwortklassen der Optionstabelle in kurzen Worten.
 ANTWORT_TXT = {
@@ -144,12 +145,12 @@ def aenderungen_aus(eintrag: dict[str, Any], args: dict[str, str]) -> tuple[list
                     quelle = _wert(args, hilfs)
                     break
         if quelle is None:
-            return [], (f"der von Strata berechnete Wert ({rechnung}) ist aus dieser Config nicht "
-                        f"abzulesen: {flag} steht in keiner der beiden Listen")
+            return [], sprache.t("helfer.rechnung_unlesbar",
+                                  werte={"rechnung": rechnung, "flag": flag})
         try:
             zahl = int(float(str(quelle).split()[0]))
         except (ValueError, IndexError):
-            return [], f"der aktuelle Wert von {flag} ist keine Zahl: {quelle!r}"
+            return [], sprache.t("helfer.wert_keine_zahl", werte={"flag": flag, "quelle": repr(quelle)})
         if str(rechnung).endswith("-1"):
             zahl -= 1
         aenderungen.append(sweep.Aenderung(name=flag, klasse="engine", wert=zahl, aktion=""))
@@ -176,21 +177,21 @@ def vorschlaege(konfiguration: dict[str, Any], *, erlaubt_platzierung: bool = Tr
         if familie not in tuple(eintrag.get("familien") or ()):
             continue
         if backend and backend not in tuple(eintrag.get("backends") or ()):
-            ausgelassen.append((kennung, f"kein {backend}-Setting"))
+            ausgelassen.append((kennung, sprache.t("helfer.backend_setting", werte={"backend": backend})))
             continue
         antwort = str(eintrag.get("antwort") or "")
         if antwort == "quality":
-            ausgelassen.append((kennung, ANTWORT_TXT["quality"]))
+            ausgelassen.append((kennung, sprache.t("auto.ausnahme.quality")))
             continue
         if antwort == "placement" and not erlaubt_platzierung:
-            ausgelassen.append((kennung, ANTWORT_TXT["placement"]))
+            ausgelassen.append((kennung, sprache.t("auto.ausnahme.placement")))
             continue
         if antwort == "nonrepeatable" and not erlaubt_nicht_wiederholbar:
-            ausgelassen.append((kennung, ANTWORT_TXT["nonrepeatable"]))
+            ausgelassen.append((kennung, sprache.t("auto.ausnahme.nonrepeatable")))
             continue
         aenderungen, grund = aenderungen_aus(eintrag, args)
         if not aenderungen:
-            ausgelassen.append((kennung, grund or "die Option setzt keine Änderung"))
+            ausgelassen.append((kennung, grund or sprache.t("helfer.option_ohne_aenderung")))
             continue
         _, ungeprueft = bedingungen_pruefen(tuple(eintrag.get("bedingungen") or ()), args)
         gewaehlte.append(Optionsvorschlag(

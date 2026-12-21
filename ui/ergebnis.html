@@ -10,19 +10,25 @@
 <div class="leiste" id="leiste">
 <header class="kopf">
   <div class="marke">
-    <h1>Ergebnis des Messlaufs</h1>
-    <p class="kurz">Die drei Stufen des Messblockes und die Antworten der Testanfragen — je Kandidat eine Karte.</p>
+    <h1 data-schluessel="oberflaeche.ergebnis.titel">Ergebnis des Messlaufs</h1>
+    <p class="kurz" data-schluessel="oberflaeche.ergebnis.kurz">Die drei Stufen des Messblockes und die Antworten der Testanfragen — je Kandidat eine Karte.</p>
   </div>
-  <div class="lauf" id="status">wartet</div>
+  <div class="lauf" id="status" data-schluessel="oberflaeche.ergebnis.wartet">wartet</div>
 </header>
 
 <section class="werkzeug">
-  <a class="link" href="/">zurück zu den Optionen</a>
+  <a class="link" href="/" data-schluessel="oberflaeche.ergebnis.zurueck">zurück zu den Optionen</a>
   <label class="feld schalterfeld">
     <input type="checkbox" id="auto" checked>
-    <span>alle zehn Sekunden neu laden</span>
+    <span data-schluessel="oberflaeche.ergebnis.alle_zehn">alle zehn Sekunden neu laden</span>
   </label>
-  <button id="neu" class="sekundaer">jetzt neu laden</button>
+  <button id="neu" class="sekundaer" data-schluessel="oberflaeche.ergebnis.jetzt_neu">jetzt neu laden</button>
+  <label class="feld sprachwaehler">
+    <select id="sprache" data-title-schluessel="oberflaeche.sprache_titel" title="die Sprache der Seite umstellen">
+      <option value="de-DE">Deutsch</option>
+      <option value="en-US">English</option>
+    </select>
+  </label>
   <span class="hinweis" id="standzeit"></span>
 </section>
 </div>

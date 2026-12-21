@@ -33,6 +33,7 @@ from typing import Any
 import messung
 import strata_io
 import katalog
+import sprache
 
 ARBEITS_ORDNER = Path(__file__).resolve().parent / "laeufe"
 KANDIDATENGRENZE = 24
@@ -406,19 +407,19 @@ class Lauf:
         drei Messläufe mit, obwohl die Datei längst Kandidaten-Werte trug; kein Neustart kam zustande,
         weil `strata launch --stop` ein Tuner-Modell nicht kennt."""
         if strata_io.port_frei(port):
-            return f"auf Port {port} dient nichts"
+            return sprache.t("helfer.port_dient_nichts", werte={"port": port})
         pid = strata_io.arbeiter_auf_port(port)
         if pid is None:
-            return f"auf Port {port} dient ein Server ohne Strata-Arbeiter"
+            return sprache.t("helfer.ohne_arbeiter", werte={"port": port})
         start = strata_io.prozess_startzeit(pid)
         if start is None:
-            return f"die Startzeit des Arbeiters auf Port {port} ist nicht zu bestimmen"
+            return sprache.t("helfer.startzeit_unbekannt", werte={"port": port})
         try:
             datei = Path(self.config_pfad).stat().st_mtime
         except OSError:
-            return f"die Config-Datei {self.config_pfad} ist nicht zu lesen"
+            return sprache.t("helfer.config_nicht_lesbar", werte={"pfad": self.config_pfad})
         if datei > start:
-            return (f"die Config-Datei wurde nach dem Start des Arbeiters (Prozess {pid}) geschrieben")
+            return sprache.t("helfer.config_spaeter", werte={"pid": pid})
         return ""
 
     def _start_basis(self) -> int | None:
@@ -553,7 +554,7 @@ def normalisiere_aenderung(daten: dict[str, Any], aenderung: Aenderung) -> Aende
                               modellfamilie=info.get("modellfamilie", ""))
     if opt is None:
         if aenderung.name == "reasoning_effort":
-            raise ValueError(f"{aenderung.name}: keine passende Reasoning-Option für diese Modellfamilie")
+            raise ValueError(sprache.t("helfer.reasoning_option_fehlt", werte={"name": aenderung.name}))
         return aenderung
     wert, fehler = strata_io.normalisiere_wert(opt, aenderung.wert)
     if fehler:
@@ -589,7 +590,7 @@ def _lauf_pfad(lauf_id: str) -> Path:
     """Der Ablagepfad eines Laufes; die Kennung ist auf Ziffern, Buchstaben, Punkt und Bindestrich
     beschränkt, damit ein Bildschirmwert niemals einen Pfad ergibt."""
     if not re.fullmatch(r"[A-Za-z0-9._-]+", str(lauf_id)):
-        raise ValueError(f"ungültige Lauf-Kennung: {lauf_id!r}")
+        raise ValueError(sprache.t("helfer.lauf_kennung", werte={"kennung": repr(lauf_id)}))
     return ARBEITS_ORDNER / f"lauf-{lauf_id}.json"
 
 

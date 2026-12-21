@@ -34,6 +34,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+import sprache
 
 # Der Satz, aus dem die Prompte zusammengesetzt werden. Die Wortzahlen hängen an ihm; gemessen wurde
 # in der letzten Stufe 2 413 Prompt-Wörter (20.12.2026, derselbe Rechner, den der Tuner bedient).
@@ -305,9 +306,9 @@ def _stufe_auswerten(stufe: dict[str, Any], runden: list[Runde]) -> dict[str, An
     nebenbei = ziel <= 0 or abs(prompt_woerter - ziel) <= 0.2 * ziel
     gruende = []
     if len(ok) < 2:
-        gruende.append(f"{len(ok)} von {len(runden)} Runden brauchbar")
+        gruende.append(sprache.t("helfer.runden_brauchbar", werte={"anzahl": len(ok), "gesamt": len(runden)}))
     if not nebenbei:
-        gruende.append(f"Promptzahl {prompt_woerter:.0f} weicht mehr als 20 % von {ziel} ab")
+        gruende.append(sprache.t("helfer.prompt_abweichung", werte={"wert": f"{prompt_woerter:.0f}", "ziel": ziel}))
     haupt = stufe["hauptfeld"]
     # Die Streuung wird nur noch berichtet, nicht mehr bewertet: auf einem ausgelasteten Rechner
      # schwanken die Runden einer Konfiguration von Haus aus (der Nutzer am 20.12.2026: „Tests werden
@@ -359,9 +360,9 @@ def _zaehlt(antwort: str) -> tuple[bool, str]:
     Modell oft 0 bis 39 (gemessen am 20. Dezember 2026), und das wäre keine Aufgabe mehr."""
     zahlen = [int(w) for w in re.findall(r"\d+", antwort)]
     if len(zahlen) < 40:
-        return False, f"nur {len(zahlen)} Zahlen in der Antwort"
+        return False, sprache.t("helfer.zahlen_in_antwort", werte={"anzahl": len(zahlen)})
     if zahlen[:40] != list(range(40, 0, -1)):
-        return False, f"die Zahlen fallen nicht lückenlos von 40 auf 1 (erste Zahl {zahlen[0]})"
+        return False, sprache.t("helfer.zahlen_falsch", werte={"erste": zahlen[0]})
     return True, ""
 
 
@@ -372,9 +373,9 @@ def _rechnet(antwort: str) -> tuple[bool, str]:
     Die Antwort darf die Zwischenzahlen nennen; gesucht ist das Ergebnis 327."""
     zahlen = [w for w in re.findall(r"\d+", antwort)]
     if not zahlen:
-        return False, "keine Zahl in der Antwort"
+        return False, sprache.t("helfer.keine_zahl")
     if "327" not in zahlen:
-        return False, f"kein 327 in der Antwort (gefunden: {', '.join(zahlen[:8])})"
+        return False, sprache.t("helfer.zahl_gefunden", werte={"gefunde": ", ".join(zahlen[:8])})
     return True, ""
 
 
@@ -385,14 +386,15 @@ def _erzählt(antwort: str) -> tuple[bool, str]:
     zeigt hier auch, dass ihm bei langen Antworten die Puste ausgeht."""
     woerter = len(antwort.split())
     if woerter < GESCHICHT_MIN_WÖRTER:
-        return False, f"{woerter} Wörter statt rund 1 000 (zwei Seiten)"
+        return False, sprache.t("helfer.worte_statt", werte={"woerter": woerter})
     fehlen = [name for name, varianten in NAMEN
               if not any(re.search(rf"\b{re.escape(w)}\b", antwort) for w in varianten)]
     if fehlen:
-        return False, "die Namen fehlen: " + ", ".join(fehlen)
+        return False, sprache.t("helfer.namen_fehlen", werte={"fehlende": ", ".join(fehlen)})
     saetze = [s.strip() for s in re.split(r"[.!?]+\s", antwort.strip()) if s.strip()]
     if len(saetze) >= 8 and len(set(saetze)) < 0.6 * len(saetze):
-        return False, f"die Antwort wiederholt sich ({len(set(saetze))} von {len(saetze)} Sätzen verschieden)"
+        return False, sprache.t("helfer.antwort_wiederholt",
+                          werte={"verschieden": len(set(saetze)), "saetze": len(saetze)})
     return True, ""
 
 
@@ -471,10 +473,10 @@ def _qualität_vergleichen(basis: dict[str, Any], kandidat: dict[str, Any], urte
             continue
         basis_hat, kandidat_hat = grundlage.get("bestanden"), test.get("bestanden")
         if kandidat_hat is None and basis_hat is None:
-            urteil["gruende"].append(f"{name}: bei beiden lief keine Antwort ein, der Vergleich gilt nicht")
+            urteil["gruende"].append(sprache.t("helfer.beide_ohne_antwort", werte={"name": name}))
             continue
         if basis_hat is None and kandidat_hat is False:
-            urteil["gruende"].append(f"{name}: die Basis-Antwort fehlt, der Vergleich gilt nicht")
+            urteil["gruende"].append(sprache.t("helfer.basis_ohne_antwort", werte={"name": name}))
             continue
         if basis_hat and kandidat_hat is False:
             urteil["gruende"].append(f"{name} nicht bestanden: {test.get('grund') or 'Antwort weicht ab'}")

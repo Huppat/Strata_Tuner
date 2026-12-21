@@ -10,8 +10,70 @@ let configLadeFolge = 0;
 const $ = (id) => document.getElementById(id);
 const text = (wert) => (wert === null || wert === undefined || wert === "" ? "—" : String(wert));
 
+// --------------------------------------------------------------------------- die Sprache
+
+// Die Texte stehen in den Sprachdateien des Helfers; die Seite holt sie sich in der Sprache,
+// die sie dem Helfer nennt: erst die gespeicherte Wahl, sonst die Sprache des Browsers.
+const SPRACHWAHL = "strata-tuner-sprache";
+const WOERTERBUCH = { sprache: "de-DE", woerter: {}, fehlend: [] };
+
+function sprachwaehlerLesen() {
+  try { return localStorage.getItem(SPRACHWAHL) || ""; } catch (fehler) { return ""; }
+}
+
+function sprachepaar() {
+  return sprachwaehlerLesen();
+}
+
+function sprachKopf() {
+  const gewaehlt = sprachepaar();
+  return gewaehlt ? { "x-strata-sprache": gewaehlt } : {};
+}
+
+// t("schluessel", {name: wert}) — der Text der gewählten Sprache, Platzhalter eingesetzt.
+function t(schluessel, werte) {
+  const vorlage = WOERTERBUCH.woerter[schluessel];
+  if (!vorlage) return schluessel;
+  if (!werte) return vorlage;
+  return vorlage.replace(/\{(\w+)\}/g,
+    (kasten, name) => (Object.prototype.hasOwnProperty.call(werte, name) ? String(werte[name]) : kasten));
+}
+
+// Setzt alle Beschriftungen der Seite, die einen Schlüssel im Attribut tragen.
+function seitenTexteAnpassen() {
+  document.querySelectorAll("[data-schluessel]").forEach((element) => {
+    element.textContent = t(element.dataset.schluessel);
+  });
+  document.querySelectorAll("[data-title-schluessel]").forEach((element) => {
+    element.title = t(element.dataset.titleSchluessel);
+  });
+  document.querySelectorAll("[data-placeholder-schluessel]").forEach((element) => {
+    element.placeholder = t(element.dataset.placeholderSchluessel);
+  });
+  document.documentElement.lang = WOERTERBUCH.sprache;
+}
+
+async function wortschatzLaden() {
+  try {
+    const bericht = await fetch("/api/wortschatz", { headers: sprachKopf() }).then((antwort) => antwort.json());
+    WOERTERBUCH.sprache = bericht.sprache || "de-DE";
+    WOERTERBUCH.woerter = bericht.woerter || {};
+    WOERTERBUCH.fehlend = bericht.fehlend || [];
+    if (!sprachepaar()) {
+      try { localStorage.setItem(SPRACHWAHL, WOERTERBUCH.sprache); } catch (fehler) { /* bleibt offen */ }
+    }
+    const feld = $("sprache");
+    if (feld) feld.value = WOERTERBUCH.sprache;
+  } catch (fehler) {
+    WOERTERBUCH.woerter = {};
+  }
+}
+
 async function frage(pfad, option = {}) {
-  const antwort = await fetch(pfad, option);
+  const antwort = await fetch(pfad, {
+    ...option,
+    headers: { ...(option.headers || {}), ...sprachKopf() },
+  });
   const daten = await antwort.json().catch(() => ({ fehler: "keine Antwort" }));
   if (!antwort.ok || daten.fehler) throw new Error(daten.fehler || ("HTTP " + antwort.status));
   return daten;
@@ -54,19 +116,18 @@ window.addEventListener("resize", leistenhoeheAnpassen);
 
 async function anfangLaden() {
   if (location.protocol === "file:") {
-    melde("Die Seite braucht den Helfer. Ihn starten (`sh anlassen.sh`) und dann " +
-          "http://127.0.0.1:8790 im Browser öffnen — nicht die Datei direkt.");
+    melde(t("oberflaeche.melde.helfer_notwendig", { hilfe: "sh anlassen.sh", adresse: "http://127.0.0.1:8790" }));
     return;
   }
   try {
     zustand.anfang = await frage("/api/anfang");
   } catch (fehler) {
-    melde("Der Helfer antwortet nicht: " + fehler.message);
+    melde(t("oberflaeche.melde.helfer_antwortet_nicht", { grund: fehler.message }));
     return;
   }
   konfigAuswahlBauen();
   const gruppen = $("gruppe");
-  gruppen.innerHTML = '<option value="">alle Gruppen</option>';
+  gruppen.innerHTML = `<option value="">${t("oberflaeche.gruppe.alle")}</option>`;
   for (const g of zustand.anfang.gruppen) {
     const option = document.createElement("option");
     option.value = g.id;
@@ -91,7 +152,7 @@ function konfigAuswahlBauen() {
   auswahl.innerHTML = "";
   const gruppen = new Map();
   for (const k of zustand.anfang.configs || []) {
-    const titel = k.familie || "ohne Familie";
+    const titel = k.familie || t("oberflaeche.config_ohne_familie");
     if (!gruppen.has(titel)) gruppen.set(titel, []);
     gruppen.get(titel).push(k);
   }
@@ -107,14 +168,15 @@ function konfigOptionBauen(k) {
   const option = document.createElement("option");
   option.value = k.pfad;
   const zusatz = [];
-  if (k.laeuft) zusatz.push("läuft auf " + k.port);
-  if (k.art === "lauf") zusatz.push("nicht gespeichert");
-  if (k.art === "modell") zusatz.push("Modell ohne Startvorgang");
-  if (k.art === "zusatz") zusatz.push("hinzugewählt");
-  if (!k.schreibbar) zusatz.push("ohne Lauf-Config nicht ladinbar");
+  if (k.laeuft) zusatz.push(t("oberflaeche.config.laeuft_auf", { port: k.port }));
+  if (k.art === "lauf") zusatz.push(t("oberflaeche.config.nicht_gespeichert"));
+  if (k.art === "modell") zusatz.push(t("oberflaeche.config.modell_ohne_start"));
+  if (k.art === "zusatz") zusatz.push(t("oberflaeche.config.hinzugewaehlt"));
+  if (!k.schreibbar) zusatz.push(t("oberflaeche.config.nicht_ladinbar"));
   option.textContent = k.anzeige + (zusatz.length ? " · " + zusatz.join(" · ") : "");
   option.title = [k.hinweis,
-    ...(k.tuning && k.tuning.name ? ["Tuning: " + k.tuning.name + (k.tuning.seit ? " seit " + k.tuning.seit : "")] : []),
+    ...(k.tuning && k.tuning.name
+      ? [t("oberflaeche.config.tuning", { name: k.tuning.name, seit: k.tuning.seit || "" })] : []),
     ...Object.entries(k.dateien || {}).map(([rolle, pfad]) => rolle + ": " + String(pfad).split("/").pop()),
   ].filter(Boolean).join("\n");
   if (!k.schreibbar) option.disabled = true;
@@ -124,7 +186,7 @@ function konfigOptionBauen(k) {
 function laufZeigen(laufende, modellName) {
   const feld = $("lauf");
   if (!laufende || !laufende.length) {
-    feld.textContent = "dient gerade nichts";
+    feld.textContent = t("oberflaeche.lauf.nichts");
     feld.classList.remove("an");
     zustand.port = null;
     return;
@@ -138,7 +200,7 @@ function laufZeigen(laufende, modellName) {
                            : (!geoeffnet || !modellName || modellName === l.name);
   const eintrag = (zustand.anfang.configs || []).find((k) => k.pfad === l.config || k.slug === l.profile);
   const name = eintrag?.anzeige || l.profile || l.name || `Port ${l.port}`;
-  feld.textContent = `${name} · ${l.state} · Port ${l.port}` + (passend ? "" : " — geöffnete Config läuft nicht");
+  feld.textContent = `${name} · ${l.state} · Port ${l.port}` + (passend ? "" : " " + t("oberflaeche.lauf.geoeffnete_laeuft_nicht"));
   feld.classList.add("an");
   zustand.port = passend ? l.port : null;
 }
@@ -181,7 +243,7 @@ function planSichern() {
 }
 
 async function configOeffnen(pfad) {
-  if (!pfad) { melde("erst eine Config auswählen oder einen Pfad eingeben"); return; }
+  if (!pfad) { melde(t("oberflaeche.config_erst_waehlen")); return; }
   const folge = ++configLadeFolge;
   const auswahl = [...$("config").options];
   if (auswahl.some((option) => option.value === pfad)) $("config").value = pfad;
@@ -189,7 +251,7 @@ async function configOeffnen(pfad) {
   try {
     daten = await frage("/api/config?pfad=" + encodeURIComponent(pfad));
   } catch (fehler) {
-    if (folge === configLadeFolge) melde("Diese Config lädt nicht: " + fehler.message);
+    if (folge === configLadeFolge) melde(t("oberflaeche.config_laedt_nicht", { grund: fehler.message }));
     return;
   }
   if (folge !== configLadeFolge) return;
@@ -208,13 +270,13 @@ async function configOeffnen(pfad) {
 
   const e = daten.engine;
   $("steckbrief").innerHTML = [
-    [`Modell`, daten.config.model_name || daten.config.model || "—"],
-    [`Engine`, e.version || "—"],
-    [`Familie`, e.familie === "dsv41" ? "DeepSeek (strata-dsv41)" : "Qwen (strata)"],
-    [`Backend`, e.backend || "unbekannt"],
-    [`Karten`, daten.karten],
-    [`Port`, daten.config.port || "—"],
-    [`Bilder`, e.vision_programm ? "ja" : "nein"],
+    [t("oberflaeche.steckbrief.modell"), daten.config.model_name || daten.config.model || "—"],
+    [t("oberflaeche.steckbrief.engine"), e.version || "—"],
+    [t("oberflaeche.steckbrief.familie"), e.familie === "dsv41" ? t("oberflaeche.steckbrief.familie_deepseek") : t("oberflaeche.steckbrief.familie_qwen")],
+    [t("oberflaeche.steckbrief.backend"), e.backend || t("oberflaeche.steckbrief.unbekannt")],
+    [t("oberflaeche.steckbrief.karten"), daten.karten],
+    [t("oberflaeche.steckbrief.port"), daten.config.port || "—"],
+    [t("oberflaeche.steckbrief.bilder"), e.vision_programm ? t("oberflaeche.ja") : t("oberflaeche.nein")],
   ].map(([k, v]) => `<span>${k}: <b>${text(v)}</b></span>`).join("");
 
   optionenZeigen();
@@ -224,36 +286,31 @@ async function configOeffnen(pfad) {
 }
 
 const KLASSEN_REIHENFOLGE = ["live", "server", "engine", "anfrage"];
-const KLASSEN_TITEL = {
-  live: "Sofort, ohne jeden Neustart",
-  server: "Beim nächsten Start des Arbeiters",
-  engine: "Nur mit Neustart der Engine",
-};
 
 // Was in der Spalte „Vorgabe" steht: der Wert aus dem Katalog, bei Schaltern die Regel „ohne
 // Angabe aus“, und „nicht belegt“, wenn Strata an keiner Stelle einen Wert nennt.
 function vorgabeText(opt) {
   if (opt.standard) return opt.standard;
-  if (opt.typ === "bool") return "aus";
-  return "nicht belegt";
+  if (opt.typ === "bool") return t("oberflaeche.vorgabe.aus");
+  return t("oberflaeche.vorgabe.nicht_belegt");
 }
 
 function werteMoeglich(opt) {
-  if (opt.typ === "bool") return "an · aus";
-  if (opt.typ === "reasoning") return opt.werte.join(" · ") + " oder Zahl von 0 bis 0,99";
+  if (opt.typ === "bool") return t("oberflaeche.werte.an_aus");
+  if (opt.typ === "reasoning") return opt.werte.join(" · ") + " " + t("oberflaeche.werte.reasoning_zahl");
   const nummerisch = opt.typ === "int" || opt.typ === "zahl";
   if (opt.werte && opt.werte.length && !nummerisch) return opt.werte.join(" · ");
   const grenze = bereichText(opt);
   if (nummerisch) {
-    const vorschlaege = opt.werte && opt.werte.length ? `Vorschläge: ${opt.werte.join(" · ")}` : "";
+    const vorschlaege = opt.werte && opt.werte.length ? t("oberflaeche.werte.vorschlaege", { werte: opt.werte.join(" · ") }) : "";
     if (vorschlaege && grenze) return `${vorschlaege} · ${grenze}`;
-    return vorschlaege || grenze || "Wert von Hand eintragen";
+    return vorschlaege || grenze || t("oberflaeche.werte.von_hand");
   }
   if (grenze) return grenze;
-  if (opt.typ === "pfad") return "Pfad zu einer Datei oder einem Ordner";
-  if (opt.typ === "pfadliste") return "Kartenliste mit Komma, Semikolon oder neuer Zeile getrennt";
-  if (opt.typ === "text") return "Text oder Zahl nach Angabe der Engine";
-  if (opt.typ === "int" || opt.typ === "zahl") return "Bereich unbekannt: Wert von Hand eintragen";
+  if (opt.typ === "pfad") return t("oberflaeche.werte.pfad");
+  if (opt.typ === "pfadliste") return t("oberflaeche.werte.pfadliste");
+  if (opt.typ === "text") return t("oberflaeche.werte.text");
+  if (opt.typ === "int" || opt.typ === "zahl") return t("oberflaeche.werte.bereich_unbekannt");
   return "";
 }
 
@@ -261,13 +318,15 @@ function werteMoeglich(opt) {
 // Prüfung, die Strata selbst anstellt, und der Messvorschlag des Tuners.
 function bereichText(opt) {
   let grund = "";
-  if (opt.min !== null && opt.max !== null) grund = `Zahl von ${opt.min} bis ${opt.max}`;
-  else if (opt.min !== null) grund = `Zahl ab ${opt.min}`;
-  else if (opt.max !== null) grund = `Zahl bis ${opt.max}`;
+  if (opt.min !== null && opt.max !== null) grund = t("oberflaeche.bereich.von_bis", { von: opt.min, bis: opt.max });
+  else if (opt.min !== null) grund = t("oberflaeche.bereich.ab", { von: opt.min });
+  else if (opt.max !== null) grund = t("oberflaeche.bereich.bis", { bis: opt.max });
   if (!grund && !(opt.vorschlag && opt.vorschlag.length === 2)) return "";
-  const teile = [grund || "kein fester Bereich"];
-  if (opt.regel) teile.push("Strata prüft „" + opt.regel + "“");
-  if (opt.vorschlag && opt.vorschlag.length === 2) teile.push("Messvorschlag " + opt.vorschlag[0] + " bis " + opt.vorschlag[1]);
+  const teile = [grund || t("oberflaeche.bereich.keiner")];
+  if (opt.regel) teile.push(t("oberflaeche.bereich.strata_prueft", { regel: opt.regel }));
+  if (opt.vorschlag && opt.vorschlag.length === 2) {
+    teile.push(t("oberflaeche.bereich.messvorschlag", { von: opt.vorschlag[0], bis: opt.vorschlag[1] }));
+  }
   return teile.join(" · ");
 }
 
@@ -288,7 +347,7 @@ function optionenZeigen() {
   klassen.push(...[...vorhanden].filter((k) => !klassen.includes(k)));
 
   for (const klasse of klassen) {
-    behaelter.append(trenner(KLASSEN_TITEL[klasse] || klasse, "klasse " + klasse, "klasse"));
+    behaelter.append(trenner(t("oberflaeche.klasse." + klasse), "klasse " + klasse, "klasse"));
     const inKlasse = zustand.optionen.filter((z) => z.opt.klasse === klasse);
     const gruppen = new Set(inKlasse.map((z) => z.opt.gruppe));
     const gruppenReihenfolge = zustand.anfang.gruppen.map((g) => g.id).filter((g) => gruppen.has(g));
@@ -309,7 +368,7 @@ function optionenZeigen() {
       for (const zeile of gezeigt) { behaelter.append(zeileBauen(zeile)); sichtbar += 1; }
     }
   }
-  if (!sichtbar) behaelter.innerHTML = '<p class="leer">Keine Option passt zu dieser Auswahl.</p>';
+  if (!sichtbar) behaelter.innerHTML = `<p class="leer">${t("oberflaeche.keine_option")}</p>`;
 }
 
 function trenner(titel, klassenName, art) {
@@ -339,13 +398,13 @@ function zeileBauen(zeile) {
   if (moeglich) {
     const werte = document.createElement("small");
     werte.className = "werte";
-    werte.textContent = "möglich: " + moeglich;
+    werte.textContent = t("oberflaeche.moeglich", { werte: moeglich });
     tun.append(werte);
   }
   if (opt.schalter) {
     const schalter = document.createElement("small");
     schalter.className = "schalter";
-    schalter.textContent = "Schalter in der Strata-App: " + opt.schalter;
+    schalter.textContent = t("oberflaeche.appschalter", { schalter: opt.schalter });
     tun.append(schalter);
   }
   knoten.append(tun);
@@ -355,16 +414,15 @@ function zeileBauen(zeile) {
   if (zeile.aktuell === null || zeile.aktuell === undefined || zeile.aktuell === "") {
     if (opt.grundwert) {
       // Die Config nennt die Option nicht; was trotzdem zählt, nennt der Katalog mit der Quellstelle.
-      heute.innerHTML = `<span class="basis">Grundwert</span><span class="bwert">${opt.grundwert}</span>`;
-      heute.title = "In der Konfiguration steht nichts zu dieser Option. Ohne Angabe gilt der in Strata notierte Grundwert — " +
-                    (opt.herkunft || "nach der Quelle von Strata.");
+      heute.innerHTML = `<span class="basis">${t("oberflaeche.grundwert")}</span><span class="bwert">${opt.grundwert}</span>`;
+      heute.title = t("oberflaeche.heute.grundwert_titel", { herkunft: opt.herkunft || t("oberflaeche.heute.grundwert_keine_quelle") });
     } else {
       heute.textContent = "—";
-      heute.title = "In der Konfiguration steht nichts zu dieser Option.";
+      heute.title = t("oberflaeche.heute.nichts");
     }
   } else {
     heute.textContent = text(zeile.aktuell);
-    heute.title = "steht so in der Konfiguration.";
+    heute.title = t("oberflaeche.heute.steht");
   }
   knoten.append(heute);
 
@@ -372,18 +430,17 @@ function zeileBauen(zeile) {
   vorgabe.className = "vorgabe";
   vorgabe.textContent = vorgabeText(opt);
   const graenden = [];
-  if (opt.regel) graenden.push("Strata prüft: " + opt.regel);
+  if (opt.regel) graenden.push(t("oberflaeche.vorgabe.prueft", { regel: opt.regel }));
   if (opt.herkunft) graenden.push(opt.herkunft);
-  if (!opt.standard && opt.typ === "bool") graenden.push("Der Schalter steht ohne Angabe aus.");
-  if (!opt.standard && opt.typ !== "bool") graenden.push("Strata nennt an keiner Stelle einen Wert für diese Option.");
-  graenden.push("Was die Engine tut, wenn diese Option nicht gesetzt ist.");
+  if (!opt.standard && opt.typ === "bool") graenden.push(t("oberflaeche.vorgabe.schalter_aus"));
+  if (!opt.standard && opt.typ !== "bool") graenden.push(t("oberflaeche.vorgabe.nirgends"));
+  graenden.push(t("oberflaeche.vorgabe.engine_tut"));
   vorgabe.title = graenden.join(" — ");
   knoten.append(vorgabe);
 
   const neu = document.createElement("div");
   neu.className = "neu";
-  neu.title = "der Wert, der im Messlauf gegen die Basis gemessen wird" +
-              (opt.regel ? " — Strata prüft: " + opt.regel : "");
+  neu.title = t("oberflaeche.neu.titel", { regel: opt.regel ? t("oberflaeche.vorgabe.prueft", { regel: opt.regel }) : "" });
   if (urteil.anwendbar) neu.append(eingabeBauen(opt, zeile.aktuell));
   // Die Grafikspeicher-Rückgabe ist eine Einzelaktion auf den laufenden Server: sie hängt an dieser
   // Zeile, weil sie ohne jeden Neustart passiert und sonst nirgends im Weg steht.
@@ -392,14 +449,14 @@ function zeileBauen(zeile) {
 
   const klasse = document.createElement("div");
   klasse.className = "klasse " + opt.klasse;
-  klasse.textContent = { live: "sofort", anfrage: "pro Anfrage", server: "Arbeiter-Neustart", engine: "Engine-Neustart" }[opt.klasse];
+  klasse.textContent = t("oberflaeche.klasse.kurz." + opt.klasse);
   klasse.title = zustand.anfang.klassen[opt.klasse] || "";
   knoten.append(klasse);
 
   const urteilKnoten = document.createElement("div");
   urteilKnoten.className = "urteil";
-  if (!urteil.anwendbar) urteilKnoten.innerHTML = `<span class="grund">geht hier nicht: ${urteil.grund}</span>`;
-  else if (urteil.warnung) urteilKnoten.innerHTML = `<span class="warn">Hinweis: ${urteil.warnung}</span>`;
+  if (!urteil.anwendbar) urteilKnoten.innerHTML = `<span class="grund">${t("oberflaeche.urteil.geht_nicht", { grund: urteil.grund })}</span>`;
+  else if (urteil.warnung) urteilKnoten.innerHTML = `<span class="warn">${t("oberflaeche.urteil.hinweis", { warnung: urteil.warnung })}</span>`;
   else {
     // Kein Vorwort und keine Klasse: die Spalte sagt je Option selbst, was sie mit den Antworten macht.
     urteilKnoten.innerHTML = `<span class="ok">${opt.ergebnis || antwortText(opt.antwort)}</span>`;
@@ -453,12 +510,14 @@ function vorgabeWert(opt, aktuell) {
 function eingabeBauen(opt, aktuell) {
   if (opt.typ === "bool") {
     const feld = document.createElement("select");
-    feld.innerHTML = `<option value="">ohne Angabe</option><option value="an">an</option><option value="aus">aus</option>`;
+    feld.innerHTML = `<option value="">${t("oberflaeche.eingabe.ohne_angabe")}</option>` +
+      `<option value="an">${t("oberflaeche.eingabe.an")}</option>` +
+      `<option value="aus">${t("oberflaeche.eingabe.aus")}</option>`;
     const vor = vorgabeWert(opt, aktuell) || "";
     feld.value = vor;
     feld.dataset.name = opt.name;
-    feld.title = "vorbelegt mit der aktuellen Einstellung" +
-                 (vor ? ": " + vor : ", die Vorgabe steht in der Spalte Vorgabe");
+    feld.title = t("oberflaeche.eingabe.vorbelegt_aktuell") +
+                 (vor ? ": " + vor : t("oberflaeche.eingabe.vorgabe_steht"));
     feld.addEventListener("change", () => merke(opt, feld.value === "an" ? true : feld.value === "aus" ? null : undefined));
     return feld;
   }
@@ -467,20 +526,20 @@ function eingabeBauen(opt, aktuell) {
     // Dropdown; das zweite Feld nimmt eine Zahl von 0 bis 0,99 entgegen.
     const rahmen = document.createElement("div");
     const auswahl = document.createElement("select");
-    auswahl.innerHTML = `<option value="">Name oder Zahl …</option>` +
+    auswahl.innerHTML = `<option value="">${t("oberflaeche.eingabe.name_oder_zahl")}</option>` +
       opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
     const zahlFeld = document.createElement("input");
     zahlFeld.type = "number";
     zahlFeld.min = opt.min;
     zahlFeld.max = opt.max;
     zahlFeld.step = schrittweite(opt);
-    zahlFeld.placeholder = "0 bis 0,99";
+    zahlFeld.placeholder = t("oberflaeche.eingabe.zahl_bis", { bis: "0,99" });
     const vor = vorgabeWert(opt, aktuell);
     if (vor !== null && opt.werte.map(String).includes(String(vor))) auswahl.value = String(vor);
     else if (vor !== null) zahlFeld.value = vor;
     auswahl.dataset.name = opt.name;
     zahlFeld.dataset.name = opt.name;
-    rahmen.title = "benannte Reasoning-Stufe oder numerischer Wert von 0 bis 0,99";
+    rahmen.title = t("oberflaeche.eingabe.reasoning_titel");
     auswahl.addEventListener("change", () => {
       if (auswahl.value) zahlFeld.value = "";
       merke(opt, auswahl.value || undefined);
@@ -495,11 +554,11 @@ function eingabeBauen(opt, aktuell) {
   const nummerisch = opt.typ === "int" || opt.typ === "zahl";
   if (opt.werte.length && !nummerisch) {
     const feld = document.createElement("select");
-    feld.innerHTML = `<option value="">ohne Angabe</option>` + opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
+    feld.innerHTML = `<option value="">${t("oberflaeche.eingabe.ohne_angabe")}</option>` + opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
     const vor = vorgabeWert(opt, aktuell) || "";
     feld.value = vor;
     feld.dataset.name = opt.name;
-    feld.title = "vorbelegt mit der aktuellen Einstellung" + (vor ? ": " + vor : " — die Vorgabe steht in der Spalte Vorgabe");
+    feld.title = t("oberflaeche.eingabe.vorbelegt_aktuell") + (vor ? ": " + vor : t("oberflaeche.eingabe.vorgabe_steht"));
     feld.addEventListener("change", () => merke(opt, feld.value || undefined));
     return feld;
   }
@@ -512,11 +571,12 @@ function eingabeBauen(opt, aktuell) {
   if (opt.typ === "zahl") feld.setAttribute("inputmode", "decimal");
   const vor = vorgabeWert(opt, aktuell);
   if (vor !== null) feld.value = vor;
-  feld.placeholder = "Testwert";
-  feld.title = (bereichText(opt) || "Wert nach Angabe der Engine") +
-                (schritt && schritt !== "any" && schritt !== "1" ? " — in Schritten von " + schritt : "") +
+  feld.placeholder = t("oberflaeche.eingabe.testwert");
+  feld.title = (bereichText(opt) || t("oberflaeche.eingabe.nach_angabe")) +
+                (schritt && schritt !== "any" && schritt !== "1" ? t("oberflaeche.eingabe.schritte", { schritt }) : "") +
                 (vor === null ? "" : (aktuell === null || aktuell === undefined || aktuell === ""
-                    ? " — vorbelegt mit dem Grundwert " + vor : " — vorbelegt mit der aktuellen Einstellung"));
+                    ? t("oberflaeche.eingabe.vorbelegt_grundwert", { wert: vor })
+                    : t("oberflaeche.eingabe.vorbelegt_aktuell")));
   feld.dataset.name = opt.name;
   feld.addEventListener("change", () => merke(opt, feld.value === "" ? undefined : feld.value));
   if (nummerisch && opt.werte.length) {
@@ -567,7 +627,7 @@ function koerbZeigen() {
   behaelter.innerHTML = "";
   planSichern();
   if (!zustand.korb.size) {
-    behaelter.innerHTML = '<p class="leer">Nichts vorgemerkt.</p>';
+    behaelter.innerHTML = `<p class="leer">${t("oberflaeche.korb.leer")}</p>`;
     $("anwenden").disabled = true;
     return;
   }
@@ -575,10 +635,10 @@ function koerbZeigen() {
   for (const [name, aenderung] of zustand.korb) {
     const zeile = document.createElement("div");
     zeile.className = "stueck";
-    zeile.innerHTML = `<span>${name}<br><span class="wert">→ ${aenderung.wert === true ? "an" : aenderung.wert === null ? "aus" : text(aenderung.wert)}</span></span>`;
+    zeile.innerHTML = `<span>${name}<br><span class="wert">→ ${aenderung.wert === true ? t("oberflaeche.eingabe.an") : aenderung.wert === null ? t("oberflaeche.eingabe.aus") : text(aenderung.wert)}</span></span>`;
     const weg = document.createElement("button");
     weg.className = "sekundaer";
-    weg.textContent = "weg";
+    weg.textContent = t("oberflaeche.korb.weg");
     weg.addEventListener("click", () => { zustand.korb.delete(name); koerbZeigen(); });
     zeile.append(weg);
     behaelter.append(zeile);
@@ -600,17 +660,20 @@ async function anwenden() {
     // Ohne diesen Zweig blieb der Bildschirm leer: der Helfer meldete den Fehler nur als
     // HTTP-Fehler, und der Korb stand weiter da (21.12.2026, 00:36 Uhr).
     feld.classList.remove("verborgen");
-    feld.textContent = "Anwenden fehlgeschlagen: " + fehler.message +
-                       "\nDie Config-Datei wurde nicht geändert.";
+    feld.textContent = t("oberflaeche.anwenden.geht_nicht", { grund: fehler.message }) +
+                       "\n" + t("oberflaeche.anwenden.datei_bleibt");
     return;
   }
   feld.classList.remove("verborgen");
-  feld.textContent = "geschrieben in: " + (ergebnis.pfad || zustand.config.pfad) + "\n"
+  feld.textContent = t("oberflaeche.anwenden.geschrieben", { pfad: ergebnis.pfad || zustand.config.pfad }) + "\n"
     + (ergebnis.protokoll || [])
-      .map((p) => `${p.name}: ${p.erg}${p.warnung ? " — Hinweis: " + p.warnung : ""}`).join("\n")
+      .map((p) => p.warnung
+        ? t("oberflaeche.anwenden.zeile_mit_hinweis", { name: p.name, erg: p.erg, warnung: p.warnung })
+        : t("oberflaeche.anwenden.zeile", { name: p.name, erg: p.erg })).join("\n")
     + (ergebnis.neustart
-        ? `\n\nNeustart: ${ergebnis.neustart.ok ? "angestoßen" : "fehlgeschlagen"}\n` +
-          (ergebnis.neustart.ausgabe || ergebnis.neustart.fehler || "")
+        ? "\n\n" + t("oberflaeche.anwenden.neustart",
+              { status: ergebnis.neustart.ok ? t("oberflaeche.anwenden.neustart.angestossen") : t("oberflaeche.anwenden.neustart.fehlgeschlagen") }) +
+          "\n" + (ergebnis.neustart.ausgabe || ergebnis.neustart.fehler || "")
         : "");
   zustand.korb.clear();
   koerbZeigen();
@@ -626,14 +689,13 @@ async function anwenden() {
 function vramZeileBauen() {
   const reihe = document.createElement("div");
   reihe.className = "vram-zeile";
-  reihe.title = "gibt Grafikspeicher während des Laufes zurück (nur mit --vram-elastic); " +
-                "leer lassen und „jetzt“: die Rückgabe wird wieder abgegeben";
+  reihe.title = t("oberflaeche.vram.titel");
   const feld = document.createElement("input");
   feld.type = "number";
-  feld.placeholder = "MiB frei halten";
+  feld.placeholder = t("oberflaeche.vram.platzhalter");
   reihe.append(feld);
   const knopf = document.createElement("button");
-  knopf.textContent = "jetzt";
+  knopf.textContent = t("oberflaeche.vram.jetzt");
   knopf.addEventListener("click", async () => {
     const antwort = await senden("/api/leben", {
       port: zustand.port, aktion: "vram",
@@ -641,7 +703,7 @@ function vramZeileBauen() {
     });
     const r = $("ergebnis");
     r.classList.remove("verborgen");
-    r.textContent = `Grafikspeicher: HTTP ${antwort.code} ${JSON.stringify(antwort.antwort).slice(0, 300)}`;
+    r.textContent = t("oberflaeche.vram.meldung", { code: antwort.code, antwort: JSON.stringify(antwort.antwort).slice(0, 300) });
   });
   reihe.append(knopf);
   return reihe;
@@ -660,7 +722,7 @@ function planZeigen() {
   planSichern();
   const hinweis = document.createElement("p");
   hinweis.className = "hinweis";
-  hinweis.textContent = "Testwerte aus der Liste stehen hier als Kandidaten. Wertebereiche kommen aus dem Auswahlfeld darunter.";
+  hinweis.textContent = t("oberflaeche.plan.hinweis");
   behaelter.append(hinweis);
 
   for (const eintrag of zustand.messplan.values()) behaelter.append(planZeileTest(eintrag));
@@ -668,7 +730,7 @@ function planZeigen() {
   if (!zustand.messplan.size && !zustand.bereiche.size) {
     const leer = document.createElement("p");
     leer.className = "leer";
-    leer.textContent = "Noch kein Testwert und kein Wertebereich im Messplan.";
+    leer.textContent = t("oberflaeche.plan.leer");
     behaelter.append(leer);
   }
 
@@ -677,7 +739,7 @@ function planZeigen() {
   const auswahl = document.createElement("select");
   auswahl.id = "plan-auswahl";
   auswahl.disabled = !tauglich.length;
-  auswahl.innerHTML = '<option value="">Wertebereich zum Durchlaufen wählen …</option>' +
+  auswahl.innerHTML = `<option value="">${t("oberflaeche.plan.auswahl")}</option>` +
     tauglich.map((z) => `<option value="${z.opt.name}">${z.opt.name} — ${z.opt.deutsch.slice(0, 60)}</option>`).join("");
   auswahl.addEventListener("change", () => {
     if (!auswahl.value) return;
@@ -693,7 +755,7 @@ function wegKnopf(eintrag, sammlung) {
   const weg = document.createElement("button");
   weg.className = "sekundaer";
   weg.textContent = "✕";
-  weg.title = "aus dem Messplan nehmen";
+  weg.title = t("oberflaeche.plan.weg_titel");
   weg.addEventListener("click", () => { sammlung.delete(eintrag.name); planZeigen(); });
   return weg;
 }
@@ -713,17 +775,16 @@ function planZeileTest(eintrag) {
     // Zum Messen taugt sie, zum Hinschreiben nicht.
     const merk = document.createElement("small");
     merk.className = "werte";
-    merk.textContent = "nur zum Messen";
-    merk.title = "Diese Einstellung steht nicht in der Config-Datei, sondern in den Chat-Vorgaben " +
-                 "neben ihr (POST /settings schreibt dorthin) oder in der einzelnen Anfrage. Der Tuner " +
-                 "prüft sie an der Messanfrage; in die Config schreibt er sie nicht.";
+    merk.textContent = t("oberflaeche.plan.nur_messen");
+    merk.title = t("oberflaeche.plan.nur_messen_titel");
     reihe.append(merk);
     return reihe;
   }
   const direkt = document.createElement("button");
   direkt.className = "sekundaer";
-  direkt.textContent = "übernehmen";
-  direkt.title = "ohne Messlauf in die Config schreiben" + (eintrag.klasse === "engine" ? " (Engine-Neustart nötig)" : "");
+  direkt.textContent = t("oberflaeche.plan.uebernehmen");
+  direkt.title = t("oberflaeche.plan.uebernehmen_titel") +
+                 (eintrag.klasse === "engine" ? " " + t("oberflaeche.plan.uebernehmen_engine_neustart") : "");
   direkt.addEventListener("click", () => {
     const wert = eintrag.werte[0];
     direktUebernehmen(eintrag.name, wert === "an" ? true : wert === "aus" ? null : wert);
@@ -748,8 +809,8 @@ function bereichAnlegen(name) {
     // Zeile trennen die Werte, damit ein Dezimalkomma innerhalb einer Zahl erhalten bleibt.
     const aufzaehlung = ["enum", "enums", "reasoning"].includes(opt.typ);
     eintrag.text = aufzaehlung ? (opt.werte || []).join("; ") : "";
-    eintrag.tipp = aufzaehlung ? "die Werte, getrennt durch Semikolon oder neue Zeile"
-        : (bereichText(opt) || "kein Bereich bekannt") + " — die Werte mit Semikolon oder neuer Zeile eintragen";
+    eintrag.tipp = aufzaehlung ? t("oberflaeche.plan.werte_trennen")
+        : (bereichText(opt) || t("oberflaeche.plan.kein_bereich")) + " — " + t("oberflaeche.plan.werte_eintragen");
   } else {
     eintrag.von = von;
     eintrag.bis = bis;
@@ -770,8 +831,8 @@ function planZeileBereich(eintrag) {
     const feld = document.createElement("input");
     feld.type = "text";
     feld.value = eintrag.text;
-    feld.title = eintrag.tipp || "die Werte, getrennt durch Semikolon oder neue Zeile";
-    feld.placeholder = "Wert; Wert; Wert";
+    feld.title = eintrag.tipp || t("oberflaeche.plan.werte_trennen");
+    feld.placeholder = t("oberflaeche.plan.platzhalter_werte");
     feld.style.gridColumn = "2 / 5";
     feld.addEventListener("change", () => { eintrag.text = feld.value; });
     reihe.append(feld);
@@ -780,7 +841,7 @@ function planZeileBereich(eintrag) {
       const feld = document.createElement("input");
       feld.type = "number";
       feld.value = eintrag[titel];
-      feld.title = titel === "schritte" ? "Schritte zwischen von und bis" : (eintrag.tipp || titel);
+      feld.title = titel === "schritte" ? t("oberflaeche.plan.schritte_titel") : (eintrag.tipp || t(`oberflaeche.plan.${titel}`));
       if (titel === "schritte") { feld.min = 2; feld.max = 24; feld.step = "1"; }
       else if (eintrag.typ === "int") feld.step = "1";
       else { feld.step = eintrag.schritt || "any"; feld.setAttribute("inputmode", "decimal"); }
@@ -812,7 +873,7 @@ async function sweepStarten() {
     }
     knopfe.push(grundlage);
   }
-  if (!knopfe.length) { $("sweep").textContent = "Erst einen Testwert eintragen oder einen Wertebereich wählen."; return; }
+  if (!knopfe.length) { $("sweep").textContent = t("oberflaeche.sweep.erst_wert"); return; }
   if (!zustand.config) { $("sweep").textContent = "Erst eine Config laden."; return; }
   $("sweep-start").disabled = true;
   try {
@@ -823,13 +884,14 @@ async function sweepStarten() {
       schwelle: Number($("schwelle").value || 3),
       schluessel: zustand.schluessel,
     });
-    if (antwort.fehler) { $("sweep").textContent = "Der Messlauf startet nicht: " + antwort.fehler; return; }
-    const gruppenText = (antwort.gruppe || []).join(", ") || "nichts Festes geändert";
-    $("sweep").textContent = `Messlauf gestartet: ${antwort.kandidaten || 1} Kandidat(en), Gruppe ${gruppenText}` +
-      ((antwort.variiere || []).length ? `, variiert ${(antwort.variiere || []).join(", ")}` : "");
+    if (antwort.fehler) { $("sweep").textContent = t("oberflaeche.sweep.start_geht_nicht", { grund: antwort.fehler }); return; }
+    const gruppenText = (antwort.gruppe || []).join(", ") || t("oberflaeche.sweep.keine_aenderung");
+    $("sweep").textContent = t("oberflaeche.sweep.gestartet",
+      { anzahl: antwort.kandidaten || 1, gruppe: gruppenText }) +
+      ((antwort.variiere || []).length ? ", " + t("oberflaeche.sweep.variiert", { werte: (antwort.variiere || []).join(", ") }) : "");
     pollingStarten();
   } catch (fehler) {
-    $("sweep").textContent = "Der Messlauf startet nicht: " + fehler.message;
+    $("sweep").textContent = t("oberflaeche.sweep.start_geht_nicht", { grund: fehler.message });
   } finally {
     $("sweep-start").disabled = false;
   }
@@ -841,7 +903,7 @@ const autoOptionen = { markiert: new Set() };
 
 function autoOptionenZeigen(vorlagen) {
   const feld = $("optionen-liste");
-  if (vorlagen.fehler) { feld.textContent = "Die Optionen stehen nicht bereit: " + vorlagen.fehler; return; }
+  if (vorlagen.fehler) { feld.textContent = t("oberflaeche.auto.optionen_fehlen", { grund: vorlagen.fehler }); return; }
   const zeile = (eintrag) => {
     const kandidaten = (eintrag.kandidaten || []).join(", ");
     const klein = (text) => `<span class="klein">${text}</span>`;
@@ -849,42 +911,45 @@ function autoOptionenZeigen(vorlagen) {
       <input type="checkbox" data-optionen="${eintrag.id}" ${autoOptionen.markiert.has(eintrag.id) ? "checked" : ""}>
       <span class="optionkopf"><b>${eintrag.etikett}</b> <span class="klein">(${eintrag.antwort})</span></span>
       ${klein((eintrag.aenderungen || []).map((a) => a.name + " = " + a.wert).join(", "))}
-      ${kandidaten ? klein("Messwerte: " + kandidaten) : ""}
-      ${(eintrag.ungeprueft || []).length ? klein("Bedingung ungeprüft: " + eintrag.ungeprueft.join(", ")) : ""}
+      ${kandidaten ? klein(t("oberflaeche.auto.messwerte", { werte: kandidaten })) : ""}
+      ${(eintrag.ungeprueft || []).length ? klein(t("oberflaeche.auto.bedingung_ungeprueft", { bedingungen: eintrag.ungeprueft.join(", ") })) : ""}
       ${klein(eintrag.herkunft || "")}
     </label>`;
   };
   const reihen = (vorlagen.optionen || []).map(zeile).join("");
   const ausgelassen = (vorlagen.ausgelassen || []).length
-    ? `<p class="klein">Nicht im Angebot: ${vorlagen.ausgelassen
+    ? `<p class="klein">${t("oberflaeche.auto.nicht_im_angebot")}: ${vorlagen.ausgelassen
         .map((a) => a.id + " — " + a.grund).join(", ")}</p>` : "";
   feld.innerHTML = reihen + ausgelassen;
-  $("auto-hinweis").textContent = `${(vorlagen.optionen || []).length} Optionen für ` +
-    `${vorlagen.familie || "?"}${vorlagen.backend ? " / " + vorlagen.backend : ""}` +
-    ` (Tabelle ${vorlagen.fassung || "?"})` +
+  $("auto-hinweis").textContent = t("oberflaeche.auto.hinweis", {
+      anzahl: (vorlagen.optionen || []).length,
+      familie: vorlagen.familie || "?",
+      backend: vorlagen.backend ? " / " + vorlagen.backend : "",
+      fassung: vorlagen.fassung || "?",
+    }) +
     (vorlagen.tabelle_unpassend
-      ? ` — die Tabelle ist von ${vorlagen.fassung}, Strata läuft auf ${vorlagen.control_fassung || "?"}. ` +
-        "Die meisten Optionen gelten durchgängig; neu auslesen mit: python3 optionen_extract.py"
+      ? " — " + t("oberflaeche.auto.tabelle_unpassend", {
+          fassung: vorlagen.fassung, control_fassung: vorlagen.control_fassung || "?" })
       : "");
 }
 
 async function autoOptionenLaden(pfad = zustand.config?.pfad, folge = configLadeFolge) {
-  if (!pfad) { $("optionen-liste").textContent = "Erst eine Config laden."; return; }
+  if (!pfad) { $("optionen-liste").textContent = t("oberflaeche.erst_config"); return; }
   try {
     const vorlagen = await frage("/api/optionen?pfad=" + encodeURIComponent(pfad));
     if (folge !== configLadeFolge) return;
     autoOptionenZeigen(vorlagen);
   } catch (fehler) {
     if (folge === configLadeFolge)
-      $("optionen-liste").textContent = "Die Optionen stehen nicht bereit: " + fehler.message;
+      $("optionen-liste").textContent = t("oberflaeche.auto.optionen_fehlen", { grund: fehler.message });
   }
 }
 
 async function autoStarten() {
   const angekreuzt = [...document.querySelectorAll("#optionen-liste input[data-optionen]:checked")]
     .map((knopf) => knopf.dataset.optionen);
-  if (!angekreuzt.length) { $("auto-hinweis").textContent = "Erst eine Option ankreuzen."; return; }
-  if (!zustand.config) { $("auto-hinweis").textContent = "Erst eine Config laden."; return; }
+  if (!angekreuzt.length) { $("auto-hinweis").textContent = t("oberflaeche.auto.erst_ankreuzen"); return; }
+  if (!zustand.config) { $("auto-hinweis").textContent = t("oberflaeche.erst_config"); return; }
   $("auto-start").disabled = true;
   try {
     const antwort = await senden("/api/auto", {
@@ -896,12 +961,12 @@ async function autoStarten() {
       erlaubt_nicht_wiederholbar: $("auto-nichtwiederholbar").checked,
       schluessel: zustand.schluessel,
     });
-    if (antwort.fehler) { $("auto-hinweis").textContent = "Der Lauf startet nicht: " + antwort.fehler; return; }
-    $("auto-hinweis").textContent = `Auto-Tuning läuft: ${antwort.optionen.length} Optionen, ` +
-      `${antwort.kandidaten} Kandidaten in ${antwort.zeit_min} Minuten`;
+    if (antwort.fehler) { $("auto-hinweis").textContent = t("oberflaeche.auto.lauf_geht_nicht", { grund: antwort.fehler }); return; }
+    $("auto-hinweis").textContent = t("oberflaeche.auto.laeuft", {
+      optionen: antwort.optionen.length, kandidaten: antwort.kandidaten, zeit: antwort.zeit_min });
     pollingStarten();
   } catch (fehler) {
-    $("auto-hinweis").textContent = "Der Lauf startet nicht: " + fehler.message;
+    $("auto-hinweis").textContent = t("oberflaeche.auto.lauf_geht_nicht", { grund: fehler.message });
   } finally {
     $("auto-start").disabled = false;
   }
@@ -935,7 +1000,7 @@ function pollingStarten() {
 
 function sweepZeigen(stand) {
   const behaelter = $("sweep");
-  if (!stand || !stand.status) { behaelter.innerHTML = '<p class="leer">Noch kein Messlauf gelaufen.</p>'; return; }
+  if (!stand || !stand.status) { behaelter.innerHTML = '<p class="leer">' + t("oberflaeche.sweep.noch_kein_lauf") + '</p>'; return; }
   const basis = stand.basis || {};
   const zeilen = (stand.ergebnisse || []).map((e) => {
     const urteil = e.urteil || {};
@@ -944,27 +1009,25 @@ function sweepZeigen(stand) {
     const mess = e.messung || {};
     return `<tr><td>${e.knopf}</td><td>${text(mess.decode_tok_s)}</td><td>${text(mess.prompt_tok_s)}</td>` +
       `<td>${text(mess.ttft_ms)}</td><td class="gewinn ${klasse}">${gewinn === null || gewinn === undefined ? "—" : gewinn + " %"}</td>` +
-      `<td>${urteil.nimmt ? "nehmen" : ((urteil.gruende || []).join("; ") || "bleibt aussen vor")}</td></tr>`;
+      `<td>${urteil.nimmt ? t("oberflaeche.sweep.nehmen") : ((urteil.gruende || []).join("; ") || t("oberflaeche.sweep.bleibt_aussen"))}</td></tr>`;
   }).join("");
   const laufende_ereignisse = (stand.ereignisse || []).slice(-4);
   behaelter.innerHTML = `
     <p><b>${stand.status}</b>${stand.schritt ? " · " + stand.schritt : ""} · ${stand.laufzeit_s || 0} s</p>
     <div class="fortschritt"><div style="width:${Math.round((stand.fortschritt || 0) * 100)}%"></div></div>
-    <p class="hinweis">Was der Lauf gerade tut: <b>${laufende_ereignisse.length
+    <p class="hinweis">${t("oberflaeche.sweep.tut_gerade")}: <b>${laufende_ereignisse.length
       ? laufende_ereignisse[laufende_ereignisse.length - 1].replace(/^\d\d:\d\d:\d\d /, "")
-      : "er beginnt"}</b></p>
+      : t("oberflaeche.sweep.beginnt")}</b></p>
     <details class="ereignisse klein"${stand.status === "läuft" ? " offen" : ""}>
-      <summary>Was bisher geschah</summary>
-      ${(laufende_ereignisse.join("\n") || "noch nichts")}</details>
-    <p>Basis ${text(basis.decode_tok_s)} Wörter/s beim Antworten, ${text(basis.prompt_tok_s)} Wörter/s beim Lesen,
-       Reaktion ${text(basis.ttft_ms)} ms. Messrauschen ${text(stand.rauschen_prozent)} %.
-       Kandidaten ${text(stand.kandidaten)}.</p>
-    ${stand.rauschen_warnt ? `<p class="warnung">Warnung: ${text(stand.rauschen_prozent)} % Rauschen der Basis —
-       verglichen wird gegen ${text(stand.schwelle_wirksam)} %. Ein kleinerer Gewinn ist in diesem Lauf
-       nicht nachweisbar; mehr Runden oder ein ruhigerer Rechner senken das Rauschen.</p>` : ""}
-    <table class="tabelle"><thead><tr><th>Kandidat</th><th>Antworten</th><th>lesen</th><th>Reaktion</th><th>Gewinn</th><th>Ergebnis</th></tr></thead>
+      <summary>${t("oberflaeche.sweep.bisher")}</summary>
+      ${(laufende_ereignisse.join("\n") || t("oberflaeche.sweep.noch_nichts"))}</details>
+    <p>${t("oberflaeche.sweep.basis", { antworten: text(basis.decode_tok_s), lesen: text(basis.prompt_tok_s),
+       reaktion: text(basis.ttft_ms), rauschen: text(stand.rauschen_prozent), kandidaten: text(stand.kandidaten) })}</p>
+    ${stand.rauschen_warnt ? `<p class="warnung">${t("oberflaeche.sweep.rauschen_warnt",
+       { rauschen: text(stand.rauschen_prozent), schwelle: text(stand.schwelle_wirksam) })}</p>` : ""}
+    <table class="tabelle"><thead><tr><th>${t("oberflaeche.sweep.kopf.kandidat")}</th><th>${t("oberflaeche.sweep.kopf.antworten")}</th><th>${t("oberflaeche.sweep.kopf.lesen")}</th><th>${t("oberflaeche.sweep.kopf.reaktion")}</th><th>${t("oberflaeche.sweep.kopf.gewinn")}</th><th>${t("oberflaeche.sweep.kopf.ergebnis")}</th></tr></thead>
     <tbody>${zeilen}</tbody></table>
-    <button class="sekundaer" id="einzelheiten">Einzelheiten auf der Ergebnis-Seite</button>`;
+    <button class="sekundaer" id="einzelheiten">${t("oberflaeche.sweep.einzelheiten")}</button>`;
   $("einzelheiten").addEventListener("click", () => {
     window.open("/ergebnis.html", "ergebnis");
   });
@@ -973,16 +1036,16 @@ function sweepZeigen(stand) {
   if (!beste) return;
   const knopf = document.createElement("button");
   knopf.className = "primary";
-  knopf.textContent = `Gruppe speichern: ${beste.knopf}`;
+  knopf.textContent = t("oberflaeche.sweep.gruppe_speichern", { knopf: beste.knopf });
   knopf.title = (beste.klasse === "live" || beste.klasse === "anfrage")
-    ? "die Einstellung ohne Neustart am laufenden Server einstellen"
-    : "die ganze Gruppe in die Config schreiben" +
-      (beste.klasse === "engine" || beste.klasse === "server" ? " und die Engine neu starten" : "");
+    ? t("oberflaeche.sweep.gruppe_speichern_live")
+    : t("oberflaeche.sweep.gruppe_speichern_config") +
+      (beste.klasse === "engine" || beste.klasse === "server" ? " " + t("oberflaeche.sweep.gruppe_speichern_neustart") : "");
   knopf.addEventListener("click", () => gruppeSpeichern(beste));
   behaelter.append(knopf);
 }
 
-const anzeige = (wert) => (wert === true ? "an" : wert === false ? "aus" :
+const anzeige = (wert) => (wert === true ? t("oberflaeche.eingabe.an") : wert === false ? t("oberflaeche.eingabe.aus") :
                            wert === null || wert === undefined ? "—" : String(wert));
 
 // Die breite Ergebnisseite liegt für sich in ergebnis.html + ergebnis.js: sie fragt denselben Lauf ab
@@ -1008,7 +1071,7 @@ async function gruppeSpeichern(beste) {
   try {
     await anwenden();
   } catch (fehler) {
-    $("sweep").textContent = "Speichern fehlgeschlagen: " + fehler.message;
+    $("sweep").textContent = t("oberflaeche.sweep.speichern_geht_nicht", { grund: fehler.message });
   }
 }
 
@@ -1023,8 +1086,8 @@ const zahlOderText = (wert) => {
 async function sofortEinstellen(aenderungen) {
   const zeile = $("sweep");
   if (!zustand.port) {
-    zeile.textContent = "Ohne laufendes Modell ist nichts einzustellen: " +
-                        aenderungen.map((a) => a.name).join(", ") + " bleibt unverändert.";
+    zeile.textContent = t("oberflaeche.sofort.ohne_modell",
+                        { namen: aenderungen.map((a) => a.name).join(", ") });
     return;
   }
   try {
@@ -1034,13 +1097,13 @@ async function sofortEinstellen(aenderungen) {
       daten: Object.fromEntries(aenderungen.map((a) => [a.name, zahlOderText(a.wert)])),
     });
     if (antwort.fund && antwort.fund.length) {
-      zeile.textContent = "Nichts eingestellt: " +
+      zeile.textContent = t("oberflaeche.sofort.nichts") + ": " +
         antwort.fund.map((f) => `${f.name} — ${f.grund}`).join("; ");
       return;
     }
-    zeile.textContent = `ohne Neustart eingestellt: ${aenderungen.map((a) => a.name).join(", ")} — HTTP ${antwort.code}`;
+    zeile.textContent = t("oberflaeche.sofort.ohne_neustart", { namen: aenderungen.map((a) => a.name).join(", "), code: antwort.code });
   } catch (fehler) {
-    zeile.textContent = "Einstellen fehlgeschlagen: " + fehler.message;
+    zeile.textContent = t("oberflaeche.sofort.geht_nicht", { grund: fehler.message });
   }
 }
 
@@ -1055,18 +1118,17 @@ async function engineStarten() {
   if (!zustand.config) { zeile.textContent = "Erst eine Config laden."; return; }
   const pfad = zustand.config.pfad;
   knopf.disabled = true;
-  knopf.textContent = "Engine startet …";
-  zeile.textContent = "Die Engine startet mit „" + String(pfad).split("/").pop() +
-                      "“; das Laden des Modells dauert einen Moment.";
+  knopf.textContent = t("oberflaeche.engine.startet");
+  zeile.textContent = t("oberflaeche.engine.startet_mit", { datei: String(pfad).split("/").pop() });
   try {
     const antwort = await senden("/api/engine", { aktion: "start", pfad });
-    zeile.textContent = antwort.ok ? "Die Engine startet mit dieser Config."
-                                   : "Start fehlgeschlagen: " + (antwort.fehler || "unbekannter Grund");
+    zeile.textContent = antwort.ok ? t("oberflaeche.engine.startet_gefordert")
+                                   : t("oberflaeche.engine.geht_nicht", { grund: antwort.fehler || t("oberflaeche.engine.unbekannter_grund") });
   } catch (fehler) {
-    zeile.textContent = "Start fehlgeschlagen: " + fehler.message;
+    zeile.textContent = t("oberflaeche.engine.geht_nicht", { grund: fehler.message });
   } finally {
     knopf.disabled = false;
-    knopf.textContent = "Engine starten";
+    knopf.textContent = t("oberflaeche.engine.starten");
   }
   try {
     const daten = await frage("/api/anfang");
@@ -1087,18 +1149,17 @@ async function engineNeuStarten() {
   if (!zustand.config) { zeile.textContent = "Erst eine Config laden."; return; }
   const pfad = zustand.config.pfad;
   knopf.disabled = true;
-  knopf.textContent = "Engine startet neu …";
-  zeile.textContent = "Die Engine startet mit „" + String(pfad).split("/").pop() +
-                      "“ neu; das Laden des Modells dauert einen Moment.";
+  knopf.textContent = t("oberflaeche.engine.startet_neu");
+  zeile.textContent = t("oberflaeche.engine.startet_mit_neu", { datei: String(pfad).split("/").pop() });
   try {
     const antwort = await senden("/api/engine", { aktion: "neu_starten", pfad });
-    zeile.textContent = antwort.ok ? "Die Engine startet mit dieser Config neu."
-                                   : "Neustart fehlgeschlagen: " + (antwort.fehler || "unbekannter Grund");
+    zeile.textContent = antwort.ok ? t("oberflaeche.engine.startet_gefordert_neu")
+                                   : t("oberflaeche.engine.neustart_geht_nicht", { grund: antwort.fehler || t("oberflaeche.engine.unbekannter_grund") });
   } catch (fehler) {
-    zeile.textContent = "Neustart fehlgeschlagen: " + fehler.message;
+    zeile.textContent = t("oberflaeche.engine.neustart_geht_nicht", { grund: fehler.message });
   } finally {
     knopf.disabled = false;
-    knopf.textContent = "Engine neu starten mit aktueller Config";
+    knopf.textContent = t("oberflaeche.engine.neu_starten");
   }
   try {
     const daten = await frage("/api/anfang");
@@ -1112,15 +1173,15 @@ async function engineNeuStarten() {
 // --------------------------------------------------------------------------- los geht es
 
 async function schnellMessen() {
-  if (!zustand.port) { $("ergebnis").textContent = "Es dient kein Modell; Messlauf mit eigener Engine-Kopie starten."; return; }
-  $("sweep").textContent = "Schnellmessung läuft …";
+  if (!zustand.port) { $("ergebnis").textContent = t("oberflaeche.schnell.ohne_modell"); return; }
+  $("sweep").textContent = t("oberflaeche.schnell.laeuft");
   const messung = await senden("/api/messen", { port: zustand.port, runden: 2, schluessel: zustand.schluessel });
-  $("sweep").innerHTML = `<p>Schnellmessung auf Port ${zustand.port}</p>
+  $("sweep").innerHTML = `<p>${t("oberflaeche.schnell.auf_port", { port: zustand.port })}</p>
     <table class="tabelle"><tbody>
-    <tr><td>Antworten</td><td>${text(messung.decode_tok_s)} Wörter/s</td></tr>
-    <tr><td>Prompt lesen</td><td>${text(messung.prompt_tok_s)} Wörter/s</td></tr>
-    <tr><td>erste Antwort nach</td><td>${text(messung.ttft_ms)} ms</td></tr>
-    <tr><td>Messrauschen</td><td>${text(messung.decode_streuung)} Wörter/s</td></tr>
+    <tr><td>${t("oberflaeche.schnell.antworten")}</td><td>${t("oberflaeche.schnell.woerter_pro_sekunde", { wert: text(messung.decode_tok_s) })}</td></tr>
+    <tr><td>${t("oberflaeche.schnell.prompt_lesen")}</td><td>${t("oberflaeche.schnell.woerter_pro_sekunde", { wert: text(messung.prompt_tok_s) })}</td></tr>
+    <tr><td>${t("oberflaeche.schnell.erste_antwort")}</td><td>${t("oberflaeche.schnell.millisekunden", { wert: text(messung.ttft_ms) })}</td></tr>
+    <tr><td>${t("oberflaeche.schnell.messrauschen")}</td><td>${t("oberflaeche.schnell.woerter_pro_sekunde", { wert: text(messung.decode_streuung) })}</td></tr>
     </tbody></table>`;
 }
 
@@ -1131,20 +1192,20 @@ $("nur-tempo").addEventListener("change", optionenZeigen);
 $("auch-diagnose").addEventListener("change", optionenZeigen);
 $("oeffnen").addEventListener("click", async () => {
   const pfad = $("pfad").value.trim();
-  if (!pfad) { melde("Pfad zu einer strata-*.json eingeben"); return; }
+  if (!pfad) { melde(t("oberflaeche.melde.pfad_noetig")); return; }
   try {
     await senden("/api/ordner", { pfade: [pfad.replace(/\/[^/]*$/, "")] });
-  } catch (fehler) { melde("Der Ordner konnte nicht ergänzt werden: " + fehler.message); }
+  } catch (fehler) { melde(t("oberflaeche.ordner.geht_nicht", { grund: fehler.message })); }
   await configOeffnen(pfad);
 });
 $("waehlen").addEventListener("click", async () => {
-  $("waehlen").textContent = "Dialog offen …";
+  $("waehlen").textContent = t("oberflaeche.waehlen.offen");
   try {
     const antwort = await senden("/api/auswaehlen", { anfang: $("pfad").value || "" });
     if (antwort.pfad) { $("pfad").value = antwort.pfad; await configOeffnen(antwort.pfad); }
     else if (antwort.fehler) $("ergebnis").textContent = antwort.fehler;
   } finally {
-    $("waehlen").textContent = "Datei wählen …";
+    $("waehlen").textContent = t("oberflaeche.waehlen.bereit");
   }
 });
 $("anwenden").addEventListener("click", anwenden);
@@ -1156,7 +1217,7 @@ $("plan-leeren").addEventListener("click", () => {
   zustand.messplan.clear();
   zustand.bereiche.clear();
   planZeigen();
-  $("sweep").textContent = "Der Messplan ist leer: kein Testwert und kein Wertebereich mehr drin.";
+  $("sweep").textContent = t("oberflaeche.plan.leergeeicht");
 });
 $("engine-start").addEventListener("click", engineStarten);
 $("engine-neu").addEventListener("click", engineNeuStarten);
@@ -1190,7 +1251,7 @@ function updateAnzeigen(stand) {
   feld.innerHTML = "";
   if (!bericht) {
     feld.hidden = false;
-    feld.textContent = "Strata-Update: die Prüfung läuft noch …";
+    feld.textContent = t("oberflaeche.update.pruefung_laeuft");
     return;
   }
   const neue = (bericht.komponenten || []).map(updateZeile).filter(Boolean);
@@ -1212,8 +1273,8 @@ function updateAnzeigen(stand) {
   feld.hidden = false;
 
   const ueberschrift = document.createElement("b");
-  ueberschrift.textContent = bericht.fehler ? "Strata-Update nicht geprüft" :
-    (neue.length ? "Strata-Update verfügbar" : "Strata ist auf dem neuesten Stand");
+  ueberschrift.textContent = bericht.fehler ? t("oberflaeche.update.nicht_geprueft") :
+    (neue.length ? t("oberflaeche.update.verfuegbar") : t("oberflaeche.update.neuester_stand"));
   feld.append(ueberschrift);
 
   for (const text of (bericht.fehler ? [bericht.fehler] : neue)) {
@@ -1233,8 +1294,8 @@ function updateAnzeigen(stand) {
   for (const vorlage of fehlende) {
     const zeile = document.createElement("span");
     zeile.className = "chip warn";
-    zeile.textContent = `Startdatei ${vorlage.name} hat keine Optionen-Vorlage — ` +
-                        `Katalog für ${vorlage.form || vorlage.name} anpassen`;
+    zeile.textContent = t("oberflaeche.update.ohne_vorlage",
+                        { datei: vorlage.name, form: vorlage.form || vorlage.name });
     feld.append(zeile);
   }
 
@@ -1244,15 +1305,14 @@ function updateAnzeigen(stand) {
     const haertchen = document.createElement("label");
     haertchen.className = "feld schalterfeld";
     haertchen.innerHTML = '<input type="checkbox" id="update-stop">' +
-      "<span>laufendes Modell dafür anhalten und danach neu starten</span>";
-    haertchen.title = "Strata kann ein Modell nur anhalten, wenn es über `strata launch` läuft. " +
-      "Sonst hält der Tuner den Arbeiter selbst an und startet danach dieselbe Config-Datei wieder.";
+      `<span>${t("oberflaeche.update.modell_anhalten")}</span>`;
+    haertchen.title = t("oberflaeche.update.modell_anhalten_titel");
     if (!bericht.modell_laeuft) haertchen.style.display = "none";
     aktionen.append(haertchen);
     const knopf = document.createElement("button");
     knopf.className = "primary";
-    knopf.textContent = "Jetzt updaten";
-    knopf.title = "strata update: lädt und prüft die neue Fassung und schaltet erst nach einem Teststart um";
+    knopf.textContent = t("oberflaeche.update.jetzt");
+    knopf.title = t("oberflaeche.update.jetzt_titel");
     knopf.addEventListener("click", async () => {
       knopf.disabled = true;
       const antwort = await senden("/api/update", {
@@ -1266,7 +1326,7 @@ function updateAnzeigen(stand) {
   }
   const pruefen = document.createElement("button");
   pruefen.className = "sekundaer";
-  pruefen.textContent = "Noch mal prüfen";
+  pruefen.textContent = t("oberflaeche.update.nocheinmal");
   pruefen.addEventListener("click", async () => {
     await senden("/api/update", { aktion: "pruefen" });
     updateAbrufen();
@@ -1275,7 +1335,7 @@ function updateAnzeigen(stand) {
   if (stand.laufend) {
     const lauf = document.createElement("span");
     lauf.className = "chip";
-    lauf.textContent = "das Update läuft …";
+    lauf.textContent = t("oberflaeche.update.laeuft");
     aktionen.append(lauf);
   }
   if (stand.meldung) {
@@ -1296,7 +1356,28 @@ function updateAnzeigen(stand) {
 // Die Ergebnisseite liegt als eigene Seite in ergebnis.html: sie lädt für sich neu, und der Messlauf
 // läuft dabei im Helfer weiter. Diese Seite hier ist davon unabhängig neu ladbar.
 
-anfangLaden().then(() => {
-  $("fuss-links").textContent = "Helfer: " + (zustand.anfang.terminal || "") + " · Strata-Tuner";
+// Der Umsteller oben: die Wahl bleibt im Browser gespeichert und gilt für alle Antworten des Helfers.
+function sprachWechseln(spracheName) {
+  try { localStorage.setItem(SPRACHWAHL, spracheName); } catch (fehler) { /* bleibt offen */ }
+  wortschatzLaden().then(() => {
+    seitenTexteAnpassen();
+    optionenZeigen();
+    koerbZeigen();
+    planZeigen();
+    updateAbrufen();
+  });
+}
+
+const sprachFeld = $("sprache");
+if (sprachFeld) {
+  sprachFeld.value = sprachepaar() || "de-DE";
+  sprachFeld.addEventListener("change", () => sprachWechseln(sprachFeld.value));
+}
+
+wortschatzLaden().then(() => {
+  seitenTexteAnpassen();
+  anfangLaden().then(() => {
+    $("fuss-links").textContent = t("oberflaeche.fuss.helfer", { terminal: zustand.anfang.terminal || "" });
+  });
+  updateAbrufen();
 });
-updateAbrufen();

@@ -9,11 +9,17 @@ unavailable, wenn
   - die Maschine ihn nicht hat (Option für zwei Karten auf einem Rechner mit einer Karte).
 
 Der Grund wird immer dazugeschrieben; eine Option verschwindet nicht still.
+
+Die Gründe und Warnungen sind Schlüssel in die Sprachdatei (`anwendung.bedingung.…`,
+`anwendung.warnung.…`); die Sätze stehen dort und die Werte für ihre Platzhalter
+(`{andere}`, `{karten}`, `{backend}` …) beim Urteil selbst.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
+
+import sprache
 
 from katalog import Opt, familie_passt
 
@@ -64,29 +70,29 @@ def zahl(wert: Any) -> float | None:
         return None
 
 
-def bedingungen(u: Umgebung) -> dict[str, tuple[bool, str]]:
-    """Name -> (erfüllt, Grund wenn nicht)."""
+def bedingungen(u: Umgebung) -> dict[str, tuple[bool, str, dict[str, object]]]:
+    """Name -> (erfüllt, Schlüssel des Grundes, Werte für die Platzhalter des Grundes)."""
     a = u.args
     split = u.wert("--layer-split") or u.wert("--gpu-roles")
-    erfuellt: dict[str, tuple[bool, str]] = {}
+    erfuellt: dict[str, tuple[bool, str, dict[str, object]]] = {}
 
-    def setze(name: str, ok: bool, grund: str) -> None:
-        erfuellt[name] = (ok, "" if ok else grund)
+    def setze(name: str, ok: bool, schluessel: str, **werte: object) -> None:
+        erfuellt[name] = (ok, "" if ok else schluessel, {} if ok else werte)
 
-    setze("eine_karte", u.karten <= 1, f"auf diesem Rechner arbeiten {u.karten} Karten zusammen")
-    setze("zwei_karten", u.karten >= 2, "dafür sind zwei oder mehr Grafikkarten nötig")
-    setze("layer_split", bool(split), "dafür muss die Aufteilung über die Karten eingeschaltet sein (--layer-split oder --gpu-roles)")
+    setze("eine_karte", u.karten <= 1, "anwendung.bedingung.eine_karte", karten=u.karten)
+    setze("zwei_karten", u.karten >= 2, "anwendung.bedingung.zwei_karten")
+    setze("layer_split", bool(split), "anwendung.bedingung.layer_split")
     setze("vram_reserve", u.wert("--vram-reserve-mib") is not None or u.konfig.get("vram_reserve_mib") is not None,
-          "ohne Rücklage (--vram-reserve-mib) gibt es nichts, was später geändert werden könnte")
-    setze("vram_elastic", "--vram-elastic" in a, "dafür muss die Engine mit --vram-elastic starten")
+          "anwendung.bedingung.vram_reserve")
+    setze("vram_elastic", "--vram-elastic" in a, "anwendung.bedingung.vram_elastic")
     arena = "--mmap-experts" in a or "--resident-experts" in a or u.wert("--resident-budget-gib") is not None
     setze("resident_oder_arena", "--resident-experts" in a or arena,
-          "dafür braucht es den Dauer-im-Speicher-Modus (--resident-experts) oder den Experten-Puffer aus Dateien")
+          "anwendung.bedingung.resident_oder_arena")
     setze("expert_profile", u.wert("--expert-profile") is not None,
-          "dafür braucht es eine Experten-Tabelle (--expert-profile)")
+          "anwendung.bedingung.expert_profile")
     scaling = (u.wert("--rope-scaling") or "").lower()
-    setze("rope_scaling", bool(scaling), "dafür muss --rope-scaling auf linear oder yarn stehen")
-    setze("rope_yarn", scaling == "yarn", "dafür muss --rope-scaling yarn sein")
+    setze("rope_scaling", bool(scaling), "anwendung.bedingung.rope_scaling")
+    setze("rope_yarn", scaling == "yarn", "anwendung.bedingung.rope_yarn")
     # Der Entwurf: die Engine-Flags nennt die Config selten, weil Control sie beim Start aus ihrem
     # Schlüssel „drafting“ baut (serve/qwen4_kind.py; die Modi in strata_control/drafting.py:46).
     # Der Schlüssel ist die Quelle, --draft ist die Ausgabe beim Start.
@@ -94,23 +100,24 @@ def bedingungen(u: Umgebung) -> dict[str, tuple[bool, str]]:
     if not modus and u.konfig.get("mtp") is True:
         modus = "mtp"                                     # mtp ist das Modi-Wort „on“ (qwen4_family.py:1319)
     ebene = bool(u.wert("--mtp") is not None or u.konfig.get("mtp")) and modus != "off"
-    setze("mtp", ebene, "ohne die Entwurfs-Ebene (drafting oder --mtp) gibt es diese Feineinstellung nicht")
+    setze("mtp", ebene, "anwendung.bedingung.mtp")
     setze("entwurf_an", bool(ebene or (u.wert("--suffix-draft") not in (None, "0")) or bool(u.wert("--draft"))),
-          "ohne Entwurf (drafting, --mtp, --suffix-draft oder --draft) greift dieser Wert nicht")
-    setze("lookup_chain", zahl(u.wert("--lookup-chain")) not in (None, 0), "dafür muss --lookup-chain größer als 0 sein")
-    setze("draft_dflash2", modus in ("dflash2", "auto"),
-          "dafür muss drafting (oder --draft) auf dflash2 oder auto stehen")
-    setze("draft_auto", modus == "auto", "pro Anfrage nur wählbar, wenn drafting auto die Wahl lässt")
+          "anwendung.bedingung.entwurf_an")
+    setze("lookup_chain", zahl(u.wert("--lookup-chain")) not in (None, 0),
+          "anwendung.bedingung.lookup_chain")
+    setze("draft_dflash2", modus in ("dflash2", "auto"), "anwendung.bedingung.draft_dflash2")
+    setze("draft_auto", modus == "auto", "anwendung.bedingung.draft_auto")
     setze("prompt_cache", zahl(u.wert("--prompt-cache")) not in (None, 0) or "--prompt-cache" not in a,
-          "der Prompt-Zwischenspeicher ist mit --prompt-cache 0 abgeschaltet")
+          "anwendung.bedingung.prompt_cache")
     setze("prompt_cache_every", zahl(u.wert("--prompt-cache-every")) not in (None, 0),
-          "dafür muss --prompt-cache-every größer als 0 sein")
+          "anwendung.bedingung.prompt_cache_every")
     setze("control_vector", u.wert("--control-vector") is not None or u.wert("--control-vector-scaled") is not None,
-          "ohne Regelungsvektor (--control-vector) gibt es nichts ein- oder auszuschalten")
-    setze("vision_programm", u.vision_programm, "das Bildprogramm (strata-vision) gehört nicht zu dieser Engine")
-    setze("io_prefetch", u.env.get("STRATA_IO_PREFETCH", "1") != "0", "das Vorlesen ist mit STRATA_IO_PREFETCH=0 abgeschaltet")
-    setze("ssd_cache", zahl(u.wert("--ssd-cache")) not in (None, 0), "dafür muss --ssd-cache größer als 0 sein")
-    setze("dspark_an", (u.wert("--dspark") or "auto").lower() in ("auto", "on"), "dafür muss --dspark an oder auto sein")
+          "anwendung.bedingung.control_vector")
+    setze("vision_programm", u.vision_programm, "anwendung.bedingung.vision_programm")
+    setze("io_prefetch", u.env.get("STRATA_IO_PREFETCH", "1") != "0", "anwendung.bedingung.io_prefetch")
+    setze("ssd_cache", zahl(u.wert("--ssd-cache")) not in (None, 0), "anwendung.bedingung.ssd_cache")
+    setze("dspark_an", (u.wert("--dspark") or "auto").lower() in ("auto", "on"),
+          "anwendung.bedingung.dspark_an")
     return erfuellt
 
 
@@ -119,46 +126,60 @@ def bedingungen(u: Umgebung) -> dict[str, tuple[bool, str]]:
 @dataclass
 class Urteil:
     anwendbar: bool
-    grund: str = ""                 # warum nicht (leer = geht)
-    warnung: str = ""               # gemessener Hinweis, der trotzdem gilt
+    grund: str = ""                 # der Schlüssel des Grundes (leer = geht)
+    warnung: str = ""               # der Schlüssel des gemessenen Hinweises
     unbekannt: bool = False         # die Engine kennt den Namen nicht
+    werte: dict[str, object] = field(default_factory=dict)  # Werte für die Platzhalter beider Texte
 
-    def to_dict(self) -> dict[str, Any]:
-        return {"anwendbar": self.anwendbar, "grund": self.grund, "warnung": self.warnung,
-                "unbekannt": self.unbekannt}
+    def text(self, sprache_name: str | None = None) -> str:
+        """Der Grund in der gewählten Sprache, mit den eigenen Werten eingesetzt."""
+        if not self.grund:
+            return ""
+        return sprache.t(self.grund, sprache_name=sprache_name, werte=self.werte)
+
+    def warnungs_text(self, sprache_name: str | None = None) -> str:
+        """Der gemessene Hinweis in der gewählten Sprache."""
+        if not self.warnung:
+            return ""
+        return sprache.t(self.warnung, sprache_name=sprache_name, werte=self.werte)
+
+    def to_dict(self, sprache_name: str | None = None) -> dict[str, Any]:
+        return {"anwendbar": self.anwendbar, "grund": self.text(sprache_name),
+                "warnung": self.warnungs_text(sprache_name), "unbekannt": self.unbekannt}
 
 
 def pruefe(opt: Opt, u: Umgebung) -> Urteil:
     """Passt diese Option zu diesem Lauf? Der Grund ist immer ein Satz in einfachen Worten."""
     if not familie_passt(opt.familien, u.familie, u.modellfamilie):
-        andere = ", ".join(f for f in opt.familien)
-        return Urteil(False, f"diese Option gehört zu {andere}, nicht zur Engine dieses Modells")
+        return Urteil(False, "anwendung.fremde_familie",
+                      werte={"andere": ", ".join(f for f in opt.familien)})
     if opt.legacy and u.modellfamilie in ("qwen3", "qwen4", "nemochonk", "inkling2"):
-        return Urteil(False, "für diese Modellfamilie ist die eigene Reasoning-Option zu verwenden")
+        return Urteil(False, "anwendung.eigene_reasoning")
 
     if opt.name.startswith("--") and u.flags_der_engine and opt.name not in u.flags_der_engine:
-        version = f" {u.engine_version}" if u.engine_version else ""
-        return Urteil(False, f"diese Flag kommt in der Engine{version} nicht vor", unbekannt=True)
+        return Urteil(False, "anwendung.flag_unbekannt", unbekannt=True,
+                      werte={"version": f" {u.engine_version}" if u.engine_version else ""})
 
     if opt.backends and u.backend and u.backend not in opt.backends:
-        return Urteil(False, f"nur auf {', '.join(opt.backends)}-Grafikkarten, dieser Rechner läuft mit {u.backend}")
+        return Urteil(False, "anwendung.karten_falsch",
+                      werte={"backends": ", ".join(opt.backends), "backend": u.backend})
 
     for name in opt.braucht:
-        ok, grund = bedingungen(u).get(name, (True, ""))
+        ok, grund, werte = bedingungen(u).get(name, (True, "", {}))
         if not ok:
-            return Urteil(False, grund)
+            return Urteil(False, grund, werte=werte)
 
     warnung = opt.ausserhalb
+    werte: dict[str, object] = {}
     if opt.name == "--kv-resident":
         n = zahl(u.wert("--kv-resident"))
         kontext = zahl(u.wert("--max-context")) or 0
         if n is not None and kontext and n < kontext and not (kontext >= 98304 and n in (49152, 65536)):
-            warnung = ("Unterhalb des Kontextes gemessen: 22 % bis 34 % langsamer. "
-                       f"Bei {int(kontext)} Kontext wären 49152 oder 65536 gemessen flach oder besser.")
+            warnung, werte = "anwendung.warnung.kv_resident", {"kontext": int(kontext)}
     if opt.name == "--spec":
         n = zahl(u.wert("--spec"))
         if n is not None and n >= 6:
-            warnung = f"--spec {int(n)}: breitere Fenster waren 4 % bis 16 % langsamer (Strata: gemessen)."
+            warnung, werte = "anwendung.warnung.spec", {"spec": int(n)}
     if opt.name == "--pcie-frac" and 0 < u.grafikspeicher_mib < 24000:
-        warnung = "Auf dieser Karte gilt: ein hoher PCIe-Anteil machte Antworten 14 % bis 37 % langsamer (Strata: gemessen)."
-    return Urteil(True, "", warnung)
+        warnung = "anwendung.warnung.pcie_frac"
+    return Urteil(True, "", warnung, werte=werte)
