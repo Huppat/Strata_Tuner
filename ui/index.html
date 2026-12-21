@@ -28,6 +28,8 @@
   <button id="waehlen" class="sekundaer" title="eine Config-Datei mit dem Dateiauswahlfenster öffnen">Datei wählen …</button>
   <input id="pfad" class="pfad" placeholder="oder Pfad zu einer strata-*.json">
   <button id="oeffnen">Öffnen</button>
+  <button id="engine-start" class="primary"
+          title="die Engine mit der geöffneten Config starten: läuft schon eine Engine, hält der Tuner sie über das Terminal-Profil an und startet dieselbe Datei neu">Engine starten</button>
   <label class="feld">
     <span>Gruppe</span>
     <select id="gruppe"></select>
@@ -48,6 +50,8 @@
 
 <section class="steckbrief" id="steckbrief"></section>
 
+<section class="update" id="update" hidden></section>
+
 <nav class="reiter" id="reiter">
   <a class="reiter-aktuell" href="/">Optionen</a>
   <a href="/ergebnis.html">Ergebnis</a>
@@ -64,7 +68,7 @@
 
   <aside class="spalte seitlich">
     <section class="karte">
-      <h2>Direkt übernehmen</h2>
+      <h2>Config übernehmen</h2>
       <p class="hinweis">Was du hier ablegst, wird beim Anwenden in die Config geschrieben — ohne Messlauf.
         Gewöhnlich holst du dir den Wert aus dem Messlauf.</p>
       <div id="koerb" class="koerb"></div>
@@ -78,7 +82,11 @@
     </section>
 
     <section class="karte">
-      <h2>Messlauf</h2>
+      <div class="karten-kopf">
+        <h2>Messlauf</h2>
+        <button id="plan-leeren" class="sekundaer" title="alle Testwerte und Wertebereiche aus dem Messplan nehmen">
+          Messplan leeren</button>
+      </div>
       <p class="hinweis">Testwerte und Wertebereiche durchlaufen, messen und vergleichen.
         Gemessen wird gegen das laufende Modell; die Engine hält der Tuner erst für die Kandidaten an.</p>
       <div id="plan" class="plan"></div>

@@ -15,14 +15,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from katalog import Opt
+from katalog import Opt, familie_passt
 
 
 @dataclass
 class Umgebung:
     """Was über den Lauf bekannt ist: Engine, Familie, Karten, die gesetzten Argumente."""
 
-    familie: str = "qwen"                 # qwen | dsv41
+    familie: str = "qwen"                 # breite Familie: qwen | dsv41 | nemochonk | inkling2
+    modellfamilie: str = ""               # feine Familie für Reasoning: qwen3 | qwen4 | ...
     backend: str = ""                     # cuda | hip | sycl | metal | cpu
     karten: int = 1
     engine_pfad: str = ""
@@ -58,7 +59,7 @@ def _env_aequivalent(flag: str) -> str:
 
 def zahl(wert: Any) -> float | None:
     try:
-        return float(str(wert))
+        return float(str(wert).strip().replace(",", "."))
     except (TypeError, ValueError):
         return None
 
@@ -129,9 +130,11 @@ class Urteil:
 
 def pruefe(opt: Opt, u: Umgebung) -> Urteil:
     """Passt diese Option zu diesem Lauf? Der Grund ist immer ein Satz in einfachen Worten."""
-    if opt.familien and u.familie not in opt.familien:
+    if not familie_passt(opt.familien, u.familie, u.modellfamilie):
         andere = ", ".join(f for f in opt.familien)
         return Urteil(False, f"diese Option gehört zu {andere}, nicht zur Engine dieses Modells")
+    if opt.legacy and u.modellfamilie in ("qwen3", "qwen4", "nemochonk", "inkling2"):
+        return Urteil(False, "für diese Modellfamilie ist die eigene Reasoning-Option zu verwenden")
 
     if opt.name.startswith("--") and u.flags_der_engine and opt.name not in u.flags_der_engine:
         version = f" {u.engine_version}" if u.engine_version else ""

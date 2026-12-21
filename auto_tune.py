@@ -58,9 +58,14 @@ class Optionsvorschlag:
 
 
 def familie_der_config(daten: dict[str, Any]) -> str:
-    """Die Modellfamilie dieser Config: flash-next (Qwen3.8), qwen36 (Qwen3.6) oder dsv41."""
+    """Die Modellfamilie dieser Config für die automatische Optionsauswahl."""
+    fein = strata_io.modellfamilie(daten)
+    if fein in ("qwen4", "inkling2", "nemochonk", "dsv41"):
+        return fein
     texte = " ".join(str(daten.get(feld) or "") for feld in
-                     ("model_name", "model", "exe", "pack", "profil")).lower()
+                     ("model_name", "model", "exe", "pack", "profil", "arch")).lower()
+    if "nemochonk" in texte or "mistral 5 nano" in texte:
+        return "nemochonk"
     if "deepseek" in texte or "dsv" in texte or "ds4" in texte:
         return "dsv41"
     if re.search(r"3[._-]?6|35b|a3b", texte):
@@ -239,8 +244,10 @@ def spekulation_option(daten: dict[str, Any]) -> Optionsvorschlag:
     „aus“ meint nur die Entwurfs-Ebene — das Nachschauen im Text mit --spec bleibt an, wie
     strata_control/drafting.py:15 sagt. Die Zahl des Speichers steht in DRAFTER_MIB ebenda."""
     aenderungen = [sweep.Aenderung(name="drafting", klasse="server", wert=daten.get("drafting"), aktion="")]
+    # NemoChonk zieht mit dem Modell-eigenen Vorrat (mtp); einen anderen Entwerfer hat es nicht.
+    worter = ("off", "mtp") if familie_der_config(daten) == "nemochonk" else ("off", "mtp", "dflash2")
     mehrere = [[sweep.Aenderung(name="drafting", klasse="server", wert=w, aktion="")]
-               for w in ("off", "mtp", "dflash2")]
+               for w in worter]
     return Optionsvorschlag(options_id="spekulation",
                             etikett="Spekulation: Entwurfs-Ebene aus, MTP oder DFlash2",
                             antwort="exact", aenderungen=aenderungen, mehrere=mehrere,
@@ -250,15 +257,69 @@ def spekulation_option(daten: dict[str, Any]) -> Optionsvorschlag:
                                      "(DRAFTER_MIB in strata_control/drafting.py)")
 
 
+def katalog_optionen(daten: dict[str, Any]) -> list[Optionsvorschlag]:
+    """Die Optionen des eigenen Katalogs, die zu dieser Familie hoeren — fuer Familien, deren
+    Tempo-Optionen in Stratas eigener Tabelle gar nicht vorkommen.
+
+    Der Katalog (katalog.py) kennt die Schalter, die jedes Modell hat: Kontext, Ziehung,
+    Geschwindigkeitsspeicher, Bildpaket. Zu ihnen liegt keine Tempo-Messung von Strata vor, deshalb
+    tragen sie den ausdruecklichen Vermerk. Eine boese Ausnahme: die Familie darf nichts bekommen,
+    was ihre Engine nicht annimmt — das prueft der Katalog beim Anlegen der Liste."""
+    familie = familie_der_config(daten)
+    info = strata_io.engine_info(daten)
+    args = strata_io.argumente(daten)
+    vorschlaege: list[Optionsvorschlag] = []
+    for opt in katalog.ALLE_OPTS:
+        if opt.klasse == "anfrage" or not opt.uebernehmbar:
+            continue
+        if not katalog.familie_passt(opt.familien, info["familie"], info.get("modellfamilie", "")):
+            continue
+        if opt.legacy and info.get("modellfamilie") in katalog.DETAIL_FAMILIEN:
+            continue
+        if opt.name == "reasoning_effort":
+            passende = katalog.option_fuer(opt.name, opt.klasse, familie=info["familie"],
+                                           modellfamilie=info.get("modellfamilie", ""))
+            if passende is not opt:
+                continue
+        if opt.name in ("drafting", "--draft"):       # die Ziehung nennt zusatz_option selbst
+            continue
+        werte = list(opt.werte) or (["on", "aus"] if opt.typ == "bool" else [])
+        mehrere = [[sweep.Aenderung(name=opt.name, klasse=opt.klasse, wert=w, aktion="")] for w in werte]
+        vorschlaege.append(Optionsvorschlag(
+            options_id=opt.name.lstrip("-").replace("-", "_"),
+            etikett=f"{opt.deutsch} ({opt.name})",
+            antwort="exact",
+            aenderungen=[sweep.Aenderung(name=opt.name, klasse=opt.klasse,
+                                         wert=args.get(opt.name) or (werte[0] if werte else "on"),
+                                         aktion="")],
+            mehrere=mehrere, familie=familie, backends=opt.backends, bedingungen=opt.braucht,
+            herkunft="nicht gemessen: diese Option nennt der eigene Katalog; eine "
+                     "Tempo-Messung von Strata liegt nicht vor"))
+    return vorschlaege
+
+
 def zusatz_option(daten: dict[str, Any]) -> list[Optionsvorschlag]:
-    """Die Optionen, die Stratas Optionstabelle nicht kennt, die sich aber messen lassen."""
+    """Die Optionen, die Stratas Optionstabelle nicht kennt, die sich aber messen lassen.
+
+    Fuer Familien ohne eigene Eintraege in Stratas Tabelle (NemoChonk) springt der Katalog ein:
+    er kennt die Schalter, die jedes Modell hat."""
     zusatz: list[Optionsvorschlag] = []
     kontext = kontext_option(daten)
     if kontext:
         zusatz.append(kontext)
     if "drafting" in daten or "mtp" in daten:      # nur hier ist drafting der eigentliche Schalter
         zusatz.append(spekulation_option(daten))
+    if not auto_tabelle_fuer(daten):
+        zusatz += katalog_optionen(daten)
     return zusatz
+
+
+def auto_tabelle_fuer(daten: dict[str, Any]) -> list[dict]:
+    """Die Eintraege von Stratas Optionstabelle, die zu dieser Familie hoeren (leere Liste =
+    die Tabelle kennt diese Familie nicht)."""
+    familie = familie_der_config(daten)
+    return [eintrag for eintrag in (optionen_extract.laden().get("optionen") or [])
+            if familie in tuple(eintrag.get("familien") or ())]
 
 
 # --------------------------------------------------------------------------- der Automatiklauf

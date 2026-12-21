@@ -32,6 +32,7 @@ from typing import Any
 
 import messung
 import strata_io
+import katalog
 
 ARBEITS_ORDNER = Path(__file__).resolve().parent / "laeufe"
 KANDIDATENGRENZE = 24
@@ -85,6 +86,32 @@ def werte_bereich(min_wert: float, max_wert: float, schritte: int, *, ganzzahlig
         if w not in eindeutig:
             eindeutig.append(w)
     return eindeutig
+
+
+def werte_aus_text(wert: Any, typ: str) -> list[Any]:
+    """Textlisten ohne Verlust von Dezimalkommas in eine Wertemenge umwandeln.
+
+    Zahlenlisten werden mit dem Zahlenmuster gelesen: ``0,7; 1,0`` und ``0,7, 1,0`` ergeben zwei
+    Werte. Benannte Reasoning-Werte und Enums trennen sich dagegen an Semikolon, neuer Zeile oder
+    Komma. Kartenlisten (`pfadliste`) akzeptieren zusätzlich Komma als Trenner.
+    """
+    if isinstance(wert, (list, tuple)):
+        return list(wert)
+    text = str(wert or "")
+    if typ in ("int", "zahl"):
+        return re.findall(r"[-+]?\d+(?:[.,]\d+)?", text)
+    if typ == "reasoning":
+        if re.search(r"[;\n]", text):
+            return [t.strip() for t in re.split(r"[;\n]+", text) if t.strip()]
+        if re.search(r"[A-Za-z]", text):
+            return [t.strip() for t in text.split(",") if t.strip()]
+        return re.findall(r"[-+]?\d+(?:[.,]\d+)?", text)
+    if typ == "pfadliste":
+        return [t.strip() for t in re.split(r"[;,\n]+", text) if t.strip()]
+    teile = [t.strip() for t in re.split(r"[;\n]+", text) if t.strip()]
+    if len(teile) == 1 and "," in text:
+        teile = [t.strip() for t in text.split(",") if t.strip()]
+    return teile
 
 
 # --------------------------------------------------------------------------- der Lauf
@@ -337,7 +364,7 @@ class Lauf:
                                             f"{json.dumps(antwort)[:300]}")
                 return fehlgeschlagen, port
 
-        zusatz = anfrage_zusatz(varianten) or None
+        zusatz = anfrage_zusatz(varianten, self.konfiguration_basis) or None
         mess = self._messen(port, beschreibung, zusatz)
         for aenderung in vram:
             strata_io.frage(port, "/v1/vram", methode="POST", daten={"reserve_mib": None}, schluessel=self.schluessel)
@@ -357,6 +384,7 @@ class Lauf:
         self._config_geschrieben = True
         self._uebernommen_gewaehlt = True
         arbeiter = strata_io.Arbeiter(self.config_pfad, port)
+        arbeiter.profil = self.profil
         self._arbeiter = arbeiter
         self._sage(f"Engine auf Port {port} starten: {beschreibung}")
         bereit, grund = arbeiter.starten(melder=self._sage)
@@ -427,10 +455,8 @@ class Lauf:
         self.schluessel = self.schluessel or _schluessel_aus_config(self.konfiguration_basis)
         self._sage(f"laufendes Modell anhalten und die Basis selbst auf Port {port} starten")
         self._sage("das laufende Modell anhalten; der Grafikspeicher wird dabei frei")
-        halt = strata_io.stop(self.profil)
-        if not halt.get("ok"):
-            self._sage("das Terminal kennt diesen Start nicht — der Tuner hält ihn selbst an")
         arbeiter = strata_io.Arbeiter(self.config_pfad, port)
+        arbeiter.profil = self.profil
         self._arbeiter = arbeiter
         bereit, grund = arbeiter.starten(melder=self._sage)
         if not bereit:
@@ -444,12 +470,13 @@ class Lauf:
         Die Klasse „server“ steht in serve/runconfig.py und wird beim Start des Arbeiters gelesen;
         sie fehlt sonst in der Gruppe und die Ergebnismeldung behauptet eine Änderung, die nie kam."""
         for aenderung in aenderungen:
+            aenderung = normalisiere_aenderung(daten, aenderung)
             if aenderung.klasse == "server":
                 strata_io.setze_config(daten, aenderung.name, aenderung.wert)
             elif aenderung.aktion == "umgebung":
                 strata_io.setze_env(daten, aenderung.name, aenderung.wert)
-            elif aenderung.name == "--draft" and strata_io.setze_entwurf(daten, aenderung.wert):
-                self._sage("--draft nicht als Flag: der Config-Schlüssel drafting ist der Schalter")
+            elif aenderung.name in ("--draft", "drafting") and strata_io.setze_entwurf(daten, aenderung.wert):
+                self._sage(f"{aenderung.name} nicht als Flag: der Config-Schlüssel drafting ist der Schalter")
             else:
                 strata_io.setze(daten, aenderung.name, aenderung.wert)
 
@@ -473,9 +500,10 @@ class Lauf:
             self._sage("die Config-Datei ist unverändert, es wird nichts zurückgesetzt")
         port = int(self._port_uebernommen or self.konfiguration_basis.get("port") or 8080)
         self._sage("das Modell wieder hochfahren (dauert eine knappe Minute)")
+        arbeiter = strata_io.Arbeiter(self.config_pfad, port)
+        arbeiter.profil = self.profil
         try:
-            bereit, grund = strata_io.Arbeiter(self.config_pfad, port).starten(timeout=900.0,
-                                                                               melder=self._sage)
+            bereit, grund = arbeiter.starten(timeout=900.0, melder=self._sage)
         except strata_io.PortBelegtError as exc:
             self._sage(f"das Modell ging nicht wieder hoch: {exc}")
             return
@@ -496,7 +524,7 @@ def zahl_wert(wert: Any) -> Any:
     return strata_io.zahl_wert(wert)
 
 
-def anfrage_zusatz(varianten: list["Aenderung"]) -> dict[str, Any]:
+def anfrage_zusatz(varianten: list["Aenderung"], daten: dict[str, Any] | None = None) -> dict[str, Any]:
     """Die Prüfwerte, die in die Messanfrage gehören.
 
     Die Anfragen einer Messung nennen ihre Wort-Auswahl und den Reasoning-Grund selbst (sonst
@@ -507,8 +535,30 @@ def anfrage_zusatz(varianten: list["Aenderung"]) -> dict[str, Any]:
     zusatz: dict[str, Any] = {}
     for aenderung in varianten:
         if aenderung.aktion in ("anfrage", "settings"):
+            if daten is not None:
+                aenderung = normalisiere_aenderung(daten, aenderung)
             zusatz[_anfrage_zusatz(aenderung.name)] = zahl_wert(aenderung.wert)
     return zusatz
+
+
+def normalisiere_aenderung(daten: dict[str, Any], aenderung: Aenderung) -> Aenderung:
+    """Bekannte Werte vor einem Config- oder Anfrage-Schreiben prüfen.
+
+    Die Automatik kann zusätzlich Flags aus ihrer eigenen Tabelle liefern. Solche unbekannten
+    Namen bleiben unverändert; bei Reasoning ist eine fehlende passende Option jedoch ein Fehler,
+    weil dort ein fremder Dialekt nicht still geschrieben werden darf.
+    """
+    info = strata_io.engine_info(daten)
+    opt = katalog.option_fuer(aenderung.name, aenderung.klasse, familie=info["familie"],
+                              modellfamilie=info.get("modellfamilie", ""))
+    if opt is None:
+        if aenderung.name == "reasoning_effort":
+            raise ValueError(f"{aenderung.name}: keine passende Reasoning-Option für diese Modellfamilie")
+        return aenderung
+    wert, fehler = strata_io.normalisiere_wert(opt, aenderung.wert)
+    if fehler:
+        raise ValueError(fehler)
+    return Aenderung(name=aenderung.name, klasse=aenderung.klasse, wert=wert, aktion=aenderung.aktion)
 
 
 def _anfrage_zusatz(name: str) -> str:

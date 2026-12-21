@@ -16,8 +16,10 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import katalog
@@ -65,7 +67,113 @@ def plan_schreiben(pfad: str, plan: dict) -> dict:
     return {"ok": True, "pfad": pfad, "datei": str(datei)}
 
 
+# --------------------------------------------------------------------------- Strata-Update
+
+#: Der Stand der Update-Auskunft; läuft beim Helfer-Start im Hintergrund.
+UPDATE: dict[str, Any] = {"bericht": None, "laufend": False, "pruefung_laeuft": False,
+                          "protokoll": "", "meldung": "", "status": None, "geprüft_am": 0.0}
+
+
+def update_einordnen(bericht: dict) -> dict:
+    """Die Update-Auskunft um die Startdateien erweitern, denen eine Vorlage fehlt.
+
+    Strata nennt in `shape_engines` jede Modellform mit ihrer Startdatei. Bringt ein Update eine
+    neue Startdatei, fehlt dem Tuner die zugehörige Vorlage — die Meldung in der Oberfläche sagt
+    das, statt stillschweigend die Qwen-Regeln für ein anderes Modell zu benutzen.
+    """
+    bericht = dict(bericht)
+    bericht["fehlende_vorlagen"] = katalog.vorlagen_fehlen(bericht.get("komponenten", []))
+    if (bericht.get("engine") or {}).get("installiert"):
+        # Die Engine gilt je Plattform und Backend: „aktuell" ohne die Karte wäre zu wenig,
+        # weil der Feed für cuda13 eine neuere Fassung haben kann, die es nur für Metal gibt.
+        bericht["engine_zeile"] = strata_io.engine_zeile(bericht["engine"])
+    return bericht
+
+
+def update_pruefen() -> dict:
+    """Die Update-Auskunft holen und ablegen; ändert an Strata selbst nichts."""
+    UPDATE["pruefung_laeuft"] = True
+    try:
+        UPDATE["bericht"] = update_einordnen(strata_io.update_pruefung())
+        UPDATE["geprüft_am"] = time.time()
+    finally:
+        UPDATE["pruefung_laeuft"] = False
+    return UPDATE["bericht"]
+
+
+def update_starten(*, modell_stopp: bool, port: int | None = None) -> dict:
+    """`strata update` anstoßen; die Ausgabe läuft mit und ist unter /api/update zu lesen.
+
+    `modell_stopp` ist der Haken auf der Seite. Strata hält ein Modell nur an, wenn es der eigenen
+    Aufsicht (`strata launch`) gehört — ein Server, der woher gestartet wurde, bleibt stehen und
+    Strata meldet Fehler 7. Deshalb macht der Tuner den Port in diesem Fall selbst frei und
+    startet danach dieselbe Config-Datei wieder an.
+    """
+    if UPDATE["laufend"]:
+        return {"fehler": "das Update läuft schon"}
+    UPDATE["laufend"] = True
+    UPDATE["protokoll"] = ""
+    UPDATE["meldung"] = ""
+    UPDATE["status"] = None
+    threading.Thread(target=_update_ausfuehren, kwargs={"modell_stopp": modell_stopp, "port": port},
+                     daemon=True).start()
+    return {"ok": True, "laufend": True}
+
+
+def _update_ausfuehren(*, modell_stopp: bool, port: int | None) -> None:
+    zeilen: list[str] = []
+
+    def melden(text: str) -> None:
+        zeilen.append(str(text))
+        UPDATE["protokoll"] = "\n".join(zeilen)
+
+    pfad = ""
+    angehalten = False
+    try:
+        if modell_stopp and port:
+            pfad = strata_io.config_auf_port(port)
+            melden(f"der Server auf Port {port} wird angehalten …")
+            angehalten, grund = strata_io.port_freimachen(
+                port, melder=melden, profil=_profil_fuer(pfad) if pfad else None)
+            melden("Modell ist angehalten." if angehalten else f"Modell nicht angehalten: {grund}")
+        melden("strata update läuft …")
+        ergebnis = subprocess.run(strata_io.update_befehl(modell_stopp=not angehalten),
+                                  capture_output=True, text=True, timeout=3600)
+        stand = strata_io.update_erfolg(ergebnis.stdout)
+        UPDATE["status"] = ergebnis.returncode
+        UPDATE["meldung"] = stand["meldung"]
+        if stand["ok"]:
+            melden("das Update ist durch.")
+        else:
+            melden(f"Strata meldet zurück: {stand['meldung'] or 'kein Grund genannt'}")
+            if stand["code"] == 7:
+                melden("Grund: der Server gehört nicht zu `strata launch` — der Tuner hält ihn "
+                       "selbst an, wenn du den Haken setzt.")
+        if ergebnis.stderr:
+            melden((ergebnis.stderr or "").strip()[-2000:])
+        if angehalten and pfad:
+            # Ob das Update gelungen ist oder nicht: das Modell war weg und muss wieder dienen.
+            melden(f"{Path(pfad).name} wird wieder gestartet …")
+            neu = strata_io.neu_starten(_profil_fuer(pfad), config=pfad, port=port, zwingen=True,
+                                        melder=melden)
+            melden("Modell dient wieder." if neu.get("ok") else f"Neustart fehlgeschlagen: {neu}")
+    except (OSError, subprocess.SubprocessError) as exc:
+        UPDATE["status"] = -1
+        UPDATE["meldung"] = f"das Update bricht ab: {exc}"
+        melden(UPDATE["meldung"])
+    UPDATE["laufend"] = False
+    update_pruefen()                    # danach neu prüfen: neue Fassungen, neue Startdateien
+
+
 # --------------------------------------------------------------------------- die Antworten
+
+def update_stand() -> dict:
+    """Was der Bildschirm über den Update-Stand braucht: Prüfung, Lauf, Protokoll."""
+    return {"bericht": UPDATE["bericht"], "pruefung_laeuft": UPDATE["pruefung_laeuft"],
+            "laufend": UPDATE["laufend"], "protokoll": UPDATE["protokoll"],
+            "meldung": UPDATE["meldung"], "status": UPDATE["status"],
+            "geprüft_am": UPDATE["geprüft_am"]}
+
 
 def letzter_sweep() -> dict:
     """Der Stand des laufenden Messlaufs, sonst der zuletzt gespeicherte."""
@@ -102,15 +210,16 @@ def anfang() -> dict:
 def optionen_fuer(pfad: str) -> dict:
     daten = strata_io.lies_config(pfad)
     info = strata_io.engine_info(daten)
-    umgebung = Umgebung(familie=info["familie"], backend=info["backend"], karten=_karten(daten),
+    umgebung = Umgebung(familie=info["familie"], modellfamilie=info.get("modellfamilie", ""),
+                        backend=info["backend"], karten=_karten(daten),
                         engine_pfad=info["pfad"], engine_version=info["version"],
                         vision_programm=info["vision_programm"],
                         flags_der_engine=strata_io.flags_der_engine(info["pfad"]),
                         args=info["args"], env=info["env"], konfig=daten)
     zeilen = []
     for opt in katalog.ALLE_OPTS:
-        if opt.klasse == "anfrage":
-            continue
+        # Auch pro Anfrage einstellbare Werte werden mit ihrer eigenen Familie und Werteliste
+        # angezeigt; nur das direkte Schreiben in die Config bleibt für diese Klasse gesperrt.
         urteil = pruefe(opt, umgebung)
         aktuell = _aktueller_wert(opt, daten, info)
         zeilen.append({"opt": opt.to_dict(), "urteil": urteil.to_dict(), "aktuell": aktuell})
@@ -178,20 +287,68 @@ def _aktueller_wert(opt, daten: dict, info: dict):
     return wert
 
 
+# --------------------------------------------------------------------------- sofort einstellen
+
+#: Die Felder, die `POST /settings` annimmt. Alles andere weist der Server ab
+#: (serve/server_parts/http_api.py::SHARED_KEYS der installierten Control-Fassung 0.1.87).
+SETTINGS_FELDER: tuple[str, ...] = (
+    "reasoning_effort", "reasoning_budget_tokens", "temperature", "top_p", "top_k",
+    "seed", "max_tokens", "experimental_speed_projection",
+)
+
+
+def settings_werte(pfad: str, daten: dict) -> tuple[dict, list[dict]]:
+    """Die Live-Werte so, wie `POST /settings` sie haben will — vorher gegen den Katalog geprüft.
+
+    Der Bildschirm schreibt `sampling.temperature`, der Server will `temperature`. Was `POST
+    /settings` gar nicht annimmt (`min_p`, Penalties) und was die Modellfamilie nicht darf
+    (ein Reasoning-Wert einer anderen Familie), bleibt mit Grund in `funde` stehen.
+    """
+    familie = modellfamilie = ""
+    if pfad:
+        try:
+            info = strata_io.engine_info(strata_io.lies_config(pfad))
+            familie, modellfamilie = info["familie"], info.get("modellfamilie", "")
+        except Exception:                                       # noqa: BLE001 - ohne Pfad nur Typ-Prüfung
+            pass
+    funde: list[dict] = []
+    werte: dict[str, Any] = {}
+    for name, wert in daten.items():
+        feld = name.split(".", 1)[1] if name.startswith("sampling.") else name
+        if feld not in SETTINGS_FELDER:
+            funde.append({"name": name,
+                          "grund": f"{feld} nimmt der laufende Server über POST /settings nicht an"})
+            continue
+        opt = (katalog.option_fuer(name, "live", familie=familie, modellfamilie=modellfamilie)
+               or katalog.option_fuer(feld, "live", familie=familie, modellfamilie=modellfamilie))
+        if opt is None:
+            funde.append({"name": name, "grund": "diese Option kennt der Tuner nicht"})
+            continue
+        wert, fehler = strata_io.normalisiere_wert(opt, wert)
+        if fehler:
+            funde.append({"name": name, "grund": fehler})
+            continue
+        werte[feld] = wert
+    return werte, funde
+
+
 # --------------------------------------------------------------------------- anwenden
 
 def anwenden(pfad: str, änderungen: list[dict], *, neu_starten: bool) -> dict:
     daten = strata_io.lies_config(pfad)
     info = strata_io.engine_info(daten)
-    umgebung = Umgebung(familie=info["familie"], backend=info["backend"], karten=_karten(daten),
+    umgebung = Umgebung(familie=info["familie"], modellfamilie=info.get("modellfamilie", ""),
+                        backend=info["backend"], karten=_karten(daten),
                         engine_pfad=info["pfad"], engine_version=info["version"],
                         vision_programm=info["vision_programm"],
                         flags_der_engine=strata_io.flags_der_engine(info["pfad"]),
                         args=info["args"], env=info["env"], konfig=daten)
     protokol: list[dict] = []
     for aenderung in änderungen:
-        opt = katalog.BY_NAME.get((aenderung["name"], aenderung.get("klasse", "engine")))
         name = aenderung["name"]
+        klasse = aenderung.get("klasse", "engine")
+        opt = katalog.option_fuer(name, klasse, familie=umgebung.familie,
+                                  modellfamilie=umgebung.modellfamilie)
         wert = aenderung.get("wert")
         if opt is None:
             protokol.append({"name": name, "erg": "abgelehnt: diese Option kennt der Tuner nicht"})
@@ -206,20 +363,15 @@ def anwenden(pfad: str, änderungen: list[dict], *, neu_starten: bool) -> dict:
         if not urteil.anwendbar:
             protokol.append({"name": name, "erg": f"abgelehnt: {urteil.grund}"})
             continue
-        if opt.typ == "bool":
-            wert = _schalter(wert)
-        bereich = _pruefe_bereich(opt, wert)
-        if bereich:
-            protokol.append({"name": name, "erg": bereich})
+        wert, fehler = strata_io.normalisiere_wert(opt, wert)
+        if fehler:
+            protokol.append({"name": name, "erg": fehler})
             continue
-        if opt.typ in ("int", "zahl"):
-            # Der Bildschirm meldet jede Eingabe als Text; Strata prüft Zahlen (serve/runconfig.py _number).
-            wert = strata_io.zahl_wert(wert)
-        if opt.klasse == "engine" and name.startswith("--"):
-            if name == "--draft" and strata_io.setze_entwurf(daten, wert):
-                protokol.append({"name": name, "wert": wert, "erg": "gesetzt im Config-Schlüssel drafting",
+        if opt.klasse == "engine" and name in ("--draft", "drafting") and strata_io.setze_entwurf(daten, wert):
+            protokol.append({"name": name, "wert": wert, "erg": "gesetzt im Config-Schlüssel drafting",
                                  "warnung": urteil.warnung})
-                continue
+            continue
+        if opt.klasse == "engine" and name.startswith("--"):
             strata_io.setze(daten, name, wert)
         elif opt.klasse == "engine":
             env = dict(info["env"])
@@ -260,24 +412,9 @@ def _schalter(wert):
 
 
 def _pruefe_bereich(opt, wert) -> str | None:
-    if wert in (None, "", "off") or opt.typ == "bool":
-        return None
-    if opt.werte:
-        # Eine feste Werteliste: der Wert muss aus der Liste kommen, eine Zahl ist er nie.
-        if str(wert) in [str(v) for v in opt.werte]:
-            return None
-        return f"abgelehnt: {opt.name} nimmt nur {', '.join(map(str, opt.werte))}"
-    try:
-        zahl = float(wert)
-    except (TypeError, ValueError):
-        return f"abgelehnt: {opt.name} braucht eine Zahl oder einen der Werte {list(opt.werte)}"
-    if opt.typ == "int" and zahl != int(zahl):
-        return f"abgelehnt: {opt.name} nimmt nur ganze Zahlen, nicht {wert}"
-    if opt.min is not None and zahl < opt.min:
-        return f"abgelehnt: {opt.name} unter der unteren Grenze {opt.min:g}"
-    if opt.max is not None and zahl > opt.max:
-        return f"abgelehnt: {opt.name} über der oberen Grenze {opt.max:g}"
-    return None
+    """Kompatibler Prüfaufruf; die Normalisierung steht zentral in strata_io."""
+    _, fehler = strata_io.normalisiere_wert(opt, wert)
+    return fehler or None
 
 
 def _setze_schluessel(daten: dict, name: str, wert) -> None:
@@ -356,6 +493,8 @@ class Behandlung(BaseHTTPRequestHandler):
                        200 if selbst else 400)
         elif pfad == "/api/sweep":
             self._json(letzter_sweep())
+        elif pfad == "/api/update":
+            self._json(update_stand())
         elif pfad == "/api/optionen":
             selbst = frage.get("pfad", [""])[0]
             self._json(self._optionen_vorlegen(selbst) if selbst else {"fehler": "keine Config genannt"},
@@ -379,6 +518,17 @@ class Behandlung(BaseHTTPRequestHandler):
                                              schluessel=koerper.get("schluessel")))
             elif pfad == "/api/sweep":
                 self._json(self._sweep_start(koerper))
+            elif pfad == "/api/update":
+                aktion = koerper.get("aktion")
+                if aktion == "pruefen":
+                    threading.Thread(target=update_pruefen, daemon=True).start()
+                    self._json({"ok": True, "pruefung_laeuft": True})
+                elif aktion == "update":
+                    port = koerper.get("port")
+                    self._json(update_starten(modell_stopp=bool(koerper.get("modell_stopp")),
+                                              port=int(port) if port else None))
+                else:
+                    self._json({"fehler": f"unbekannte Update-Aktion {aktion}"}, 400)
             elif pfad == "/api/auto":
                 self._json(self._auto_start(koerper))
             elif pfad == "/api/lauf/loeschen":
@@ -409,8 +559,15 @@ class Behandlung(BaseHTTPRequestHandler):
         port = int(k["port"])
         aktion = k.get("aktion")
         if aktion == "settings":
+            pfad = k.get("pfad") or strata_io.config_auf_port(port)
+            werte, funde = settings_werte(pfad, k.get("daten", {}))
+            if funde:
+                return {"fehler": "einige Werte passt der Tuner nicht zum laufenden Server",
+                        "fund": funde}
+            if not werte:
+                return {"code": 200, "antwort": {"ok": True}, "uebersprungen": True}
             code, antwort = strata_io.frage(port, "/settings", methode="POST",
-                                            daten={"defaults": k.get("daten", {})}, schluessel=k.get("schluessel"))
+                                            daten={"defaults": werte}, schluessel=k.get("schluessel"))
             return {"code": code, "antwort": antwort}
         if aktion == "vram":
             code, antwort = strata_io.frage(port, "/v1/vram", methode="POST",
@@ -428,21 +585,60 @@ class Behandlung(BaseHTTPRequestHandler):
         """Die Gruppe fester Änderungen und die Wertebereiche, die darin durchlaufen werden.
 
         Ein Eintrag mit mehreren Werten ist ein Bereich: er variiert genau diese eine Option, die
-        übrigen Änderungen der Gruppe bleiben in jedem Kandidaten gesetzt."""
+        übrigen Änderungen der Gruppe bleiben in jedem Kandidaten gesetzt. Vor dem Start werden
+        Familie, Typ und jeder einzelne Wert gegen denselben Katalog geprüft wie beim Anwenden.
+        """
+        try:
+            daten = strata_io.lies_config(k["pfad"])
+        except (KeyError, OSError, ValueError) as exc:
+            return {"fehler": f"Config nicht lesbar: {exc}"}
+        info = strata_io.engine_info(daten)
+        umgebung = Umgebung(familie=info["familie"], modellfamilie=info.get("modellfamilie", ""),
+                            backend=info["backend"], karten=_karten(daten),
+                            engine_pfad=info["pfad"], engine_version=info["version"],
+                            vision_programm=info["vision_programm"],
+                            flags_der_engine=strata_io.flags_der_engine(info["pfad"]),
+                            args=info["args"], env=info["env"], konfig=daten)
         gruppe: list[sweep.Aenderung] = []
         variiere: list[sweep.Knopf] = []
         for knopf in k.get("knopfe", []):
-            werte = knopf.get("werte") or sweep.werte_bereich(
-                float(knopf["von"]), float(knopf["bis"]), int(knopf.get("schritte", 4)),
-                ganzzahlig=knopf.get("typ") == "int")
-            if knopf.get("typ") == "bool":
-                werte = [_schalter(w) for w in werte]
-            if len(werte) == 1:
-                gruppe.append(sweep.Aenderung(name=knopf["name"], klasse=knopf.get("klasse", "engine"),
-                                              wert=werte[0], aktion=knopf.get("aktion", "")))
+            name = knopf.get("name", "")
+            klasse = knopf.get("klasse", "engine")
+            opt = katalog.option_fuer(name, klasse, familie=umgebung.familie,
+                                      modellfamilie=umgebung.modellfamilie)
+            if opt is None:
+                return {"fehler": f"{name}: diese Option oder Familienwerte sind nicht bekannt"}
+            urteil = pruefe(opt, umgebung)
+            if not urteil.anwendbar:
+                return {"fehler": f"{name}: {urteil.grund}"}
+            if "werte" in knopf and knopf.get("werte") is not None:
+                werte = sweep.werte_aus_text(knopf.get("werte"), opt.typ)
             else:
-                variiere.append(sweep.Knopf(name=knopf["name"], klasse=knopf.get("klasse", "engine"),
-                                            werte=werte, aktion=knopf.get("aktion", "")))
+                try:
+                    von, fehler = strata_io.normalisiere_wert(opt, knopf["von"])
+                    if fehler:
+                        return {"fehler": f"{name}: {fehler}"}
+                    bis, fehler = strata_io.normalisiere_wert(opt, knopf["bis"])
+                    if fehler:
+                        return {"fehler": f"{name}: {fehler}"}
+                    werte = sweep.werte_bereich(float(von), float(bis), int(knopf.get("schritte", 4)),
+                                                ganzzahlig=opt.typ == "int")
+                except (KeyError, TypeError, ValueError) as exc:
+                    return {"fehler": f"{name}: ungültiger Wertebereich ({exc})"}
+            normalisierte = []
+            for wert in werte:
+                wert, fehler = strata_io.normalisiere_wert(opt, wert)
+                if fehler:
+                    return {"fehler": f"{name}: {fehler}"}
+                normalisierte.append(wert)
+            if not normalisierte:
+                return {"fehler": f"{name}: keine Werte eingetragen"}
+            if len(normalisierte) == 1:
+                gruppe.append(sweep.Aenderung(name=name, klasse=klasse, wert=normalisierte[0],
+                                              aktion=knopf.get("aktion", "")))
+            else:
+                variiere.append(sweep.Knopf(name=name, klasse=klasse, werte=normalisierte,
+                                            aktion=knopf.get("aktion", "")))
         if not gruppe and not variiere:
             return {"fehler": "keine Änderung gewählt"}
         anzahl = sweep.kandidat_zahl(variiere)
@@ -585,7 +781,7 @@ class Behandlung(BaseHTTPRequestHandler):
         self.send_header("content-length", str(len(text)))
         # Der Helfer ändert ui/app.js mitten im Betrieb: ohne diese Zeile liefert der Browser
         # stundenlang die alte Bildschirmdatei und zeigt Knöpfe, die es nicht mehr gibt
-        # (20.12.2026, 23:40 Uhr: „nur zum Messen" statt „direkt übernehmen").
+        # (20.12.2026, 23:40 Uhr: „nur zum Messen" statt „übernehmen").
         self.send_header("cache-control", "no-store")
         self.send_header("pragma", "no-cache")
         self.end_headers()
@@ -599,6 +795,10 @@ def hauptlauf() -> int:
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Behandlung)
     print(f"Strata-Tuner: http://127.0.0.1:{args.port}")
+    # Beim Start nach einem Strata-Update fragen: die Auskunft nennt auch die Startdatei je
+    # Modellform, und neue Startdateien ohne Vorlage fallen erst hier auf. Der Start wartet
+    # nicht darauf — die Seite zeigt den Stand, sobald die Prüfung da ist.
+    threading.Thread(target=update_pruefen, daemon=True).start()
     if args.config:
         print(f"geöffnete Config: {args.config}")
     try:

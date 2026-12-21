@@ -33,6 +33,51 @@ SRC_COMPARE = re.compile(r'(?:==|!=)\s*"(--[a-z][a-z0-9-]*)"|"(--[a-z][a-z0-9-]*
 SRC_ANY = re.compile(r'"(--[a-z][a-z0-9-]*)"')
 
 
+KONTROL_ROOT = Path.home() / ".local/share/strata/components/control"
+
+#: Familien ohne Hilfetext: ihre Schalter stehen als Wort in den Modulen des Control-Paketes.
+FAMILIEN_QUELLEN = {"nemochonk": ("nemochonk_fit.py", "nemochonk_family.py")}
+
+#:Vom Nutzer bestätigte Flags, die nicht im Control-Quelltext stehen. Sie müssen bei jeder
+#: Extraktion erhalten bleiben, sonst verschwindet die Option wieder aus dem Tuner.
+ZUSATZ_FLAGS = {
+    "nemochonk": {"--max-ckpts": "vom Nutzer geliefertes Cache-Material: --max-ckpts 12"},
+}
+
+
+def letzte_kontrol() -> Path | None:
+    """Die neueste Control-Fassung auf der Platte, wenn es eine gibt."""
+    if not KONTROL_ROOT.is_dir():
+        return None
+    for fassung in sorted((p for p in KONTROL_ROOT.iterdir() if p.is_dir()), reverse=True):
+        if (fassung / "strata_control").is_dir():
+            return fassung
+    return None
+
+
+def schalter_aus_der_kontrol(familie: str) -> tuple[dict[str, dict], str]:
+    """Die Schalter einer Familie, wörtlich aus ihren Control-Modulen gelesen — nicht gemessen.
+    Dazu die Fassung, aus der sie stammen."""
+    kontrol = letzte_kontrol()
+    if not kontrol:
+        return {}, ""
+    einträge: dict[str, dict] = {}
+    for datei in FAMILIEN_QUELLEN.get(familie, ()):
+        pfad = kontrol / "strata_control" / datei
+        if not pfad.is_file():
+            continue
+        text = pfad.read_text(encoding="utf-8", errors="replace")
+        for flag in sorted(set(SRC_ANY.findall(text))):
+            eintrag = einträge.setdefault(flag, {"help": [], "metavars": [], "help_default": None})
+            eintrag["accepted_by_source"] = True
+            eintrag.setdefault("source_doc", f"control {kontrol.name}: strata_control/{datei}")
+    for flag, quelle in ZUSATZ_FLAGS.get(familie, {}).items():
+        eintrag = einträge.setdefault(flag, {"help": [], "metavars": [], "help_default": None})
+        eintrag["accepted_by_source"] = True
+        eintrag["source_doc"] = quelle
+    return (einträge, kontrol.name) if einträge else ({}, "")
+
+
 def engine_binaries() -> list[Path]:
     out: list[Path] = []
     for root in ENGINE_ROOTS:
@@ -181,6 +226,12 @@ def main() -> int:
             doc = source_doc(path, flag)
             if doc:
                 entry.setdefault("source_doc", doc)
+
+    for familie in FAMILIEN_QUELLEN:
+        einträge, fassung = schalter_aus_der_kontrol(familie)
+        inventur[familie] = einträge
+        if einträge:
+            print(f"  {familie}: {len(einträge)} Schalter aus Control {fassung}")
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(inventur, indent=1, ensure_ascii=False), encoding="utf-8")

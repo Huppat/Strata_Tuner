@@ -91,7 +91,7 @@ class Opt:
     deutsch: str                    # ein Satz in einfachen Worten
     typ: str                        # bool | int | zahl | text | pfad | enums | pfadliste
     klasse: str                     # live | anfrage | server | engine
-    werte: tuple[str, ...] = ()     # erlaubte Werte (enum)
+    werte: tuple[str, ...] = ()     # feste Werte (enum); bei int/zahl nur Vorschläge
     min: float | None = None
     max: float | None = None
     regel: str = ""                 # die Prüfung, die Strata selbst anstellt (wörtlich aus der Quelle)
@@ -107,6 +107,8 @@ class Opt:
     ausserhalb: str = ""            # gemessene Warnung aus Strata-eigenen Messungen (Hinweis, kein Verbot)
     herkunft: str = ""              # woher die Angabe stammt
     schalter: str = ""              # zugehöriger Schalter in der App ("Faster long prompts" ...)
+    schritt: str = ""               # Pfeiltasten-Schritt des Zahlenfelds; leer = nach Katalogregel
+    legacy: bool = False            # alte generische Reasoning-Option für unbekannte Qwen-Configs
 
     @property
     def uebernehmbar(self) -> bool:
@@ -130,6 +132,10 @@ class Opt:
              "familien": list(self.familien),
              "backends": list(self.backends), "braucht": list(self.braucht),
              "warnung": self.ausserhalb, "herkunft": self.herkunft, "schalter": self.schalter,
+             "schritt": self.schritt or ("1" if self.typ == "int" else
+                                         "0.1" if self.typ == "reasoning" else
+                                         SCHRITTE.get(self.name, "any") if self.typ == "zahl" else ""),
+             "legacy": self.legacy,
              # Der Katalog ist unveränderlich, die Tempo-Einordnung steht deshalb in TEMPO (unten).
              "tempo": self.name in TEMPO or self.name.startswith(TEMPO_ANFANG),
              "uebernehmbar": self.uebernehmbar}
@@ -137,7 +143,15 @@ class Opt:
 
 
 QWEN = ("qwen",)
+QWEN3 = ("qwen3",)
+QWEN4 = ("qwen4",)
 ALLE = ("qwen", "dsv41")
+#: NemoChonk hat eigene Schalter (strata_control/nemochonk_fit.py); die sampling-Regeln dagegen
+#: holt der Server aus serve/runconfig.py und gelten fuer jede Familie gleich.
+NEMO = ("nemochonk",)
+INKLING2 = ("inkling2",)
+ALLE_FAMILIEN = ("qwen", "dsv41", "nemochonk", "inkling2")
+DETAIL_FAMILIEN = frozenset(("qwen3", "qwen4", "nemochonk", "inkling2"))
 
 ENGINE_OPTS: tuple[Opt, ...] = (
     # ---------------------------------------------------------------- Grafikspeicher und Experten
@@ -525,6 +539,122 @@ ENGINE_OPTS: tuple[Opt, ...] = (
     Opt("--no-capture", "entwickler", "Die Lagen direkt ablaufen lassen statt Graphen wiederzuverwenden.",
         "bool", "engine", familien=QWEN, antwort="neutral",
         ergebnis="Lagen laufen direkt statt aus Graphen: Antworten bleiben gleich, langsamer"),
+
+    # -------------------------------------------------- NemoChonk: die allgemein gueltigen Schalter
+    # Die Namen stehen wörtlich in strata_control/nemochonk_fit.py (PACK_ENGINE_FLAGS und
+    # ENGINE_FLAGS) und in nemochonk_family.py; die Zahlen sind dort abgelesen, nicht gemessen.
+    Opt("--ctx", "kontext", "Wie viel Text auf einmal im Kopf steht.",
+        "int", "engine", werte=("4096", "8192", "16384", "32768", "65536", "131072",
+                                "262144", "524288", "1048576"),
+        min=4096, max=1048576, standard="131072", antwort="neutral", familien=NEMO,
+        ergebnis="mehr Text im Kopf: Antworten bleiben gleich, der Speicher wächst",
+        herkunft="CONTEXTS und MAX_CONTEXT in strata_control/nemochonk_family.py:86-87."),
+    Opt("drafting", "entwurf", "Die Ziehung der nächsten Wörter an oder aus.",
+        "enums", "engine", werte=("auto", "mtp", "off"),
+        standard="auto", antwort="neutral", familien=NEMO,
+        ergebnis="die Ziehung prüft mit: Antworten bleiben Wort für Wort gleich",
+        ergebnis_lang="Das Paket schreibt: die greedy Ausgabe bleibt Wort für Wort dieselbe, ob gezogen wird oder nicht. Gemessen ist sie auf dieser Karte nicht; Strata meldet für dieses Modell einen Verlust (RTX PRO 6000: 131,6 -> 109,6 tok/s).",
+        grundwert="auto: an nur auf den Karten, die das Ziehen gewinnen (nemochonk_family.py:245-260), sonst aus",
+        herkunft="Der Config-Schlüssel drafting mit den Wörtern auto|mtp|off (strata_control/drafting.py:6); die Familie nennt ihn in nemochonk_family.py:245-283."),
+    Opt("--mtp-depth", "entwurf", "Wie viele Wörter die Ziehung auf einmal vorrät.",
+        "int", "engine", min=1, max=5, standard="2", antwort="neutral", familien=NEMO,
+        ergebnis="mehr Vorrat pro Zug: Antworten bleiben gleich",
+        grundwert="2, wie das Control schreibt; die Engine selbst nimmt 3",
+        herkunft="DEFAULT_MTP_DEPTH in strata_control/nemochonk_fit.py:34."),
+    Opt("--kv", "kontext", "Wie der Gesprächsspeicher gerechnet wird.",
+        "enums", "engine", werte=("bf16", "q8_0", "q4_0"), standard="bf16", antwort="placement",
+        familien=NEMO, ergebnis="ein anderes Format des Gesprächsspeichers: knappe Abweichungen möglich",
+        herkunft="KV_FORMATS in strata_control/nemochonk_family.py:124; die Bytes je Wort stehen in nemochonk_fit.py:60."),
+    Opt("--elastic", "kontext", "Der Gesprächsspeicher wird in Stücken verwaltet und darf während des Laufes zurückgehen.",
+        "bool", "engine", antwort="neutral", familien=NEMO,
+        ergebnis="nur die Speicherverwaltung: Antworten bleiben unverändert",
+        herkunft="der Schalter --elastic in strata_control/nemochonk_fit.py:80."),
+    Opt("--prefix-cache", "cache", "Gelesene Prompt-Präfixe für den Prefix-Cache wiederverwenden.",
+        "enums", "engine", werte=("0", "1"), standard="1", antwort="neutral", familien=NEMO,
+        ergebnis="nur der Prefix-Cache wird konfiguriert; keine gemessene Tempo- oder Antwortwirkung",
+        ergebnis_lang="Prefix-Cache wiederverwendet gelesene Prompt-Präfixe. Er ist kein frei dimensionierbarer RAM-Cache für mehrere vollständige Konversationen.",
+        herkunft="vom Nutzer geliefertes Cache-Material: --prefix-cache 0|1; für diesen Lauf --prefix-cache 1."),
+    Opt("--max-ckpts", "cache", "Die Checkpoint-Anzahl für den Prefix-Cache.",
+        "int", "engine", standard="12", antwort="neutral", familien=NEMO,
+        ergebnis="nur der Prefix-Cache wird konfiguriert; keine gemessene Tempo- oder Antwortwirkung",
+        ergebnis_lang="Die Zahl wird aus dem Cache-Material übernommen. Ein Wertebereich ist nicht belegt und wird daher nicht erfunden.",
+        herkunft="vom Nutzer geliefertes Cache-Material: --max-ckpts 12."),
+    Opt("--vram-gib", "vram", "Wie viel Grafikspeicher die Engine für die Experten braucht.",
+        "zahl", "engine", min=0, antwort="placement", familien=NEMO,
+        ergebnis="mehr Experten auf der Karte: knappe Abweichungen möglich",
+        herkunft="der Schalter --vram-gib in strata_control/nemochonk_fit.py:154."),
+    Opt("--ram-gib", "dateien", "Wie viel Arbeitsspeicher die Engine für die Experten braucht.",
+        "zahl", "engine", min=0, antwort="placement", familien=NEMO,
+        ergebnis="mehr Experten im Arbeitsspeicher: knappe Abweichungen möglich",
+        herkunft="der Schalter --ram-gib in strata_control/nemochonk_fit.py:154."),
+    Opt("--cpu-threads", "cpu", "Wie viele Threads der Prozessor für die Arbeit der Engine bekommt.",
+        "int", "engine", min=1, antwort="neutral", familien=NEMO,
+        ergebnis="mehr Threads: Antworten bleiben gleich",
+        herkunft="der Schalter --cpu-threads in strata_control/nemochonk_fit.py:82."),
+    Opt("--vision", "modell", "Die Datei, die das Modell Bilder lesen lässt.",
+        "pfad", "engine", antwort="neutral", familien=NEMO,
+        ergebnis="ein Bildpaket dazu: Antworten bleiben gleich",
+        herkunft="der Schalter --vision in strata_control/nemochonk_fit.py:153."),
+    Opt("--vision-mode", "modell", "Auf welchem Rechner das Bildpaket arbeitet.",
+        "enums", "engine", werte=("cpu", "gpu"), standard="gpu", antwort="neutral", familien=NEMO,
+        ergebnis="das Bild arbeitet auf der Karte oder auf dem Rechner: Antworten bleiben gleich",
+        herkunft="--vision gpu|cpu in strata_control/nemochonk_family.py:468; die Standvorgabe ist gpu."),
+    Opt("--chunk", "kontext", "Wie viele Wörter auf einmal gelesen werden (Prefill-Schritt).",
+        "int", "engine", min=1, antwort="neutral", familien=NEMO,
+        ergebnis="ein anderer Schritt: Antworten bleiben gleich, Speicher und Tempo können sich ändern",
+        ergebnis_lang="Ein größerer Schritt rechnet am Stück und braucht mehr Grafikspeicher, ein kleinerer lässt mehr Platz für den Experten-Puffer. Bei knappem Speicher klemmt die Engine den Schritt von selbst kleiner, um den Experten-Puffer zu halten (gemeldet als „clamping prefill chunk Tmax … to preserve expert pool headroom“).",
+        grundwert="die Engine plant den Schritt selbst; große Kontexte werden automatisch geklemmt",
+        herkunft="--chunk in der Flag-Zuordnung von strata_control/nemochonk_fit.py:80; usage-Zeile in serve/nemochonk_kind.py:10."),
+    Opt("--promote", "vram", "Wie die Engine ihre Experten zwischen Grafik- und Arbeitsspeicher verschiebt (Promotion).",
+        "int", "engine", min=0, antwort="placement", familien=NEMO,
+        ergebnis="mehr verschobene Experten: knappe Abweichungen möglich",
+        ergebnis_lang="Die Engine hebt oft gebrauchte Experten auf die Karte und wirft selten gebrauchte zurück in den Arbeitsspeicher. Die Zahl steuert dieses Nachschieben; die genaue Bedeutung der Zahl ist im vorliegenden Quelltext nicht ausgeschrieben.",
+        grundwert="3 (strata_control/nemochonk_fit.py:199; 0 auf Karten ohne getrennten Speicher: fit.py:605)",
+        herkunft="--promote in der Flag-Zuordnung von strata_control/nemochonk_fit.py:80; Vorgabe in fit.py:199. "
+                 "Die genaue Zahl-Bedeutung ist hier nicht belegt (nc_main.cpp liegt nicht als Quelltext vor)."),
+    Opt("--kv-init", "kontext", "Der Gesprächsspeicher startet mit so vielen Wörtern und wächst bei Bedarf bis zum Kontext.",
+        "int", "engine", min=0, antwort="neutral", familien=NEMO,
+        ergebnis="nur die Anfangsgröße: Antworten bleiben unverändert",
+        ergebnis_lang="Mit wachsendem Gesprächsspeicher (--elastic) holt sich die Engine erst diese Anfangsgröße und wächst dann bis zum Kontext. Eine kleinere Anfangsgröße lässt mehr Platz für den Experten-Puffer beim Start.",
+        grundwert="16 384 (ELASTIC_KV_INIT_CTX in strata_control/nemochonk_fit.py:55)",
+        herkunft="--kv-init in der Flag-Zuordnung von strata_control/nemochonk_fit.py:80; "
+                 "ELASTIC_KV_INIT_CTX = 16_384 samt Kommentar in fit.py:55."),
+    Opt("--lookup", "entwurf", "Wörter aus einer Wiederholung im Text direkt übernehmen (Lookup-Decoding).",
+        "int", "engine", min=0, antwort="exact", familien=NEMO,
+        ergebnis="Wiederholtes direkt genommen: Antworten bleiben Bit für Bit gleich",
+        ergebnis_lang="Die Engine nimmt Teile, die schon genau so im Text standen, und prüft sie nur nach. Das spart Rechenzeit bei Wiederholungen. Die Zahl gibt an, ab wann bzw. wie weit gesucht wird; die genaue Bedeutung ist im vorliegenden Quelltext nicht ausgeschrieben.",
+        grundwert="0 = aus (nur ein Wert > 0 wird gesetzt, strata_control/nemochonk_fit.py:229)",
+        herkunft="--lookup in der Flag-Zuordnung von strata_control/nemochonk_fit.py:80; nur > 0 gesetzt in fit.py:229. "
+                 "Die genaue Zahl-Bedeutung ist hier nicht belegt (nc_main.cpp liegt nicht als Quelltext vor)."),
+    Opt("--overlap", "cpu", "Das Nachladen der Experten mit der Rechnung überlappen lassen (an) oder nicht (aus).",
+        "bool", "engine", antwort="neutral", familien=NEMO,
+        ergebnis="nur die Zeitplanung: Antworten bleiben unverändert",
+        ergebnis_lang="Ein Modell auf einer Karte, das seine Experten aus dem Arbeitsspeicher nachlädt, kann das Nachladen mit der Rechnung überlappen. Antworten bleiben gleich; das Tempo kann steigen.",
+        herkunft="„Single-GPU + Host RAM MoE overlap“ in strata_control/nemochonk_fit.py:263; "
+                 "usage-Zeile --overlap 0|1 in serve/nemochonk_kind.py:11."),
+    Opt("--cuda-graph", "entwurf", "CUDA Graphs verwenden (an) oder nicht (aus).",
+        "bool", "engine", antwort="exact", familien=NEMO,
+        ergebnis="nur der Rechenpfad: Antworten bleiben Bit für Bit gleich",
+        ergebnis_lang="CUDA Graphs fassen Rechenschritte zu einem Ablauf zusammen und sparen Startkosten. Die Engine stellt für dieses Modell Graphen bis 8 gleichzeitigen Anfragen ein (im ARCH-Eintrag gemeldet).",
+        herkunft="usage-Zeile --cuda-graph 0|1 in serve/nemochonk_kind.py:12; die Einstellung der Engine steht im ARCH-Eintrag der Engine-Protokolle."),
+    Opt("--vram-experts-gb", "vram", "Wie viel Grafikspeicher die Experten höchstens bekommen dürfen.",
+        "zahl", "engine", min=0, antwort="placement", familien=NEMO,
+        ergebnis="mehr Experten auf der Karte: knappe Abweichungen möglich",
+        ergebnis_lang="Diese Obergrenze teilt den Experten explizit zu, während --vram-gib den ganzen Rahmen vorgibt. Ein gemessener Tempogewinn ist hier an Speicher gebunden: zu wenig Platz lässt den Experten-Puffer klein werden, bis die Engine abbricht.",
+        herkunft="--vram-experts-gb in der Flag-Zuordnung von strata_control/nemochonk_fit.py:82; "
+                 "usage-Zeile --vram-experts-gb F in serve/nemochonk_kind.py:11."),
+    Opt("--vram-reserve-gb", "vram", "Wie viel Grafikspeicher für andere Programme frei gehalten wird.",
+        "zahl", "engine", min=0, antwort="placement", familien=NEMO,
+        ergebnis="mehr Reserve für andere: knappe Abweichungen möglich",
+        ergebnis_lang="Das ist die eigene Angabe „Grafikspeicher für andere Anwendungen“. Nur dieser Wert hält bei der Planung Grafikspeicher zurück; die Engine rechnet dann mit einem kleineren Rahmen (fit.py:457).",
+        herkunft="--vram-reserve-gb in der Flag-Zuordnung von strata_control/nemochonk_fit.py:82; "
+                 "Rückrechnung in strata_control/nemochonk_fit.py:457; ENGINE_FLAGS_GGUF_RESERVE in serve/nemochonk_kind.py:367."),
+    Opt("--mtp-gguf", "entwurf", "Die Datei, die den Zieh-Kopf für die nächste Wortfolge liefert (GGUF).",
+        "pfad", "engine", antwort="neutral", familien=NEMO,
+        ergebnis="ein Ziehmodell dazu: Antworten bleiben gleich",
+        ergebnis_lang="Das Ziehen der nächsten Wörter prüft greedy und spart Zeit. Diese Datei liefert den Kopf dafür; eine weitere Möglichkeit ist das DMTP5-Paket über --mtp-dir.",
+        herkunft="„the file that supplies the MTP head: a GGUF (--mtp-gguf) or our DMTP5 pack shard (--mtp-dir)“ "
+                 "in strata_control/nemochonk_fit.py:214; usage-Zeile --mtp-gguf PATH in serve/nemochonk_kind.py:11."),
 )
 
 # Flags, die die Engine annimmt, aber keine Tuning-Option sind: Pfade, Diagnose, Experimente.
@@ -613,28 +743,28 @@ CONFIG_OPTS: tuple[Opt, ...] = (
     # Die Regeln und Vorgaben dieser Gruppe stammen aus serve/runconfig.py (EDITABLE, Zeile 21 bis 43)
     # und serve/server.py. `regel` ist wörtlich übernommen, `vorschlag` ist der Messbereich des Tuners.
     Opt("sampling.temperature", "sampling", "Die Temperatur für Anfragen, die keine senden (0 = immer das wahrscheinlichste Wort).",
-        "zahl", "live", min=0.0, max=2.0, regel="num>=0", vorschlag=(0.0, 1.5), antwort="anders", familien=ALLE,
+        "zahl", "live", min=0.0, max=2.0, regel="num>=0", vorschlag=(0.0, 1.5), antwort="anders", familien=ALLE_FAMILIEN,
         standard="ohne Angabe: 1,0 beim Denk-Modell, 0,7 sonst",
         grundwert="ohne Schlüssel im Server: gierig",
         ergebnis="macht die Wortwahl freier: zwei Anfragen können verschieden antworten",
         ergebnis_lang="Die Temperatur entscheidet mit, wie wahrscheinlich die gewählte Folge ist. Nahe 0 wird immer das wahrscheinlichste Wort genommen, höhere Werte wählen freier: zwei Anfragen können verschieden antworten, ein Tempogewinn sagt nichts über die Güte.",
         herkunft="Strata prüft nur „mindestens 0“; die Obergrenze 2 ist die übliche Spanne anderer Server. Vorgabe aus serve/runconfig.py. Der Server schickt die Sampling-Werte je Anfrage in der Anfragezeile (serve/server.py:1266); fehlt der Schlüssel, zählt der Engine-Grundwert (src/program/generate.cpp:13680, 15450)."),
     Opt("sampling.top_p", "sampling", "Die Wort-Auswahl für Anfragen ohne eigene Angabe.",
-        "zahl", "live", max=1.0, regel="0<x<=1", vorschlag=(0.5, 1.0), antwort="anders", familien=ALLE,
+        "zahl", "live", max=1.0, regel="0<x<=1", vorschlag=(0.5, 1.0), antwort="anders", familien=ALLE_FAMILIEN,
         standard="im Server nicht gesetzt",
         grundwert="1,0",
         ergebnis="die Auswahl wird enger oder weiter: die Antwort wird eine andere",
         ergebnis_lang="top_p kürzt die Wortliste nach Wahrscheinlichkeiten. Kleiner nimmt die Auswahl weniger Wörter in Frage, die Antwort fällt anders aus; ein Tempogewinn ist damit nicht bewertet.",
         herkunft="Regel „0<x<=1“ aus serve/runconfig.py: die Null ist dort nicht erlaubt. Der Grundwert 1,0 steht in src/program/generate.cpp:13680 (req_top_p); der Engine-Startwert 0,95 dort Zeile 501 gilt nur für einen einzelnen Durchlauf ohne Server."),
     Opt("sampling.top_k", "sampling", "Aus den so wahrscheinlichsten Wörtern wird ausgewählt.",
-        "int", "live", min=1, max=64, regel="1..64", vorschlag=(5, 40), antwort="anders", familien=ALLE,
+        "int", "live", min=1, max=64, regel="1..64", vorschlag=(5, 40), antwort="anders", familien=ALLE_FAMILIEN,
         standard="im Server nicht gesetzt",
         grundwert="20",
         ergebnis="weniger Wörter kommen in Frage: die Antwort wird eine andere",
         ergebnis_lang="top_k begrenzt die Zahl der Wörter, die überhaupt in Frage kommen. Kleiner macht die Auswahl enger, die Antwort fällt anders aus.",
         herkunft="Regel „1..64“ aus serve/runconfig.py. Der Grundwert 20 steht in src/program/generate.cpp:13681 (req_top_k, dazu der Vermerk „the sampled path REQUIRES top_k in 1..64“); der Engine-Startwert 20 dort Zeile 500 gilt nur für einen einzelnen Durchlauf ohne Server."),
     Opt("sampling.min_p", "sampling", "Wörter unter dieser relativen Wahrscheinlichkeit werden verworfen.",
-        "zahl", "live", min=0.0, max=1.0, regel="0<=x<=1", vorschlag=(0.0, 0.5), antwort="anders", familien=ALLE,
+        "zahl", "live", min=0.0, max=1.0, regel="0<=x<=1", vorschlag=(0.0, 0.5), antwort="anders", familien=ALLE_FAMILIEN,
         standard="im Server nicht gesetzt",
         grundwert="0,0",
         ergebnis="unwahrscheinliche Wörter werden verworfen: die Antwort wird eine andere",
@@ -649,6 +779,7 @@ CONFIG_OPTS: tuple[Opt, ...] = (
                      "der Testanfragen nennt sie immer (messung.py)."),
     Opt("reasoning_effort", "sampling", "Wie viel das Modell nachdenkt, wenn die Anfrage nichts sagt.",
         "enum", "live", werte=("none", "low", "medium", "high", "xhigh"), antwort="laenger", familien=ALLE,
+        legacy=True,
         standard="das Modell denkt, wie seine Karte es vorgibt",
         ergebnis="von none auf high: längere, gründlichere Antwort, mehr Zeit",
         ergebnis_lang="Mehr Aufwand lässt das Modell länger nachdenken. Die Antwort wird in der Regel genauer und sicherer, die Antwortzeit steigt deutlich. Ein gemessener Tempogewinn ist hier ein Verlust an Antwortzeit.",
@@ -731,56 +862,57 @@ CONFIG_OPTS: tuple[Opt, ...] = (
 
 REQUEST_OPTS: tuple[Opt, ...] = (
     Opt("temperature", "sampling", "Wie frei die Wortwahl ist (0 = immer das wahrscheinlichste Wort).",
-        "zahl", "anfrage", min=0.0, max=2.0, vorschlag=(0.0, 1.5), antwort="anders", familien=ALLE,
+        "zahl", "anfrage", min=0.0, max=2.0, vorschlag=(0.0, 1.5), antwort="anders", familien=ALLE_FAMILIEN,
         standard="die Standtemperatur des Servers",
         grundwert="ohne Schlüssel im Server: gierig",
         ergebnis="macht die Wortwahl freier: zwei Anfragen können verschieden antworten",
         ergebnis_lang="Die Temperatur entscheidet mit, wie wahrscheinlich die gewählte Folge ist. Nahe 0 wird immer das wahrscheinlichste Wort genommen, höhere Werte wählen freier: zwei Anfragen antworten verschieden, ein Tempogewinn sagt nichts über die Güte.",
         herkunft="Fehlt die Angabe in der Anfrage, nimmt der Server die Temperatur aus der Laufzeit-Konfiguration (sampling.temperature), sonst die Standvorgabe der Modellkarte."),
     Opt("top_p", "sampling", "Kumulierte Wahrscheinlichkeitsschwelle der Auswahl.",
-        "zahl", "anfrage", max=1.0, vorschlag=(0.5, 1.0), antwort="anders", familien=ALLE,
+        "zahl", "anfrage", max=1.0, vorschlag=(0.5, 1.0), antwort="anders", familien=ALLE_FAMILIEN,
         standard="die Standvorgabe des Servers",
         grundwert="sonst 1,0",
         ergebnis="die Auswahl wird enger oder weiter: die Antwort wird eine andere",
         herkunft="Fehlt die Angabe in der Anfrage, nimmt der Server den Wert aus der Laufzeit-Konfiguration (sampling.top_p), sonst den Engine-Grundwert 1,0 (src/program/generate.cpp:13680)."),
     Opt("top_k", "sampling", "Aus den wahrscheinlichsten k Wörtern auswählen.",
-        "int", "anfrage", min=1, max=64, vorschlag=(5, 40), antwort="anders", familien=ALLE,
+        "int", "anfrage", min=1, max=64, vorschlag=(5, 40), antwort="anders", familien=ALLE_FAMILIEN,
         standard="die Standvorgabe des Servers",
         grundwert="sonst 20",
         ergebnis="weniger Wörter kommen in Frage: die Antwort wird eine andere",
         herkunft="Fehlt die Angabe in der Anfrage, nimmt der Server den Wert aus der Laufzeit-Konfiguration (sampling.top_k), sonst den Engine-Grundwert 20 (src/program/generate.cpp:13681)."),
     Opt("min_p", "sampling", "Wörter unter dieser relativen Wahrscheinlichkeit verwerfen.",
-        "zahl", "anfrage", min=0.0, max=1.0, vorschlag=(0.0, 0.5), antwort="anders", familien=ALLE,
+        "zahl", "anfrage", min=0.0, max=1.0, vorschlag=(0.0, 0.5), antwort="anders", familien=ALLE_FAMILIEN,
         standard="die Standvorgabe des Servers",
         grundwert="sonst 0,0",
         ergebnis="unwahrscheinliche Wörter werden verworfen: die Antwort wird eine andere",
         herkunft="Fehlt die Angabe in der Anfrage, nimmt der Server den Wert aus der Laufzeit-Konfiguration (sampling.min_p), sonst den Engine-Grundwert 0,0 (src/program/generate.cpp:13683)."),
     Opt("seed", "sampling", "Zufallsgrundlage dieser Anfrage (gleiche Grundlage = gleiche Antwort).",
-        "int", "anfrage", min=1, vorschlag=(1, 8), antwort="nonrepeatable", familien=ALLE,
+        "int", "anfrage", min=1, vorschlag=(1, 8), antwort="nonrepeatable", familien=ALLE_FAMILIEN,
         standard="die Engine wählt ohne Angabe zufällig",
         grundwert="die aktuelle Zeit (jede Anfrage eine andere Grundlage)",
         ergebnis="mit derselben Grundlage dieselbe Antwort",
         ergebnis_lang="Ohne Grundlage wählt die Engine zufällig, zwei Anfragen antworten verschieden. Mit Grundlage sind beide wiederholbar, und ein Vergleich zweier Einstellungen braucht keine Wiederholungen.",
         herkunft="Ohne `seed` nimmt die Engine die aktuelle Zeit der Anfrage (src/program/generate.cpp:15454). Der Engine-Schalter `--seed` wirkt nur im einzelnen Durchlauf ohne Server (7896)."),
     Opt("max_tokens", "server", "Höchstens so viele Wörter als Antwort.",
-        "int", "anfrage", min=1, vorschlag=(64, 2048), antwort="laenger", familien=ALLE,
+        "int", "anfrage", min=1, vorschlag=(64, 2048), antwort="laenger", familien=ALLE_FAMILIEN,
         standard="bis zum passenden Ende",
         ergebnis="eine Obergrenze der Antwortlänge: gleiche Antwort, kürzer abgeschnitten",
         ergebnis_lang="Das Limit schneidet lange Antworten ab, es ändert nichts an der Berechnung. Für eine Messung ist es nur sinnvoll, wenn die Antwort sonst gegen die Grenze läuft."),
     Opt("repetition_penalty", "sampling", "Wiederholungen bestrafen.",
-        "zahl", "anfrage", min=0.0, max=3.0, vorschlag=(1.0, 1.3), antwort="anders", familien=ALLE,
+        "zahl", "anfrage", min=0.0, max=3.0, vorschlag=(1.0, 1.3), antwort="anders", familien=ALLE_FAMILIEN,
         standard="1 = keine Bestrafung",
         ergebnis="Wiederholungen werden bestraft: die Antwort wird eine andere"),
     Opt("presence_penalty", "sampling", "Jedes bereits benutzte Wort bestrafen.",
-        "zahl", "anfrage", min=-2.0, max=2.0, vorschlag=(0.0, 1.0), antwort="anders", familien=ALLE,
+        "zahl", "anfrage", min=-2.0, max=2.0, vorschlag=(0.0, 1.0), antwort="anders", familien=ALLE_FAMILIEN,
         standard="0 = keine Bestrafung",
         ergebnis="benutzte Wörter werden bestraft: die Antwort wird eine andere"),
     Opt("frequency_penalty", "sampling", "Bestrafung nach der Häufigkeit der Benutzung.",
-        "zahl", "anfrage", min=-2.0, max=2.0, vorschlag=(0.0, 1.0), antwort="anders", familien=ALLE,
+        "zahl", "anfrage", min=-2.0, max=2.0, vorschlag=(0.0, 1.0), antwort="anders", familien=ALLE_FAMILIEN,
         standard="0 = keine Bestrafung",
         ergebnis="nach Häufigkeit bestraft: die Antwort wird eine andere"),
     Opt("reasoning_effort", "sampling", "Wie viel diese Anfrage nachdenkt.",
         "enum", "anfrage", werte=("none", "low", "medium", "high"), antwort="laenger", familien=ALLE,
+        legacy=True,
         standard="die Standvorgabe des Servers",
         ergebnis="von none auf high: längere, gründlichere Antwort, mehr Zeit",
         ergebnis_lang="Mehr Aufwand lässt die Anfrage länger nachdenken. Die Antwort wird in der Regel genauer, die Antwortzeit steigt deutlich. Ein gemessener Tempogewinn ist hier ein Verlust an Antwortzeit."),
@@ -868,10 +1000,205 @@ ENV_OPTS: tuple[Opt, ...] = (
         ausserhalb="Ändert die Zahlen (Qualitäts-Einstellung) (Strata: eingestuft)."),
 )
 
-ALLE_OPTS: tuple[Opt, ...] = ENGINE_OPTS + DSV41_OPTS + CONFIG_OPTS + REQUEST_OPTS + ENV_OPTS
+# --------------------------------------------------------------------------- die Startdateien
+
+#: Jede Modellfamilie hat ihre **eigene Startdatei**. Sie allein entscheidet, welche Optionen und
+#: welche Reasoning-Stufen gelten — nicht der Modellname (21.12.2026: `iq3_s` heißt intern wie eine
+#: Qwen4-Vorlage, läuft aber mit `component:strata-engine` und braucht deshalb die Qwen3-Regeln).
+#: Die Namen sind die `exe`-Felder der Configs; ein Anhang nach dem Schrägstrich zählt nicht mit.
+@dataclass(frozen=True)
+class Vorlage:
+    """Was eine Startdatei an Optionen und Reasoning-Stufen kennt."""
+    startdatei: str
+    modellfamilie: str
+    deutsch: str
+    reasoning_live: tuple[str, ...]      # was POST /settings und die Config-Prüfung annehmen
+    reasoning_anfrage: tuple[str, ...]   # was die einzelne Anfrage annimmt
+
+
+STARTE_VORLAGEN: tuple[Vorlage, ...] = (
+    Vorlage("component:strata-engine", "qwen3", "Strata selbst (Qwen3.8 flash-next, Qwen3.6)",
+            ("none", "low", "medium", "high"),
+            ("none", "low", "medium", "high", "xhigh")),
+    Vorlage("component:strata-q4-lite", "qwen4", "Qwen4-35B-A3B",
+            ("none", "low", "high", "xhigh"),
+            ("none", "low", "high", "xhigh")),
+    Vorlage("component:strata-inkling", "inkling2", "Inkling-2-Mini",
+            ("none", "low", "medium", "high"),
+            ("none", "minimal", "low", "medium", "high", "xhigh", "max")),
+    Vorlage("component:strata-nemochonk", "nemochonk", "Nemotron/Mistral 5 Nano",
+            ("none", "low", "medium", "high", "max"),
+            ("none", "low", "high", "max")),
+    # NemoChonk: die Config-Prüfung kennt medium und max (xhigh→max, serve/server_parts/http_api.py::
+    # clean_shared_defaults), die Anfrage selbst nur low/high/max (serve/nemochonk_dialect.py:344, 350).
+    # Vorgabe der Familie ist high (serve/nemochonk_kind.py:90).
+)
+
+
+def _startdatei_name(exe: str) -> str:
+    """Der reine Startdateiname aus dem `exe`-Feld einer Config (`component:strata-q4-lite/strata-q4-lite`)."""
+    name = str(exe or "").strip()
+    if name.startswith("component:"):
+        name = name[len("component:"):]
+    return name.split("/", 1)[0].strip().lower()
+
+
+def vorlage_fuer(exe: str) -> Vorlage | None:
+    """Die Optionen-Vorlage zu dieser Startdatei — None, wenn der Tuner sie nicht kennt."""
+    name = _startdatei_name(exe)
+    if not name:
+        return None
+    for vorlage in STARTE_VORLAGEN:
+        if _startdatei_name(vorlage.startdatei) == name:
+            return vorlage
+    return None
+
+
+def vorlagen_fehlen(komponenten: list[dict]) -> list[dict]:
+    """Die Startdateien aus Stratas Update-Auskunft, für die es hier keine Vorlage gibt.
+
+    Strata nennt in `shape_engines` jede Modellform mit ihrer Startdatei. Kommt ein Update eine
+    neue Startdatei, fehlt dem Tuner die zugehörige Vorlage: dieselbe Zeile, die dann in der
+    Oberfläche steht, sagt dem Nutzer, dass der Katalog für dieses Modell noch angepasst werden
+    muss, statt stillschweigend die Qwen-Regeln zu benutzen.
+    """
+    fehlende = []
+    for eintrag in komponenten:
+        name = _startdatei_name(str(eintrag.get("name") or ""))
+        if name and vorlage_fuer(name) is None:
+            fehlende.append({"name": name, "form": eintrag.get("form", ""),
+                             "installiert": eintrag.get("installiert", ""),
+                             "angeboten": eintrag.get("angeboten", "")})
+    return fehlende
+
+
+# --------------------------------------------------------------------------- Reasoning nach Familie
+
+def _reasoning_opt(klasse: str, familien: tuple[str, ...], werte: tuple[str, ...],
+                   typ: str = "enum") -> Opt:
+    """Eine Reasoning-Option mit den Werten des jeweiligen Modell-Dialekts."""
+    return Opt(
+        "reasoning_effort", "sampling",
+        "Wie viel das Modell nachdenkt; die erlaubten Stufen hängen von der Modellfamilie ab.",
+        typ, klasse, werte=werte,
+        min=0.0 if typ == "reasoning" else None,
+        max=0.99 if typ == "reasoning" else None,
+        schritt="0.1" if typ == "reasoning" else "",
+        standard="die Standvorgabe des Servers", antwort="laenger", familien=familien,
+        ergebnis="ein anderer Denk-Aufwand: längere oder kürzere Antwort möglich",
+        herkunft="Reasoning-Dialekt der installierten Control-Fassung 0.1.87; "
+                 "Qwen4: qwen4_dialect.py, NemoChonk: nemochonk_dialect.py, "
+                 "Inkling: inkling_dialect.py.",
+    )
+
+
+#: Zu welcher Familien-Gruppe eine Vorlage im Katalog gehört.
+FAMILIE_ZU_VORLAGE: dict[str, tuple[str, ...]] = {
+    "qwen3": QWEN3, "qwen4": QWEN4, "inkling2": INKLING2, "nemochonk": NEMO,
+}
+
+#: Familien, deren einzelne Anfrage Zahlen von 0 bis 0,99 annimmt statt fester Stufen
+#: (serve/inkling_dialect.py::normalize_effort). Die Config-Prüfung bleibt bei den Namen.
+ZAHLEN_STUFIG = ("inkling2",)
+
+#: Eine Reasoning-Option je Startdatei: eine für Config und POST /settings, eine für die Anfrage.
+REASONING_OPTS: tuple[Opt, ...] = tuple(
+    opt
+    for vorlage in STARTE_VORLAGEN
+    for opt in (
+        _reasoning_opt("live", FAMILIE_ZU_VORLAGE[vorlage.modellfamilie], vorlage.reasoning_live),
+        _reasoning_opt("anfrage", FAMILIE_ZU_VORLAGE[vorlage.modellfamilie], vorlage.reasoning_anfrage,
+                       "reasoning" if vorlage.modellfamilie in ZAHLEN_STUFIG else "enum"),
+    )
+)
+
+
+# Explizite Pfeiltasten-Schritte für jede Kommazahl. Integer bleibt immer Schritt 1.
+SCHRITTE: dict[str, str] = {
+    "--adapt-decay": "0.01",
+    "--adapt-min-gain": "0.1",
+    "--resident-budget-gib": "0.5",
+    "--rope-scale": "0.1",
+    "--yarn-ext-factor": "0.1",
+    "--yarn-attn-factor": "0.1",
+    "--yarn-beta-fast": "1",
+    "--yarn-beta-slow": "1",
+    "--prefill-pipe": "0.01",
+    "--spec-min-p": "0.01",
+    "--draft-conf": "0.01",
+    "--vram-gib": "0.5",
+    "--ram-gib": "0.5",
+    "--vram-experts-gb": "0.5",
+    "--vram-reserve-gb": "0.5",
+    "--dspark-conf": "0.01",
+    "--ssd-cache": "0.5",
+    "--vram-experts": "0.01",
+    "sampling.temperature": "0.1",
+    "sampling.top_p": "0.01",
+    "sampling.min_p": "0.01",
+    "idle_unload_s": "1",
+    "engine_silence_s": "1",
+    "temperature": "0.1",
+    "top_p": "0.01",
+    "min_p": "0.01",
+    "repetition_penalty": "0.1",
+    "presence_penalty": "0.1",
+    "frequency_penalty": "0.1",
+}
+
+
+ALLE_OPTS: tuple[Opt, ...] = ENGINE_OPTS + DSV41_OPTS + CONFIG_OPTS + REQUEST_OPTS + ENV_OPTS + REASONING_OPTS
 BY_NAME: dict[str, Opt] = {}
-for _o in ALLE_OPTS:
+# Ältere Prüfskripte erwarten für eine unbekannte Qwen-Config den generischen Eintrag. Die
+# familienabhängige Auswahl erfolgt ausdrücklich über option_fuer, nicht über diese Reihenfolge.
+for _o in sorted(ALLE_OPTS, key=lambda o: not o.legacy):
     BY_NAME.setdefault((_o.name, _o.klasse), _o)
+
+
+def familie_passt(opt_familien: tuple[str, ...], familie: str, modellfamilie: str = "") -> bool:
+    """Ob eine Option zur breiten und zur feinen Modellfamilie passt."""
+    if not opt_familien:
+        return True
+    if modellfamilie:
+        return modellfamilie in opt_familien or familie in opt_familien
+    if familie == "qwen":
+        # Ohne erkennbare feine Familie bleibt der generische Qwen-Eintrag maßgeblich.
+        return "qwen" in opt_familien
+    return familie in opt_familien
+
+
+def option_fuer(name: str, klasse: str, familie: str = "", modellfamilie: str = "") -> Opt | None:
+    """Die zu dieser Config passende Katalogoption, auch bei doppelten Namen.
+
+    Ein detaillierter Familienname gewinnt immer. Nur bei einer unbekannten Qwen-Config wird der
+    generische Legacy-Eintrag genommen; eine fremde Reasoning-Werteliste wird nie still gewählt.
+    """
+    kandidaten = [o for o in ALLE_OPTS if o.name == name and o.klasse == klasse]
+    if not kandidaten:
+        return None
+    if modellfamilie:
+        for opt in sorted(kandidaten, key=lambda o: o.legacy):
+            if modellfamilie in opt.familien:
+                return opt
+        # Wenn es familienabhängige Alternativen gibt, aber keine passt, nicht auf einen
+        # anderen Dialekt ausweichen.
+        if any(any(f in DETAIL_FAMILIEN for f in o.familien) and
+               not any(f in ("qwen", "dsv41") for f in o.familien) for o in kandidaten):
+            return None
+    if familie:
+        for opt in kandidaten:
+            if familie in opt.familien and not opt.legacy:
+                return opt
+        for opt in kandidaten:
+            if familie in opt.familien:
+                return opt
+    if familie == "qwen" and not modellfamilie:
+        for opt in kandidaten:
+            if opt.legacy:
+                return opt
+    if not familie and not modellfamilie:
+        return BY_NAME.get((name, klasse))
+    return None
 
 
 # Die Tempo-Option: Optionen, die nachweislich die Wörter/s oder die Reaktion einer Antwort bewegen.

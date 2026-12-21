@@ -142,7 +142,7 @@ Geschrieben werden die „sofort“-Optionen trotzdem in die Config-Datei — `r
 `reasoning_budget_tokens` als Schlüssel oben in der Datei, die Wort-Auswahl in den `sampling`-Block.
 Beides gilt ab dem nächsten Start; das Häkchen „mit Neustart“ gehört deshalb dazu. Einzig die Klasse
 **pro Anfrage** hat keinen Platz in der Datei (Penalties, `logit_bias`, `cvec`): sie bleibt in der
-Messanfrage, und in der Messplan-Zeile steht dann statt „direkt übernehmen“ der Vermerk
+Messanfrage, und in der Messplan-Zeile steht dann statt „übernehmen“ der Vermerk
 „nur zum Messen“.
 
 ## Der Messlauf

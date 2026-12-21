@@ -14,10 +14,12 @@ gesetzte Option beim nächsten Neuaufbau verschwindet. Vor jedem Schreiben bleib
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -26,6 +28,8 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+import katalog
 
 HOME = Path.home()
 
@@ -38,6 +42,9 @@ INSTALL_ORDNER = HOME / ".local/share/strata/install"           # Modellinstalla
 PROFIL_ORDNER = HOME / ".config/strata/profiles"                # Serving-Profile (host, port)
 TUNING_ORDNER = HOME / ".config/strata/presets"                 # Ergebnisse von strata tune
 ENGINE_ROOT = HOME / ".local/share/strata/components/engine"
+#: Seit den Familien-Bauten liegt die Engine nicht mehr nur in einem Ordner, sondern nach Familie
+#: sortiert: components/shapes/<Familie>/engine/<Bau>.
+SHAPE_ROOT = HOME / ".local/share/strata/components/shapes"
 TERMINAL_ROOT = HOME / ".local/share/strata/terminal"
 
 #: Optionen, die mehr als einen Wert brauchen (--control-vector-layer-range 4 44)
@@ -345,10 +352,20 @@ def setze(daten: dict[str, Any], flag: str, wert: Any) -> None:
     if wert is not None and wert is not False:
         neue = [flag]
         if wert is not True and flag not in BOOLEAN:
-            teile = [str(v) for v in wert] if isinstance(wert, (list, tuple)) else \
-                [t for t in re.split(r"[,;\s]+", str(wert)) if t]
-            n = MEHRWERT.get(flag, 1)
-            neue.extend((teile[:n] if n > 1 else teile[:1]))
+            if isinstance(wert, (list, tuple)):
+                # Listenwerte (pfadliste und MEHRWERT) bleiben einzelne Argumente. Ein Pfad mit
+                # Leerzeichen oder Komma wird dadurch nicht in mehrere Werte zerlegt.
+                teile = [str(v) for v in wert]
+                n = MEHRWERT.get(flag, len(teile))
+            elif flag in MEHRWERT:
+                # Nur die ausdrücklich mehrwertigen Flags akzeptieren einen Text mit mehreren
+                # Werten. Bei allen anderen Flags ist ein skalarer Wert genau ein Argument.
+                teile = [t for t in re.split(r"[,;\s]+", str(wert)) if t]
+                n = MEHRWERT[flag]
+            else:
+                teile = [str(wert)]
+                n = 1
+            neue.extend(teile[:n])
         grp.append(neue)
     daten["user_args"] = [t for g in grp for t in g]
 
@@ -438,8 +455,95 @@ def zahl_wert(wert: Any) -> Any:
     if re.fullmatch(r"[-+]?\d+", teile):
         return int(teile)
     if re.fullmatch(r"[-+]?\d*\.\d+", teile):
-        return float(teile)
+        zahl = float(teile)
+        # Auch „1,0“ ist eine Zahl. Für Integer-Optionen wird sie hier zu 1, für
+        # Kommazahlen bleibt die Dezimaldarstellung erhalten, wenn sie nötig ist.
+        return int(zahl) if zahl.is_integer() else zahl
     return wert
+
+
+def normalisiere_wert(opt: Any, wert: Any) -> tuple[Any, str]:
+    """Einen Katalogwert vor dem Schreiben in das richtige Format bringen.
+
+    Der Bildschirm liefert häufig Text. Komma-Dezimalwerte werden deshalb erst hier in Zahlen
+    umgewandelt und danach gegen Typ, Wertebereich und feste Werteliste geprüft. Die Rückgabe ist
+    ``(wert, fehler)``; ein leerer Fehlertext bedeutet, dass der Wert geschrieben werden darf.
+    """
+    typ = opt.typ
+    if wert is None or wert == "":
+        return None, ""
+    if typ == "bool":
+        if isinstance(wert, bool):
+            return wert, ""
+        if isinstance(wert, str):
+            wort = wert.strip().lower()
+            if wort in ("an", "ein", "ja", "true", "on", "1"):
+                return True, ""
+            if wort in ("aus", "nein", "false", "off", "0"):
+                return False, ""
+        return wert, f"abgelehnt: {opt.name} braucht an oder aus"
+
+    if typ in ("int", "zahl"):
+        if isinstance(wert, bool):
+            return wert, f"abgelehnt: {opt.name} braucht eine Zahl"
+        nummer = zahl_wert(wert)
+        if isinstance(nummer, str):
+            return wert, f"abgelehnt: {opt.name} braucht eine Zahl"
+        try:
+            zahl = float(nummer)
+        except (TypeError, ValueError):
+            return wert, f"abgelehnt: {opt.name} braucht eine Zahl"
+        if not math.isfinite(zahl):
+            return wert, f"abgelehnt: {opt.name} braucht eine endliche Zahl"
+        if typ == "int":
+            if not zahl.is_integer():
+                return wert, f"abgelehnt: {opt.name} nimmt nur ganze Zahlen, nicht {wert}"
+            nummer = int(zahl)
+        if opt.min is not None and nummer < opt.min:
+            return wert, f"abgelehnt: {opt.name} unter der unteren Grenze {opt.min:g}"
+        if opt.max is not None and nummer > opt.max:
+            return wert, f"abgelehnt: {opt.name} über der oberen Grenze {opt.max:g}"
+        return nummer, ""
+
+    if typ == "reasoning":
+        # Inkling nimmt neben den benannten Stufen auch eine Zahl von 0 bis 0,99.
+        if isinstance(wert, str):
+            wort = wert.strip().lower()
+            for fixed in opt.werte:
+                if wort == str(fixed).lower():
+                    return fixed, ""
+        if not isinstance(wert, bool):
+            nummer = zahl_wert(wert)
+            if not isinstance(nummer, str):
+                try:
+                    zahl = float(nummer)
+                except (TypeError, ValueError):
+                    zahl = -1.0
+                if math.isfinite(zahl) and 0.0 <= zahl <= 0.99:
+                    return (int(zahl) if zahl.is_integer() else zahl), ""
+        return wert, (f"abgelehnt: {opt.name} für Inkling braucht einen benannten Wert "
+                      "oder eine Zahl von 0 bis 0,99")
+
+    if typ in ("enum", "enums"):
+        if str(wert) in [str(v) for v in opt.werte]:
+            return str(wert), ""
+        return wert, f"abgelehnt: {opt.name} nimmt nur {', '.join(map(str, opt.werte))}"
+
+    if typ == "pfadliste":
+        if isinstance(wert, (list, tuple)):
+            teile = [str(v).strip() for v in wert if str(v).strip()]
+        elif isinstance(wert, str):
+            # Die pfadliste-Optionen sind Kartenlisten; Komma, Semikolon und neue Zeile trennen.
+            teile = [t.strip() for t in re.split(r"[;,\n]+", wert) if t.strip()]
+        else:
+            return wert, f"abgelehnt: {opt.name} braucht eine Liste von Pfaden"
+        return teile, ""
+
+    if typ in ("text", "pfad"):
+        if isinstance(wert, (list, tuple, dict)):
+            return wert, f"abgelehnt: {opt.name} braucht einen einzelnen Text oder Pfad"
+        return str(wert), ""
+    return wert, ""
 
 
 def setze_config(daten: dict[str, Any], name: str, wert: Any) -> None:
@@ -478,29 +582,151 @@ def schreibe_config(daten: dict[str, Any], *, sicherung: bool = True) -> str:
 
 # --------------------------------------------------------------------------- Engine und Lauf
 
+def _versionschluessel(pfad: Path) -> tuple[int, ...]:
+    """Die Versionsnummer als Zahlenfolge; 0.1.10 ist neuer als 0.1.9."""
+    manifest = _laden(pfad / "engine-component.json")
+    version = str(manifest.get("version") or "")
+    if not version:
+        m = re.match(r"\d+(?:\.\d+)+", pfad.name)
+        version = m.group(0) if m else ""
+    return tuple(int(teil) for teil in re.findall(r"\d+", version))
+
+
+def _engine_bauten() -> list[Path]:
+    """Die Engine-Bauten auf der Platte, neueste zuerst. Frueher lag jeder in einem Ordner
+    (components/engine/<Bau>), seit den Familien-Bauten in components/shapes/<Familie>/engine/<Bau>
+    — deshalb werden beide Stellen gesammelt und zusammen sortiert."""
+    bauten: list[Path] = []
+    if ENGINE_ROOT.is_dir():
+        bauten += [b for b in ENGINE_ROOT.glob("*") if b.is_dir()]
+    if SHAPE_ROOT.is_dir():
+        bauten += [b for b in SHAPE_ROOT.glob("*/engine/*") if b.is_dir()]
+    return sorted(bauten, key=lambda b: (_versionschluessel(b), b.name), reverse=True)
+
+
+def _engine_pfad(exe: str) -> str:
+    """Die Engine-Datei zu einer Config-Referenz, aus dem eigenen Familienordner und der neuesten
+    passenden Version. Ein generisches strata darf nicht als NemoChonk-Engine eingesetzt werden."""
+    if not exe.startswith("component:"):
+        return exe if exe and Path(exe).is_file() else ""
+    name, _, programm = exe[len("component:"):].partition("/")
+    name, programm = name.strip(), programm.strip()
+    if programm.lower().endswith(".exe"):
+        programm = programm[:-4]
+    if not name.startswith("strata-") or "/" in programm or "\\" in programm:
+        return ""
+    if name == "strata-inkling":
+        shape = "inkling2"
+    elif name not in {"strata-engine", "strata-dsv41"}:
+        shape = name[len("strata-"):].replace("-", "_")
+    else:
+        shape = ""
+    for bau in _engine_bauten():
+        manifest = _laden(bau / "engine-component.json")
+        ident = str(manifest.get("id") or manifest.get("name") or "")
+        if name in {"strata-engine", "strata-dsv41"}:
+            if bau.parent != ENGINE_ROOT:
+                continue
+            if ident and ident not in {"strata-engine", "strata-dsv41"}:
+                continue
+            if name == "strata-engine" and ident == "strata-dsv41":
+                continue
+        elif shape:
+            if bau.parent.parent != SHAPE_ROOT / shape:
+                continue
+            if ident and ident != name:
+                continue
+        elif ident and ident != name:
+            continue
+        if programm:
+            programma = programm
+        else:
+            programma = str(manifest.get("entrypoint") or "")
+            if not programma:
+                if name == "strata-dsv41" and (bau / "strata-dsv41").is_file():
+                    programma = "strata-dsv41"
+                elif name in {"strata-engine", "strata-q4-lite"}:
+                    programma = "strata"
+                else:
+                    programma = name
+            if name == "strata-dsv41" and (bau / "strata-dsv41").is_file():
+                programma = "strata-dsv41"
+        rel = Path(programma)
+        if rel.is_absolute() or ".." in rel.parts:
+            continue
+        kandidaten = [bau / rel]
+        if rel.suffix.lower() != ".exe":
+            kandidaten.append(bau / (programma + ".exe"))
+        for kandidat in kandidaten:
+            if kandidat.is_file():
+                return str(kandidat)
+    return ""
+
+
+def modellfamilie(daten: dict[str, Any], exe: str = "", pfad: str = "") -> str:
+    """Die feinere Modellfamilie für die Reasoning-Regeln.
+
+    Maßgeblich ist die **Startdatei**: Qwen4, Inkling und Nemotron haben je eine eigene Engine und
+    damit eigene Reasoning-Stufen. Ist eine genannt, entscheidet allein sie (21.12.2026: die
+    `iq3_s`-Vorlage sieht aus wie eine Qwen4-Vorlage, läuft aber mit `component:strata-engine`).
+    Nur wenn die Config keine Startdatei nennt, hilft die Namenssuche weiter.
+    """
+    exe = str(exe or daten.get("exe") or "")
+    vorlage = katalog.vorlage_fuer(exe)
+    if vorlage is not None:
+        return vorlage.modellfamilie
+    texte = " ".join(str(daten.get(feld) or "") for feld in
+                     ("model_name", "model", "family", "pack", "profil", "arch", "engine"))
+    text = f"{texte} {exe} {pfad}".lower()
+    if "nemochonk" in text or "mistral 5 nano" in text or "mistral-5-nano" in text:
+        return "nemochonk"
+    if "inkling" in text or "strata-inkling" in text:
+        return "inkling2"
+    if re.search(r"qwen\s*4|qwen4|q4[-_ ]?lite|strata-q4", text):
+        return "qwen4"
+    if "deepseek" in text or "dsv41" in text or "dsv-41" in text:
+        return "dsv41"
+    if "qwen" in text:
+        return "qwen3"
+    return ""
+
+
+def _familie(exe: str, pfad: str = "", daten: dict[str, Any] | None = None) -> str:
+    """Zu welcher Familie diese Engine gehört. Der Name steht in exe, im Pfad und — bei den
+    DeepSeek-Paketen — im Modellnamen; alles andere läuft unter dem alten Namen qwen. An anderen
+    Stellen wird nur der Modellname gegeben, dann fällt die DeepSeek-Auskunft weg."""
+    text = f"{exe} {pfad}".lower()
+    for name in ("nemochonk", "dsv41"):
+        if name in text:
+            return name
+    if "inkling" in text:
+        return "inkling2"
+    if "deepseek" in str((daten or {}).get("model_name", "")).lower():
+        return "dsv41"
+    return "qwen"
+
+
 def engine_info(daten: dict[str, Any]) -> dict[str, Any]:
     """Woher die Engine kommt, welche Version, welches Backend und ob das Bildprogramm dabei ist."""
     exe = str(daten.get("exe") or "")
-    pfad = ""
-    if exe.startswith("component:"):
-        for build in sorted(ENGINE_ROOT.glob("*"), reverse=True) if ENGINE_ROOT.is_dir() else []:
-            kandidat = build / "strata"
-            if "dsv41" in exe and (build / "strata-dsv41").is_file():
-                kandidat = build / "strata-dsv41"
-            if kandidat.is_file():
-                pfad = str(kandidat)
-                break
-    elif exe and Path(exe).is_file():
-        pfad = exe
+    pfad = _engine_pfad(exe)
     version = ""
     backend = ""
     if pfad:
         version = Path(pfad).parent.name
         m = re.search(r"-(cuda|hip|sycl|metal)-", version) or re.search(r"-(cuda|hip|sycl|metal)", version)
         backend = (m.group(1) if m else "")
-    familie = "dsv41" if ("dsv41" in exe or "dsv41" in Path(pfad).name or "deepseek" in str(daten.get("model_name", "")).lower()) else "qwen"
+    familie = _familie(exe, pfad, daten)
+    fein = modellfamilie(daten, exe, pfad)
+    if fein == "inkling2":
+        familie = "inkling2"
+    elif fein in ("nemochonk", "dsv41"):
+        familie = fein
+    elif fein in ("qwen3", "qwen4"):
+        familie = "qwen"
     args = argumente(daten)
     return {"pfad": pfad, "version": version, "backend": backend, "familie": familie,
+            "modellfamilie": fein,
             "vision_programm": bool(daten.get("vision")), "args": args, "env": umgebung(daten)}
 
 
@@ -521,8 +747,10 @@ def flags_der_engine(pfad: str) -> frozenset[str]:
     if inventur.is_file():
         try:
             daten = json.loads(inventur.read_text(encoding="utf-8"))
-            for art in ("qwen", "dsv41"):
-                for flag, e in (daten.get(art) or {}).items():
+            for art, einträge in daten.items():
+                if art == "engines" or not isinstance(einträge, dict):
+                    continue
+                for flag, e in einträge.items():
                     if e.get("accepted_by_source"):
                         extra.add(flag)
         except (OSError, ValueError):
@@ -556,13 +784,41 @@ def lauf_info() -> list[dict[str, Any]]:
     return eigene_laeufe()
 
 
+def prozess_args(pid: int) -> list[str]:
+    """Die Argumente eines Prozesses, so wie er sie bekommen hat."""
+    try:
+        roh = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return []
+    return [arg.decode("utf-8", "replace") for arg in roh.split(b"\0") if arg]
+
+
+def config_auf_port(port: int) -> str:
+    """Die Config-Datei, die der Server auf diesem Port tatsächlich liest.
+
+    Die Config-Datei ist die einzige Stelle, an der die abgestimmten Werte stehen. `/health` nennt
+    zwar das Modell, aber nicht die Datei: zwei Configs mit demselben Modell können sich in einer
+    Option unterscheiden (21.12.2026: `mistral-5-nano-ultra-200k-2.json` mit Prefix-Cache gegen
+    `mistral-5-nano-ultra-200k.json` ohne ihn)."""
+    pid = arbeiter_auf_port(port)
+    if pid is None:
+        return ""
+    args = prozess_args(pid)
+    for i, arg in enumerate(args):
+        if arg == "--config" and i + 1 < len(args):
+            return args[i + 1]
+        if arg.startswith("--config="):
+            return arg.split("=", 1)[1]
+    return ""
+
+
 def eigene_laeufe() -> list[dict[str, Any]]:
     """Die Ports, auf denen Strata-Modelle dienen — direkt gefragt.
 
     Auf diesem Rechner dient jedes Modell auf Port 8080, deshalb werden die Ports der bekannten
-    Configs nur gesammelt und jeder einmal gefragt; welche Config dort gerade läuft, ist damit nicht
-    gesagt und wird auch nicht behauptet. Der Name kommt aus der Config (`model_name`), damit der
-    Bildschirm das Modell nennt und nicht zweimal den Port.
+    Configs nur gesammelt und jeder einmal gefragt; welche Config dort gerade läuft, steht in der
+    Befehlszeile des Servers. Der Name kommt aus der Config (`model_name`), damit der Bildschirm das
+    Modell nennt und nicht zweimal den Port.
     """
     out: list[dict[str, Any]] = []
     halter: dict[int, tuple[str, str]] = {}
@@ -580,11 +836,24 @@ def eigene_laeufe() -> list[dict[str, Any]]:
             if port and port not in halter:
                 halter[port] = (str(daten.get("model_name") or p.stem), p.stem)
     for port in sorted(p for p in halter if p):
-        code, _ = frage(port, "/health", timeout=1.5)
-        if code == 200:
-            name, slug = halter[port]
-            out.append({"name": name, "profile": slug, "state": "ready", "port": port,
-                        "url": url(port), "config": None, "von": "nicht von strata launch gestartet"})
+        code, antwort = frage(port, "/health", timeout=1.5)
+        if code != 200:
+            continue
+        pfad = config_auf_port(port)
+        daten: dict[str, Any] = {}
+        if pfad:
+            p = Path(pfad)
+            if p.is_file():
+                try:
+                    daten = _laden(p)
+                except (OSError, ValueError):
+                    daten = {}
+        name, slug = halter.get(port, ("", ""))
+        out.append({"name": str(daten.get("model_name") or antwort.get("model") or name),
+                    "profile": Path(pfad).stem if pfad else slug,
+                    "state": "ready", "port": port,
+                    "url": url(port), "config": pfad or None,
+                    "von": "nicht von strata launch gestartet"})
     return out
 
 
@@ -602,6 +871,119 @@ def strata_befehl() -> list[str]:
         if p.is_file():
             return [sys.executable, str(p)]
     return ["strata"]
+
+
+def update_befehl(*, modell_stopp: bool = False) -> list[str]:
+    """Der Befehl, der Strata tatsächlich updad.
+
+    Ohne `modell_stopp` verweigert Strata das Update, solange ein Modell lädt — es sei denn, man
+    will das ausdrücklich (`--stop-model --start-again` hält das Modell an und startet es danach
+    wieder). Das ist die einzige Variante, die einen laufenden Betrieb unterbricht.
+    """
+    befehl = strata_befehl() + ["update", "--yes"]
+    if modell_stopp:
+        befehl += ["--stop-model", "--start-again"]
+    return befehl + ["--output", "json"]
+
+
+def update_pruefbefehl() -> list[str]:
+    """Der Befehl, der nur den Feed liest und sagt, was sich ändern würde — ohne etwas zu ändern."""
+    return strata_befehl() + ["update", "--check", "--output", "json"]
+
+
+def engine_zeile(engine: dict[str, Any]) -> str:
+    """Die Engine-Aussage in einem Satz, mit der Karte, die gemeint ist.
+
+    „Engine: aktuell" ist zu wenig: Die Engine-Fassung gilt je Plattform und je Backend, und für
+    cuda13 kann der Feed eine neuere Fassung haben, die es für diese Karte gar nicht gibt
+    (21.12.2026: 0.1.89 liegt nur als Metal-Build bei, die CUDA-Builds fehlen im Feed).
+    """
+    installiert = engine.get("installiert") or "?"
+    karte = " ".join(x for x in (engine.get("plattform"), engine.get("karte")) if x)
+    if engine.get("status") == "available":
+        return (f"Engine {installiert} → {engine.get('angeboten')} ({karte})"
+                if installiert and engine.get("angeboten") else f"Engine: {installiert} ({karte})")
+    karte_text = f" für {karte}" if karte else ""
+    return f"Engine {installiert}{karte_text} — der Feed bietet für diese Karte nichts Neues an"
+
+
+def update_auswerten(antwort: str) -> dict[str, Any]:
+    """Die JSON-Auskunft von `strata update --check` in die Form des Tuners bringen.
+
+    Die Antwort nennt je Modellform die **Startdatei** (`component`) samt installierter und
+    angebotener Fassung — genau die Zuordnung, nach der der Tuner seine Optionen-Vorlagen pflegt.
+    """
+    try:
+        daten = json.loads(antwort)
+    except ValueError as exc:
+        return {"fehler": f"die Update-Auskunft ist kein JSON: {exc}", "komponenten": [],
+                "aktualisiert_notwendig": False, "modell_laeuft": False, "control": {}}
+    komponenten = []
+    for eintrag in daten.get("shape_engines") or []:
+        komponenten.append({
+            "name": katalog._startdatei_name(str(eintrag.get("component") or "")),
+            "form": eintrag.get("shape", ""),
+            "installiert": eintrag.get("installed") or "",
+            "angeboten": eintrag.get("offered") or "",
+            "status": eintrag.get("status") or "",
+            "download_bytes": int(eintrag.get("download_bytes") or 0),
+        })
+    control = daten.get("control") or {}
+    engine_kasten = daten.get("engine") or {}
+    installiert = engine_kasten.get("installed") or {}
+    angeboten = engine_kasten.get("offered") or {}
+    engine = {
+        "status": engine_kasten.get("status") or "",
+        "installiert": installiert.get("version") or "",
+        "angeboten": angeboten.get("version") or "",
+        "plattform": installiert.get("platform") or angeboten.get("platform") or "",
+        "karte": installiert.get("variant") or angeboten.get("variant")
+                 or installiert.get("backend") or "",
+        "download_bytes": int(angeboten.get("size") or engine_kasten.get("download_bytes") or 0),
+    }
+    zu_holen = [k["status"] for k in komponenten if k["status"] == "available"]
+    if control.get("status") == "available":
+        zu_holen.append("control")
+    if engine.get("status") == "available":
+        zu_holen.append("engine")
+    laeuft = any(str(e.get("state")) == "serving" for e in daten.get("serving") or [])
+    return {"fehler": None, "komponenten": komponenten, "control": control, "engine": engine,
+            "aktualisiert_notwendig": bool(zu_holen), "modell_laeuft": laeuft,
+            "feed": str(((daten.get("feed") or {}).get("source")) or "")}
+
+
+def update_pruefung(timeout: int = 180) -> dict[str, Any]:
+    """`strata update --check` lesen: ändert nichts, nennt aber jede verfügbare Fassung."""
+    try:
+        ergebnis = subprocess.run(update_pruefbefehl(), capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"fehler": f"die Prüfung läuft nicht: {exc}", "komponenten": [],
+                "aktualisiert_notwendig": False, "modell_laeuft": False, "control": {}}
+    bericht = update_auswerten(ergebnis.stdout)
+    if bericht["fehler"] is not None and ergebnis.stderr:
+        bericht = update_auswerten("")                       # Grund ist die Fehlerausgabe, nicht das JSON
+        bericht["fehler"] = f"die Update-Auskunft kommt nicht: {ergebnis.stderr.strip().splitlines()[-1]}"
+    elif bericht["fehler"] is None and ergebnis.returncode not in (0, None):
+        bericht["fehler"] = f"strata update --check meldete Fehler (Status {ergebnis.returncode})"
+    return bericht
+
+
+def update_erfolg(ausgabe: str) -> dict[str, Any]:
+    """Die Ausgabe von `strata update` lesen: ok, Grund und die Meldung, die Strata nennt.
+
+    Strata antwortet im JSON-Format, auch wenn es ablent — Fehler 7 heißt zum Beispiel, dass ein
+    Server dient, den Strata nicht selbst gestartet hat und den es deshalb nicht anhalten kann.
+    Diese Meldung aufzuschreiben ist der Unterschied zwischen „geht nicht" und einem Grund, den
+    der Nutzer verstehen kann.
+    """
+    try:
+        daten = json.loads(ausgabe)
+    except ValueError:
+        text = (ausgabe or "").strip()
+        return {"ok": False, "code": None, "meldung": text or "keine Ausgabe", "daten": {}}
+    fehler = daten.get("error") or {}
+    return {"ok": bool(daten.get("ok")), "code": fehler.get("code"),
+            "meldung": str(fehler.get("message") or ""), "daten": daten}
 
 
 def stop(profil: str | None = None) -> dict[str, Any]:
@@ -662,16 +1044,20 @@ def port_freimachen(port: int, melder=None, profil: str | None = None) -> tuple[
     if pid is None:
         return False, (f"auf Port {port} dient ein Server, der kein Strata-Arbeiter ist "
                        f"(Prozess unbekannt): erst von Hand beenden, sonst misst der Lauf dagegen")
+    t0 = time.monotonic()
     if profil:
         if stop(profil).get("ok") and port_wird_frei(int(port)):
             if melder:
-                melder(f"das Modell „{profil}“ auf Port {port} wurde über das Terminal angehalten")
+                melder(f"das Modell „{profil}“ auf Port {port} wurde über das Terminal angehalten "
+                       f"({time.monotonic() - t0:.1f} s)")
             return True, ""
         if melder:
-            melder(f"über das Terminal war auf Port {port} nichts anzuhalten; der Prozess {pid} "
-                   f"wird direkt angehalten")
+            melder(f"über das Terminal war auf Port {port} nichts anzuhalten "
+                   f"({time.monotonic() - t0:.1f} s); der Prozess {pid} wird direkt angehalten")
     if not arbeiter_beenden(port, melder=melder):
         return False, f"Port {port} bleibt nach dem Anhalten von Prozess {pid} belegt"
+    if melder:
+        melder(f"der Arbeiter auf Port {port} ist angehalten ({time.monotonic() - t0:.1f} s)")
     return True, ""
 
 
@@ -682,8 +1068,11 @@ def neu_starten(profil: str | None = None, config: str | None = None, port: int 
     `zwingen` hält vorher den Arbeiter auf dem Port an: ohne das scheitert der Neustart an
     „Port already in use", wenn der laufende Arbeiter dem Terminal nicht bekannt ist."""
     vorher = ""
-    if zwingen and port:
+    if zwingen and port and not config:
         angehalten, vorher = port_freimachen(int(port), melder=melder, profil=profil)
+        if vorher:
+            return {"ok": False, "befehl": "Portfreigabe", "quelle": str(config or profil or ""),
+                    "ausgabe": "", "fehler": vorher}
         if angehalten and melder:
             melder(f"der Arbeiter auf Port {port} wurde angehalten")
     if config:
@@ -691,7 +1080,11 @@ def neu_starten(profil: str | None = None, config: str | None = None, port: int 
         # (es hält die Aufbaustreit fest, nicht die Flags), und `strata launch --preset` schreibt die
         # Lauf-Config neu. Also direkt den Arbeiter mit dieser Datei starten.
         arbeiter = Arbeiter(str(config), int(port or 8080))
-        bereit, grund = arbeiter.starten(timeout=900.0, melder=melder)
+        arbeiter.profil = profil if zwingen else None
+        try:
+            bereit, grund = arbeiter.starten(timeout=900.0, melder=melder)
+        except PortBelegtError as exc:
+            bereit, grund = False, str(exc)
         return {"ok": bereit, "befehl": f"Arbeiter auf Port {int(port or 8080)} aus {config}",
                 "quelle": str(config), "ausgabe": grund or "",
                 "fehler": "" if bereit else (grund or "der Arbeiter startet nicht")}
@@ -747,15 +1140,24 @@ def frage(port: int, pfad: str, *, daten: dict | None = None, methode: str = "GE
         return 200, {"roh": text[:2000]}
 
 
-def warte_auf_bereit(port: int, timeout: float = 900.0, prozess: subprocess.Popen | None = None) -> bool:
-    """Auf /health warten; ein toter Prozess zählt sofort als Scheitern."""
+def warte_auf_bereit(port: int, timeout: float = 900.0, prozess: subprocess.Popen | None = None,
+                     config: str | None = None) -> bool:
+    """Auf /health warten; ein toter Prozess zählt sofort als Scheitern.
+
+    Mit `prozess` und `config` wird nicht nur irgendein Server auf dem Port akzeptiert: der neue
+    Arbeiter muss selbst dienen und genau diese Datei lesen. Ein `/health` des alten Servers ist sonst
+    schon bereit, während der neue noch gar nicht gebunden hat (21.12.2026, beim Messlauf)."""
     ende = time.monotonic() + timeout
     while time.monotonic() < ende:
         if prozess is not None and prozess.poll() is not None:
             return False
         code, _ = frage(port, "/health", timeout=2.0)
         if code == 200:
-            return True
+            pid = getattr(prozess, "pid", None)
+            if pid is None:
+                return True
+            if arbeiter_auf_port(port) == pid and (not config or config_auf_port(port) == str(config)):
+                return True
         time.sleep(0.4)
     return False
 
@@ -780,10 +1182,21 @@ def pruefung_sichert() -> bool:
 
 
 def port_frei(port: int) -> bool:
-    """Steht auf dem Port schon ein Server? Wer das vor dem Start nicht prüft, misst hinterher
-    gegen den alten Server statt gegen den eigenen."""
+    """Ist der Port wirklich frei? `/health` allein reicht nicht: während des Herunterfahrens
+    antwortet der Server oft schon nicht mehr, während sein Socket den Port noch belegt."""
     code, _ = frage(port, "/health", timeout=1.5)
-    return code != 200
+    if code == 200:
+        return False
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            # Der neue Server bindet auf POSIX mit SO_REUSEADDR; genau so prüfen wir hier auch.
+            # Sonst steht ein Port als „belegt" da, obwohl der neue Server problemlos starten würde.
+            if os.name != "nt":
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("0.0.0.0", int(port)))
+    except OSError:
+        return False
+    return True
 
 
 def arbeiter_auf_port(port: int) -> int | None:
@@ -848,14 +1261,36 @@ def arbeiter_beenden(port: int, timeout: float = 30.0, melder=None) -> bool:
 
 
 def engine_prozesse() -> list[int]:
-    """Die Prozesse, die hier eine Strata-Engine darstellen und Grafikspeicher halten können."""
-    try:
-        proc = subprocess.run(["pgrep", "-f", "components/engine/[^ ]*/strata( |-|$)"],
-                              capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return []
-    return [int(pid) for pid in (proc.stdout or "").split()
-            if pid.isdigit() and int(pid) != os.getpid()]
+    """Die Prozesse, die hier eine Strata-Engine darstellen und Grafikspeicher halten können.
+
+    Seit den Familien-Bauten liegen die Engine-Programme nicht mehr nur unter `components/engine`,
+    sondern auch unter `components/shapes/<familie>/engine` (NemoChonk heißt dort
+    `strata-nemochonk`). Die alten Suchmuster haben diesen Prozess übersehen und hielten einen noch
+    laufenden Engine-Prozess für leer (21.12.2026, gemessen an PID 777229)."""
+    pfade = {str(d) for d in (HOME / ".local/share/strata/components/engine",
+                              HOME / ".local/share/strata/components/shapes") if d.is_dir()}
+    if not pfade or not Path("/proc").is_dir():
+        try:
+            proc = subprocess.run(["pgrep", "-f", "components/(engine|shapes)/[^ ]*/strata( |-|$)"],
+                                  capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            return []
+        return [int(pid) for pid in (proc.stdout or "").split()
+                if pid.isdigit() and int(pid) != os.getpid()]
+    out: list[int] = []
+    for eintrag in Path("/proc").glob("[0-9]*"):
+        pid = int(eintrag.name)
+        if pid == os.getpid():
+            continue
+        args = prozess_args(pid)
+        if not args:
+            continue
+        exe = str(Path(args[0]))
+        if not Path(exe).name.startswith("strata"):
+            continue
+        if any(exe.startswith(str(p) + "/") for p in pfade):
+            out.append(pid)
+    return out
 
 
 def engine_beenden(timeout: float = 20.0, melder=None) -> str:
@@ -922,6 +1357,7 @@ class Arbeiter:
         self.port = int(port)
         self.protokoll = Path(protokol) if protokol else Path(config).with_suffix(".tuner.log")
         self.prozess: subprocess.Popen | None = None
+        self.profil: str | None = None
 
     def _argv(self) -> list[str]:
         daten = json.loads(Path(self.config).read_text(encoding="utf-8"))
@@ -941,7 +1377,7 @@ class Arbeiter:
         antwortet weiter auf /health — der Lauf misst dann still gegen das alte Modell mit den alten
         Werten. Ein Strata-Arbeiter auf dem Port wird übernommen, weil das in diesem Modus der Zweck
         ist; ein anderer Server ist ein Grund abzubrechen. Gibt (übernommen, grund) zurück."""
-        angehalten, grund = port_freimachen(int(self.port), melder=melder)
+        angehalten, grund = port_freimachen(int(self.port), melder=melder, profil=self.profil)
         if grund:
             raise PortBelegtError(f"{grund} — Port ändern (port_eigen) oder den Server beenden")
         return angehalten, ""
@@ -962,11 +1398,33 @@ class Arbeiter:
         datei = self.protokoll.open("w", encoding="utf-8")
         self.prozess = subprocess.Popen(argv, cwd=_arbeiter_ordner(json.loads(Path(self.config).read_text(encoding="utf-8"))),
                                         stdout=datei, stderr=subprocess.STDOUT, start_new_session=True)
-        if warte_auf_bereit(self.port, timeout, self.prozess):
+        if warte_auf_bereit(self.port, timeout, self.prozess, self.config):
             return True, ""
-        ende = self.protokoll.read_text(encoding="utf-8", errors="replace")[-1500:] if self.protokoll.is_file() else ""
+        ende = self._fehler_protokoll()
         self.beenden()
         return False, ende
+
+    def _fehler_protokoll(self) -> str:
+        """Das Protokoll des gescheiterten Starts: die Arbeiterausgabe und die Engine-Datei.
+
+        Die Engine schreibt bei Familien wie NemoChonk in ihre eigene Log-Datei; der eigentliche
+        Fehler (zum Beispiel „VRAM budget too small for the expert pool“) steht dort und nicht in der
+        kurzen Arbeiterausgabe (21.12.2026, Messlauf)."""
+        teile: list[str] = []
+        pfade = [self.protokoll]
+        try:
+            engine_pfad = str(json.loads(Path(self.config).read_text(encoding="utf-8")).get("log") or "")
+            if engine_pfad:
+                pfade.append(Path(engine_pfad))
+        except (OSError, ValueError):
+            pass
+        for pfad in pfade:
+            if not pfad.is_file():
+                continue
+            text = pfad.read_text(encoding="utf-8", errors="replace").strip()
+            if text:
+                teile.append(text[-4000:])
+        return "\n\n--- ---\n\n".join(teile)[-8000:]
 
     def beenden(self) -> None:
         if self.prozess is None:
@@ -992,7 +1450,8 @@ def _arbeiter_ordner(daten: dict[str, Any]) -> str:
     cwd = str(daten.get("cwd") or "")
     if cwd and (Path(cwd) / "serve" / "server.py").is_file():
         return cwd
-    for build in sorted((HOME / ".local/share/strata/components/control").glob("*"), reverse=True) \
+    for build in sorted((HOME / ".local/share/strata/components/control").glob("*"),
+                        key=lambda p: (_versionschluessel(p), p.name), reverse=True) \
             if (HOME / ".local/share/strata/components/control").is_dir() else []:
         if (build / "serve" / "server.py").is_file():
             return str(build)

@@ -3,6 +3,10 @@
 const zustand = { anfang: {}, config: null, optionen: [], korb: new Map(), messplan: new Map(),
                   bereiche: new Map(), port: null, schluessel: null };
 
+// Jede Config-Aktion bekommt eine eigene Folge: geht eine ältere Anfrage zu spät ein, darf sie die
+// gerade geöffnete Config nicht mehr überschreiben (21.12.2026: die erste Config der Liste gewann).
+let configLadeFolge = 0;
+
 const $ = (id) => document.getElementById(id);
 const text = (wert) => (wert === null || wert === undefined || wert === "" ? "—" : String(wert));
 
@@ -72,7 +76,11 @@ async function anfangLaden() {
   $("runden").value = zustand.anfang.runden_vorgabe || 5;
   laufZeigen(zustand.anfang.laufende);
   sweepZeigen(zustand.anfang.sweep);
-  if (zustand.anfang.configs.length) await configOeffnen(zustand.anfang.configs[0].pfad);
+  const configs = zustand.anfang.configs || [];
+  const laufendePfad = (zustand.anfang.laufende || []).find((l) => l.config)?.config;
+  const erste = configs.find((k) => k.pfad === laufendePfad) ||
+                configs.find((k) => k.laeuft) || configs[0];
+  if (erste) await configOeffnen(erste.pfad);
 }
 
 // Eine Zeile pro Konfiguration im Dropdown: der Anzeiname aus Strata, die Familie als Gruppenkopf,
@@ -122,12 +130,17 @@ function laufZeigen(laufende, modellName) {
     return;
   }
   const l = laufende[0];
-  // Der Name kommt aus der geöffneten Config: mehrere Configs teilen sich den Port, und der
-  // Helfer kennt dann nur „die erste Config auf diesem Port“. Der Port steht hier genau einmal.
-  const name = modellName || l.name || l.profile || `Port ${l.port}`;
-  feld.textContent = `${name} · ${l.state} · Port ${l.port}`;
+  // Der laufende Server nennt seine Config-Datei. Die geöffnete Config darf hier nicht als laufende
+  // Config ausgegeben werden: mehrere Configs teilen sich denselben Port, und die geöffnete muss nicht
+  // diejenige sein, die gerade lädt.
+  const geoeffnet = zustand.config?.pfad || "";
+  const passend = l.config ? (!geoeffnet || l.config === geoeffnet)
+                           : (!geoeffnet || !modellName || modellName === l.name);
+  const eintrag = (zustand.anfang.configs || []).find((k) => k.pfad === l.config || k.slug === l.profile);
+  const name = eintrag?.anzeige || l.profile || l.name || `Port ${l.port}`;
+  feld.textContent = `${name} · ${l.state} · Port ${l.port}` + (passend ? "" : " — geöffnete Config läuft nicht");
   feld.classList.add("an");
-  zustand.port = l.port;
+  zustand.port = passend ? l.port : null;
 }
 
 // --------------------------------------------------------------------------- Config öffnen
@@ -169,24 +182,29 @@ function planSichern() {
 
 async function configOeffnen(pfad) {
   if (!pfad) { melde("erst eine Config auswählen oder einen Pfad eingeben"); return; }
+  const folge = ++configLadeFolge;
+  const auswahl = [...$("config").options];
+  if (auswahl.some((option) => option.value === pfad)) $("config").value = pfad;
   let daten;
   try {
     daten = await frage("/api/config?pfad=" + encodeURIComponent(pfad));
   } catch (fehler) {
-    melde("Diese Config lädt nicht: " + fehler.message);
+    if (folge === configLadeFolge) melde("Diese Config lädt nicht: " + fehler.message);
     return;
   }
+  if (folge !== configLadeFolge) return;
   if (zustand.config && zustand.config.pfad !== pfad) {
     // Andere Config = andere Optionen: der Messplan passt dann nicht mehr.
     zustand.messplan.clear();
     zustand.bereiche.clear();
   }
   zustand.config = daten;
-  autoOptionenLaden();
+  autoOptionenLaden(pfad, folge);
   zustand.optionen = daten.optionen;
   zustand.korb.clear();
   laufZeigen(daten.laufende, (daten.config || {}).model_name);
   await planLaden(pfad);
+  if (folge !== configLadeFolge) return;
 
   const e = daten.engine;
   $("steckbrief").innerHTML = [
@@ -205,7 +223,7 @@ async function configOeffnen(pfad) {
   $("pfad").value = daten.pfad;
 }
 
-const KLASSEN_REIHENFOLGE = ["live", "server", "engine"];
+const KLASSEN_REIHENFOLGE = ["live", "server", "engine", "anfrage"];
 const KLASSEN_TITEL = {
   live: "Sofort, ohne jeden Neustart",
   server: "Beim nächsten Start des Arbeiters",
@@ -222,11 +240,18 @@ function vorgabeText(opt) {
 
 function werteMoeglich(opt) {
   if (opt.typ === "bool") return "an · aus";
-  if (opt.werte && opt.werte.length) return opt.werte.join(" · ");
+  if (opt.typ === "reasoning") return opt.werte.join(" · ") + " oder Zahl von 0 bis 0,99";
+  const nummerisch = opt.typ === "int" || opt.typ === "zahl";
+  if (opt.werte && opt.werte.length && !nummerisch) return opt.werte.join(" · ");
   const grenze = bereichText(opt);
+  if (nummerisch) {
+    const vorschlaege = opt.werte && opt.werte.length ? `Vorschläge: ${opt.werte.join(" · ")}` : "";
+    if (vorschlaege && grenze) return `${vorschlaege} · ${grenze}`;
+    return vorschlaege || grenze || "Wert von Hand eintragen";
+  }
   if (grenze) return grenze;
   if (opt.typ === "pfad") return "Pfad zu einer Datei oder einem Ordner";
-  if (opt.typ === "pfadliste") return "Kommagetrennte Liste";
+  if (opt.typ === "pfadliste") return "Kartenliste mit Komma, Semikolon oder neuer Zeile getrennt";
   if (opt.typ === "text") return "Text oder Zahl nach Angabe der Engine";
   if (opt.typ === "int" || opt.typ === "zahl") return "Bereich unbekannt: Wert von Hand eintragen";
   return "";
@@ -389,23 +414,13 @@ function antwortText(antwort) {
   return klasse ? klasse.titel : antwort;
 }
 
-// Die Schrittweite für Zahlenfelder. „step = any“ lässt jede Kommazahl zu, doch die Pfeiltasten
-// und die Pfeiltasten des Browsers zählen damit in Ganzzahlschritten — deshalb hier eine echte
-// Schrittweite nach der Spannweite, die der Katalog nennt.
+// Die Schrittweite kommt aus dem Katalog, nicht aus einer Heuristik über min und max.
+// Integer nutzt Schritt 1; jede Kommazahl hat ihre eigene, im Katalog eingetragene Schrittweite.
 function schrittweite(opt) {
+  if (opt.schritt) return String(opt.schritt);
   if (opt.typ === "int") return "1";
-  if (opt.typ !== "zahl") return undefined;
-  const von = (opt.min === null || opt.min === undefined) ? null : Number(opt.min);
-  const bis = (opt.max === null || opt.max === undefined) ? null : Number(opt.max);
-  let spanne = (von !== null && bis !== null) ? bis - von : null;
-  if (spanne === null && opt.vorschlag && opt.vorschlag.length === 2)
-    spanne = Number(opt.vorschlag[1]) - Number(opt.vorschlag[0]);
-  if (spanne === null || !(spanne > 0)) return "any";
-  if (spanne <= 0.5) return "0.05";
-  if (spanne <= 2) return "0.1";
-  if (spanne <= 10) return "0.5";
-  if (spanne <= 100) return "5";
-  return "10";
+  if (opt.typ === "reasoning") return "0.1";
+  return opt.typ === "zahl" ? "any" : undefined;
 }
 
 // Die Felder der Spalte „Testwert“ sind mit der aktuellen Einstellung vorbelegt: man sieht, was
@@ -447,7 +462,38 @@ function eingabeBauen(opt, aktuell) {
     feld.addEventListener("change", () => merke(opt, feld.value === "an" ? true : feld.value === "aus" ? null : undefined));
     return feld;
   }
-  if (opt.werte.length) {
+  if (opt.typ === "reasoning") {
+    // Inkling hat benannte Stufen und zusätzlich einen Zahlenbereich. Die Auswahl bleibt ein
+    // Dropdown; das zweite Feld nimmt eine Zahl von 0 bis 0,99 entgegen.
+    const rahmen = document.createElement("div");
+    const auswahl = document.createElement("select");
+    auswahl.innerHTML = `<option value="">Name oder Zahl …</option>` +
+      opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
+    const zahlFeld = document.createElement("input");
+    zahlFeld.type = "number";
+    zahlFeld.min = opt.min;
+    zahlFeld.max = opt.max;
+    zahlFeld.step = schrittweite(opt);
+    zahlFeld.placeholder = "0 bis 0,99";
+    const vor = vorgabeWert(opt, aktuell);
+    if (vor !== null && opt.werte.map(String).includes(String(vor))) auswahl.value = String(vor);
+    else if (vor !== null) zahlFeld.value = vor;
+    auswahl.dataset.name = opt.name;
+    zahlFeld.dataset.name = opt.name;
+    rahmen.title = "benannte Reasoning-Stufe oder numerischer Wert von 0 bis 0,99";
+    auswahl.addEventListener("change", () => {
+      if (auswahl.value) zahlFeld.value = "";
+      merke(opt, auswahl.value || undefined);
+    });
+    zahlFeld.addEventListener("change", () => {
+      if (zahlFeld.value !== "") auswahl.value = "";
+      merke(opt, zahlFeld.value === "" ? undefined : zahlFeld.value);
+    });
+    rahmen.append(auswahl, zahlFeld);
+    return rahmen;
+  }
+  const nummerisch = opt.typ === "int" || opt.typ === "zahl";
+  if (opt.werte.length && !nummerisch) {
     const feld = document.createElement("select");
     feld.innerHTML = `<option value="">ohne Angabe</option>` + opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
     const vor = vorgabeWert(opt, aktuell) || "";
@@ -473,6 +519,21 @@ function eingabeBauen(opt, aktuell) {
                     ? " — vorbelegt mit dem Grundwert " + vor : " — vorbelegt mit der aktuellen Einstellung"));
   feld.dataset.name = opt.name;
   feld.addEventListener("change", () => merke(opt, feld.value === "" ? undefined : feld.value));
+  if (nummerisch && opt.werte.length) {
+    // Die bekannten Werte bleiben als Auswahlhilfe da; das Zahlenfeld akzeptiert aber auch
+    // jeden anderen ganzzahligen Wert innerhalb der Grenzen.
+    const liste = document.createElement("datalist");
+    liste.id = `vorschlaege-${opt.name.replace(/[^a-z0-9_-]/gi, "-")}`;
+    for (const w of opt.werte) {
+      const option = document.createElement("option");
+      option.value = w;
+      liste.append(option);
+    }
+    feld.setAttribute("list", liste.id);
+    const fragment = document.createDocumentFragment();
+    fragment.append(feld, liste);
+    return fragment;
+  }
   return feld;
 }
 
@@ -495,7 +556,7 @@ function liveAktion(opt) {
 }
 
 function direktUebernehmen(name, wert) {
-  const fund = zustand.optionen.find((z) => z.opt.name === name);
+  const fund = zustand.optionen.find((z) => z.opt.name === name && z.urteil.anwendbar);
   const klasse = fund ? fund.opt.klasse : "engine";
   zustand.korb.set(name, { name, wert, klasse, aktion: fund ? liveAktion(fund.opt) : "" });
   koerbZeigen();
@@ -612,7 +673,7 @@ function planZeigen() {
   }
 
   const tauglich = zustand.optionen.filter((z) =>
-    z.urteil.anwendbar && ["int", "zahl", "enum"].includes(z.opt.typ) && z.opt.klasse !== "anfrage");
+    z.urteil.anwendbar && ["int", "zahl", "enum", "enums", "reasoning"].includes(z.opt.typ));
   const auswahl = document.createElement("select");
   auswahl.id = "plan-auswahl";
   auswahl.disabled = !tauglich.length;
@@ -645,7 +706,7 @@ function planZeileTest(eintrag) {
   werte.className = "werte";
   werte.textContent = "= " + eintrag.werte.join(", ");
   reihe.append(werte, wegKnopf(eintrag, zustand.messplan));
-  const fund = zustand.optionen.find((z) => z.opt.name === eintrag.name);
+  const fund = zustand.optionen.find((z) => z.opt.name === eintrag.name && z.urteil.anwendbar);
   const uebernehmbar = fund ? fund.opt.uebernehmbar !== false : true;
   if (!uebernehmbar) {
     // Diese Option steht nicht in der Config: sie kommt vom laufenden Server oder aus der Anfrage.
@@ -661,7 +722,7 @@ function planZeileTest(eintrag) {
   }
   const direkt = document.createElement("button");
   direkt.className = "sekundaer";
-  direkt.textContent = "direkt übernehmen";
+  direkt.textContent = "übernehmen";
   direkt.title = "ohne Messlauf in die Config schreiben" + (eintrag.klasse === "engine" ? " (Engine-Neustart nötig)" : "");
   direkt.addEventListener("click", () => {
     const wert = eintrag.werte[0];
@@ -673,7 +734,7 @@ function planZeileTest(eintrag) {
 
 function bereichAnlegen(name) {
   if (zustand.bereiche.has(name)) { planZeigen(); return; }
-  const fund = zustand.optionen.find((z) => z.opt.name === name);
+  const fund = zustand.optionen.find((z) => z.opt.name === name && z.urteil.anwendbar);
   if (!fund) return;
   const opt = fund.opt;
   const eintrag = { name, klasse: opt.klasse, typ: opt.typ, aktion: liveAktion(opt) };
@@ -682,11 +743,13 @@ function bereichAnlegen(name) {
   const von = spanne ? spanne[0] : opt.min;
   const bis = spanne ? spanne[1] : opt.max;
   const ohneBereich = von === null || von === undefined || bis === null || bis === undefined;
-  if (opt.typ === "enum" || ohneBereich) {
-    // Aufzählung oder kein bekannter Bereich: die Werte stehen als Liste da.
-    eintrag.text = opt.typ === "enum" ? (opt.werte || []).join(", ") : "";
-    eintrag.tipp = opt.typ === "enum" ? "die Werte, getrennt durch Komma"
-        : (bereichText(opt) || "kein Bereich bekannt") + " — die Werte getrennt durch Komma eintragen";
+  if (["enum", "enums", "reasoning"].includes(opt.typ) || ohneBereich) {
+    // Aufzählung oder kein bekannter Bereich: die Werte stehen als Liste da. Semikolon und neue
+    // Zeile trennen die Werte, damit ein Dezimalkomma innerhalb einer Zahl erhalten bleibt.
+    const aufzaehlung = ["enum", "enums", "reasoning"].includes(opt.typ);
+    eintrag.text = aufzaehlung ? (opt.werte || []).join("; ") : "";
+    eintrag.tipp = aufzaehlung ? "die Werte, getrennt durch Semikolon oder neue Zeile"
+        : (bereichText(opt) || "kein Bereich bekannt") + " — die Werte mit Semikolon oder neuer Zeile eintragen";
   } else {
     eintrag.von = von;
     eintrag.bis = bis;
@@ -707,8 +770,8 @@ function planZeileBereich(eintrag) {
     const feld = document.createElement("input");
     feld.type = "text";
     feld.value = eintrag.text;
-    feld.title = eintrag.tipp || "die Werte, getrennt durch Komma";
-    feld.placeholder = "Wert, Wert, Wert";
+    feld.title = eintrag.tipp || "die Werte, getrennt durch Semikolon oder neue Zeile";
+    feld.placeholder = "Wert; Wert; Wert";
     feld.style.gridColumn = "2 / 5";
     feld.addEventListener("change", () => { eintrag.text = feld.value; });
     reihe.append(feld);
@@ -740,7 +803,8 @@ async function sweepStarten() {
   for (const eintrag of zustand.bereiche.values()) {
     const grundlage = { name: eintrag.name, klasse: eintrag.klasse, typ: eintrag.typ, aktion: eintrag.aktion || "" };
     if (eintrag.text !== undefined) {
-      grundlage.werte = String(eintrag.text || "").split(",").map((w) => w.trim()).filter(Boolean);
+      // Der Server parse den Text anhand des Katalogtyps; Dezimalkommas bleiben dabei erhalten.
+      grundlage.werte = String(eintrag.text || "");
     } else {
       grundlage.von = eintrag.von;
       grundlage.bis = eintrag.bis;
@@ -804,12 +868,15 @@ function autoOptionenZeigen(vorlagen) {
       : "");
 }
 
-async function autoOptionenLaden() {
-  if (!zustand.config) { $("optionen-liste").textContent = "Erst eine Config laden."; return; }
+async function autoOptionenLaden(pfad = zustand.config?.pfad, folge = configLadeFolge) {
+  if (!pfad) { $("optionen-liste").textContent = "Erst eine Config laden."; return; }
   try {
-    autoOptionenZeigen(await frage("/api/optionen?pfad=" + encodeURIComponent(zustand.config.pfad)));
+    const vorlagen = await frage("/api/optionen?pfad=" + encodeURIComponent(pfad));
+    if (folge !== configLadeFolge) return;
+    autoOptionenZeigen(vorlagen);
   } catch (fehler) {
-    $("optionen-liste").textContent = "Die Optionen stehen nicht bereit: " + fehler.message;
+    if (folge === configLadeFolge)
+      $("optionen-liste").textContent = "Die Optionen stehen nicht bereit: " + fehler.message;
   }
 }
 
@@ -844,9 +911,9 @@ document.getElementById("optionen-liste").addEventListener("change", (ereignis) 
   const knopf = ereignis.target.closest("input[data-optionen]");
   if (!knopf) return;
   if (knopf.checked) autoOptionen.markiert.add(knopf.dataset.optionen);
-  else autoOptionen.markiert.delete(kopf.dataset.optionen);
+  else autoOptionen.markiert.delete(knopf.dataset.optionen);
 });
-document.getElementById("auto-neu").addEventListener("click", autoOptionenLaden);
+document.getElementById("auto-neu").addEventListener("click", () => autoOptionenLaden());
 document.getElementById("auto-start").addEventListener("click", autoStarten);
 
 
@@ -963,12 +1030,51 @@ async function sofortEinstellen(aenderungen) {
   try {
     const antwort = await senden("/api/leben", {
       port: zustand.port, aktion: "settings", schluessel: zustand.schluessel,
+      pfad: zustand.config?.pfad || "",
       daten: Object.fromEntries(aenderungen.map((a) => [a.name, zahlOderText(a.wert)])),
     });
+    if (antwort.fund && antwort.fund.length) {
+      zeile.textContent = "Nichts eingestellt: " +
+        antwort.fund.map((f) => `${f.name} — ${f.grund}`).join("; ");
+      return;
+    }
     zeile.textContent = `ohne Neustart eingestellt: ${aenderungen.map((a) => a.name).join(", ")} — HTTP ${antwort.code}`;
   } catch (fehler) {
     zeile.textContent = "Einstellen fehlgeschlagen: " + fehler.message;
   }
+}
+
+// --------------------------------------------------------------------------- Engine starten
+
+// Der Knopf oben in der Werkzeugzeile, direkt neben „Öffnen": er startet die Engine mit der
+// geöffneten Config, ohne dass man die Konsole bemühen muss. Läuft schon eine Engine, hält der
+// Helfer sie über das Terminal-Profil an und startet dieselbe Datei neu — derselbe Weg wie beim
+// Anwenden, nur ohne Korb.
+async function engineStarten() {
+  const zeile = $("sweep"), knopf = $("engine-start");
+  if (!zustand.config) { zeile.textContent = "Erst eine Config laden."; return; }
+  const pfad = zustand.config.pfad;
+  knopf.disabled = true;
+  knopf.textContent = "Engine startet …";
+  zeile.textContent = "Die Engine startet mit „" + String(pfad).split("/").pop() +
+                      "“; das Laden des Modells dauert einen Moment.";
+  try {
+    const antwort = await senden("/api/engine", { aktion: "start", pfad });
+    zeile.textContent = antwort.ok ? "Die Engine startet mit dieser Config."
+                                   : "Start fehlgeschlagen: " + (antwort.fehler || "unbekannter Grund");
+  } catch (fehler) {
+    zeile.textContent = "Start fehlgeschlagen: " + fehler.message;
+  } finally {
+    knopf.disabled = false;
+    knopf.textContent = "Engine starten";
+  }
+  try {
+    const daten = await frage("/api/anfang");
+    zustand.anfang = daten;
+    konfigAuswahlBauen();
+    if (zustand.config?.pfad === pfad)
+      laufZeigen(daten.laufende, (zustand.config.config || {}).model_name);
+  } catch (fehler) { /* die Anzeige bleibt stehen, bis die Seite neu lädt */ }
 }
 
 // --------------------------------------------------------------------------- Engine neu starten
@@ -979,12 +1085,13 @@ async function sofortEinstellen(aenderungen) {
 async function engineNeuStarten() {
   const zeile = $("sweep"), knopf = $("engine-neu");
   if (!zustand.config) { zeile.textContent = "Erst eine Config laden."; return; }
+  const pfad = zustand.config.pfad;
   knopf.disabled = true;
   knopf.textContent = "Engine startet neu …";
-  zeile.textContent = "Die Engine startet mit „" + String(zustand.config.pfad).split("/").pop() +
+  zeile.textContent = "Die Engine startet mit „" + String(pfad).split("/").pop() +
                       "“ neu; das Laden des Modells dauert einen Moment.";
   try {
-    const antwort = await senden("/api/engine", { aktion: "neu_starten", pfad: zustand.config.pfad });
+    const antwort = await senden("/api/engine", { aktion: "neu_starten", pfad });
     zeile.textContent = antwort.ok ? "Die Engine startet mit dieser Config neu."
                                    : "Neustart fehlgeschlagen: " + (antwort.fehler || "unbekannter Grund");
   } catch (fehler) {
@@ -995,7 +1102,10 @@ async function engineNeuStarten() {
   }
   try {
     const daten = await frage("/api/anfang");
-    laufZeigen(daten.laufende, (zustand.config.config || {}).model_name);
+    zustand.anfang = daten;
+    konfigAuswahlBauen();
+    if (zustand.config?.pfad === pfad)
+      laufZeigen(daten.laufende, (zustand.config.config || {}).model_name);
   } catch (fehler) { /* die Anzeige bleibt stehen, bis die Seite neu lädt */ }
 }
 
@@ -1042,7 +1152,146 @@ $("leeren").addEventListener("click", () => { zustand.korb.clear(); koerbZeigen(
 $("sweep-start").addEventListener("click", sweepStarten);
 $("sweep-abbruch").addEventListener("click", async () => { await senden("/api/sweep/abbruch", {}); });
 $("schnell").addEventListener("click", schnellMessen);
+$("plan-leeren").addEventListener("click", () => {
+  zustand.messplan.clear();
+  zustand.bereiche.clear();
+  planZeigen();
+  $("sweep").textContent = "Der Messplan ist leer: kein Testwert und kein Wertebereich mehr drin.";
+});
+$("engine-start").addEventListener("click", engineStarten);
 $("engine-neu").addEventListener("click", engineNeuStarten);
+
+// --------------------------------------------------------------------------- Strata-Update
+
+// Die Update-Auskunft holt der Helfer beim Start selbst. Sie nennt die fehlenden Fassungen und
+// jede Startdatei, der eine eigene Optionen-Vorlage fehlt — beides steht hier, nicht irgendwo
+// darunter, weil die Frage nach einem Update am Anfang steht.
+const megBen = (bytes) => bytes > 0 ? " (" + Math.round(bytes / 1000 / 1000) + " MB" + ")" : "";
+
+async function updateAbrufen() {
+  let stand = null;
+  try {
+    stand = await frage("/api/update");
+  } catch (fehler) {
+    return;
+  }
+  updateAnzeigen(stand);
+  if (stand.laufend || stand.pruefung_laeuft) setTimeout(updateAbrufen, 4000);
+}
+
+function updateZeile(k) {
+  if (k.status === "available") return `${k.name}: ${k.installiert} → ${k.angeboten}${megBen(k.download_bytes)}`;
+  return null;
+}
+
+function updateAnzeigen(stand) {
+  const feld = $("update");
+  const bericht = stand.bericht;
+  feld.innerHTML = "";
+  if (!bericht) {
+    feld.hidden = false;
+    feld.textContent = "Strata-Update: die Prüfung läuft noch …";
+    return;
+  }
+  const neue = (bericht.komponenten || []).map(updateZeile).filter(Boolean);
+  if (bericht.control && bericht.control.status === "available") {
+    neue.push(`Control: ${bericht.control.installiert} → ${bericht.control.offered}` +
+              megBen(bericht.control.download_bytes || 0));
+  }
+  if (bericht.engine && bericht.engine.status === "available") {
+    neue.push(`Engine: ${bericht.engine.installiert} → ${bericht.engine.angeboten}` +
+              megBen(bericht.engine.download_bytes || 0));
+  }
+  const fehlende = bericht.fehlende_vorlagen || [];
+  const engineHinweis = (bericht.engine && bericht.engine.status !== "available")
+    ? (bericht.engine_zeile || "") : "";
+  if (!bericht.fehler && !neue.length && !fehlende.length && !stand.laufend && !engineHinweis) {
+    feld.hidden = true;                       // nichts zu melden: die Leiste bleibt weg
+    return;
+  }
+  feld.hidden = false;
+
+  const ueberschrift = document.createElement("b");
+  ueberschrift.textContent = bericht.fehler ? "Strata-Update nicht geprüft" :
+    (neue.length ? "Strata-Update verfügbar" : "Strata ist auf dem neuesten Stand");
+  feld.append(ueberschrift);
+
+  for (const text of (bericht.fehler ? [bericht.fehler] : neue)) {
+    const zeile = document.createElement("span");
+    zeile.className = "chip";
+    zeile.textContent = text;
+    feld.append(zeile);
+  }
+  if (engineHinweis) {
+    // Die Engine-Fassung gilt je Karte: der Hinweis nennt cuda13 und dergleichen, damit klar ist,
+    // dass eine neuere Engine anderswo liegen kann, aber nicht für diese Karte.
+    const zeile = document.createElement("span");
+    zeile.className = "chip";
+    zeile.textContent = engineHinweis;
+    feld.append(zeile);
+  }
+  for (const vorlage of fehlende) {
+    const zeile = document.createElement("span");
+    zeile.className = "chip warn";
+    zeile.textContent = `Startdatei ${vorlage.name} hat keine Optionen-Vorlage — ` +
+                        `Katalog für ${vorlage.form || vorlage.name} anpassen`;
+    feld.append(zeile);
+  }
+
+  const aktionen = document.createElement("div");
+  aktionen.className = "aktionen";
+  if (neue.length && !stand.laufend) {
+    const haertchen = document.createElement("label");
+    haertchen.className = "feld schalterfeld";
+    haertchen.innerHTML = '<input type="checkbox" id="update-stop">' +
+      "<span>laufendes Modell dafür anhalten und danach neu starten</span>";
+    haertchen.title = "Strata kann ein Modell nur anhalten, wenn es über `strata launch` läuft. " +
+      "Sonst hält der Tuner den Arbeiter selbst an und startet danach dieselbe Config-Datei wieder.";
+    if (!bericht.modell_laeuft) haertchen.style.display = "none";
+    aktionen.append(haertchen);
+    const knopf = document.createElement("button");
+    knopf.className = "primary";
+    knopf.textContent = "Jetzt updaten";
+    knopf.title = "strata update: lädt und prüft die neue Fassung und schaltet erst nach einem Teststart um";
+    knopf.addEventListener("click", async () => {
+      knopf.disabled = true;
+      const antwort = await senden("/api/update", {
+        aktion: "update", port: zustand.port || 0,
+        modell_stopp: $("update-stop") ? $("update-stop").checked : false,
+      });
+      if (antwort.fehler) melde(antwort.fehler);
+      updateAbrufen();
+    });
+    aktionen.append(knopf);
+  }
+  const pruefen = document.createElement("button");
+  pruefen.className = "sekundaer";
+  pruefen.textContent = "Noch mal prüfen";
+  pruefen.addEventListener("click", async () => {
+    await senden("/api/update", { aktion: "pruefen" });
+    updateAbrufen();
+  });
+  aktionen.append(pruefen);
+  if (stand.laufend) {
+    const lauf = document.createElement("span");
+    lauf.className = "chip";
+    lauf.textContent = "das Update läuft …";
+    aktionen.append(lauf);
+  }
+  if (stand.meldung) {
+    const grund = document.createElement("span");
+    grund.className = "chip warn";
+    grund.textContent = stand.meldung;
+    aktionen.append(grund);
+  }
+  feld.append(aktionen);
+
+  if (stand.protokoll) {
+    const protokoll = document.createElement("pre");
+    protokoll.textContent = stand.protokoll;
+    feld.append(protokoll);
+  }
+}
 
 // Die Ergebnisseite liegt als eigene Seite in ergebnis.html: sie lädt für sich neu, und der Messlauf
 // läuft dabei im Helfer weiter. Diese Seite hier ist davon unabhängig neu ladbar.
@@ -1050,3 +1299,4 @@ $("engine-neu").addEventListener("click", engineNeuStarten);
 anfangLaden().then(() => {
   $("fuss-links").textContent = "Helfer: " + (zustand.anfang.terminal || "") + " · Strata-Tuner";
 });
+updateAbrufen();

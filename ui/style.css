@@ -70,7 +70,7 @@ h1 { font-size: 20px; margin: 0; letter-spacing: .01em; }
 h2 { font-size: 15px; margin: 0 0 6px; }
 
 /* Die obere Leiste bleibt stehen: Konfiguration, Modell-Anzeige und darunter die Spaltenköpfe.
-   Ihre Höhe steht in --leistenhoehe, damit der Spaltenkopf direkt darunter klebt. */
+   Ihre Höhe steht in --leistenhoehe, damit die eigenen Scrollbereiche direkt darunter anfangen. */
 .leiste {
   position: sticky; top: 0; z-index: 6;
   margin: 0 -16px; padding: 0 16px;
@@ -132,19 +132,50 @@ button:where(:focus-visible, .focus) { outline: 2px solid var(--akzent); outline
 }
 .steckbrief b { color: var(--text); font-weight: 600; }
 
-main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 22px; margin-top: 18px; align-items: start; }
+/* Der Update-Hinweis: verschwindet ganz, wenn es nichts zu melden gibt. */
+.update {
+  margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--rand); border-radius: 10px;
+  background: color-mix(in srgb, var(--flaeche, transparent) 55%, transparent);
+  font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
+}
+.update .chip {
+  font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border-radius: 999px;
+  border: 1px solid var(--rand); background: var(--grund); white-space: normal;
+}
+.update .chip.warn { border-color: var(--warnt); color: var(--warnt); }
+.update .aktionen { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+.update pre {
+  flex: 1 1 100%; font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap;
+  word-break: break-word; max-height: 170px; overflow: auto; margin: 6px 0 0;
+}
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; margin-top: 18px; align-items: start; }
 .spalte { min-width: 0; }
+
+/* Beide Bereiche scrollen für sich: die Optionsliste läuft unter der Leiste weiter, die
+   Steuerung rechts bleibt stehen (das Wichtigste steht oben, der Rest scrollt nur dort). */
+.spalte.haupt, .spalte.seitlich {
+  max-height: calc(100vh - var(--leistenhoehe, 0px) - 34px);
+  overflow: auto; overscroll-behavior: contain;
+}
+.spalte.seitlich { position: sticky; top: var(--leistenhoehe, 0px); }
 
 .zeilenkopf, .zeile {
   display: grid;
-  grid-template-columns: minmax(126px, 1fr) minmax(200px, 2.1fr) minmax(92px, .75fr) minmax(92px, .75fr) 130px 90px minmax(190px, 1.35fr);
+  /* Alles in Anteilen statt in festen Mindestbreiten: eine 7-Spalten-Zeile darf nie
+   breiter werden als ihr Bereich (vorher 980 px Zwang, der rechts hinauslief). */
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 2.2fr) minmax(0, .95fr) minmax(0, .8fr)
+       minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1.25fr);
   gap: 10px; align-items: center;
 }
+.zeile > * { min-width: 0; overflow-wrap: anywhere; }
 .zeilenkopf {
   font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-mild);
   padding: 6px 8px; border-bottom: 1px solid var(--rand);
-  /* klebt unter der Leiste: dieselbe Höhe, die app.js einmisst */
-  position: sticky; top: calc(var(--leistenhoehe, 0px) - 1px); z-index: 4;
+  /* klebt oben am eigenen Scrollbereich der Liste: der Bereich beginnt direkt unter der
+   Leiste, also ist hier 0 richtig und nicht die gemessene Leistenhöhe (21.12.2026: mit dem
+   alten Wert stand der Kopf mitten auf der Seite) */
+  position: sticky; top: 0; z-index: 4;
   background: var(--grund);
 }
 .optionen { display: flex; flex-direction: column; }
@@ -192,6 +223,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 22px; ma
 .urteil .ok { color: var(--geht); }
 
 .karte { background: var(--flaeche); border: 1px solid var(--rand); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+/* Eine Karte, deren Überschrift rechts einen Knopf trägt (zum Beispiel Messplan leeren). */
+.karten-kopf { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline;
+  justify-content: space-between; margin-bottom: 6px; }
+.karten-kopf h2 { margin: 0; }
+.karten-kopf button { font-size: 11.5px; padding: 4px 9px; }
 .hinweis { margin: 0 0 10px; color: var(--text-mild); font-size: 12.5px; }
 .warnung { margin: 0 0 10px; color: var(--warnung, #b42318); font-size: 12.5px; }
 .aktionen { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
@@ -257,10 +293,12 @@ details.ereignisse.klein summary { cursor: pointer; color: var(--text-mild); }
 
 @media (max-width: 1180px) {
   main { grid-template-columns: minmax(0, 1fr); }
-  .zeilenkopf, .zeile {
-    grid-template-columns: minmax(112px, 1fr) minmax(170px, 1.8fr) 88px 88px 118px 84px minmax(160px, 1.3fr);
-    gap: 8px;
-  }
+  /* Eine Spalte: alles bleibt untereinander stehen, keiner der Bereiche scrollt mehr für sich. */
+  .spalte.haupt, .spalte.seitlich { max-height: none; overflow: visible; }
+  .spalte.seitlich { position: static; }
+  .zeilenkopf, .zeile { gap: 8px; }
+  /* Ohne eigenen Scrollbereich klebt der Kopf wieder am Fenster: hier greift die Leistenhöhe. */
+  .zeilenkopf { top: calc(var(--leistenhoehe, 0px) - 1px); }
 }
 
 @media (max-width: 860px) {
