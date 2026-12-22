@@ -92,13 +92,13 @@ window.addEventListener("resize", barHeightAdjust);
 
 async function beginningLoad() {
   if (location.protocol === "file:") {
-    notice(t("ui.notice.helper_needed", { hilfe: "sh anlassen.sh", adresse: "http://127.0.0.1:8790" }));
+    notice(t("ui.notice.helper_needed"));
     return;
   }
   try {
     state.beginning = await frage("/api/beginning");
   } catch (errors) {
-    notice(t("ui.notice.helper_answer_not", { reason: errors.message }));
+    notice(t("ui.notice.helper_answer_not", { grund: errors.message }));
     return;
   }
   configChoiceBuild();
@@ -187,7 +187,7 @@ function runShow(pending, modelLabel) {
 // Neuladen der Seite alles weg, was eingetragen ist — und niemand kann sich 90 Werte merken.
 async function planLoad(path) {
   try {
-    const answer = await frage("/api/plan?path=" + encodeURIComponent(path));
+    const answer = await frage("/api/plan?pfad=" + encodeURIComponent(path));
     const plan = answer.plan || {};
     // Ein gespeicherter Plan darf nicht entscheiden, was übernommen werden kann: die Option
     // sagt das heute. Sonst bleibt ein alter Stand (20.12.2026: uebernehmbar false für die
@@ -207,7 +207,7 @@ function planSecure() {
   if (safe) clearTimeout(safe);
   safe = setTimeout(async () => {
     try {
-      await send("/api/plan", { path: state.config.pfad, plan: {
+      await send("/api/plan", { pfad: state.config.pfad, plan: {
         messplan: Object.fromEntries(state.measurePlan),
         bereiche: Object.fromEntries(state.ranges),
         korb: Object.fromEntries(state.basket),
@@ -225,9 +225,9 @@ async function configOpen(path) {
   if (choice.some((option) => option.value === path)) $("config").value = path;
   let payload;
   try {
-    payload = await frage("/api/config?path=" + encodeURIComponent(path));
+    payload = await frage("/api/config?pfad=" + encodeURIComponent(path));
   } catch (errors) {
-    if (sequence === configLoadSequence) notice(t("ui.config_loads_not", { reason: errors.message }));
+    if (sequence === configLoadSequence) notice(t("ui.config_loads_not", { grund: errors.message }));
     return;
   }
   if (sequence !== configLoadSequence) return;
@@ -278,7 +278,7 @@ function valuesPossible(opt) {
   if (opt.werte && opt.werte.length && !nummerisch) return opt.werte.join(" · ");
   const limit = rangeText(opt);
   if (nummerisch) {
-    const tips = opt.werte && opt.werte.length ? t("ui.values.tips", { values: opt.werte.join(" · ") }) : "";
+    const tips = opt.werte && opt.werte.length ? t("ui.values.tips", { werte: opt.werte.join(" · ") }) : "";
     if (tips && limit) return `${tips} · ${limit}`;
     return tips || limit || t("ui.values.from_hand");
   }
@@ -374,7 +374,7 @@ function lineBuild(line) {
   if (possible) {
     const values = document.createElement("small");
     values.className = "values";
-    values.textContent = t("ui.possible", { values: possible });
+    values.textContent = t("ui.possible", { werte: possible });
     tun.append(values);
   }
   if (opt.schalter) {
@@ -431,8 +431,8 @@ function lineBuild(line) {
 
   const verdictNode = document.createElement("div");
   verdictNode.className = "verdict";
-  if (!verdict.anwendbar) verdictNode.innerHTML = `<span class="reason">${t("ui.verdict.works_not", { reason: verdict.grund })}</span>`;
-  else if (verdict.warnung) verdictNode.innerHTML = `<span class="warn">${t("ui.verdict.note", { warning: verdict.warnung })}</span>`;
+  if (!verdict.anwendbar) verdictNode.innerHTML = `<span class="reason">${t("ui.verdict.works_not", { grund: verdict.grund })}</span>`;
+  else if (verdict.warnung) verdictNode.innerHTML = `<span class="warn">${t("ui.verdict.note", { warnung: verdict.warnung })}</span>`;
   else {
     // Kein Vorwort und keine Klasse: die Spalte sagt je Option selbst, was sie mit den Antworten macht.
     verdictNode.innerHTML = `<span class="ok">${opt.ergebnis || answerText(opt.antwort)}</span>`;
@@ -509,7 +509,7 @@ function inputBuild(opt, current) {
     numberField.min = opt.min;
     numberField.max = opt.max;
     numberField.step = stepSize(opt);
-    numberField.placeholder = t("ui.input.number_to", { bis: "0,99" });
+    numberField.placeholder = t("ui.input.number_to", { von: "0", bis: "0,99" });
     const before = defaultValueValue(opt, current);
     if (before !== null && opt.werte.map(String).includes(String(before))) choice.value = String(before);
     else if (before !== null) numberField.value = before;
@@ -549,9 +549,9 @@ function inputBuild(opt, current) {
   if (before !== null) field.value = before;
   field.placeholder = t("ui.input.test_value");
   field.title = (rangeText(opt) || t("ui.input.after_statement")) +
-                (step && step !== "any" && step !== "1" ? t("ui.input.steps", { step }) : "") +
+                (step && step !== "any" && step !== "1" ? t("ui.input.steps", { schritt: step }) : "") +
                 (before === null ? "" : (current === null || current === undefined || current === ""
-                    ? t("ui.input.before_busy_base_value", { value: before })
+                    ? t("ui.input.before_busy_base_value", { wert: before })
                     : t("ui.input.before_busy_current")));
   field.dataset.name = opt.name;
   field.addEventListener("change", () => merke(opt, field.value === "" ? undefined : field.value));
@@ -628,23 +628,23 @@ async function apply() {
   let result;
   try {
     result = await send("/api/apply", {
-      path: state.config.pfad,
-      changes,
+      pfad: state.config.pfad,
+      aenderungen: changes,
       neu_starten: $("with-restart").checked,
     });
   } catch (errors) {
     // Ohne diesen Zweig blieb der Bildschirm leer: der Helfer meldete den Fehler nur als
     // HTTP-Fehler, und der Korb stand weiter da (21.12.2026, 00:36 Uhr).
     field.classList.remove("hidden");
-    field.textContent = t("ui.apply.works_not", { reason: errors.message }) +
+    field.textContent = t("ui.apply.works_not", { grund: errors.message }) +
                        "\n" + t("ui.apply.file_keeps");
     return;
   }
   field.classList.remove("hidden");
-  field.textContent = t("ui.apply.written", { path: result.pfad || state.config.pfad }) + "\n"
+  field.textContent = t("ui.apply.written", { pfad: result.pfad || state.config.pfad }) + "\n"
     + (result.protokoll || [])
       .map((p) => p.warnung
-        ? t("ui.apply.line_with_note", { name: p.name, erg: p.erg, warning: p.warnung })
+        ? t("ui.apply.line_with_note", { name: p.name, erg: p.erg, warnung: p.warnung })
         : t("ui.apply.line", { name: p.name, erg: p.erg })).join("\n")
     + (result.neustart
         ? "\n\n" + t("ui.apply.restart",
@@ -675,7 +675,7 @@ function vramLineBuild() {
   knopf.addEventListener("click", async () => {
     const answer = await send("/api/live", {
       port: state.port, aktion: "vram",
-      reserve_mib: field.value === "" ? null : Number(field.value), key: state.key,
+      reserve_mib: field.value === "" ? null : Number(field.value), schluessel: state.key,
     });
     const r = $("result");
     r.classList.remove("hidden");
@@ -854,20 +854,20 @@ async function sweepStart() {
   $("sweep-start").disabled = true;
   try {
     const answer = await send("/api/sweep", {
-      path: state.config.pfad,
+      pfad: state.config.pfad,
       knopfe,
-      rounds: Number($("rounds").value || state.beginning.runden_vorgabe || 5),
-      threshold: Number($("threshold").value || 3),
-      key: state.key,
+      runden: Number($("rounds").value || state.beginning.runden_vorgabe || 5),
+      schwelle: Number($("threshold").value || 3),
+      schluessel: state.key,
     });
-    if (answer.fehler) { $("sweep").textContent = t("ui.sweep.start_works_not", { reason: answer.fehler }); return; }
+    if (answer.fehler) { $("sweep").textContent = t("ui.sweep.start_works_not", { grund: answer.fehler }); return; }
     const groupText = (answer.gruppe || []).join(", ") || t("ui.sweep.no_change");
     $("sweep").textContent = t("ui.sweep.started",
-      { anzahl: answer.kandidaten || 1, group: groupText }) +
-      ((answer.variiere || []).length ? ", " + t("ui.sweep.varies", { values: (answer.variiere || []).join(", ") }) : "");
+      { anzahl: answer.kandidaten || 1, gruppe: groupText }) +
+      ((answer.variiere || []).length ? ", " + t("ui.sweep.varies", { werte: (answer.variiere || []).join(", ") }) : "");
     pollingStart();
   } catch (errors) {
-    $("sweep").textContent = t("ui.sweep.start_works_not", { reason: errors.message });
+    $("sweep").textContent = t("ui.sweep.start_works_not", { grund: errors.message });
   } finally {
     $("sweep-start").disabled = false;
   }
@@ -879,7 +879,7 @@ const autoOptions = { markiert: new Set() };
 
 function autoOptionsShow(templates) {
   const field = $("options-listing");
-  if (templates.fehler) { field.textContent = t("ui.auto.options_missing", { reason: templates.fehler }); return; }
+  if (templates.fehler) { field.textContent = t("ui.auto.options_missing", { grund: templates.fehler }); return; }
   const line = (entry) => {
     const candidates = (entry.kandidaten || []).join(", ");
     const small = (text) => `<span class="small">${text}</span>`;
@@ -887,7 +887,7 @@ function autoOptionsShow(templates) {
       <input type="checkbox" data-options="${entry.id}" ${autoOptions.markiert.has(entry.id) ? "checked" : ""}>
       <span class="option-head"><b>${entry.etikett}</b> <span class="small">(${entry.antwort})</span></span>
       ${small((entry.aenderungen || []).map((a) => a.name + " = " + a.wert).join(", "))}
-      ${candidates ? small(t("ui.auto.measurements", { values: candidates })) : ""}
+      ${candidates ? small(t("ui.auto.measurements", { werte: candidates })) : ""}
       ${(entry.ungeprueft || []).length ? small(t("ui.auto.condition_unchecked", { bedingungen: entry.ungeprueft.join(", ") })) : ""}
       ${small(entry.herkunft || "")}
     </label>`;
@@ -912,12 +912,12 @@ function autoOptionsShow(templates) {
 async function autoOptionsLoad(path = state.config?.pfad, sequence = configLoadSequence) {
   if (!path) { $("options-listing").textContent = t("ui.first_config"); return; }
   try {
-    const templates = await frage("/api/options?path=" + encodeURIComponent(path));
+    const templates = await frage("/api/options?pfad=" + encodeURIComponent(path));
     if (sequence !== configLoadSequence) return;
     autoOptionsShow(templates);
   } catch (errors) {
     if (sequence === configLoadSequence)
-      $("options-listing").textContent = t("ui.auto.options_missing", { reason: errors.message });
+      $("options-listing").textContent = t("ui.auto.options_missing", { grund: errors.message });
   }
 }
 
@@ -929,20 +929,20 @@ async function autoStart() {
   $("auto-start").disabled = true;
   try {
     const answer = await send("/api/auto", {
-      path: state.config.pfad, options: checked,
+      pfad: state.config.pfad, optionen: checked,
       zeit_min: Number($("auto-time").value || 60),
-      rounds: Number($("rounds").value || state.beginning.runden_vorgabe || 5),
-      threshold: Number($("threshold").value || 3),
+      runden: Number($("rounds").value || state.beginning.runden_vorgabe || 5),
+      schwelle: Number($("threshold").value || 3),
       erlaubt_platzierung: $("auto-placement").checked,
       erlaubt_nicht_wiederholbar: $("auto-non-repeatable").checked,
-      key: state.key,
+      schluessel: state.key,
     });
-    if (answer.fehler) { $("auto-note").textContent = t("ui.auto.run_works_not", { reason: answer.fehler }); return; }
+    if (answer.fehler) { $("auto-note").textContent = t("ui.auto.run_works_not", { grund: answer.fehler }); return; }
     $("auto-note").textContent = t("ui.auto.running", {
-      options: answer.options.length, kandidaten: answer.kandidaten, zeit: answer.zeit_min });
+      optionen: answer.options.length, kandidaten: answer.kandidaten, zeit: answer.zeit_min });
     pollingStart();
   } catch (errors) {
-    $("auto-note").textContent = t("ui.auto.run_works_not", { reason: errors.message });
+    $("auto-note").textContent = t("ui.auto.run_works_not", { grund: errors.message });
   } finally {
     $("auto-start").disabled = false;
   }
@@ -1000,7 +1000,7 @@ function sweepShow(snap) {
     <p>${t("ui.sweep.base", { antworten: text(base.decode_tok_s), lesen: text(base.prompt_tok_s),
        reaktion: text(base.ttft_ms), rauschen: text(snap.rauschen_prozent), kandidaten: text(snap.kandidaten) })}</p>
     ${snap.rauschen_warnt ? `<p class="warning">${t("ui.sweep.noise_warns",
-       { rauschen: text(snap.rauschen_prozent), threshold: text(snap.schwelle_wirksam) })}</p>` : ""}
+       { rauschen: text(snap.rauschen_prozent), schwelle: text(snap.schwelle_wirksam) })}</p>` : ""}
     <table class="table"><thead><tr><th>${t("ui.sweep.head.candidate")}</th><th>${t("ui.sweep.head.answers")}</th><th>${t("ui.sweep.head.read")}</th><th>${t("ui.sweep.head.reaction")}</th><th>${t("ui.sweep.head.gain")}</th><th>${t("ui.sweep.head.result")}</th></tr></thead>
     <tbody>${lines}</tbody></table>
     <button class="secondary" id="details">${t("ui.sweep.details")}</button>`;
@@ -1052,7 +1052,7 @@ async function groupSave(top) {
   try {
     await apply();
   } catch (errors) {
-    $("sweep").textContent = t("ui.sweep.save_works_not", { reason: errors.message });
+    $("sweep").textContent = t("ui.sweep.save_works_not", { grund: errors.message });
   }
 }
 
@@ -1073,8 +1073,8 @@ async function instantTune(changes) {
   }
   try {
     const answer = await send("/api/live", {
-      port: state.port, aktion: "settings", key: state.key,
-      path: state.config?.pfad || "",
+      port: state.port, aktion: "settings", schluessel: state.key,
+      pfad: state.config?.pfad || "",
       daten: Object.fromEntries(changes.map((a) => [a.name, numberOrText(a.wert)])),
     });
     if (answer.fund && answer.fund.length) {
@@ -1084,7 +1084,7 @@ async function instantTune(changes) {
     }
     line.textContent = t("ui.instant.without_restart", { namen: changes.map((a) => a.name).join(", "), code: answer.code });
   } catch (errors) {
-    line.textContent = t("ui.instant.works_not", { reason: errors.message });
+    line.textContent = t("ui.instant.works_not", { grund: errors.message });
   }
 }
 
@@ -1102,11 +1102,11 @@ async function engineStart() {
   knopf.textContent = t("ui.engine.starts");
   line.textContent = t("ui.engine.starts_with", { datei: String(path).split("/").pop() });
   try {
-    const answer = await send("/api/engine", { aktion: "start", path });
+    const answer = await send("/api/engine", { aktion: "start", pfad: path });
     line.textContent = answer.ok ? t("ui.engine.starts_asked")
-                                   : t("ui.engine.works_not", { reason: answer.fehler || t("ui.engine.unknown_reason") });
+                                   : t("ui.engine.works_not", { grund: answer.fehler || t("ui.engine.unknown_reason") });
   } catch (errors) {
-    line.textContent = t("ui.engine.works_not", { reason: errors.message });
+    line.textContent = t("ui.engine.works_not", { grund: errors.message });
   } finally {
     knopf.disabled = false;
     knopf.textContent = t("ui.engine.start");
@@ -1133,11 +1133,11 @@ async function engineNewStart() {
   knopf.textContent = t("ui.engine.starts_new");
   line.textContent = t("ui.engine.starts_with_new", { datei: String(path).split("/").pop() });
   try {
-    const answer = await send("/api/engine", { aktion: "neu_starten", path });
+    const answer = await send("/api/engine", { aktion: "neu_starten", pfad: path });
     line.textContent = answer.ok ? t("ui.engine.starts_asked_new")
-                                   : t("ui.engine.restart_works_not", { reason: answer.fehler || t("ui.engine.unknown_reason") });
+                                   : t("ui.engine.restart_works_not", { grund: answer.fehler || t("ui.engine.unknown_reason") });
   } catch (errors) {
-    line.textContent = t("ui.engine.restart_works_not", { reason: errors.message });
+    line.textContent = t("ui.engine.restart_works_not", { grund: errors.message });
   } finally {
     knopf.disabled = false;
     knopf.textContent = t("ui.engine.new_start");
@@ -1156,13 +1156,13 @@ async function engineNewStart() {
 async function fastMeasure() {
   if (!state.port) { $("result").textContent = t("ui.fast.without_model"); return; }
   $("sweep").textContent = t("ui.fast.running");
-  const measure = await send("/api/measure", { port: state.port, rounds: 2, key: state.key });
+  const measure = await send("/api/measure", { port: state.port, runden: 2, schluessel: state.key });
   $("sweep").innerHTML = `<p>${t("ui.fast.on_port", { port: state.port })}</p>
     <table class="table"><tbody>
-    <tr><td>${t("ui.fast.answers")}</td><td>${t("ui.fast.words_per_second", { value: text(measure.decode_tok_s) })}</td></tr>
-    <tr><td>${t("ui.fast.prompt_read")}</td><td>${t("ui.fast.words_per_second", { value: text(measure.prompt_tok_s) })}</td></tr>
-    <tr><td>${t("ui.fast.first_answer")}</td><td>${t("ui.fast.milliseconds", { value: text(measure.ttft_ms) })}</td></tr>
-    <tr><td>${t("ui.fast.measure_noise")}</td><td>${t("ui.fast.words_per_second", { value: text(measure.decode_streuung) })}</td></tr>
+    <tr><td>${t("ui.fast.answers")}</td><td>${t("ui.fast.words_per_second", { wert: text(measure.decode_tok_s) })}</td></tr>
+    <tr><td>${t("ui.fast.prompt_read")}</td><td>${t("ui.fast.words_per_second", { wert: text(measure.prompt_tok_s) })}</td></tr>
+    <tr><td>${t("ui.fast.first_answer")}</td><td>${t("ui.fast.milliseconds", { wert: text(measure.ttft_ms) })}</td></tr>
+    <tr><td>${t("ui.fast.measure_noise")}</td><td>${t("ui.fast.words_per_second", { wert: text(measure.decode_streuung) })}</td></tr>
     </tbody></table>`;
 }
 
@@ -1176,7 +1176,7 @@ $("open").addEventListener("click", async () => {
   if (!path) { notice(t("ui.notice.path_needed")); return; }
   try {
     await send("/api/folder", { pfade: [path.replace(/\/[^/]*$/, "")] });
-  } catch (errors) { notice(t("ui.folder.works_not", { reason: errors.message })); }
+  } catch (errors) { notice(t("ui.folder.works_not", { grund: errors.message })); }
   await configOpen(path);
 });
 $("choose").addEventListener("click", async () => {

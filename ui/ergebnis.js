@@ -105,7 +105,7 @@ function stagesTable(mess) {
   // Zwei Zahlen pro Stufe: der Median der Runden und die beste Runde. Die Spanne der Runden wird
   // nur berichtet; gesperrt wird wegen ihr nichts mehr.
   const number = (median, best) => `${text(median)}` +
-    (best === null || best === undefined ? "" : ` <span class="best">${t("ui.result.best_round", { value: best })}</span>`);
+    (best === null || best === undefined ? "" : ` <span class="best">${t("ui.result.best_round", { wert: best })}</span>`);
   const series = ["short", "mittel", "lang"].filter((name) => stages[name]).map((name) => {
     const s = stages[name];
     return `<tr><td>${s.anzeige || name}</td><td>${text(s.prompt_woerter)}</td><td>${text(s.generiert_woerter)}</td>` +
@@ -132,11 +132,11 @@ function qualityListing(mess) {
     return `
     <li class="test ${kle}">
       <b>${checkResult.name}</b> — ${language} ·
-      ${t("ui.result.answer_words_number", { value: text(checkResult.antwort_woerter) })}, ${t("ui.result.think_words_number", { value: text(checkResult.denken_woerter) })}
-      ${checkResult.decode_tok_s ? `, ${t("ui.result.words_at_the_length", { value: text(checkResult.decode_tok_s) })}` : ""}
+      ${t("ui.result.answer_words_number", { wert: text(checkResult.antwort_woerter) })}, ${t("ui.result.think_words_number", { wert: text(checkResult.denken_woerter) })}
+      ${checkResult.decode_tok_s ? `, ${t("ui.result.words_at_the_length", { wert: text(checkResult.decode_tok_s) })}` : ""}
       ${checkResult.grund ? ` · <span class="reason">${checkResult.grund}</span>` : ""}
       <pre class="answer-text">${checkResult.antwort || t("ui.result.no_visible_answer")}</pre>
-      ${checkResult.antwort ? "" : `<pre class="answer-text thought">${t("ui.result.only_thought", { value: checkResult.gedacht || t("ui.result.nothing") })}</pre>`}
+      ${checkResult.antwort ? "" : `<pre class="answer-text thought">${t("ui.result.only_thought", { wert: checkResult.gedacht || t("ui.result.nothing") })}</pre>`}
     </li>`;
   }).join("")}</ul>`;
 }
@@ -159,7 +159,7 @@ function scoringBlock(snap) {
     const best = (bw.felder || {})[payload + " best"];
     const without = (value === null || value === undefined);
     const display = without ? "—" : (value > 0 ? "+" : "") + value + " %";
-    const second = (best === null || best === undefined) ? "" : (best > 0 ? "+" : "") + best + " %" + " " + t("ui.result.best_round_short");
+    const second = (best === null || best === undefined) ? "" : t("ui.result.best_round_short", { wert: (best > 0 ? "+" : "") + best });
     const kelas = without ? "" : (value > 0 ? "gain" : value < 0 ? "loss" : "");
     return `<div class="number ${kelas}"><b>${display}</b>` +
       `${second ? `<i>${second}</i>` : ""}<span>${t(beschriftung)}</span></div>`;
@@ -210,12 +210,12 @@ async function groupSave(index, message) {
                              neu_starten: needsRestart(candidate) }),
     });
     const result = await answer.json();
-    if (result.fehler) { message.textContent = t("ui.result.works_not", { reason: result.fehler }); return; }
+    if (result.fehler) { message.textContent = t("ui.result.works_not", { grund: result.fehler }); return; }
     const protokoll = (result.protokoll || []).map((p) => `${p.name}: ${p.erg}`).join(", ");
-    message.textContent = t("ui.result.written", { path: result.pfad, protokoll }) +
+    message.textContent = t("ui.result.written", { pfad: result.pfad, protokoll }) +
       (result.neustart ? (result.neustart.ok ? t("ui.result.new_started") : t("ui.result.restart_works_not")) : "");
   } catch (errors) {
-    message.textContent = t("ui.result.works_not", { reason: errors });
+    message.textContent = t("ui.result.works_not", { grund: errors });
   }
 }
 
@@ -239,12 +239,12 @@ async function combinationStart(snap, message) {
   }
   message.textContent = t("ui.result.combinate_running");
   try {
-    const answer = await send("/api/recheck", { id: snap.lauf_id, changes });
-    if (answer.fehler) { message.textContent = t("ui.result.works_not", { reason: answer.fehler }); return; }
-    message.textContent = t("ui.result.started", { group: (answer.gruppe || []).join(", ") });
+    const answer = await send("/api/recheck", { id: snap.lauf_id, aenderungen: changes });
+    if (answer.fehler) { message.textContent = t("ui.result.works_not", { grund: answer.fehler }); return; }
+    message.textContent = t("ui.result.started", { gruppe: (answer.gruppe || []).join(", ") });
     await redraw();
   } catch (errors) {
-    message.textContent = t("ui.result.works_not", { reason: errors });
+    message.textContent = t("ui.result.works_not", { grund: errors });
   }
 }
 
@@ -263,8 +263,8 @@ function memoryLine(memory) {
                                                   ganz: memory.engine_ganz_gesamt,
                                                   grafik: memory.grafik_belegt_ganz }));
   }
-  if (memory.ram_leer) stuecke.push(t("ui.result.memory.ram", { empty: whole(memory.ram_leer) }));
-  if (memory.vram_leer) stuecke.push(t("ui.result.memory.vram", { empty: whole(memory.vram_leer) }));
+  if (memory.ram_leer) stuecke.push(t("ui.result.memory.ram", { leer: whole(memory.ram_leer) }));
+  if (memory.vram_leer) stuecke.push(t("ui.result.memory.vram", { leer: whole(memory.vram_leer) }));
   if (!stuecke.length) return "";
   return `<p class="note">${stuecke.join(" · ")}</p>`;
 }
@@ -275,11 +275,11 @@ function verdictLine(e) {
     if (w.gewinn_prozent === null || w.gewinn_prozent === undefined) {
       return t("ui.result.field_no_value", { name }) + (w.grund ? ` (${w.grund})` : "");
     }
-    const second = (w.gewinn_best === null || w.gewinn_best === undefined) ? "" : t("ui.result.best_round_percent", { value: w.gewinn_best });
-    return t("ui.result.field_median", { name, value: w.gewinn_prozent }) + second;
+    const second = (w.gewinn_best === null || w.gewinn_best === undefined) ? "" : t("ui.result.best_round_percent", { wert: w.gewinn_best });
+    return t("ui.result.field_median", { name, wert: w.gewinn_prozent }) + second;
   }).join(" · ");
-  return `<p class="verdict-line">${t("ui.result.gain", { value: text(verdict.gewinn) })}` +
-    `${verdict.gewinn_best === null || verdict.gewinn_best === undefined ? "" : " (" + t("ui.result.best_round_short", { value: verdict.gewinn_best }) + " %)"}${fields ? " — " + felder : ""}` +
+  return `<p class="verdict-line">${t("ui.result.gain", { wert: text(verdict.gewinn) })}` +
+    `${verdict.gewinn_best === null || verdict.gewinn_best === undefined ? "" : " (" + t("ui.result.best_round_short", { wert: verdict.gewinn_best }) + ")"}${fields ? " — " + felder : ""}` +
     `${(verdict.gruende || []).length ? " — " + verdict.gruende.join("; ") : ""}</p>`;
 }
 
@@ -291,7 +291,7 @@ function zeiger(snap) {
       <p class="combo-line"><input type="checkbox" class="combo" data-combo="${index}"
         ${comboMark.has(index) ? "checked" : ""}>
         <label>${t("ui.result.combinate_with")}</label></p>
-      ${e.messung && e.messung.fehler ? `<p class="reason">${t("ui.result.errors", { reason: e.messung.fehler })}</p>` : ""}
+      ${e.messung && e.messung.fehler ? `<p class="reason">${t("ui.result.errors", { grund: e.messung.fehler })}</p>` : ""}
       ${stagesTable(e.messung || {})}
       ${qualityListing(e.messung)}
       ${verdictLine(e)}
@@ -302,8 +302,8 @@ function zeiger(snap) {
       <h3>${t("ui.result.base")}</h3>
       ${stagesTable(base)}
       ${qualityListing(base)}
-      <p class="verdict-line">${t("ui.result.compared", { threshold: text(threshold_from(snap)), rauschen: text(snap.rauschen_prozent) })}</p>
-      ${snap.rauschen_warnt ? `<p class="warning">${t("ui.sweep.noise_warns", { rauschen: text(snap.rauschen_prozent), threshold: text(threshold_from(snap)) })}</p>` : ""}
+      <p class="verdict-line">${t("ui.result.compared", { schwelle: text(threshold_from(snap)), rauschen: text(snap.rauschen_prozent) })}</p>
+      ${snap.rauschen_warnt ? `<p class="warning">${t("ui.sweep.noise_warns", { rauschen: text(snap.rauschen_prozent), schwelle: text(threshold_from(snap)) })}</p>` : ""}
     </article>
     ${candidates || `<p class="empty">${t("ui.result.no_candidate")}</p>`}
     <p class="combo-tool"><button class="secondary" id="combo-start">${t("ui.result.combinate_start")}</button>
@@ -312,7 +312,7 @@ function zeiger(snap) {
 }
 
 function runLine(run, bodyText) {
-  const gain = (run.gewinn === null || run.gewinn === undefined) ? "" : t("ui.result.best_gain", { value: run.gewinn });
+  const gain = (run.gewinn === null || run.gewinn === undefined) ? "" : t("ui.result.best_gain", { wert: run.gewinn });
   return `<summary class="run-head">${text(run.zeitpunkt)} · ${text(run.name)} · ${statusText(run.status)}
       · ${t("ui.result.candidates_number", { anzahl: text(run.ergebnisse) })}
       · ${(run.gruppe || []).join(", ") || t("ui.result.without_fixed_change")}
@@ -341,7 +341,7 @@ async function bodyRecheck(nodes) {
     nodes.innerHTML = (full && full.status) ? zeiger(full) : `<p class="empty">${t("ui.result.no_content")}</p>`;
     body_content.set(nodes.dataset.body, nodes.innerHTML);
   } catch (errors) {
-    nodes.textContent = t("ui.result.loads_not", { reason: errors });
+    nodes.textContent = t("ui.result.loads_not", { grund: errors });
   }
 }
 
@@ -373,8 +373,8 @@ function head(snap) {
   document.getElementById("elapsed").textContent =
     t("ui.result.elapsed", { zeit: text(snap.laufzeit_s), anzahl: text(snap.kandidaten), modus: modusText(snap.modus) });
   return `
-    <p class="note">${t("ui.result.group", { values: (snap.gruppe || []).join(", ") || t("ui.result.no_fixed_change") })} ·
-      ${t("ui.result.varies", { values: (snap.variiere || []).join(", ") || t("ui.result.no_range") })}</p>`;
+    <p class="note">${t("ui.result.group", { werte: (snap.gruppe || []).join(", ") || t("ui.result.no_fixed_change") })} ·
+      ${t("ui.result.varies", { werte: (snap.variiere || []).join(", ") || t("ui.result.no_range") })}</p>`;
 }
 
 let last_state = null;   // die Ergebnisseite speichert davon den gerade gezeigten Lauf
@@ -393,7 +393,7 @@ async function redraw() {
     snap = await frage("/api/sweep");
   } catch (errors) {
     document.getElementById("result-page").innerHTML =
-      `<p class="reason">${t("ui.notice.helper_answer_not", { reason: errors })}</p>`;
+      `<p class="reason">${t("ui.notice.helper_answer_not", { grund: errors })}</p>`;
     return;
   }
   if (!snap || !snap.status) {
