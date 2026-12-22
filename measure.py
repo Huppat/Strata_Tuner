@@ -519,7 +519,7 @@ FIELDS = (
 
 #: Der Anhang, der die beste Runde eines Feldes nennt. Die Feldnamen selbst kommen aus `FELDER`
 #: (`anzeige`), damit nirgends ein Anzeigename hart steht — die Sprachdatei darf ihn ändern.
-#: (22.12.2026: `messpruefung.py` nannte „Reaktion“ hart und brach, nachdem die Namen in der
+#: (22.12.2026: `check_measurement.py` nannte „Reaktion“ hart und brach, nachdem die Namen in der
 #: Sprachdatei standen.)
 BEST_MARK = " best"
 

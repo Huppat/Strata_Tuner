@@ -21,7 +21,7 @@ from typing import Any
 
 import language
 
-from katalog import Opt, family_fits
+from catalog import Opt, family_fits
 
 
 @dataclass

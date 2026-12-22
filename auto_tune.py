@@ -5,7 +5,7 @@ welche Optionen für dieses Modell und diese Graphikkarte überhaupt in Frage ko
 in die Änderungen, die er setzen soll, und misst sie mit dem vorhandenen Messlauf (`sweep.Lauf`) einzeln.
 
 Grundlage der Optionen ist die Tabelle `ARMS` des mitgelieferten Tuners in
-`strata_control/tune_knobs.py` der installierten Fassung; `optionen_extract.py` legt sie nach
+`strata_control/tune_knobs.py` der installierten Fassung; `options_extract.py` legt sie nach
 `data/optionen-<Fassung>.json`. Stand dieser Annahmen: 20.12.2026, Fassung 0.1.85. Für DeepSeek
 V4.1-Flash enthält jene Tabelle keine einzige Option — was hier für diese Familie angeboten wird,
 steht ausdrücklich mit dem Vermerk „nicht gemessen“ da.
@@ -16,8 +16,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-import optionen_extract
-import katalog
+import options_extract
+import catalog
 import strata_io
 import sweep
 import language
@@ -133,7 +133,7 @@ def changes_off(entry: dict[str, Any], args: dict[str, str]) -> tuple[list[sweep
     changes: list[sweep.Change] = []
     for flag, value in (entry.get("flags") or {}).items():
         changes.append(sweep.Change(name=flag, class_name="engine", value=value, action=""))
-    for name, value in optionen_extract.umgebungswerte(entry).items():
+    for name, value in options_extract.umgebungswerte(entry).items():
         changes.append(sweep.Change(name=name, class_name="engine",
                                             value=value, action="environment"))
 
@@ -165,7 +165,7 @@ def tips(config: dict[str, Any], *, allowed_placement: bool = True,
 
     `zusaetze` sind von Hand vorgegebene Optionen (zum Beispiel die Kontextgröße), die in der
     Optionstabelle fehlen; sie tragen den ausdrücklichen Vermerk „nicht gemessen“."""
-    data = optionen_extract.load()
+    data = options_extract.load()
     family = familie_der_config(config)
     backend = backend_der_config(config)
     args = strata_io.argumente(config)
@@ -218,7 +218,7 @@ def kontext_option(data: dict[str, Any]) -> Optionsvorschlag | None:
         number = int(float(str(current_value).split()[0]))
     except (ValueError, IndexError, AttributeError):
         return None
-    opt = next((o for o in katalog.ALLE_OPTS if o.name == "--max-context"), None)
+    opt = next((o for o in catalog.ALLE_OPTS if o.name == "--max-context"), None)
     below = int(opt.min) if opt and opt.min else 1024
     oben = int(opt.max) if opt and opt.max else 1048576
     values: list[int] = []
@@ -255,11 +255,11 @@ def spekulation_option(data: dict[str, Any]) -> Optionsvorschlag:
                             origin=language.t("auto.option.speculation.origin"))
 
 
-def katalog_optionen(data: dict[str, Any]) -> list[Optionsvorschlag]:
+def catalog_options(data: dict[str, Any]) -> list[Optionsvorschlag]:
     """Die Optionen des eigenen Katalogs, die zu dieser Familie hoeren — fuer Familien, deren
     Tempo-Optionen in Stratas eigener Tabelle gar nicht vorkommen.
 
-    Der Katalog (katalog.py) kennt die Schalter, die jedes Modell hat: Kontext, Ziehung,
+    Der Katalog (catalog.py) kennt die Schalter, die jedes Modell hat: Kontext, Ziehung,
     Geschwindigkeitsspeicher, Bildpaket. Zu ihnen liegt keine Tempo-Messung von Strata vor, deshalb
     tragen sie den ausdruecklichen Vermerk. Eine boese Ausnahme: die Familie darf nichts bekommen,
     was ihre Engine nicht annimmt — das prueft der Katalog beim Anlegen der Liste."""
@@ -267,15 +267,15 @@ def katalog_optionen(data: dict[str, Any]) -> list[Optionsvorschlag]:
     info = strata_io.engine_info(data)
     args = strata_io.argumente(data)
     tips: list[Optionsvorschlag] = []
-    for opt in katalog.ALLE_OPTS:
+    for opt in catalog.ALLE_OPTS:
         if opt.class_name == "anfrage" or not opt.adoptable:
             continue
-        if not katalog.family_fits(opt.families, info["familie"], info.get("modellfamilie", "")):
+        if not catalog.family_fits(opt.families, info["familie"], info.get("modellfamilie", "")):
             continue
-        if opt.legacy and info.get("modellfamilie") in katalog.DETAIL_FAMILIEN:
+        if opt.legacy and info.get("modellfamilie") in catalog.DETAIL_FAMILIEN:
             continue
         if opt.name == "reasoning_effort":
-            passende = katalog.option_fuer(opt.name, opt.class_name, family=info["familie"],
+            passende = catalog.option_fuer(opt.name, opt.class_name, family=info["familie"],
                                            model_family=info.get("modellfamilie", ""))
             if passende is not opt:
                 continue
@@ -307,7 +307,7 @@ def zusatz_option(data: dict[str, Any]) -> list[Optionsvorschlag]:
     if "drafting" in data or "mtp" in data:      # nur hier ist drafting der eigentliche Schalter
         extra.append(spekulation_option(data))
     if not auto_tabelle_fuer(data):
-        extra += katalog_optionen(data)
+        extra += catalog_options(data)
     return extra
 
 
@@ -315,7 +315,7 @@ def auto_tabelle_fuer(data: dict[str, Any]) -> list[dict]:
     """Die Eintraege von Stratas Optionstabelle, die zu dieser Familie hoeren (leere Liste =
     die Tabelle kennt diese Familie nicht)."""
     family = familie_der_config(data)
-    return [entry for entry in (optionen_extract.load().get("optionen") or [])
+    return [entry for entry in (options_extract.load().get("optionen") or [])
             if family in tuple(entry.get("familien") or ())]
 
 

@@ -12,7 +12,7 @@ Vier Tests, alle am 20.12.2026 falsch:
 
 Es wird kein Modell gestartet: die Befehle werden nur aufgezeichnet, der PortHelfer nur gestellt.
 
-Aufruf:  python3 neustartpruefung.py [mit_ordner]    (Vorgabe: der eigene Ordner)
+Aufruf:  python3 check_restart.py [mit_ordner]    (Vorgabe: der eigene Ordner)
 """
 from __future__ import annotations
 

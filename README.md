@@ -19,25 +19,25 @@ Nur Python 3 (Standardbibliothek). Der Helfer sitzt ausschließlich auf `127.0.0
 | Datei | Was sie tut |
 | --- | --- |
 | `extract_flags.py` | Holt die Options-Inventur: `--help` der installierten Engines **plus** der Parse-Block im Strata-Quelltext. Schreibt `data/inventur.json`. |
-| `katalog.py` | Die Wissensbasis: 163 Optionen mit deutschem Text, Typ, harter Grenze (`regel`), Messvorschlag (`vorschlag`), Vorgabe, eigenem Satz für die Ergebnis-Spalte und den Bedingungen, unter denen sie gelten. |
+| `catalog.py` | Die Wissensbasis: 163 Optionen mit deutschem Text, Typ, harter Grenze (`regel`), Messvorschlag (`vorschlag`), Vorgabe, eigenem Satz für die Ergebnis-Spalte und den Bedingungen, unter denen sie gelten. |
 | `usage.py` | Entscheidet pro Option, ob sie hier überhaupt gilt, und nennt den Grund für eine Ausgrauung. |
 | `strata_io.py` | Konfigurationen finden (eine pro gespeicherter Startvorgang, siehe unten), lesen, schreiben (Engine-Flags in `user_args`, Config-Schlüssel oben in der Config, mit Sicherung `.vor-tuner`), Engine anhalten und neu starten, dem laufenden Server Befehle schicken, und vor dem Start auf den freien Grafikspeicher warten. |
 | `measure.py` / `sweep.py` | Messung über `/v1/chat/completions` mit Strom: der dreistufige Messblock (kurz, mittel, lang, jede Runde mit frischem Promptanfang) und die drei Testanfragen mit Denk-Platz; der Messlauf stellt die geänderten Werte als Gruppe zusammen und wendet Engine-Flags wie Config-Schlüssel an. |
 | `tuner.py` + `ui/` | Der Helfer auf `127.0.0.1` und zwei Seiten: `index.html` (Optionen, Messlauf) und `ergebnis.html` (Ergebnis, lädt für sich neu). |
-| `sinnpruefung.py` | Liest nur und meldet Lücken im Katalog: fehlender Satz, unpassender Typ, kein Bereich, keine Vorgabe. |
-| `messpruefung.py` | Liest nur und prüft die Messung: bestehen die Testanfragen gegen Musterantworten, sind die Stufen gestaffelt, stimmt die Kandidatenzahl, vergleicht sie Median und beste Runde, verbietet die Reaktion nicht mehr das Urteil, schreibt die
+| `check_catalog_gaps.py` | Liest nur und meldet Lücken im Katalog: fehlender Satz, unpassender Typ, kein Bereich, keine Vorgabe. |
+| `check_measurement.py` | Liest nur und prüft die Messung: bestehen die Testanfragen gegen Musterantworten, sind die Stufen gestaffelt, stimmt die Kandidatenzahl, vergleicht sie Median und beste Runde, verbietet die Reaktion nicht mehr das Urteil, schreibt die
    Gruppe beide Arten von Änderungen, und trennt die Vergleichsregel „nicht gemessen“ von „falsch“? |
-| `optionen_extract.py` | Holt die **gemessenen Tempo-Optionen** des mitgelieferten Tuners (`ARMS` in `strata_control/tune_knobs.py` der installierten Fassung) und legt sie als `data/optionen-<Fassung>.json` ab. 16 Einträge, 12 für flash-next, 4 für qwen36, keiner für DeepSeek V4.1 (Stand 21.12.2026, Fassung 0.1.87). Für eine neue Fassung ohne eigene Tabelle nimmt der Tuner die neueste vorhandene und sagt das — die meisten Optionen sind durchgängig gültig. |
+| `options_extract.py` | Holt die **gemessenen Tempo-Optionen** des mitgelieferten Tuners (`ARMS` in `strata_control/tune_knobs.py` der installierten Fassung) und legt sie als `data/optionen-<Fassung>.json` ab. 16 Einträge, 12 für flash-next, 4 für qwen36, keiner für DeepSeek V4.1 (Stand 21.12.2026, Fassung 0.1.87). Für eine neue Fassung ohne eigene Tabelle nimmt der Tuner die neueste vorhandene und sagt das — die meisten Optionen sind durchgängig gültig. |
 | `compare_versions.py` | Liest nur und vergleicht zwei Tabellen desselben Ordners: welche Optionen weggefallen, dazugekommen oder in einem Feld unterschiedlich sind. Ohne Argumente die beiden neuesten. |
 | `auto_tune.py` | Der automatische Tuning-Lauf: entscheidet, welche Optionen zu diesem Modell und dieser Karte passen, übersetzt sie in Änderungen und misst sie über den vorhandenen Messlauf einzeln; am Ende wird die Gewinnergruppe nachgemessen. Dazu zwei eigene Optionen, die in Strata-Tabelle fehlen: Kontextgröße und Spekulation (`zusatz_option`). |
 | `auto_check.py` | Liest nur und zeigt genau diese Entscheidung für eine echte Config: welche Optionen angeboten werden, welche nicht und warum, und wie viele Kandidaten daraus werden. |
-| `idvergleich.py` | Liest nur und vergleicht die Bildschirm-IDs beider Seiten: `ui/app.js` gegen `ui/index.html` und `ui/ergebnis.js` gegen `ui/ergebnis.html`. |
-| `namenspruefung.py` | Liest nur und prüft, dass die Bildschirm-Dateien keine Namen doppelt vergeben. Ein doppelter Name überschreibt im JavaScript den früheren: die Options-Tabelle blieb leer, als die Auto-Karte dieselbe Funktion bekam (20.12.2026, 19:55 Uhr). Und dass die Sprachschicht keine alten Argument-Wörter mehr benutzt: ein `language.t(…, werte=…)` läuft still durch, weil `values` erwartet wird, und die Platzhalter des Textes bleiben auf dem Bildschirm stehen (22.12.2026, sieben Stellen). |
-| `entwurfspruefung.py` | Liest nur und prüft die Spekulation: `--draft` liest den Config-Schlüssel `drafting`, die DFlash2-Flags richten sich nach ihm, geschrieben wird in den Schlüssel, und die Auto-Liste bietet aus/MTP/DFlash2 an. Startet nichts, schreibt nichts in die echte Config. |
-| `uebernahmepruefung.py` | Liest nur und prüft das Anwenden: eine Option, die nicht in der Config steht (die Klassen „sofort“ und „pro Anfrage“), wird abgelehnt und nennt den Grund; die Optionsliste sagt zu jeder Option, ob sie in die Config geschrieben werden kann; ein Wert aus der festen Werteliste (`drafting=dflash2`, `--rope-scaling=linear`) wird aktiert. Geschrieben wird nur in eine Abschrift. (20.12.2026: jeder Textwert einer Werteliste scheiterte an der Zahlumrechnung, `reasoning_effort` ging als Config-Schlüssel durch.) |
-| `messanfragepruefung.py` | Liest nur und prüft die Messanfrage: die Chat-Vorgaben neben der Config werden gelesen, Temperatur und Reasoning-Grund stehen in der Anfrage, die Anzeige der aktuellen Einstellung kommt daraus, und die Testanfragen bleiben bei Temperatur 0. Startet nichts, schreibt nichts in die echte Datei. |
-| `laufpruefung.py` | Liest nur und prüft das Aufräumen am Laufende (Config zurück, Modell wieder hoch, auch in der Betriebsart „laufender Server“), dass die Gewinner des Automatiklaufes die Gruppe füllen und dass eine Options­tabelle einer anderen Fassung weiter Hebel anbietet. Dazu die zwei Kopplungen der englischen Umbenennung: die Stände eines Laufes müssen in Helfer und Ergebnisseite gleich heißen, und die Hebeltabelle muss in denselben Feldern lesen wie der Übersetzer (`environment` gegen das alte `umgebung`). Der Engine-Start ist nur aufgezeichnet. |
-| `neustartpruefung.py` | Liest nur und prüft den Neustart: der Port wird vor dem Start frei gemacht, ein Modell unter der Aufsicht des Terminals wird über `launch --stop` angehalten, der Start nimmt die Config-Datei statt der Startvorgabe, und ein fehlgeschlagener Neustart lässt das Schreibergebnis auf dem Bildschirm. **Kein Prüfstück darf ein laufendes Modell anhalten:** `strata_io.stop` und `arbeiter_beenden` verweigern das, solange `STRATA_TUNER_PRUEFUNG` gesetzt ist (21.12.2026, 00:47 Uhr: ein Prüfstück hatte das laufende Modell beendet). |
+| `check_ids.py` | Liest nur und vergleicht die Bildschirm-IDs beider Seiten: `ui/app.js` gegen `ui/index.html` und `ui/ergebnis.js` gegen `ui/ergebnis.html`. |
+| `check_names.py` | Liest nur und prüft, dass die Bildschirm-Dateien keine Namen doppelt vergeben. Ein doppelter Name überschreibt im JavaScript den früheren: die Options-Tabelle blieb leer, als die Auto-Karte dieselbe Funktion bekam (20.12.2026, 19:55 Uhr). Und dass die Sprachschicht keine alten Argument-Wörter mehr benutzt: ein `language.t(…, werte=…)` läuft still durch, weil `values` erwartet wird, und die Platzhalter des Textes bleiben auf dem Bildschirm stehen (22.12.2026, sieben Stellen). |
+| `check_draft.py` | Liest nur und prüft die Spekulation: `--draft` liest den Config-Schlüssel `drafting`, die DFlash2-Flags richten sich nach ihm, geschrieben wird in den Schlüssel, und die Auto-Liste bietet aus/MTP/DFlash2 an. Startet nichts, schreibt nichts in die echte Config. |
+| `check_takeover.py` | Liest nur und prüft das Anwenden: eine Option, die nicht in der Config steht (die Klassen „sofort“ und „pro Anfrage“), wird abgelehnt und nennt den Grund; die Optionsliste sagt zu jeder Option, ob sie in die Config geschrieben werden kann; ein Wert aus der festen Werteliste (`drafting=dflash2`, `--rope-scaling=linear`) wird aktiert. Geschrieben wird nur in eine Abschrift. (20.12.2026: jeder Textwert einer Werteliste scheiterte an der Zahlumrechnung, `reasoning_effort` ging als Config-Schlüssel durch.) |
+| `check_test_requests.py` | Liest nur und prüft die Messanfrage: die Chat-Vorgaben neben der Config werden gelesen, Temperatur und Reasoning-Grund stehen in der Anfrage, die Anzeige der aktuellen Einstellung kommt daraus, und die Testanfragen bleiben bei Temperatur 0. Startet nichts, schreibt nichts in die echte Datei. |
+| `check_run.py` | Liest nur und prüft das Aufräumen am Laufende (Config zurück, Modell wieder hoch, auch in der Betriebsart „laufender Server“), dass die Gewinner des Automatiklaufes die Gruppe füllen und dass eine Options­tabelle einer anderen Fassung weiter Hebel anbietet. Dazu die zwei Kopplungen der englischen Umbenennung: die Stände eines Laufes müssen in Helfer und Ergebnisseite gleich heißen, und die Hebeltabelle muss in denselben Feldern lesen wie der Übersetzer (`environment` gegen das alte `umgebung`). Der Engine-Start ist nur aufgezeichnet. |
+| `check_restart.py` | Liest nur und prüft den Neustart: der Port wird vor dem Start frei gemacht, ein Modell unter der Aufsicht des Terminals wird über `launch --stop` angehalten, der Start nimmt die Config-Datei statt der Startvorgabe, und ein fehlgeschlagener Neustart lässt das Schreibergebnis auf dem Bildschirm. **Kein Prüfstück darf ein laufendes Modell anhalten:** `strata_io.stop` und `arbeiter_beenden` verweigern das, solange `STRATA_TUNER_PRUEFUNG` gesetzt ist (21.12.2026, 00:47 Uhr: ein Prüfstück hatte das laufende Modell beendet). |
 
 ## Eine Konfiguration, ein Eintrag im Dropdown
 
@@ -65,15 +65,15 @@ dazu, Startvorgaben ohne Lauf-Config werden angezeigt, aber nicht anwählbar gem
 | --- | --- | --- |
 | Option | der Name, wie Strata ihn schreibt | `--flag`, Schlüssel in der Laufzeit-Konfiguration, Request-Schlüssel oder Umgebungsvariable |
 | Erklärung | ein Satz in einfachen Worten, darunter die möglichen Werte | Hilfetext und Quelltext der Engine |
-| Aktuelle Einstellung | was diese Konfiguration und der laufende Server gerade setzen; nennt die Config nichts, steht dort der **Grundwert** | Laufzeit-Konfiguration, `GET /config`, sonst die Quelle in `katalog.py` |
+| Aktuelle Einstellung | was diese Konfiguration und der laufende Server gerade setzen; nennt die Config nichts, steht dort der **Grundwert** | Laufzeit-Konfiguration, `GET /config`, sonst die Quelle in `catalog.py` |
 | Vorgabe | der Wert ohne Angabe; bei Schaltern „aus“, bei nichts Belegtem „nicht belegt“ | `serve/runconfig.py`, die Initialisierungen der Engine, `data/inventur.json` |
-| Testwert | das Feld für einen Kandidaten des Messlaufs, **vorbelegt mit der aktuellen Einstellung** (sonst der Vorgabe); in den Messplan kommt nur, was geändert wurde | Bereich und Prüfgrenze stehen in `katalog.py` |
+| Testwert | das Feld für einen Kandidaten des Messlaufs, **vorbelegt mit der aktuellen Einstellung** (sonst der Vorgabe); in den Messplan kommt nur, was geändert wurde | Bereich und Prüfgrenze stehen in `catalog.py` |
 | Änderung | was dafür neu gestartet werden muss: sofort, pro Anfrage, Arbeiter-Neustart, Engine-Neustart | `usage.py` |
 | Ergebnis | **ein Satz je Option**, was diese Option mit den Antworten macht | aus Hilfetext und Quelltext gelesen, nicht gemessen |
 
 Die Ergebnis-Spalte nennt für jede Option selbst, was passiert — „Antworten bleiben Bit für Bit
 gleich“, „knappe Abweichungen möglich“, „die Antwort wird eine andere“, „längere, gründlichere
-Antwort, mehr Zeit“, „nur Verwaltung“. Die Klassen in `katalog.py` (`ANTWORT`) sind nur die Ordnung
+Antwort, mehr Zeit“, „nur Verwaltung“. Die Klassen in `catalog.py` (`ANTWORT`) sind nur die Ordnung
 dahinter und stehen im Tooltip, wenn eine Option keinen eigenen Langtext hat.
 
 Die Leiste oben — Titel, Konfiguration, Modell-Anzeige und die Spaltenköpfe — bleibt beim Scrollen
@@ -105,7 +105,7 @@ Zwei Bereiche sind getrennt geschrieben: `regel` ist wörtlich das, was Strata p
 (`serve/runconfig.py::EDITABLE`), `vorschlag` ist der Messbereich, den der Tuner für einen
 Wertebereich einträgt. Beides ist keine Zusicherung über die Qualität einer Antwort.
 
-Die Prüfung darüber liegt im Projekt: `python3 sinnpruefung.py` (liest nur) meldet, ob jede Option
+Die Prüfung darüber liegt im Projekt: `python3 check_catalog_gaps.py` (liest nur) meldet, ob jede Option
 einen eigenen Satz, einen passenden Typ, einen Bereich, eine Vorgabe und eine Quelle hat.
 
 
@@ -262,12 +262,12 @@ Der Knopf **„Auto-Tuning starten“** misst die Tempo-Optionen von selbst durc
 gegen die Basis, dann die Gruppe aller gewonnenen Optionen noch einmal. Angekreuzt wird in der Karte
 „Automatisches Tunen“, und zwar aus einer Liste, die der Tuner aus der **Optionstabelle des
 mitgelieferten Tuners** holt — `ARMS` in `strata_control/tune_knobs.py` der installierten Fassung
-(`optionen_extract.py` legt sie nach `data/optionen-<Fassung>.json` ab, Stand 21.12.2026: 16 Optionen,
+(`options_extract.py` legt sie nach `data/optionen-<Fassung>.json` ab, Stand 21.12.2026: 16 Optionen,
 12 für flash-next, 4 für qwen36, **keiner für DeepSeek V4.1**). Was für dieses Modell, dieses
 Backend und diese Rechnerbedingungen nicht passt, steht mit Grund darunter.
 
 Stellt Strata auf eine neue Control-Fassung um (21.12.2026, 00:17 Uhr: 0.1.85 → 0.1.87), gibt es für
-diese Fassung zunächst keine Tabelle. Der Tuner bleibt nicht ohne Angebot: `optionen_extract.laden()`
+diese Fassung zunächst keine Tabelle. Der Tuner bleibt nicht ohne Angebot: `options_extract.laden()`
 nimmt die neueste vorhandene Tabelle und meldet `tabelle_unpassend`. Die Karte sagt dann, aus welcher
 Fassung die Liste stammt und auf welcher Fassung Strata läuft, und nennt den Befehl zum Neuauslesen.
 Der Vergleich zweier Tabellen zeigt, was sich an den Optionen tatsächlich geändert hat:
@@ -376,12 +376,12 @@ Es gibt **drei Stände**, hintereinander auf einer Linie — keine drei Nebenbä
 | --- | --- | --- | --- |
 | `stand1-deutsch` (`deutsch-vor-i18n`) | `c37188c` | Stand 1, rein deutsch: alle Texte hart im Quelltext, keine Sprachschicht | grün |
 | `stand2-i18n` (`deutsch-mit-sprachdateien`, Zweig `archiv/deutsch`, `main`) | `f99a19d` | Stand 2, internationalisiert: `sprache.py` mit `sprachen/de-DE.json` **und** `en-US.json` (je 1027 Schlüssel), Deutsch als Rückfall | grün |
-| `stand3-englisch` | `f-english-code` | Stand 3, rein englisch: `language.py` mit `locales/en-US.json`; Quelltext, Bezeichner, API-Felder und Schirm-Namen (CSS-Klassen, HTML-IDs, `data-`-Attribute, JS-Namen) englisch (22.12.2026) | neun von zehn ohne Fund; `sinnpruefung` meldet die Kataloglücken |
+| `stand3-englisch` | `f-english-code` | Stand 3, rein englisch: `language.py` mit `locales/en-US.json`; Quelltext, Bezeichner, API-Felder und Schirm-Namen (CSS-Klassen, HTML-IDs, `data-`-Attribute, JS-Namen) englisch (22.12.2026) | neun von zehn ohne Fund; `check_catalog_gaps` meldet die Kataloglücken |
 
 **Gearbeitet wird nur auf Stand 3** (`f-english-code`). Stand 1 und Stand 2 sind eingefrorene
 Haltepunkte; Fehler werden nicht dorthin zurückgeholt. Ein Fix, der trotzdem in den i18n-Stand soll,
 wird von Hand zurückgeholt: `git cherry-pick`. Die englische Marke `stand3-englisch` steht auf dem
-Stand nach der englischen Umstellung: Prüfskripte geschlossen (neun von zehn ohne Fund, `sinnpruefung`
+Stand nach der englischen Umstellung: Prüfskripte geschlossen (neun von zehn ohne Fund, `check_catalog_gaps`
 meldet weiterhin die Kataloglücken (39 Optionen ohne Vorgabe, zwei Bereiche ohne Bereich — wie vor
 der Umbenennung)), der Prüfer `tools/english_names.py` meldet null deutsche Stellen bei
 Python-Bezeichnern, Sprachschlüsseln, API-Feldern und Schirm-Namen; Kommentare und Doku bleiben
@@ -398,7 +398,7 @@ git worktree add ../strata-tuner-i18n archiv/deutsch    # Stand 2, zweisprachig
 git worktree add ../strata-tuner-deutsch stand1-deutsch # Stand 1, rein deutsch
 ```
 
-Geprüft am 22.12.2026 im ausgecheckten Stand 2: `python3 messpruefung.py` läuft dort fehlerfrei
+Geprüft am 22.12.2026 im ausgecheckten Stand 2: `python3 check_measurement.py` läuft dort fehlerfrei
 (`Funde: 0`), Stand 1 ebenso. Auf dem englischen Zweig bricht dasselbe Prüfstück mit
 `KeyError: 'Reaktion'` ab — dort stehen die Anzeigenamen schon in der Sprachdatei, das Prüfstück nennt
 sie aber weiter deutsch. Stand 1 und Stand 2 sind damit die letzten Fassungen, in denen alle

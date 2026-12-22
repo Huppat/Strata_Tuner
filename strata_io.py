@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import katalog
+import catalog
 import language
 
 HOME = Path.home()
@@ -672,7 +672,7 @@ def model_family(data: dict[str, Any], exe: str = "", path: str = "") -> str:
     Nur wenn die Config keine Startdatei nennt, hilft die Namenssuche weiter.
     """
     exe = str(exe or data.get("exe") or "")
-    template = katalog.template_for(exe)
+    template = catalog.template_for(exe)
     if template is not None:
         return template.model_family
     texte = " ".join(str(data.get(field) or "") for field in
@@ -923,7 +923,7 @@ def update_auswerten(answer: str) -> dict[str, Any]:
     components = []
     for entry in data.get("shape_engines") or []:
         components.append({
-            "name": katalog._startdatei_name(str(entry.get("component") or "")),
+            "name": catalog._startdatei_name(str(entry.get("component") or "")),
             "form": entry.get("shape", ""),
             "installiert": entry.get("installed") or "",
             "angeboten": entry.get("offered") or "",

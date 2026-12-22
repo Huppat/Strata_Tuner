@@ -22,12 +22,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-import katalog
+import catalog
 import measure
 import language
 import strata_io
 import auto_tune
-import optionen_extract
+import options_extract
 import sweep
 from usage import Environment, check
 
@@ -83,7 +83,7 @@ def update_einordnen(report: dict) -> dict:
     das, statt stillschweigend die Qwen-Regeln für ein anderes Modell zu benutzen.
     """
     report = dict(report)
-    report["fehlende_vorlagen"] = katalog.templates_lack(report.get("komponenten", []))
+    report["fehlende_vorlagen"] = catalog.templates_lack(report.get("komponenten", []))
     if (report.get("engine") or {}).get("installiert"):
         # Die Engine gilt je Plattform und Backend: „aktuell" ohne die Karte wäre zu wenig,
         # weil der Feed für cuda13 eine neuere Fassung haben kann, die es nur für Metal gibt.
@@ -193,12 +193,12 @@ def beginning() -> dict:
         pending = strata_io.lauf_info()
     except Exception:                                        # noqa: BLE001 - die Seite soll auch ohne Terminal laden
         pending = []
-    return {"gruppen": katalog.gruppen_text(),
+    return {"gruppen": catalog.gruppen_text(),
             "runden_vorgabe": sweep.ROUNDS_DEFAULT_VALUE,
             "rauschen_warnung": measure.NOISE_WARNING,
-            "antwortklassen": {k: {"titel": t, "text": x} for k, (t, x) in katalog.ANSWER.items()},
+            "antwortklassen": {k: {"titel": t, "text": x} for k, (t, x) in catalog.ANSWER.items()},
             "klassen": {class_name: language.t(f"ui.class.{class_name}.long")
-                        for class_name in katalog.CLASSES_VALUES},
+                        for class_name in catalog.CLASSES_VALUES},
             "configs": strata_io.configs(EXTRA_FOLDER),
             "laufende": pending,
             "terminal": " ".join(strata_io.strata_befehl()),
@@ -216,7 +216,7 @@ def options_for(path: str) -> dict:
                         flags_der_engine=strata_io.flags_der_engine(info["pfad"]),
                         args=info["args"], env=info["env"], konfig=data)
     lines = []
-    for opt in katalog.ALLE_OPTS:
+    for opt in catalog.ALLE_OPTS:
         # Auch pro Anfrage einstellbare Werte werden mit ihrer eigenen Familie und Werteliste
         # angezeigt; nur das direkte Schreiben in die Config bleibt für diese Klasse gesperrt.
         verdict = check(opt, environment)
@@ -318,8 +318,8 @@ def settings_werte(path: str, data: dict) -> tuple[dict, list[dict]]:
             findings.append({"name": name,
                           "grund": language.t("helper.live_field", values={"feld": field})})
             continue
-        opt = (katalog.option_fuer(name, "live", family=family, model_family=model_family)
-               or katalog.option_fuer(field, "live", family=family, model_family=model_family))
+        opt = (catalog.option_fuer(name, "live", family=family, model_family=model_family)
+               or catalog.option_fuer(field, "live", family=family, model_family=model_family))
         if opt is None:
             findings.append({"name": name, "grund": language.t("apply.option_unknown")})
             continue
@@ -346,7 +346,7 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
     for change in änderungen:
         name = change["name"]
         class_name = change.get("klasse", "engine")
-        opt = katalog.option_fuer(name, class_name, family=environment.family,
+        opt = catalog.option_fuer(name, class_name, family=environment.family,
                                   model_family=environment.model_family)
         value = change.get("wert")
         if opt is None:
@@ -643,7 +643,7 @@ class Treatment(BaseHTTPRequestHandler):
         for knopf in k.get("knopfe", []):
             name = knopf.get("name", "")
             class_name = knopf.get("klasse", "engine")
-            opt = katalog.option_fuer(name, class_name, family=environment.family,
+            opt = catalog.option_fuer(name, class_name, family=environment.family,
                                       model_family=environment.model_family)
             if opt is None:
                 return {"fehler": language.t("helper.family_unknown", values={"name": name})}
@@ -707,7 +707,7 @@ class Treatment(BaseHTTPRequestHandler):
         except (OSError, ValueError) as exc:
             return {"fehler": f"{path}: {exc}"}
         chosen, left_out = auto_tune.tips(data, extras=auto_tune.zusatz_option(data))
-        table = optionen_extract.load()
+        table = options_extract.load()
         control_fassung = strata_io.engine_info(data).get("version") or ""
         return {"fassung": table.get("fassung", ""),
                 "tabelle_unpassend": bool(table.get("tabelle_unpassend")),

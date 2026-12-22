@@ -64,8 +64,8 @@ def datenwert_stelle(teile: list[str]) -> int | None:
     return None
 
 QUELLTEXTE = (
-    "usage.py", "auto_tune.py", "katalog.py", "language.py", "measure.py",
-    "optionen_extract.py", "strata_io.py", "sweep.py", "text_extract.py", "tuner.py",
+    "usage.py", "auto_tune.py", "catalog.py", "language.py", "measure.py",
+    "options_extract.py", "strata_io.py", "sweep.py", "text_extract.py", "tuner.py",
     "ui/app.js", "ui/ergebnis.js", "ui/index.html", "ui/ergebnis.html",
 )
 

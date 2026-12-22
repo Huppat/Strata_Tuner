@@ -4,3 +4,6 @@ laeufe/
 daten/
 data/
 __pycache__/
+
+# Der Merker der Oberfläche (current.json, eingabe.json, facts.json).
+sessions/

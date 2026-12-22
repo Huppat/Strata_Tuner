@@ -32,7 +32,7 @@ from typing import Any
 
 import measure
 import strata_io
-import katalog
+import catalog
 import language
 
 ARBEITS_ORDNER = Path(__file__).resolve().parent / "laeufe"
@@ -646,7 +646,7 @@ def normalisiere_aenderung(data: dict[str, Any], change: Change) -> Change:
     weil dort ein fremder Dialekt nicht still geschrieben werden darf.
     """
     info = strata_io.engine_info(data)
-    opt = katalog.option_fuer(change.name, change.class_name, family=info["familie"],
+    opt = catalog.option_fuer(change.name, change.class_name, family=info["familie"],
                               model_family=info.get("modellfamilie", ""))
     if opt is None:
         if change.name == "reasoning_effort":

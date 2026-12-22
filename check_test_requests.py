@@ -15,7 +15,7 @@ Vier Tests, alle am 20.12.2026 falsch:
 
 Ein Modellstart geschieht nicht; es wird nur in eine Abschrift geschrieben.
 
-Aufruf:  python3 messanfragepruefung.py [mit_ordner]    (Vorgabe: der eigene Ordner)
+Aufruf:  python3 check_test_requests.py [mit_ordner]    (Vorgabe: der eigene Ordner)
 """
 from __future__ import annotations
 
@@ -91,14 +91,14 @@ def request_with_the_defaults() -> list[str]:
 
 
 def aktuelle_einstellung_aus_den_chat_vorgaben() -> list[str]:
-    import katalog
+    import catalog
     import tuner
 
     with tempfile.TemporaryDirectory() as folder:
         path = _copy(Path(folder))
         (path.parent / "probe.shared-settings.json").write_text(
             json.dumps({"reasoning_effort": "medium"}), encoding="utf-8")
-        opt = katalog.BY_NAME[("reasoning_effort", "live")]
+        opt = catalog.BY_NAME[("reasoning_effort", "live")]
         # In der Abschrift steht der Schlüssel bewusst nicht: dann ist die Chatdatei die Quelle.
         content = json.loads(path.read_text(encoding="utf-8"))
         content.pop("reasoning_effort", None)

@@ -12,7 +12,7 @@ Drei Tests, alle am 20.12.2026 falsch:
 
 Ein Modellstart geschieht dabei nicht. Geschrieben wird nur in eine Abschrift der Config.
 
-Aufruf:  python3 uebernahmepruefung.py [mit_ordner]    (Vorgabe: der eigene Ordner)
+Aufruf:  python3 check_takeover.py [mit_ordner]    (Vorgabe: der eigene Ordner)
 """
 from __future__ import annotations
 
@@ -78,14 +78,14 @@ def grund_option_geht_nicht_in_die_Config() -> list[str]:
 
 
 def options_liste_kennt_die_Übernahme() -> list[str]:
-    import katalog
+    import catalog
 
     for name, class_name, expects in (("reasoning_effort", "live", True),
                                    ("sampling.temperature", "live", True),
                                    ("presence_penalty", "anfrage", False),
                                    ("drafting", "server", True),
                                    ("--kv-grow", "engine", True)):
-        opt = katalog.BY_NAME.get((name, class_name))
+        opt = catalog.BY_NAME.get((name, class_name))
         if opt is None:
             return [f"{name} ({class_name}) steht nicht im Katalog"]
         if opt.to_dict().get("uebernehmbar") is not expects:

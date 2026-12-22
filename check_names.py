@@ -9,9 +9,9 @@ Optionen blieb leer, als die Karte für das automatische Tunen dieselbe Funktion
 Das zweite Prüfstück sieht die Aufrufe der Sprachschicht durch: `language.t` nimmt `values`,
 `language_name` und `directory`. Ein Aufruf mit `werte=` läuft still durch — die Platzhalter des
 Textes bleiben stehen und stehen so auf dem Bildschirm (22.12.2026: sieben solcher Stellen, gemeldet
-durch das Prüfstück `messpruefung.py`, das einen Grundtext mit unversetzten `{…}`-Wörtern verglich).
+durch das Prüfstück `check_measurement.py`, das einen Grundtext mit unversetzten `{…}`-Wörtern verglich).
 
-Aufruf:  python3 namenspruefung.py [ordner]        (Vorgabe: der eigene Ordner)
+Aufruf:  python3 check_names.py [ordner]        (Vorgabe: der eigene Ordner)
 """
 from __future__ import annotations
 

@@ -17,7 +17,7 @@ Dazu die Kopplungen, die bei der englischen Umbenennung (Stand 3) leicht zerbrec
 Laufes müssen in Helfer und Ergebnisseite gleich heißen, und die Hebeltabelle muss in denselben Feldern
 lesen wie der Übersetzer.
 
-Aufruf:  python3 laufpruefung.py [mit_ordner]      (Vorgabe: der eigene Ordner)
+Aufruf:  python3 check_run.py [mit_ordner]      (Vorgabe: der eigene Ordner)
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def auraumen_gibt_die_Config_zurueck() -> None:
     import strata_io
     import sweep
 
-    folder = Path(tempfile.mkdtemp(prefix="laufpruefung-"))
+    folder = Path(tempfile.mkdtemp(prefix="check_run-"))
     tries = folder / "probe.json"
     shutil.copy(ECHTE_CONFIG, tries)
     base = strata_io.lies_config(str(tries))
@@ -169,10 +169,10 @@ def optionstabelle_einer_Anderen_Fassung() -> list[str]:
     durchgängig gültig. Am 21.12.2026, 00:17 Uhr stellte Strata sein Control-Paket auf 0.1.87 um —
     die Tabelle stammte von 0.1.85, und die Auto-Liste zeigte nur noch zwei von Hand gesetzte
     Optionen statt der 16 gemessenen Hebel."""
-    import optionen_extract
+    import options_extract
 
     findings: list[str] = []
-    hit = optionen_extract.table_for("0.0.0")          # eine Fassung ohne eigene Tabelle
+    hit = options_extract.table_for("0.0.0")          # eine Fassung ohne eigene Tabelle
     if not (hit.get("optionen") or []):
         findings.append(f"für eine neue Fassung gibt es keine Hebel: {hit.get('fassung')!r}")
     if not str(hit.get("fassung") or ""):
@@ -180,7 +180,7 @@ def optionstabelle_einer_Anderen_Fassung() -> list[str]:
     if hit.get("tabelle_unpassend") is not True:
         findings.append(f"die Tabelle einer anderen Fassung wird nicht gemeldet: {hit}")
 
-    aktive = optionen_extract.load()
+    aktive = options_extract.load()
     if not (aktive.get("optionen") or []):
         findings.append(f"die laufende Fassung bekommt keine Hebel: {aktive.get('fassung')!r}")
     if aktive.get("tabelle_unpassend") is True:
@@ -253,13 +253,13 @@ def lauf_stand_und_bildschirm_gleich_namig() -> list[str]:
 
 
 def hebeltabelle_und_uebersetzer_gleich_feld() -> list[str]:
-    """Die Hebeltabelle des mitgelieferten Tuners wird ausgelesen (`optionen_extract`) und in
+    """Die Hebeltabelle des mitgelieferten Tuners wird ausgelesen (`options_extract`) und in
     Änderungen übersetzt (`auto_tune`). Heißt ein Feld dort anders als hier, fällt eine Änderung still
     aus. Geprüft wird das Feld für Umgebungs-Variablen in beiden Schreibweisen — Tabellen vor der
     englischen Umbenennung schreiben `umgebung`, neue schreiben `environment`. (22.12.2026: gelesen
     wurde nur `environment`, die Tabelle auf der Platte schrieb `umgebung`.)"""
     import auto_tune
-    import optionen_extract
+    import options_extract
 
     findings: list[str] = []
     reason = {"id": "probe", "flags": {}, "familien": ["flash-next"], "backends": ["cuda"],
@@ -269,7 +269,7 @@ def hebeltabelle_und_uebersetzer_gleich_feld() -> list[str]:
         changes, sag = auto_tune.changes_off(entry, {})
         if not any(a.action == "environment" for a in changes):
             findings.append(f"eine Änderung aus dem Feld {field!r} wird nicht gesetzt: {sag!r}")
-        if optionen_extract.umgebungswerte(entry) != {"STRATA_PIN_BY_NEED": "1"}:
+        if options_extract.umgebungswerte(entry) != {"STRATA_PIN_BY_NEED": "1"}:
             findings.append(f"das Feld {field!r} wird beim Auslesen nicht gefunden")
 
     import compare_versions
@@ -278,7 +278,7 @@ def hebeltabelle_und_uebersetzer_gleich_feld() -> list[str]:
     for file in (WURZEL / "data").glob("optionen-*.json"):
         data = json.loads(file.read_text(encoding="utf-8"))
         for entry in data.get("optionen") or []:
-            if optionen_extract.umgebungswerte(entry) and \
+            if options_extract.umgebungswerte(entry) and \
                     not any(a.action == "environment"
                             for a in auto_tune.changes_off(entry, {})[0]):
                 findings.append(f"{file.name}: die Umgebungs-Änderung von {entry.get('id')} kommt nicht an")

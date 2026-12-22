@@ -113,7 +113,7 @@ def table_for(version: str) -> dict[str, Any]:
     """Die Hebeltabelle zu einer Fassung — die genaue, sonst die neueste vorhandene.
 
     Ein neues Control-Paket darf die Auto-Liste nicht leer machen: die meisten Hebel sind
-    durchgängig gültig, und eine frische Tabelle wird mit `optionen_extract.py` ohnehin ausgelesen.
+    durchgängig gültig, und eine frische Tabelle wird mit `options_extract.py` ohnehin ausgelesen.
     Ist die gebrauchte Tabelle eine andere Fassung, meldet das Feld `tabelle_unpassend` das — die
     Seite weist darauf hin. So geschehen am 21.12.2026: Strata stellte um 00:17 Uhr auf 0.1.87 um,
     die Tabelle stammte von 0.1.85, und die Auto-Liste zeigte nur noch zwei Optionen."""

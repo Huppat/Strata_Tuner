@@ -5,8 +5,8 @@ Deutsches Grundwort -> englisches Wort. Die Liste ist die einzige Quelle für di
 Umbenennung: Der Prüfer `english_names.py` meldet jedes Wort aus dieser Liste, das im
 Quelltext noch deutsch ist, und der Umbenenner `renamer.py` setzt genau diese Werte ein.
 
-Zusammengesetzte Namen werden zerlegt gelesen: `laufpruefung` zerfällt in `lauf` und
-`pruefung` und heißt dann `run_check`. Fachwörter stehen nicht in der Liste, weil sie
+Zusammengesetzte Namen werden zerlegt gelesen: die Wörter `lauf` und `pruefung`
+ergeben `run_check`; das Prüfstück für einen Lauf heißt deshalb so. Fachwörter stehen nicht in der Liste, weil sie
 nicht übersetzt werden: Engine, Reasoning, Prompt, Token, Sweep, Cache, Thread, KV,
 Prefill, Drafting, Sampling, YaRN, Rope, VRAM.
 """
@@ -258,7 +258,7 @@ WÖRTER.update({
 
 # Die Zielwörter: mehrere deutsche Wörter fallen ins selbe englische Wort. Ohne eigene Ziele entstehen
 # zwei Namen, die einander überschreiben — genau die Klasse, die im Tuner schon die Options-Tabelle
-# leer laufen ließ (`namenspruefung.py`). Diese Zeilen überschreiben die früheren Einträge.
+# leer laufen ließ (`check_names.py`). Diese Zeilen überschreiben die früheren Einträge.
 # (Abgestimmt am 22.12.2026, 14:10 Uhr, gegen die Konfliktliste des Prüfers `english_names.py`.)
 WÖRTER.update({
     "abbruch": "abort", "abbrechen": "cancel",
@@ -329,7 +329,7 @@ def stuecke(name):
 def _wortteile(stueck):
     """Die Grundwörter eines Einzelteils, oder None, wenn es ganz fremd ist.
 
-    Nur die vollständige Zerlegung zählt: laufpruefung -> ["lauf", "pruefung"],
+    Nur die vollständige Zerlegung zählt: lauf + pruefung -> ["lauf", "pruefung"],
     engine -> None (sonst würde aus `engine` ein `eng` und ein `ine`).
     In Komposita zählen nur Stücke ab MINDESTLAENGE — sonst wäre aus `planen`
     schnell `plan` + `en`.

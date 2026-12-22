@@ -13,7 +13,7 @@ Vier Tests. Jeder prüft eine Sache, die am 20.12.2026 falsch war:
 Ein Modellstart geschieht dabei nicht. Geschrieben wird nur in eine Abschrift: Alle Änderungen
 laufen an einem ausgeliehenen Wörterbuch, die echte Datei bleibt unberührt.
 
-Aufruf:  python3 entwurfspruefung.py [mit_ordner]    (Vorgabe: der eigene Ordner)
+Aufruf:  python3 check_draft.py [mit_ordner]    (Vorgabe: der eigene Ordner)
 """
 from __future__ import annotations
 
@@ -38,9 +38,9 @@ def config() -> dict:
 
 def aktuell_mit_drafting() -> bool:
     """1. Der Wert von --draft kommt aus dem Config-Schlüssel drafting."""
-    import katalog
+    import catalog
     import tuner
-    opt = katalog.BY_NAME[("--draft", "engine")]
+    opt = catalog.BY_NAME[("--draft", "engine")]
     data = {"drafting": "dflash2", "user_args": [], "args": []}
     info = {"args": {}, "env": {}}
     value = tuner._current_value(opt, data, info)
@@ -50,13 +50,13 @@ def aktuell_mit_drafting() -> bool:
 
 def dflash2_flags_dueren() -> list[str]:
     """2. Die DFlash2-Flags sind bei drafting=dflash2 offen, bei drafting=off zu."""
-    import katalog
+    import catalog
     from usage import Environment, check
     fehlen_soll = {"--draft-model": "dafür muss drafting auf off stehen",
                    "--draft-conf": "", "--draft-fallback": ""}
     findings: list[str] = []
     for name in fehlen_soll:
-        opt = katalog.BY_NAME[(name, "engine")]
+        opt = catalog.BY_NAME[(name, "engine")]
         for modus, enabled in (("dflash2", True), ("off", False)):
             environment = Environment(family="qwen", backend="cuda", cards=2,
                                 konfig={"drafting": modus, "mtp": True, "user_args": [], "args": []})

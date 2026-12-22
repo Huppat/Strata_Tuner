@@ -7,7 +7,7 @@
   - die Zahl der Kandidaten wird aus den Wertebereichen richtig gebildet
 
 Kein Modellstart, kein Messlauf, kein Schreiben.
-Aufruf: python3 messpruefung.py   (Ausgabe: Zahlen und die Namen der Funde)
+Aufruf: python3 check_measurement.py   (Ausgabe: Zahlen und die Namen der Funde)
 """
 from __future__ import annotations
 

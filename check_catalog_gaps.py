@@ -3,7 +3,7 @@
 Ergebnis-Spalte, passt ihr Typ zu dem, was Strata meldet, und ist ein Bereich, eine Vorgabe und
 eine Quelle angegeben. Kein Modellstart, kein Messlauf, kein Schreiben.
 
-Aufruf: python3 sinnpruefung.py   (Ausgabe: Zahlen und die Namen der Luecken)
+Aufruf: python3 check_catalog_gaps.py   (Ausgabe: Zahlen und die Namen der Luecken)
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-import katalog
+import catalog
 
 BASE = Path(__file__).resolve().parent
 INVENTUR = BASE / "data" / "inventur.json"
@@ -47,10 +47,10 @@ def gaps_show() -> int:
             capture.update(data.get(family) or {})
 
     gathered = {"satz": [], "typ": [], "bereich": [], "vorgabe": [], "herkunft": [], "vorschlag": []}
-    for opt in katalog.ALLE_OPTS:
+    for opt in catalog.ALLE_OPTS:
         if not opt.result:
             gathered["satz"].append(opt.name)
-        if opt.answer not in katalog.ANSWER:
+        if opt.answer not in catalog.ANSWER:
             gathered["typ"].append(f"{opt.name}: unbekannte Antwortklasse {opt.answer}")
         expects = quelltyp(opt.name, capture) if opt.name.startswith("--") else ""
         if expects and expects != opt.typ and opt.typ not in ("text", "pfadliste"):
@@ -74,9 +74,9 @@ def gaps_show() -> int:
 
     # Grundwert = der Wert, der ohne Angabe zaehlt. Nur eine Zahl, damit die Quelle der
     # Spalte „Aktuelle Einstellung" sichtbar ist; eine Luecke ist das nicht.
-    base_values = [o.name for o in katalog.ALLE_OPTS if o.base_value]
+    base_values = [o.name for o in catalog.ALLE_OPTS if o.base_value]
 
-    print(f"gepruefte Optionen: {len(katalog.ALLE_OPTS)}")
+    print(f"gepruefte Optionen: {len(catalog.ALLE_OPTS)}")
     print(f"  grundwert  gesetzt: {len(base_values)}")
     errors = 0
     for field, names in gathered.items():

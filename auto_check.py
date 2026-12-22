@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 import auto_tune
-import optionen_extract
+import options_extract
 import strata_io
 
 
@@ -35,7 +35,7 @@ def main() -> int:
     print(f"Config: {path}")
     print(f"Familie {auto_tune.familie_der_config(data)} | "
           f"Backend {auto_tune.backend_der_config(data) or '?'} | "
-          f"Options-Fassung {optionen_extract.load().get('fassung', '?')}")
+          f"Options-Fassung {options_extract.load().get('fassung', '?')}")
     for v in chosen:
         values = ", ".join(" ".join(f"{a.name}={a.value}" for a in variant) for variant in v.candidates())
         unchecked = f"  (Bedingung ungeprüft: {', '.join(v.unchecked)})" if v.unchecked else ""

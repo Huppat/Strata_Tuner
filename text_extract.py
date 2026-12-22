@@ -347,9 +347,9 @@ if __name__ == "__main__":
     import argparse
 
     command = argparse.ArgumentParser(description="Textvorrat anlegen und Schlüssel einbauen.")
-    command.add_argument("dateien", nargs="*", help="Queltdateien (Standard: katalog.py)")
+    command.add_argument("dateien", nargs="*", help="Queltdateien (Standard: catalog.py)")
     command.add_argument("--schreiben", action="store_true",
                         help="die Schlüssel in den Quelltext setzen")
     advice = command.parse_args()
     raise SystemExit(hauptlauf(
-        tuple(advice.files) or ("katalog.py",), write=advice.write))
+        tuple(advice.files) or ("catalog.py",), write=advice.write))

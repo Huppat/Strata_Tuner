@@ -8,7 +8,7 @@
   - die sampling-Optionen hoeren zu dieser Familie und sind uebernehmbar
 
 Kein Modellstart, kein Messlauf, kein Schreiben.
-Aufruf: python3 nemochonkpruefung.py   (Ausgabe: Zahlen und die Namen der Funde)
+Aufruf: python3 check_nemochonk.py   (Ausgabe: Zahlen und die Namen der Funde)
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 import usage
-import katalog
+import catalog
 import strata_io
 
 # Die Schalter, die dieses Modell selbst annimmt (gelesen aus strata_control/nemochonk_family.py
@@ -71,7 +71,7 @@ def prüfschalter() -> list[str]:
     path = die_config()
     u = environment_form(path) if path else usage.Environment(family=FAMILY, backend="cuda")
     for name in SWITCH:
-        hits = [o for o in katalog.ALLE_OPTS if o.name == name and FAMILY in o.families]
+        hits = [o for o in catalog.ALLE_OPTS if o.name == name and FAMILY in o.families]
         if not hits:
             finding.append(f"{name}: keine Option zu {FAMILY}")
             continue
@@ -86,7 +86,7 @@ def prüfsampling() -> list[str]:
     der Server (serve/runconfig.py), sie gelten also fuer jede Familie gleich."""
     finding = []
     for name in SAMPLING:
-        hits = [o for o in katalog.ALLE_OPTS if o.name == name and FAMILY in o.families]
+        hits = [o for o in catalog.ALLE_OPTS if o.name == name and FAMILY in o.families]
         if not hits:
             finding.append(f"{name}: nicht fuer {FAMILY} eingetragen")
         elif not hits[0].adoptable:
