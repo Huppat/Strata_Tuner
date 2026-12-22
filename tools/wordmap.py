@@ -284,6 +284,7 @@ WÖRTER.update({
     "bereiche": "ranges", "kennung": "identifier", "klasse": "class_name",
     "liste": "listing", "offen": "enabled", "runde": "trial", "setze": "set_value",
     "von": "source", "fuer": "match_list",
+    "nachmessung": "recheck", "nachmessen": "recheck",
     "families": "families",
     "anfang": "beginning", "starten": "start",
     "denken": "reasoning", "denk": "thought",

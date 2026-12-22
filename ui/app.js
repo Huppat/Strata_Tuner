@@ -40,7 +40,7 @@ function seitenTexteAnpassen() {
 
 async function wortschatzLaden() {
   try {
-    const bericht = await fetch("/api/wortschatz").then((antwort) => antwort.json());
+    const bericht = await fetch("/api/lexicon").then((antwort) => antwort.json());
     WOERTERBUCH.woerter = bericht.woerter || {};
     WOERTERBUCH.fehlend = bericht.fehlend || [];
   } catch (fehler) {
@@ -96,7 +96,7 @@ async function anfangLaden() {
     return;
   }
   try {
-    zustand.anfang = await frage("/api/anfang");
+    zustand.anfang = await frage("/api/beginning");
   } catch (fehler) {
     melde(t("ui.notice.helper_answer_not", { grund: fehler.message }));
     return;
@@ -627,7 +627,7 @@ async function anwenden() {
   const feld = $("ergebnis");
   let ergebnis;
   try {
-    ergebnis = await senden("/api/anwenden", {
+    ergebnis = await senden("/api/apply", {
       pfad: zustand.config.pfad,
       aenderungen,
       neu_starten: $("mit-neustart").checked,
@@ -673,7 +673,7 @@ function vramZeileBauen() {
   const knopf = document.createElement("button");
   knopf.textContent = t("ui.vram.now");
   knopf.addEventListener("click", async () => {
-    const antwort = await senden("/api/leben", {
+    const antwort = await senden("/api/live", {
       port: zustand.port, aktion: "vram",
       reserve_mib: feld.value === "" ? null : Number(feld.value), schluessel: zustand.schluessel,
     });
@@ -912,7 +912,7 @@ function autoOptionenZeigen(vorlagen) {
 async function autoOptionenLaden(pfad = zustand.config?.pfad, folge = configLadeFolge) {
   if (!pfad) { $("optionen-liste").textContent = t("ui.first_config"); return; }
   try {
-    const vorlagen = await frage("/api/optionen?pfad=" + encodeURIComponent(pfad));
+    const vorlagen = await frage("/api/options?pfad=" + encodeURIComponent(pfad));
     if (folge !== configLadeFolge) return;
     autoOptionenZeigen(vorlagen);
   } catch (fehler) {
@@ -967,7 +967,7 @@ function pollingStarten() {
   poller = setInterval(async () => {
     const stand = await frage("/api/sweep");
     sweepZeigen(stand);
-    if (["fertig", "abgebrochen"].some((w) => String(stand.status).includes(w)) || String(stand.status).startsWith("Fehler")) {
+    if (stand.status_code || ["done", "aborted"].includes(String(stand.status))) {
       clearInterval(poller);
       poller = null;
     }
@@ -994,7 +994,7 @@ function sweepZeigen(stand) {
     <p class="hinweis">${t("ui.sweep.does_just")}: <b>${laufende_ereignisse.length
       ? laufende_ereignisse[laufende_ereignisse.length - 1].replace(/^\d\d:\d\d:\d\d /, "")
       : t("ui.sweep.begins")}</b></p>
-    <details class="ereignisse klein"${stand.status === "läuft" ? " offen" : ""}>
+    <details class="ereignisse klein"${stand.status === "running" ? " offen" : ""}>
       <summary>${t("ui.sweep.so_far")}</summary>
       ${(laufende_ereignisse.join("\n") || t("ui.sweep.still_nothing"))}</details>
     <p>${t("ui.sweep.base", { antworten: text(basis.decode_tok_s), lesen: text(basis.prompt_tok_s),
@@ -1072,7 +1072,7 @@ async function sofortEinstellen(aenderungen) {
     return;
   }
   try {
-    const antwort = await senden("/api/leben", {
+    const antwort = await senden("/api/live", {
       port: zustand.port, aktion: "settings", schluessel: zustand.schluessel,
       pfad: zustand.config?.pfad || "",
       daten: Object.fromEntries(aenderungen.map((a) => [a.name, zahlOderText(a.wert)])),
@@ -1112,7 +1112,7 @@ async function engineStarten() {
     knopf.textContent = t("ui.engine.start");
   }
   try {
-    const daten = await frage("/api/anfang");
+    const daten = await frage("/api/beginning");
     zustand.anfang = daten;
     konfigAuswahlBauen();
     if (zustand.config?.pfad === pfad)
@@ -1143,7 +1143,7 @@ async function engineNeuStarten() {
     knopf.textContent = t("ui.engine.new_start");
   }
   try {
-    const daten = await frage("/api/anfang");
+    const daten = await frage("/api/beginning");
     zustand.anfang = daten;
     konfigAuswahlBauen();
     if (zustand.config?.pfad === pfad)
@@ -1156,7 +1156,7 @@ async function engineNeuStarten() {
 async function schnellMessen() {
   if (!zustand.port) { $("ergebnis").textContent = t("ui.fast.without_model"); return; }
   $("sweep").textContent = t("ui.fast.running");
-  const messung = await senden("/api/messen", { port: zustand.port, runden: 2, schluessel: zustand.schluessel });
+  const messung = await senden("/api/measure", { port: zustand.port, runden: 2, schluessel: zustand.schluessel });
   $("sweep").innerHTML = `<p>${t("ui.fast.on_port", { port: zustand.port })}</p>
     <table class="tabelle"><tbody>
     <tr><td>${t("ui.fast.answers")}</td><td>${t("ui.fast.words_per_second", { wert: text(messung.decode_tok_s) })}</td></tr>
@@ -1175,14 +1175,14 @@ $("oeffnen").addEventListener("click", async () => {
   const pfad = $("pfad").value.trim();
   if (!pfad) { melde(t("ui.notice.path_needed")); return; }
   try {
-    await senden("/api/ordner", { pfade: [pfad.replace(/\/[^/]*$/, "")] });
+    await senden("/api/folder", { pfade: [pfad.replace(/\/[^/]*$/, "")] });
   } catch (fehler) { melde(t("ui.folder.works_not", { grund: fehler.message })); }
   await configOeffnen(pfad);
 });
 $("waehlen").addEventListener("click", async () => {
   $("waehlen").textContent = t("ui.choose.open");
   try {
-    const antwort = await senden("/api/auswaehlen", { anfang: $("pfad").value || "" });
+    const antwort = await senden("/api/pick", { anfang: $("pfad").value || "" });
     if (antwort.pfad) { $("pfad").value = antwort.pfad; await configOeffnen(antwort.pfad); }
     else if (antwort.fehler) $("ergebnis").textContent = antwort.fehler;
   } finally {
@@ -1192,7 +1192,7 @@ $("waehlen").addEventListener("click", async () => {
 $("anwenden").addEventListener("click", anwenden);
 $("leeren").addEventListener("click", () => { zustand.korb.clear(); koerbZeigen(); });
 $("sweep-start").addEventListener("click", sweepStarten);
-$("sweep-abbruch").addEventListener("click", async () => { await senden("/api/sweep/abbruch", {}); });
+$("sweep-abbruch").addEventListener("click", async () => { await senden("/api/sweep/abort", {}); });
 $("schnell").addEventListener("click", schnellMessen);
 $("plan-leeren").addEventListener("click", () => {
   zustand.messplan.clear();

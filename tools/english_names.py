@@ -100,7 +100,10 @@ def main():
 
     gesamt = 0
     for name, funde in gebiete.items():
-        stellen = [f for f in funde if f[1]]
+        # Ein Name, der schon sein eigenes englisches Ziel trägt (families, FAMILIES),
+        # ist keine Meldung — verglichen wird gegen das Ziel, nicht gegen das Grundwort.
+        stellen = [f for f in funde if f[1] and f[0].lower() !=
+                   "_".join(wordmap.WÖRTER.get(wort, wort) for wort in f[1])]
         gesamt += len(stellen)
         print(f"{name}: {len(stellen)} Stellen mit deutschen Wörtern")
         for stellenname, woerterliste in stellen[:12]:

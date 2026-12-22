@@ -131,21 +131,45 @@ class Run:
     # auf der Bildschirmseite verglichen (`ui/ergebnis.js`, `LAUF_STATUS`). Verglichen wird hier nur
     # über diese Namen, damit kein Prüfstück und keine Seite einen Satz festschreibt. Ein Grund für
     # eine Störung kommt zusätzlich als `status_code` in die Datei — der Text daneben ist Anzeige.
-    STATUS_WARTET = "wartet"
-    STATUS_LAEUFT = "läuft"
-    STATUS_ABBRUCH = "abgebrochen"
-    STATUS_FERTIG = "fertig"
+    # Die Werte heißen seit der englischen Stufe englisch; Läufe vor diesem Stand stehen noch mit
+    # den deutschen Werten in der Datei und werden beim Lesen umgestellt (`ALT_STAND`).
+    STATUS_WARTET = "waiting"
+    STATUS_LAEUFT = "running"
+    STATUS_ABBRUCH = "aborted"
+    STATUS_FERTIG = "done"
     # Der Grund, warum ein Lauf nicht gemessen hat — stable Wörter, damit die Ergebnisseite nicht
     # in einem Satz liest. (22.12.2026: die Seite prüfte `startswith("Port belegt")`, seit der
     # englischen Sprachdatei lautete der Satz „port occupied …“ und der Grund blieb leer.)
-    GRUND_PORT = "port_belegt"
-    GRUND_NO_SERVER = "kein_server"
-    REASON_BASE = "basis_feht"
+    GRUND_PORT = "port_busy"
+    GRUND_NO_SERVER = "no_server"
+    GRUND_BASIS = "baseline_failed"
     GRUND_START = "engine_start"
-    REASON_ERRORS = "fehler"
+    GRUND_FEHLER = "errors"
+    # Die Betriebsarten des Laufes als Datenwert.
+    MODUS_UEBERNEHMEN = "takeover"
+    MODUS_LIVE = "live_server"
+    MODUS_NACHMESSUNG = "recheck"
+    # Die Werte der gespeicherten Läufe vor der englischen Stufe: beim Lesen gestellt, damit
+    # alte Dateien erhalten bleiben, wie sie sind (22.12.2026, Nutzerentscheid).
+    ALT_STAND = {"wartet": STATUS_WARTET, "läuft": STATUS_LAEUFT,
+                 "abgebrochen": STATUS_ABBRUCH, "fertig": STATUS_FERTIG}
+    ALT_MODUS = {"übernehmen": MODUS_UEBERNEHMEN, "laufender Server": MODUS_LIVE,
+                 "Nachmessung": MODUS_NACHMESSUNG}
+    ALT_GRUND = {"port_belegt": GRUND_PORT, "kein_server": GRUND_NO_SERVER,
+                 "basis_feht": GRUND_BASIS, "fehler": GRUND_FEHLER}
+
+    @classmethod
+    def alt_werte(cls, data: dict[str, Any]) -> dict[str, Any]:
+        """Stellt die deutschen Werte eines alten Laufes auf die neuen Namen um; neu geschrieben
+        wird die Datei nicht — sie bleibt, wie sie gemessen wurde."""
+        data["status"] = cls.ALT_STAND.get(data.get("status"), data.get("status"))
+        data["modus"] = cls.ALT_MODUS.get(data.get("modus"), data.get("modus"))
+        data["status_code"] = cls.ALT_GRUND.get(data.get("status_code"),
+                                                 data.get("status_code"))
+        return data
 
     def __init__(self, *, config_pfad: str, group: list[Change], vary: list[Knopf] | None = None,
-                 modus: str = "übernehmen",
+                 modus: str = MODUS_UEBERNEHMEN,
                  rounds: int = ROUNDS_DEFAULT_VALUE, threshold: float = 3.0, keys: str | None = None,
                  zeit_budget_s: float | None = None,
                  profil: str | None = None, pausen_s: float = 1.5) -> None:
@@ -230,7 +254,7 @@ class Run:
             self.status = language.t("sweep.log.port_busy", values={"grund": exc})
             self._sage(self.status)
         except Exception as exc:                                     # noqa: BLE001 - der Grund gehört in den Bildschirm
-            self.status_code = self.REASON_ERRORS
+            self.status_code = self.GRUND_FEHLER
             self.status = language.t("sweep.log.error", values={"grund": exc})
             self._sage(self.status)
         finally:
@@ -244,7 +268,7 @@ class Run:
         self._sage(language.t("sweep.log.baseline_start"))
         self.base = self._measure(port, "Basis", None)
         if self.base.get("fehler"):
-            self.status_code = self.REASON_BASE
+            self.status_code = self.GRUND_BASIS
             self.status = language.t("sweep.log.baseline_failed", values={"grund": self.base["fehler"]})
             return
         spread = float(self.base.get("decode_streuung") or 0.0)
@@ -467,7 +491,7 @@ class Run:
         die Kandidaten sie später vorfinden."""
         all_items = list(self.group) + [Change(k.name, k.class_name, None, k.action) for k in self.vary]
         if not any(a.class_name in ("engine", "server") for a in all_items) and not self._own_restart():
-            self.modus = "laufender Server"
+            self.modus = Run.MODUS_LIVE
             pending = strata_io.lauf_info()
             port = int(pending[0]["port"]) if pending else int(self.config_base.get("port") or 8080)
             if not strata_io.warte_auf_bereit(port, 30.0):
@@ -658,7 +682,7 @@ def lauf_wiederherstellen(lauf_id: str, *, run_class: type = Run) -> Run:
     if not saved:
         raise ValueError(f"kein Lauf mit der Kennung {lauf_id}")
     run = run_class(config_pfad=str(saved.get("pfad") or ""), group=[], vary=[],
-                       modus="Nachmessung",
+                       modus=Run.MODUS_NACHMESSUNG,
                        rounds=int((saved.get("basis") or {}).get("runden") or ROUNDS_DEFAULT_VALUE),
                        threshold=float(saved.get("ausschlag") or 3.0))
     run.lauf_id = str(saved.get("lauf_id") or lauf_id)
@@ -706,6 +730,7 @@ def runs_read() -> list[dict[str, Any]]:
         except (OSError, ValueError):
             continue
         data.setdefault("lauf_id", path.stem[len("lauf-"):])
+        data = Run.alt_werte(data)
         found.append(_run_short(data))
     return found
 
@@ -747,7 +772,7 @@ def run_read(lauf_id: str) -> dict[str, Any]:
     if not path.is_file():
         return {}
     try:
-        return path_after_carry(json.loads(path.read_text(encoding="utf-8")))
+        return path_after_carry(Run.alt_werte(json.loads(path.read_text(encoding="utf-8"))))
     except (OSError, ValueError):
         return {}
 

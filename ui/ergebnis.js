@@ -13,17 +13,17 @@ const anzeige = (wert) => (wert === true ? t("ui.input.on") : wert === false ? t
 // Der Stand des Laufes kommt als Datenwert aus dem Helfer („läuft“, „fertig“, …). Verglichen wird
 // gegen diesen Datenwert, angezeigt der Text der gewählten Sprache. Zusammengesetzte Stände wie
 // „Port belegt: …“ bleiben stehen, wie der Helfer sie gespeichert hat.
-const LAUF_STATUS = "läuft";
+const LAUF_STATUS = "running";
 const STATUS_KUERZEL = {
-  wartet: "ui.result.status.waits",
-  "läuft": "ui.result.status.running",
-  abgebrochen: "ui.result.status.aborted",
-  fertig: "ui.result.status.done",
+  waiting: "ui.result.status.waits",
+  running: "ui.result.status.running",
+  aborted: "ui.result.status.aborted",
+  done: "ui.result.status.done",
 };
 const MODUS_KUERZEL = {
-  "übernehmen": "ui.result.modus.takeover",
-  "laufender Server": "ui.result.modus.live_server",
-  "Nachmessung": "ui.result.modus.remeasure",
+  takeover: "ui.result.modus.takeover",
+  live_server: "ui.result.modus.live_server",
+  recheck: "ui.result.modus.remeasure",
 };
 const modusText = (wert) => {
   const schluessel = MODUS_KUERZEL[String(wert)];
@@ -64,7 +64,7 @@ function seitenTexteAnpassen() {
 
 async function wortschatzLaden() {
   try {
-    const bericht = await fetch("/api/wortschatz").then((antwort) => antwort.json());
+    const bericht = await fetch("/api/lexicon").then((antwort) => antwort.json());
     WOERTERBUCH.woerter = bericht.woerter || {};
     WOERTERBUCH.fehlend = bericht.fehlend || [];
   } catch (fehler) {
@@ -204,7 +204,7 @@ async function gruppeSpeichern(stelle, meldung) {
   if (!aenderungen.length) { meldung.textContent = t("ui.result.candidate_changes_nothing"); return; }
   meldung.textContent = t("ui.result.becomes_written");
   try {
-    const antwort = await fetch("/api/anwenden", {
+    const antwort = await fetch("/api/apply", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ pfad: letzter_stand.pfad, aenderungen,
                              neu_starten: brauchtNeustart(kandidat) }),
@@ -239,7 +239,7 @@ async function kombinationStarten(stand, meldung) {
   }
   meldung.textContent = t("ui.result.combinate_running");
   try {
-    const antwort = await senden("/api/nachmessung", { id: stand.lauf_id, anderungen });
+    const antwort = await senden("/api/recheck", { id: stand.lauf_id, anderungen });
     if (antwort.fehler) { meldung.textContent = t("ui.result.works_not", { grund: antwort.fehler }); return; }
     meldung.textContent = t("ui.result.started", { gruppe: (antwort.gruppe || []).join(", ") });
     await neuZeichnen();
@@ -337,7 +337,7 @@ function verlaufsListe(laeufe) {
 
 async function korperNachlesen(knoten) {
   try {
-    const voll = await frage("/api/lauf/" + knoten.dataset.korper);
+    const voll = await frage("/api/run/" + knoten.dataset.korper);
     knoten.innerHTML = (voll && voll.status) ? zeiger(voll) : `<p class="leer">${t("ui.result.no_content")}</p>`;
     korper_inhalt.set(knoten.dataset.korper, knoten.innerHTML);
   } catch (fehler) {
@@ -354,7 +354,7 @@ async function loeschen(kennung, knopf) {
     }, 4000);
     return;
   }
-  const antwort = await fetch("/api/lauf/loeschen", {
+  const antwort = await fetch("/api/run/delete", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ id: kennung })
@@ -401,7 +401,7 @@ async function neuZeichnen() {
     document.getElementById("status").textContent = t("ui.result.waits");
     return;
   }
-  const laeufe = await frageOptional("/api/laeufe");
+  const laeufe = await frageOptional("/api/runs");
   letzter_stand = stand;
   document.getElementById("ergebnis-seite").innerHTML =
     kopf(stand) + zeiger(stand) + verlaufsListe((laeufe || []).filter((lauf) => lauf.lauf_id !== stand.lauf_id));
@@ -461,7 +461,7 @@ window.addEventListener("pageshow", neuZeichnen);
 
 wortschatzLaden().then(() => {
   seitenTexteAnpassen();
-  frage("/api/anfang").then((anfang) => {
+  frage("/api/beginning").then((anfang) => {
     document.getElementById("fuss-links").textContent = t("ui.footer.helper", { terminal: anfang.terminal || "" });
   }).catch(() => {});
   neuZeichnen();

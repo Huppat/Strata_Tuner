@@ -466,7 +466,7 @@ class Treatment(BaseHTTPRequestHandler):
         elif path in ("/app.js", "/ergebnis.js", "/style.css", "/app.css"):
             self._file(UI / path.lstrip("/"), "text/javascript; charset=utf-8" if path.endswith(".js")
                         else "text/css; charset=utf-8")
-        elif path == "/api/anfang":
+        elif path == "/api/beginning":
             self._json(beginning())
         elif path == "/api/config":
             oneself = frage.get("pfad", [""])[0]
@@ -476,13 +476,13 @@ class Treatment(BaseHTTPRequestHandler):
                 self._json({"fehler": language.t("helper.no_file", values={"datei": oneself})}, 404)
             except Exception as exc:                                   # noqa: BLE001
                 self._json({"fehler": f"{oneself}: {type(exc).__name__}: {exc}"}, 400)
-        elif path == "/api/lauf":
+        elif path == "/api/run":
             self._json({"laufende": strata_io.lauf_info()})
-        elif path == "/api/laeufe":
+        elif path == "/api/runs":
             self._json(sweep.runs_read())
-        elif path.startswith("/api/lauf/"):
+        elif path.startswith("/api/run/"):
             try:
-                content = sweep.run_read(path[len("/api/lauf/"):])
+                content = sweep.run_read(path[len("/api/run/"):])
             except ValueError as exc:
                 self._json({"fehler": str(exc)}, 400)
                 return
@@ -493,14 +493,14 @@ class Treatment(BaseHTTPRequestHandler):
                        200 if oneself else 400)
         elif path == "/api/sweep":
             self._json(letzter_sweep())
-        elif path == "/api/wortschatz":
+        elif path == "/api/lexicon":
             # Die Seite holt sich ihre Texte; fehlende Schlüssel bleiben sichtbar.
             self._json({"sprache": language.LANGUAGE,
                         "woerter": language.lexicon(),
                         "fehlend": language.missing_keys(language.LANGUAGE)})
         elif path == "/api/update":
             self._json(update_stand())
-        elif path == "/api/optionen":
+        elif path == "/api/options":
             oneself = frage.get("pfad", [""])[0]
             self._json(self._options_lay_out(oneself) if oneself else {"fehler": language.t("helper.no_config")},
                        200 if oneself else 400)
@@ -512,18 +512,18 @@ class Treatment(BaseHTTPRequestHandler):
         path = parsed.path
         koerper = self._koerper()
         try:
-            if path == "/api/anwenden":
+            if path == "/api/apply":
                 self._json(apply(koerper["pfad"], koerper.get("aenderungen", []),
                                     new_start=bool(koerper.get("neu_starten"))))
-            elif path == "/api/leben":
+            elif path == "/api/live":
                 self._json(self._live(koerper))
-            elif path == "/api/messen":
+            elif path == "/api/measure":
                 self._json(measure.messblock(int(koerper["port"]), config="Schnellmessung",
                                              rounds=int(koerper.get("runden", 2)),
                                              keys=koerper.get("schluessel")))
             elif path == "/api/sweep":
                 self._json(self._sweep_start(koerper))
-            elif path == "/api/nachmessung":
+            elif path == "/api/recheck":
                 self._json(self._after_measure(koerper))
             elif path == "/api/update":
                 action = koerper.get("aktion")
@@ -538,22 +538,22 @@ class Treatment(BaseHTTPRequestHandler):
                     self._json({"fehler": language.t("helper.update_action", values={"aktion": action})}, 400)
             elif path == "/api/auto":
                 self._json(self._auto_start(koerper))
-            elif path == "/api/lauf/loeschen":
+            elif path == "/api/run/delete":
                 try:
                     self._json({"geloescht": sweep.run_delete(str(koerper.get("id", "")))})
                 except ValueError as exc:
                     self._json({"fehler": str(exc)}, 400)
-            elif path == "/api/sweep/abbruch":
+            elif path == "/api/sweep/abort":
                 for run in sweep.RUNS.values():
                     run.cancel()
                 self._json({"ok": True})
             elif path == "/api/engine":
                 self._json(self._engine(koerper))
-            elif path == "/api/auswaehlen":
+            elif path == "/api/pick":
                 self._json(self._pick(koerper))
             elif path == "/api/plan":
                 self._json(plan_schreiben(koerper.get("pfad", ""), koerper.get("plan") or {}))
-            elif path == "/api/ordner":
+            elif path == "/api/folder":
                 EXTRA_FOLDER.extend([p for p in koerper.get("pfade", []) if p])
                 self._json({"configs": strata_io.configs(EXTRA_FOLDER)})
             else:
@@ -693,7 +693,7 @@ class Treatment(BaseHTTPRequestHandler):
             return {"fehler": language.t("helper.candidates_to_many",
                                         values={"anzahl": count, "grenze": sweep.CANDIDATES_LIMIT})}
         run = sweep.starte(config_pfad=k["pfad"], group=group, vary=vary,
-                            modus="übernehmen", rounds=int(k.get("runden", sweep.ROUNDS_DEFAULT_VALUE)),
+                            modus=sweep.Run.MODUS_UEBERNEHMEN, rounds=int(k.get("runden", sweep.ROUNDS_DEFAULT_VALUE)),
                             threshold=float(k.get("schwelle", 3.0)), keys=k.get("schluessel"),
                             profil=k.get("profil") or _profil_fuer(k["pfad"]))
         return {"ok": True, "kandidaten": count, "gruppe": [a.description() for a in group],
@@ -747,7 +747,7 @@ class Treatment(BaseHTTPRequestHandler):
             return {"fehler": language.t("helper.chosen_options_none")}
         run = auto_tune.AutoLauf(
             options=chosen, config_pfad=path, group=[], vary=[],
-            modus="übernehmen", rounds=int(k.get("runden", sweep.ROUNDS_DEFAULT_VALUE)),
+            modus=sweep.Run.MODUS_UEBERNEHMEN, rounds=int(k.get("runden", sweep.ROUNDS_DEFAULT_VALUE)),
             threshold=float(k.get("schwelle", 3.0)), keys=k.get("schluessel"),
             zeit_budget_s=time, profil=k.get("profil") or _profil_fuer(path))
         sweep.RUNS[run.config_pfad] = run
