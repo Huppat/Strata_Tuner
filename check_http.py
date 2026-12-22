@@ -13,12 +13,15 @@ Dieses Pruefstueck prueft drei Paare, ohne etwas zu starten:
 3. alle Sprachschluessel (t(), data-key) gegen den Wortschatz der Sprachdatei —
    auch die der Helferseite (language.t in den *.py-Dateien).
 """
+import sys
 import json
 import re
 import sys
 from pathlib import Path
 
 PROJEKT = Path(__file__).resolve().parent
+sys.path.insert(0, str(PROJEKT / "tools"))
+import wordmap  # noqa: E402
 LANGUAGE = json.load(open(PROJEKT / "locales/en-US.json", encoding="utf-8"))
 
 hit_place: list[str] = []
@@ -154,6 +157,94 @@ def check_helper_page() -> None:
                                    f"vs. Platzhalter {sorted(should) or '—'}")
 
 
+def quell_code(text: str) -> str:
+    """Der reine Code eines Bildschirmtextes: Kommentare und echte Zeichenketten werden
+    abgezogen, der ${…}-Innenraum von Mustern aber behalten — so bleibt ein `${li(...)` Code."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "/" and i + 1 < n and text[i + 1] == "/":
+            i = text.find("\n", i)
+            if i < 0:
+                break
+            i += 1
+        elif c == "/" and i + 1 < n and text[i + 1] == "*":
+            i = text.find("*/", i + 2)
+            i = n if i < 0 else i + 2
+        elif c in "'\"":
+            i += 1
+            while i < n and text[i] != c:
+                i += 2 if text[i] == "\\" else 1
+            i += 1
+            out.append(" ")
+        elif c == "`":
+            i += 1
+            while i < n and text[i] != "`":
+                if text[i] == "\\":
+                    i += 2
+                    continue
+                if text[i] == "$" and i + 1 < n and text[i + 1] == "{":
+                    tiefe, start, j = 1, i + 2, i + 2
+                    while j < n and tiefe:
+                        if text[j] == "{":
+                            tiefe += 1
+                        elif text[j] == "}":
+                            tiefe -= 1
+                        j += 1
+                    out.append(quell_code(text[start:j - 1]))
+                    i = j
+                else:
+                    i += 1
+            i += 1
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def check_undefined_names(files: dict[str, str]) -> None:
+    """Namen im Bildschirm-Code, die nirgends definiert sind: ein `vorhanden`,
+    `zustand` oder `felder` aus einem halben Umbau läuft erst im Klickpfad der
+    Seite als ReferenceError — die Tabelle bleibt dann leer (22.12.2026)."""
+    allowed = set(r"""window document location console fetch Object Array Map Set Promise JSON Math
+    Number Boolean Date RegExp setTimeout setInterval clearTimeout clearInterval encodeURIComponent
+    navigator localStorage sessionStorage alert Event ResizeObserver Image URL requestAnimationFrame
+    getComputedStyle parseInt parseFloat isNaN isFinite this arguments typeof instanceof in of new
+    return if else for while switch case break continue function class const let var try catch
+    finally throw true false null undefined void delete yield await async extends super static do
+    import export default""".split())
+    for name, text in files.items():
+        quell = re.sub(r"\.\.\.", " ", quell_code(text))   # Spread: Punkte sind kein Zugriff
+        definiert = set(re.findall(r"\b(?:function|class)\s+([A-Za-z_$][\w$]*)", quell))
+        definiert |= set(re.findall(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)", quell))
+        for parts in re.findall(r"\b(?:const|let|var)\s*[\[{]([^}\]]*)[\]}]", quell):
+            definiert |= {t.split(":")[-1].strip() for t in parts.split(",")
+                          if re.fullmatch(r"[A-Za-z_$][\w$]*", t.split(":")[-1].strip())}
+        for signatur in re.findall(r"[\[(]([^()\[\]]*)[\])]\s*=>", quell) + \
+                re.findall(r"\((?:[\[{]([^}\]]*)[\]}])\)\s*=>", quell):
+            definiert |= {t.strip() for t in signatur.split(",")
+                          if re.fullmatch(r"[A-Za-z_$][\w$]*", t.strip())}
+        definiert |= set(re.findall(r"([A-Za-z_$][\w$]*)\s*=>", quell))
+        for parts in re.findall(r"function\s*(?:[A-Za-z_$][\w$]*)?\s*\(([^)]*)\)", quell):
+            definiert |= {t.strip() for t in parts.split(",")
+                          if re.fullmatch(r"[A-Za-z_$][\w$]*", t.strip())}
+        definiert |= set(re.findall(r"catch\s*\(\s*([A-Za-z_$][\w$]*)", quell))
+        definiert |= set(re.findall(r"\bfor\s*(?:await)?\s*\(\s*(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*)\s*(?:[,;)=]|\bin\b|\bof\b)",
+                                    quell))
+        # Gemeldet wird nur, was der Wortvorrat als deutsch kennt: genau die Namen,
+        # die ein halber Umbau stehen ließ — `zustand`, `vorhanden`, `gangbar`.
+        for m in re.finditer(r"(?<![\w$.])([a-z_$][\w$]*)\b(?!\s*[:=(])", quell):
+            name = m.group(1)
+            if name in definiert or name in allowed:
+                continue
+            teXle = [w.lower() for w in re.split(r"(?:_|(?=[A-Z]))", name) if w]
+            if len(teXle) >= 1 and all(t in wordmap.WÖRTER or t in wordmap.FOLGE
+                                       or wordmap._wortteile(t) for t in teXle) \
+                    and any(t in wordmap.WÖRTER for t in teXle):
+                hit_place.append(f"{name}: deutscher Name {name!r} ohne Definition")
+
+
 def main() -> int:
     files = lese_quelltexte()
     for html in ("ui/index.html", "ui/ergebnis.html"):
@@ -162,6 +253,7 @@ def main() -> int:
     check_traffic({k: v for k, v in files.items() if k.endswith(".js")},
                    read_streams(tuner))
     check_language({k: v for k, v in files.items() if k.endswith((".js", ".html"))})
+    check_undefined_names({k: v for k, v in files.items() if k.endswith(".js")})
     check_helper_page()
     for hit in hit_place:
         print("  Fund:", hit)

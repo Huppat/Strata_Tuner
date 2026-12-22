@@ -332,6 +332,7 @@ WÖRTER.update({
     "übernehmbar": "can_apply", "gesetze": "set", "namig": "named", "geschichte": "history",
     "geschicht": "history", "verbotene": "forbidden", "anfrage": "request",
     "stopp": "stop", "sprachdateien": "language_files",
+    "gangbar": "viable", "trenner": "separator", "vorlegen": "prepare",
 })
 
 FOLGE = {

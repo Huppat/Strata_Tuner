@@ -39,6 +39,10 @@ def python_bezeichner():
                 for name in (getattr(knot, "name", None), getattr(knot, "id", None),
                              getattr(knot, "arg", None), getattr(knot, "attr", None)):
                     if isinstance(name, str):
+                        # Der Wortvorrat selbst führt seine deutschen Namen als API:
+                        # wordmap.WÖRTER, wordmap.FOLGE und wordmap._wortteile bleiben so.
+                        if name in {"WÖRTER", "FOLGE", "_wortteile"}:
+                            continue
                         namen.add(name)
             elif isinstance(knot, ast.keyword) and isinstance(knot.arg, str):
                 namen.add(knot.arg)

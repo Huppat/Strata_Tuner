@@ -279,7 +279,7 @@ function verdictLine(e) {
     return t("ui.result.field_median", { name, wert: w.gewinn_prozent }) + second;
   }).join(" · ");
   return `<p class="verdict-line">${t("ui.result.gain", { wert: text(verdict.gewinn) })}` +
-    `${verdict.gewinn_best === null || verdict.gewinn_best === undefined ? "" : " (" + t("ui.result.best_round_short", { wert: verdict.gewinn_best }) + ")"}${fields ? " — " + felder : ""}` +
+    `${verdict.gewinn_best === null || verdict.gewinn_best === undefined ? "" : " (" + t("ui.result.best_round_short", { wert: verdict.gewinn_best }) + ")"}${fields ? " — " + fields : ""}` +
     `${(verdict.gruende || []).length ? " — " + verdict.gruende.join("; ") : ""}</p>`;
 }
 

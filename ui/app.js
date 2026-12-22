@@ -238,7 +238,7 @@ async function configOpen(path) {
   }
   state.config = payload;
   autoOptionsLoad(path, sequence);
-  state.options = payload.options;
+  state.options = payload.optionen;
   state.basket.clear();
   runShow(payload.laufende, (payload.config || {}).model_name);
   await planLoad(path);
@@ -320,14 +320,14 @@ function optionsShow() {
 
   const present = new Set(state.options.map((z) => z.opt.klasse));
   const cssClasses = CLASSES_ORDER.filter((k) => present.has(k));
-  cssClasses.push(...[...vorhanden].filter((k) => !cssClasses.includes(k)));
+  cssClasses.push(...[...present].filter((k) => !cssClasses.includes(k)));
 
   for (const cssClass of cssClasses) {
     container.append(trenner(t("ui.class." + cssClass), "class " + cssClass, "class-name"));
     const inClass = state.options.filter((z) => z.opt.klasse === cssClass);
     const groups = new Set(inClass.map((z) => z.opt.gruppe));
     const groupsOrder = state.beginning.gruppen.map((g) => g.id).filter((g) => groups.has(g));
-    groupsOrder.push(...[...gruppen].filter((g) => !groupsOrder.includes(g)));
+    groupsOrder.push(...[...groups].filter((g) => !groupsOrder.includes(g)));
 
     for (const groupId of groupsOrder) {
       if (groupFilter && groupId !== groupFilter) continue;
@@ -338,7 +338,7 @@ function optionsShow() {
         .sort((a, b) => a.opt.name.localeCompare(b.opt.name));
       const notViable = lines.filter((z) => !z.urteil.anwendbar)
         .sort((a, b) => a.opt.name.localeCompare(b.opt.name));
-      const shown = onlyPossible ? gangbar : [...gangbar, ...nichtGangbar];
+      const shown = onlyPossible ? viable : [...viable, ...notViable];
       if (!shown.length) continue;
       container.append(trenner(groupsTitle[groupId] || groupId, "group", "group"));
       for (const line of shown) { container.append(lineBuild(line)); visible += 1; }
@@ -622,7 +622,7 @@ function bodyShow() {
 }
 
 async function apply() {
-  const changes = [...zustand.korb.values()];
+  const changes = [...state.basket.values()];
   if (!changes.length) return;
   const field = $("result");
   let result;
@@ -939,7 +939,7 @@ async function autoStart() {
     });
     if (answer.fehler) { $("auto-note").textContent = t("ui.auto.run_works_not", { grund: answer.fehler }); return; }
     $("auto-note").textContent = t("ui.auto.running", {
-      optionen: answer.options.length, kandidaten: answer.kandidaten, zeit: answer.zeit_min });
+      optionen: answer.optionen.length, kandidaten: answer.kandidaten, zeit: answer.zeit_min });
     pollingStart();
   } catch (errors) {
     $("auto-note").textContent = t("ui.auto.run_works_not", { grund: errors.message });
@@ -1005,7 +1005,7 @@ function sweepShow(snap) {
     <tbody>${lines}</tbody></table>
     <button class="secondary" id="details">${t("ui.sweep.details")}</button>`;
   $("details").addEventListener("click", () => {
-    window.open("/result.html", "result");
+    window.open("/ergebnis.html", "result");
   });
   const top = (snap.ergebnisse || []).filter((e) => e.urteil && e.urteil.nimmt)
     .sort((a, b) => (b.urteil.gewinn || 0) - (a.urteil.gewinn || 0))[0];
@@ -1319,10 +1319,10 @@ function updateShow(snap) {
     run.textContent = t("ui.update.running");
     action.append(run);
   }
-  if (snap.message) {
+  if (snap.meldung) {
     const reason = document.createElement("span");
     reason.className = "chip warn";
-    reason.textContent = snap.message;
+    reason.textContent = snap.meldung;
     action.append(reason);
   }
   field.append(action);
