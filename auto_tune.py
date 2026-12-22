@@ -39,31 +39,31 @@ class Optionsvorschlag:
     """Eine Option aus der Meßtabelle, übersetzt in das, was der Messlauf braucht."""
     options_id: str
     etikett: str
-    antwort: str
-    aenderungen: list[sweep.Aenderung]
-    mehrere: list[list[sweep.Aenderung]] = field(default_factory=list)
-    familie: str = ""
+    answer: str
+    changes: list[sweep.Change]
+    mehrere: list[list[sweep.Change]] = field(default_factory=list)
+    family: str = ""
     backends: tuple[str, ...] = ()
-    bedingungen: tuple[str, ...] = ()
-    ungeprueft: tuple[str, ...] = ()
-    herkunft: str = language.t("auto.answer.measured")
+    conditions: tuple[str, ...] = ()
+    unchecked: tuple[str, ...] = ()
+    origin: str = language.t("auto.answer.measured")
 
-    def kandidaten(self) -> list[list[sweep.Aenderung]]:
+    def candidates(self) -> list[list[sweep.Change]]:
         """Die Messungen, die diese Option erzeugt: normalerweise eine, bei einem Wertebereich pro
         Wert eine (zum Beispiel die Kontextgröße)."""
-        return self.mehrere or [list(self.aenderungen)]
+        return self.mehrere or [list(self.changes)]
 
-    def beschreibung(self) -> str:
-        texte = ", ".join(f"{a.name} = {a.wert}" for a in self.aenderungen)
+    def description(self) -> str:
+        texte = ", ".join(f"{a.name} = {a.value}" for a in self.changes)
         return f"{self.options_id}: {self.etikett} ({texte})"
 
 
-def familie_der_config(daten: dict[str, Any]) -> str:
+def familie_der_config(data: dict[str, Any]) -> str:
     """Die Modellfamilie dieser Config für die automatische Optionsauswahl."""
-    fein = strata_io.modellfamilie(daten)
-    if fein in ("qwen4", "inkling2", "nemochonk", "dsv41"):
-        return fein
-    texte = " ".join(str(daten.get(feld) or "") for feld in
+    fine = strata_io.model_family(data)
+    if fine in ("qwen4", "inkling2", "nemochonk", "dsv41"):
+        return fine
+    texte = " ".join(str(data.get(field) or "") for field in
                      ("model_name", "model", "exe", "pack", "profil", "arch")).lower()
     if "nemochonk" in texte or "mistral 5 nano" in texte:
         return "nemochonk"
@@ -74,188 +74,188 @@ def familie_der_config(daten: dict[str, Any]) -> str:
     return "flash-next"
 
 
-def backend_der_config(daten: dict[str, Any]) -> str:
+def backend_der_config(data: dict[str, Any]) -> str:
     """Das Backend, auf dem die Engine läuft — so, wie der Tuner es aus der Config abliest."""
-    info = strata_io.engine_info(daten) if daten else {}
+    info = strata_io.engine_info(data) if data else {}
     # Das Backend steht in dieser Config nicht als Wort da; es steckt im Pfad der Engine-Datei
     # (components/engine/0.1.84-linux-x86_64-cuda-cuda13/strata) — gemessen am 20.12.2026.
-    text = " ".join(str(info.get(schluessel) or "") for schluessel in
+    text = " ".join(str(info.get(keys) or "") for keys in
                     ("backend", "exe", "engine")).lower()
-    text += " " + " ".join(str(daten.get(schluessel) or "") for schluessel in
+    text += " " + " ".join(str(data.get(keys) or "") for keys in
                            ("exe", "engine", "args")).lower()
-    for bekannte in ("cuda", "hip", "sycl", "metal"):
-        if bekannte in text:
-            return bekannte
+    for known_names in ("cuda", "hip", "sycl", "metal"):
+        if known_names in text:
+            return known_names
     return ""
 
 
-def _wert(args: dict[str, str], flag: str) -> str | None:
-    wert = args.get(flag)
-    return str(wert) if wert not in (None, "") else None
+def _value(args: dict[str, str], flag: str) -> str | None:
+    value = args.get(flag)
+    return str(value) if value not in (None, "") else None
 
 
-def bedingungen_pruefen(bedingungen: tuple[str, ...], args: dict[str, str]
+def conditions_check(conditions: tuple[str, ...], args: dict[str, str]
                         ) -> tuple[list[str], list[str]]:
     """(erfuelt, ungeprueft oder unverletzt) fuer die Bedingungen einer Option, aus der Config gelesen.
 
     Nichts hier ist gemessen; es ist der Versuch, einer Config anzusehen, was sie an Karten und
     Speicher mitbringt. Was nicht abzulesen ist, bleibt ungeprueft und wird in der Oberfleche genannt."""
-    erfuelt, ungeprueft, unverletzt = [], [], []
-    for bedingung in bedingungen:
-        if bedingung == "ctx_ge_128k":
-            kontext = _wert(args, "--max-context")
+    erfuelt, unchecked, intact = [], [], []
+    for condition in conditions:
+        if condition == "ctx_ge_128k":
+            context = _value(args, "--max-context")
             try:
-                zahl = int(float(str(kontext).split()[0])) if kontext else 0
+                number = int(float(str(context).split()[0])) if context else 0
             except (ValueError, IndexError):
-                zahl = 0
-            (erfuelt if zahl >= 131072 else unverletzt).append(bedingung)
-        elif bedingung == "one_gpu":
-            geraete = (_wert(args, "--split-device") or _wert(args, "--gpu") or "").split()
-            if geraete:
-                (erfuelt if len(geraete) == 1 else unverletzt).append(bedingung)
+                number = 0
+            (erfuelt if number >= 131072 else intact).append(condition)
+        elif condition == "one_gpu":
+            devices = (_value(args, "--split-device") or _value(args, "--gpu") or "").split()
+            if devices:
+                (erfuelt if len(devices) == 1 else intact).append(condition)
             else:
-                ungeprueft.append(bedingung)
-        elif bedingung in PRUEFBARE_BEDINGUNGEN:
+                unchecked.append(condition)
+        elif condition in PRUEFBARE_BEDINGUNGEN:
             kennt = {"hybrid_experts": ("--expert-cache", "--expert-profile"),
                      "hybrid_cpu": ("--cpu-threads", "--pool-workers"),
-                     "resident_ram": ("--resident-budget-gib", "--resident-experts")}[bedingung]
+                     "resident_ram": ("--resident-budget-gib", "--resident-experts")}[condition]
             if any(flag in args for flag in kennt):
-                erfuelt.append(bedingung)
+                erfuelt.append(condition)
             else:
-                ungeprueft.append(bedingung)
+                unchecked.append(condition)
         else:
-            ungeprueft.append(bedingung)
-    return erfuelt, ungeprueft + unverletzt
+            unchecked.append(condition)
+    return erfuelt, unchecked + intact
 
 
-def aenderungen_aus(eintrag: dict[str, Any], args: dict[str, str]) -> tuple[list[sweep.Aenderung], str]:
+def changes_off(entry: dict[str, Any], args: dict[str, str]) -> tuple[list[sweep.Change], str]:
     """Die Änderungen, die eine Option setzt; ein Grund sagt, warum er nicht zu setzen ist."""
-    aenderungen: list[sweep.Aenderung] = []
-    for flag, wert in (eintrag.get("flags") or {}).items():
-        aenderungen.append(sweep.Aenderung(name=flag, klasse="engine", wert=wert, aktion=""))
-    for name, wert in optionen_extract.umgebungswerte(eintrag).items():
-        aenderungen.append(sweep.Aenderung(name=name, klasse="engine",
-                                            wert=wert, aktion="environment"))
+    changes: list[sweep.Change] = []
+    for flag, value in (entry.get("flags") or {}).items():
+        changes.append(sweep.Change(name=flag, class_name="engine", value=value, action=""))
+    for name, value in optionen_extract.umgebungswerte(entry).items():
+        changes.append(sweep.Change(name=name, class_name="engine",
+                                            value=value, action="environment"))
 
-    for flag, rechnung in (eintrag.get("dynamic") or {}).items():
-        quelle = _wert(args, flag)
-        if quelle is None:
+    for flag, calculation in (entry.get("dynamic") or {}).items():
+        source = _value(args, flag)
+        if source is None:
             for hilfs in ("--threads", "--cpu-threads"):
-                if _wert(args, hilfs) is not None:
-                    quelle = _wert(args, hilfs)
+                if _value(args, hilfs) is not None:
+                    source = _value(args, hilfs)
                     break
-        if quelle is None:
+        if source is None:
             return [], language.t("helper.count_unreadable",
-                                  values={"rechnung": rechnung, "flag": flag})
+                                  values={"rechnung": calculation, "flag": flag})
         try:
-            zahl = int(float(str(quelle).split()[0]))
+            number = int(float(str(source).split()[0]))
         except (ValueError, IndexError):
-            return [], language.t("helper.value_no_number", values={"flag": flag, "quelle": repr(quelle)})
-        if str(rechnung).endswith("-1"):
-            zahl -= 1
-        aenderungen.append(sweep.Aenderung(name=flag, klasse="engine", wert=zahl, aktion=""))
-    return aenderungen, ""
+            return [], language.t("helper.value_no_number", values={"flag": flag, "quelle": repr(source)})
+        if str(calculation).endswith("-1"):
+            number -= 1
+        changes.append(sweep.Change(name=flag, class_name="engine", value=number, action=""))
+    return changes, ""
 
 
-def vorschlaege(konfiguration: dict[str, Any], *, erlaubt_platzierung: bool = True,
-                erlaubt_nicht_wiederholbar: bool = True,
-                zusaetze: list[Optionsvorschlag] | None = None
+def tips(config: dict[str, Any], *, allowed_placement: bool = True,
+                allowed_not_repeatable: bool = True,
+                extras: list[Optionsvorschlag] | None = None
                 ) -> tuple[list[Optionsvorschlag], list[tuple[str, str]]]:
     """Welche Optionen für diese Config in Frage kommen, und welche nicht — mit Grund.
 
     `zusaetze` sind von Hand vorgegebene Optionen (zum Beispiel die Kontextgröße), die in der
     Optionstabelle fehlen; sie tragen den ausdrücklichen Vermerk „nicht gemessen“."""
-    daten = optionen_extract.laden()
-    familie = familie_der_config(konfiguration)
-    backend = backend_der_config(konfiguration)
-    args = strata_io.argumente(konfiguration)
+    data = optionen_extract.load()
+    family = familie_der_config(config)
+    backend = backend_der_config(config)
+    args = strata_io.argumente(config)
 
-    gewaehlte: list[Optionsvorschlag] = []
-    ausgelassen: list[tuple[str, str]] = []
-    for eintrag in daten.get("optionen") or []:
-        kennung = str(eintrag.get("id") or eintrag.get("options_id") or "")
-        if familie not in tuple(eintrag.get("familien") or ()):
+    chosen: list[Optionsvorschlag] = []
+    left_out: list[tuple[str, str]] = []
+    for entry in data.get("optionen") or []:
+        identifier = str(entry.get("id") or entry.get("options_id") or "")
+        if family not in tuple(entry.get("familien") or ()):
             continue
-        if backend and backend not in tuple(eintrag.get("backends") or ()):
-            ausgelassen.append((kennung, language.t("helper.backend_setting", values={"backend": backend})))
+        if backend and backend not in tuple(entry.get("backends") or ()):
+            left_out.append((identifier, language.t("helper.backend_setting", values={"backend": backend})))
             continue
-        antwort = str(eintrag.get("antwort") or "")
-        if antwort == "quality":
-            ausgelassen.append((kennung, language.t("auto.exception.quality")))
+        answer = str(entry.get("antwort") or "")
+        if answer == "quality":
+            left_out.append((identifier, language.t("auto.exception.quality")))
             continue
-        if antwort == "placement" and not erlaubt_platzierung:
-            ausgelassen.append((kennung, language.t("auto.exception.placement")))
+        if answer == "placement" and not allowed_placement:
+            left_out.append((identifier, language.t("auto.exception.placement")))
             continue
-        if antwort == "nonrepeatable" and not erlaubt_nicht_wiederholbar:
-            ausgelassen.append((kennung, language.t("auto.exception.nonrepeatable")))
+        if answer == "nonrepeatable" and not allowed_not_repeatable:
+            left_out.append((identifier, language.t("auto.exception.nonrepeatable")))
             continue
-        aenderungen, grund = aenderungen_aus(eintrag, args)
-        if not aenderungen:
-            ausgelassen.append((kennung, grund or language.t("helper.option_without_change")))
+        changes, reason = changes_off(entry, args)
+        if not changes:
+            left_out.append((identifier, reason or language.t("helper.option_without_change")))
             continue
-        _, ungeprueft = bedingungen_pruefen(tuple(eintrag.get("bedingungen") or ()), args)
-        gewaehlte.append(Optionsvorschlag(
-            options_id=kennung, etikett=str(eintrag.get("etikett") or eintrag.get("label") or kennung),
-            antwort=antwort, aenderungen=aenderungen, familie=familie,
-            backends=tuple(eintrag.get("backends") or ()),
-            bedingungen=tuple(eintrag.get("bedingungen") or ()), ungeprueft=tuple(ungeprueft)))
+        _, unchecked = conditions_check(tuple(entry.get("bedingungen") or ()), args)
+        chosen.append(Optionsvorschlag(
+            options_id=identifier, etikett=str(entry.get("etikett") or entry.get("label") or identifier),
+            answer=answer, changes=changes, family=family,
+            backends=tuple(entry.get("backends") or ()),
+            conditions=tuple(entry.get("bedingungen") or ()), unchecked=tuple(unchecked)))
 
-    for zusatz in (zusaetze or []):              # von Hand vorgegeben: keine Umrechnung, keine Übersetzung
-        gewaehlte.append(zusatz)
-    return gewaehlte, ausgelassen
+    for extra in (extras or []):              # von Hand vorgegeben: keine Umrechnung, keine Übersetzung
+        chosen.append(extra)
+    return chosen, left_out
 
 
-def kontext_option(daten: dict[str, Any]) -> Optionsvorschlag | None:
+def kontext_option(data: dict[str, Any]) -> Optionsvorschlag | None:
     """Die Kontextgröße als ankreuzbare Option — ausdrücklich ohne eigene Messung.
 
     Die Optionstabelle des mitgelieferten Tuners kennt für die Kontextgröße keinen Eintrag: sie ist
     keine Tempo-Option, sondern Speicher und Inhalt. Größer heißt mehr Speicher und mehr Nachladen,
     kleiner heißt weniger. Die Option wird mit dem Vermerk „nicht gemessen“ angeboten und misst
     dieselbe Gruppe mit drei verschiedenen Größen durch."""
-    args = strata_io.argumente(daten)
-    aktuelle = args.get("--max-context")
+    args = strata_io.argumente(data)
+    current_value = args.get("--max-context")
     try:
-        zahl = int(float(str(aktuelle).split()[0]))
+        number = int(float(str(current_value).split()[0]))
     except (ValueError, IndexError, AttributeError):
         return None
     opt = next((o for o in katalog.ALLE_OPTS if o.name == "--max-context"), None)
-    unten = int(opt.min) if opt and opt.min else 1024
+    below = int(opt.min) if opt and opt.min else 1024
     oben = int(opt.max) if opt and opt.max else 1048576
-    werte: list[int] = []
-    for v in (zahl // 2, zahl, zahl * 2):
-        v = int(max(unten, min(oben, round(v / 1024) * 1024)))
-        if v not in werte:
-            werte.append(v)
-    aenderungen = [sweep.Aenderung(name="--max-context", klasse="engine", wert=zahl, aktion="")]
-    mehrere = [[sweep.Aenderung(name="--max-context", klasse="engine", wert=v, aktion="")]
-               for v in werte]
+    values: list[int] = []
+    for v in (number // 2, number, number * 2):
+        v = int(max(below, min(oben, round(v / 1024) * 1024)))
+        if v not in values:
+            values.append(v)
+    changes = [sweep.Change(name="--max-context", class_name="engine", value=number, action="")]
+    mehrere = [[sweep.Change(name="--max-context", class_name="engine", value=v, action="")]
+               for v in values]
     return Optionsvorschlag(options_id="kontext_groesse",
                           etikett=language.t("auto.option.context.label"),
-                          antwort="exact", aenderungen=aenderungen, mehrere=mehrere,
-                          familie=familie_der_config(daten), backends=(),
-                          herkunft=language.t("auto.option.context.origin"))
+                          answer="exact", changes=changes, mehrere=mehrere,
+                          family=familie_der_config(data), backends=(),
+                          origin=language.t("auto.option.context.origin"))
 
 
-def spekulation_option(daten: dict[str, Any]) -> Optionsvorschlag:
+def spekulation_option(data: dict[str, Any]) -> Optionsvorschlag:
     """Die Entwurfs-Ebene als ankreuzbare Option: aus, die Modellebene (MTP) und DFlash2.
 
     Der Schalter ist der Config-Schlüssel „drafting“, nicht das Engine-Flag --draft: Control baut aus
     dem Schlüssel beim Start --draft, --draft-model und --draft-fallback (serve/qwen4_kind.py).
     „aus“ meint nur die Entwurfs-Ebene — das Nachschauen im Text mit --spec bleibt an, wie
     strata_control/drafting.py:15 sagt. Die Zahl des Speichers steht in DRAFTER_MIB ebenda."""
-    aenderungen = [sweep.Aenderung(name="drafting", klasse="server", wert=daten.get("drafting"), aktion="")]
+    changes = [sweep.Change(name="drafting", class_name="server", value=data.get("drafting"), action="")]
     # NemoChonk zieht mit dem Modell-eigenen Vorrat (mtp); einen anderen Entwerfer hat es nicht.
-    worter = ("off", "mtp") if familie_der_config(daten) == "nemochonk" else ("off", "mtp", "dflash2")
-    mehrere = [[sweep.Aenderung(name="drafting", klasse="server", wert=w, aktion="")]
-               for w in worter]
+    words = ("off", "mtp") if familie_der_config(data) == "nemochonk" else ("off", "mtp", "dflash2")
+    mehrere = [[sweep.Change(name="drafting", class_name="server", value=w, action="")]
+               for w in words]
     return Optionsvorschlag(options_id="spekulation",
                             etikett=language.t("auto.option.speculation.label"),
-                            antwort="exact", aenderungen=aenderungen, mehrere=mehrere,
-                            familie=familie_der_config(daten), backends=(),
-                            herkunft=language.t("auto.option.speculation.origin"))
+                            answer="exact", changes=changes, mehrere=mehrere,
+                            family=familie_der_config(data), backends=(),
+                            origin=language.t("auto.option.speculation.origin"))
 
 
-def katalog_optionen(daten: dict[str, Any]) -> list[Optionsvorschlag]:
+def katalog_optionen(data: dict[str, Any]) -> list[Optionsvorschlag]:
     """Die Optionen des eigenen Katalogs, die zu dieser Familie hoeren — fuer Familien, deren
     Tempo-Optionen in Stratas eigener Tabelle gar nicht vorkommen.
 
@@ -263,128 +263,128 @@ def katalog_optionen(daten: dict[str, Any]) -> list[Optionsvorschlag]:
     Geschwindigkeitsspeicher, Bildpaket. Zu ihnen liegt keine Tempo-Messung von Strata vor, deshalb
     tragen sie den ausdruecklichen Vermerk. Eine boese Ausnahme: die Familie darf nichts bekommen,
     was ihre Engine nicht annimmt — das prueft der Katalog beim Anlegen der Liste."""
-    familie = familie_der_config(daten)
-    info = strata_io.engine_info(daten)
-    args = strata_io.argumente(daten)
-    vorschlaege: list[Optionsvorschlag] = []
+    family = familie_der_config(data)
+    info = strata_io.engine_info(data)
+    args = strata_io.argumente(data)
+    tips: list[Optionsvorschlag] = []
     for opt in katalog.ALLE_OPTS:
-        if opt.klasse == "anfrage" or not opt.uebernehmbar:
+        if opt.class_name == "anfrage" or not opt.adoptable:
             continue
-        if not katalog.familie_passt(opt.familien, info["familie"], info.get("modellfamilie", "")):
+        if not katalog.family_fits(opt.families, info["familie"], info.get("modellfamilie", "")):
             continue
         if opt.legacy and info.get("modellfamilie") in katalog.DETAIL_FAMILIEN:
             continue
         if opt.name == "reasoning_effort":
-            passende = katalog.option_fuer(opt.name, opt.klasse, familie=info["familie"],
-                                           modellfamilie=info.get("modellfamilie", ""))
+            passende = katalog.option_fuer(opt.name, opt.class_name, family=info["familie"],
+                                           model_family=info.get("modellfamilie", ""))
             if passende is not opt:
                 continue
         if opt.name in ("drafting", "--draft"):       # die Ziehung nennt zusatz_option selbst
             continue
-        werte = list(opt.werte) or (["on", "off"] if opt.typ == "bool" else [])
-        mehrere = [[sweep.Aenderung(name=opt.name, klasse=opt.klasse, wert=w, aktion="")] for w in werte]
-        vorschlaege.append(Optionsvorschlag(
+        values = list(opt.values) or (["on", "off"] if opt.typ == "bool" else [])
+        mehrere = [[sweep.Change(name=opt.name, class_name=opt.class_name, value=w, action="")] for w in values]
+        tips.append(Optionsvorschlag(
             options_id=opt.name.lstrip("-").replace("-", "_"),
             etikett=f"{opt.deutsch} ({opt.name})",
-            antwort="exact",
-            aenderungen=[sweep.Aenderung(name=opt.name, klasse=opt.klasse,
-                                         wert=args.get(opt.name) or (werte[0] if werte else "on"),
-                                         aktion="")],
-            mehrere=mehrere, familie=familie, backends=opt.backends, bedingungen=opt.braucht,
-            herkunft=language.t("auto.option.catalog.origin")))
-    return vorschlaege
+            answer="exact",
+            changes=[sweep.Change(name=opt.name, class_name=opt.class_name,
+                                         value=args.get(opt.name) or (values[0] if values else "on"),
+                                         action="")],
+            mehrere=mehrere, family=family, backends=opt.backends, conditions=opt.needs,
+            origin=language.t("auto.option.catalog.origin")))
+    return tips
 
 
-def zusatz_option(daten: dict[str, Any]) -> list[Optionsvorschlag]:
+def zusatz_option(data: dict[str, Any]) -> list[Optionsvorschlag]:
     """Die Optionen, die Stratas Optionstabelle nicht kennt, die sich aber messen lassen.
 
     Fuer Familien ohne eigene Eintraege in Stratas Tabelle (NemoChonk) springt der Katalog ein:
     er kennt die Schalter, die jedes Modell hat."""
-    zusatz: list[Optionsvorschlag] = []
-    kontext = kontext_option(daten)
-    if kontext:
-        zusatz.append(kontext)
-    if "drafting" in daten or "mtp" in daten:      # nur hier ist drafting der eigentliche Schalter
-        zusatz.append(spekulation_option(daten))
-    if not auto_tabelle_fuer(daten):
-        zusatz += katalog_optionen(daten)
-    return zusatz
+    extra: list[Optionsvorschlag] = []
+    context = kontext_option(data)
+    if context:
+        extra.append(context)
+    if "drafting" in data or "mtp" in data:      # nur hier ist drafting der eigentliche Schalter
+        extra.append(spekulation_option(data))
+    if not auto_tabelle_fuer(data):
+        extra += katalog_optionen(data)
+    return extra
 
 
-def auto_tabelle_fuer(daten: dict[str, Any]) -> list[dict]:
+def auto_tabelle_fuer(data: dict[str, Any]) -> list[dict]:
     """Die Eintraege von Stratas Optionstabelle, die zu dieser Familie hoeren (leere Liste =
     die Tabelle kennt diese Familie nicht)."""
-    familie = familie_der_config(daten)
-    return [eintrag for eintrag in (optionen_extract.laden().get("optionen") or [])
-            if familie in tuple(eintrag.get("familien") or ())]
+    family = familie_der_config(data)
+    return [entry for entry in (optionen_extract.load().get("optionen") or [])
+            if family in tuple(entry.get("familien") or ())]
 
 
 # --------------------------------------------------------------------------- der Automatiklauf
 
-class AutoLauf(sweep.Lauf):
+class AutoLauf(sweep.Run):
     """Ein Messlauf, der die angekreuzten Optionen einzeln durchmisst und am Ende die Gewinne zusammen."""
 
-    def __init__(self, *, optionen: list[Optionsvorschlag], **kwargs: Any) -> None:
+    def __init__(self, *, options: list[Optionsvorschlag], **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        self.optionen = optionen
-        self.kandidaten_gesamt = sum(len(v.kandidaten()) for v in optionen) + 1
-        self.gewinner: list[sweep.Aenderung] = []
-        self.kombination: list[sweep.Aenderung] = []
+        self.options = options
+        self.candidates_whole = sum(len(v.candidates()) for v in options) + 1
+        self.winners: list[sweep.Change] = []
+        self.kombination: list[sweep.Change] = []
         self.auto_gewinner: list[str] = []
         self._aktuelle_option: Optionsvorschlag | None = None
-        self._gruppe_nachgemessen = False
+        self._group_after_measured = False
 
-    def _eigene_neustarts(self) -> bool:
+    def _own_restart(self) -> bool:
         """Jede Option, die Flags setzt, braucht eine neue Engine: die Basis wird noch gegen das
         laufende Modell gemessen, jeder Kandidat danach bekommt seine eigene."""
-        for vorschlag in self.optionen:
-            geaendert = list(vorschlag.aenderungen) + [a for variante in vorschlag.kandidaten()
-                                                       for a in variante]
-            if any(a.klasse in ("engine", "server") for a in geaendert):
+        for tip in self.options:
+            changed = list(tip.changes) + [a for variant in tip.candidates()
+                                                       for a in variant]
+            if any(a.class_name in ("engine", "server") for a in changed):
                 return True
         return False
 
-    def _kandidaten(self):
+    def _candidates(self):
         """Erst jede Option allein, danach die Combination der Kandidaten mit Gewinn."""
-        for vorschlag in self.optionen:
-            self._aktuelle_option = vorschlag
-            for varianten in vorschlag.kandidaten():
-                yield list(varianten)
+        for tip in self.options:
+            self._aktuelle_option = tip
+            for variants in tip.candidates():
+                yield list(variants)
         if self.kombination:
-            self._gruppe_nachgemessen = True
+            self._group_after_measured = True
             yield list(self.kombination)
 
-    def _kandidat_bewertet(self, varianten: list[sweep.Aenderung], urteil: dict) -> None:
+    def _candidate_scored(self, variants: list[sweep.Change], verdict: dict) -> None:
         """Für die Combination zählt der eingetragene Ausschlag, nicht die wirksame Schwelle.
 
         Die wirksame Schwelle ist das größere aus Ausschlag und Basisrauschen: bei dem Rauschen
         des Laufes vom 22.12.2026, 01:57 Uhr (38,5 %) galt kein Kandidat als „genommen", und die
         Combination fiel ganz aus — der Nutzer bekam nie gemessen, was zusammen wirkt."""
-        if self._gruppe_nachgemessen or self._aktuelle_option is None:
+        if self._group_after_measured or self._aktuelle_option is None:
             return
-        gewinn = urteil.get("gewinn")
-        if gewinn is None or gewinn < self.ausschlag:
+        gain = verdict.get("gewinn")
+        if gain is None or gain < self.swing:
             return
-        for aenderung in varianten:
-            if not any(a.name == aenderung.name and a.klasse == aenderung.klasse
+        for change in variants:
+            if not any(a.name == change.name and a.class_name == change.class_name
                        for a in self.kombination):
-                self.kombination.append(aenderung)
+                self.kombination.append(change)
 
-    def _aendern_am_gewinn(self, varianten: list[sweep.Aenderung]) -> None:
+    def _change_at_the_gain(self, variants: list[sweep.Change]) -> None:
         """Ein Kandidat, der genommen wird, ist ein Gewinner der Gruppe.
 
         Die Gruppennachmessung am Schluss ist kein eigener Gewinner: sie enthält die Gewinner schon,
         und ein zweiter Eintrag derselben Option wäre ein Zählfehler ( Lauf vom 20.12.2026, 19:25 Uhr,
         der `kontext_groesse` doppelt nannte)."""
-        if self._gruppe_nachgemessen or self._aktuelle_option is None:
+        if self._group_after_measured or self._aktuelle_option is None:
             return
-        self.gewinner.extend(varianten)
+        self.winners.extend(variants)
         self.auto_gewinner.append(self._aktuelle_option.options_id)
         # Die Gewinner sind zugleich die Gruppe, die der Knopf „Gruppe speichern“ übernimmt.
-        self.gruppe = list(self.gewinner)
+        self.group = list(self.winners)
 
-    def stand(self) -> dict[str, Any]:
-        d = super().stand()
-        d["auto_optionen"] = [v.options_id for v in self.optionen]
+    def state(self) -> dict[str, Any]:
+        d = super().state()
+        d["auto_optionen"] = [v.options_id for v in self.options]
         d["auto_gewinner"] = list(self.auto_gewinner)
         return d

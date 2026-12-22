@@ -23,18 +23,18 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import katalog
-import messung
+import measure
 import language
 import strata_io
 import auto_tune
 import optionen_extract
 import sweep
-from anwendung import Umgebung, pruefe
+from usage import Environment, check
 
 WURZEL = Path(__file__).resolve().parent
 UI = WURZEL / "ui"
 
-ZUSATZ_ORDNER: list[str] = []
+EXTRA_FOLDER: list[str] = []
 
 # Der Messplan gehört zur Config und bleibt über ein Neuladen der Seite erhalten: ohne das sind
 # eingetragene Testwerte und Wertebereiche nach einem Neuladen weg (die erste Rückmeldung dazu kam
@@ -42,30 +42,30 @@ ZUSATZ_ORDNER: list[str] = []
 MERKE_ORDNER = WURZEL / "daten" / "merke"
 
 
-def _merk_pfad(pfad: str) -> Path:
-    schluessel = hashlib.sha1(str(pfad).encode("utf-8")).hexdigest()[:16]
-    return MERKE_ORDNER / f"plan-{schluessel}.json"
+def _merk_pfad(path: str) -> Path:
+    keys = hashlib.sha1(str(path).encode("utf-8")).hexdigest()[:16]
+    return MERKE_ORDNER / f"plan-{keys}.json"
 
 
-def plan_lesen(pfad: str) -> dict:
-    datei = _merk_pfad(pfad)
-    if not datei.is_file():
-        return {"ok": True, "pfad": pfad, "plan": {}}
+def plan_lesen(path: str) -> dict:
+    file = _merk_pfad(path)
+    if not file.is_file():
+        return {"ok": True, "pfad": path, "plan": {}}
     try:
-        return {"ok": True, "pfad": pfad, "plan": json.loads(datei.read_text(encoding="utf-8"))}
+        return {"ok": True, "pfad": path, "plan": json.loads(file.read_text(encoding="utf-8"))}
     except (OSError, ValueError):
-        return {"ok": True, "pfad": pfad, "plan": {}, "fehler": language.t("helper.plan_unreadable")}
+        return {"ok": True, "pfad": path, "plan": {}, "fehler": language.t("helper.plan_unreadable")}
 
 
-def plan_schreiben(pfad: str, plan: dict) -> dict:
-    if not pfad:
+def plan_schreiben(path: str, plan: dict) -> dict:
+    if not path:
         return {"fehler": language.t("helper.no_config")}
     MERKE_ORDNER.mkdir(parents=True, exist_ok=True)
     sauber = {"messplan": plan.get("messplan") or {}, "bereiche": plan.get("bereiche") or {},
              "korb": plan.get("korb") or {}}
-    datei = _merk_pfad(pfad)
-    datei.write_text(json.dumps(sauber, indent=1, ensure_ascii=False), encoding="utf-8")
-    return {"ok": True, "pfad": pfad, "datei": str(datei)}
+    file = _merk_pfad(path)
+    file.write_text(json.dumps(sauber, indent=1, ensure_ascii=False), encoding="utf-8")
+    return {"ok": True, "pfad": path, "datei": str(file)}
 
 
 # --------------------------------------------------------------------------- Strata-Update
@@ -75,20 +75,20 @@ UPDATE: dict[str, Any] = {"bericht": None, "laufend": False, "pruefung_laeuft": 
                           "protokoll": "", "meldung": "", "status": None, "geprüft_am": 0.0}
 
 
-def update_einordnen(bericht: dict) -> dict:
+def update_einordnen(report: dict) -> dict:
     """Die Update-Auskunft um die Startdateien erweitern, denen eine Vorlage fehlt.
 
     Strata nennt in `shape_engines` jede Modellform mit ihrer Startdatei. Bringt ein Update eine
     neue Startdatei, fehlt dem Tuner die zugehörige Vorlage — die Meldung in der Oberfläche sagt
     das, statt stillschweigend die Qwen-Regeln für ein anderes Modell zu benutzen.
     """
-    bericht = dict(bericht)
-    bericht["fehlende_vorlagen"] = katalog.vorlagen_fehlen(bericht.get("komponenten", []))
-    if (bericht.get("engine") or {}).get("installiert"):
+    report = dict(report)
+    report["fehlende_vorlagen"] = katalog.templates_lack(report.get("komponenten", []))
+    if (report.get("engine") or {}).get("installiert"):
         # Die Engine gilt je Plattform und Backend: „aktuell" ohne die Karte wäre zu wenig,
         # weil der Feed für cuda13 eine neuere Fassung haben kann, die es nur für Metal gibt.
-        bericht["engine_zeile"] = strata_io.engine_zeile(bericht["engine"])
-    return bericht
+        report["engine_zeile"] = strata_io.engine_zeile(report["engine"])
+    return report
 
 
 def update_pruefen() -> dict:
@@ -122,48 +122,48 @@ def update_starten(*, modell_stopp: bool, port: int | None = None) -> dict:
 
 
 def _update_ausfuehren(*, modell_stopp: bool, port: int | None) -> None:
-    zeilen: list[str] = []
+    lines: list[str] = []
 
-    def melden(text: str) -> None:
-        zeilen.append(str(text))
-        UPDATE["protokoll"] = "\n".join(zeilen)
+    def notify(text: str) -> None:
+        lines.append(str(text))
+        UPDATE["protokoll"] = "\n".join(lines)
 
-    pfad = ""
-    angehalten = False
+    path = ""
+    stopped = False
     try:
         if modell_stopp and port:
-            pfad = strata_io.config_auf_port(port)
-            melden(language.t("helper.update_stop_server", values={"port": port}))
-            angehalten, grund = strata_io.port_freimachen(
-                port, melder=melden, profil=_profil_fuer(pfad) if pfad else None)
-            melden(language.t("helper.update_model_stopped") if angehalten else
-                   language.t("helper.update_model_not_stopped", values={"grund": grund}))
-        melden(language.t("helper.update_running"))
-        ergebnis = subprocess.run(strata_io.update_befehl(modell_stopp=not angehalten),
+            path = strata_io.config_auf_port(port)
+            notify(language.t("helper.update_stop_server", values={"port": port}))
+            stopped, reason = strata_io.port_freimachen(
+                port, reporter=notify, profil=_profil_fuer(path) if path else None)
+            notify(language.t("helper.update_model_stopped") if stopped else
+                   language.t("helper.update_model_not_stopped", values={"grund": reason}))
+        notify(language.t("helper.update_running"))
+        result = subprocess.run(strata_io.update_befehl(modell_stopp=not stopped),
                                   capture_output=True, text=True, timeout=3600)
-        stand = strata_io.update_erfolg(ergebnis.stdout)
-        UPDATE["status"] = ergebnis.returncode
-        UPDATE["meldung"] = stand["meldung"]
-        if stand["ok"]:
-            melden(language.t("helper.update_through"))
+        state = strata_io.update_erfolg(result.stdout)
+        UPDATE["status"] = result.returncode
+        UPDATE["meldung"] = state["meldung"]
+        if state["ok"]:
+            notify(language.t("helper.update_through"))
         else:
-            melden(language.t("helper.update_answer",
-                              values={"meldung": stand["meldung"] or language.t("helper.update_no_reason")}))
-            if stand["code"] == 7:
-                melden(language.t("helper.update_reason_7"))
-        if ergebnis.stderr:
-            melden((ergebnis.stderr or "").strip()[-2000:])
-        if angehalten and pfad:
+            notify(language.t("helper.update_answer",
+                              values={"meldung": state["meldung"] or language.t("helper.update_no_reason")}))
+            if state["code"] == 7:
+                notify(language.t("helper.update_reason_7"))
+        if result.stderr:
+            notify((result.stderr or "").strip()[-2000:])
+        if stopped and path:
             # Ob das Update gelungen ist oder nicht: das Modell war weg und muss wieder dienen.
-            melden(language.t("helper.update_starts_again", values={"name": Path(pfad).name}))
-            neu = strata_io.neu_starten(_profil_fuer(pfad), config=pfad, port=port, zwingen=True,
-                                        melder=melden)
-            melden(language.t("helper.model_serves_again") if neu.get("ok") else
-                   language.t("helper.restart_failed", values={"neu": neu}))
+            notify(language.t("helper.update_starts_again", values={"name": Path(path).name}))
+            new = strata_io.new_start(_profil_fuer(path), config=path, port=port, force=True,
+                                        reporter=notify)
+            notify(language.t("helper.model_serves_again") if new.get("ok") else
+                   language.t("helper.restart_failed", values={"neu": new}))
     except (OSError, subprocess.SubprocessError) as exc:
         UPDATE["status"] = -1
         UPDATE["meldung"] = language.t("helper.update_aborted", values={"exc": exc})
-        melden(UPDATE["meldung"])
+        notify(UPDATE["meldung"])
     UPDATE["laufend"] = False
     update_pruefen()                    # danach neu prüfen: neue Fassungen, neue Startdateien
 
@@ -180,77 +180,77 @@ def update_stand() -> dict:
 
 def letzter_sweep() -> dict:
     """Der Stand des laufenden Messlaufs, sonst der zuletzt gespeicherte."""
-    if sweep.LAEUFE:
-        return list(sweep.LAEUFE.values())[-1].stand()
-    stand = sweep.letzter_stand()
-    if stand.get("status") == sweep.Lauf.STATUS_LAEUFT:   # eine abgebrochene Sitzung hinterlässt diesen Stand
-        stand["status"] = language.t("helper.status_after_restart")
-    return stand
+    if sweep.RUNS:
+        return list(sweep.RUNS.values())[-1].state()
+    state = sweep.last_state()
+    if state.get("status") == sweep.Run.STATUS_LAEUFT:   # eine abgebrochene Sitzung hinterlässt diesen Stand
+        state["status"] = language.t("helper.status_after_restart")
+    return state
 
 
-def anfang() -> dict:
+def beginning() -> dict:
     try:
-        laufende = strata_io.lauf_info()
+        pending = strata_io.lauf_info()
     except Exception:                                        # noqa: BLE001 - die Seite soll auch ohne Terminal laden
-        laufende = []
+        pending = []
     return {"gruppen": katalog.gruppen_text(),
-            "runden_vorgabe": sweep.RUNDEN_VORGABE,
-            "rauschen_warnung": messung.RAUSCHEN_WARNUNG,
-            "antwortklassen": {k: {"titel": t, "text": x} for k, (t, x) in katalog.ANTWORT.items()},
-            "klassen": {klasse: language.t(f"ui.class.{klasse}.long")
-                        for klasse in katalog.KLASSENWERTE},
-            "configs": strata_io.konfigurationen(ZUSATZ_ORDNER),
-            "laufende": laufende,
+            "runden_vorgabe": sweep.ROUNDS_DEFAULT_VALUE,
+            "rauschen_warnung": measure.NOISE_WARNING,
+            "antwortklassen": {k: {"titel": t, "text": x} for k, (t, x) in katalog.ANSWER.items()},
+            "klassen": {class_name: language.t(f"ui.class.{class_name}.long")
+                        for class_name in katalog.CLASSES_VALUES},
+            "configs": strata_io.configs(EXTRA_FOLDER),
+            "laufende": pending,
             "terminal": " ".join(strata_io.strata_befehl()),
             "sweep": letzter_sweep(),
             }
 
 
-def optionen_fuer(pfad: str) -> dict:
-    daten = strata_io.lies_config(pfad)
-    info = strata_io.engine_info(daten)
-    umgebung = Umgebung(familie=info["familie"], modellfamilie=info.get("modellfamilie", ""),
-                        backend=info["backend"], karten=_karten(daten),
+def options_for(path: str) -> dict:
+    data = strata_io.lies_config(path)
+    info = strata_io.engine_info(data)
+    environment = Environment(family=info["familie"], model_family=info.get("modellfamilie", ""),
+                        backend=info["backend"], cards=_cards(data),
                         engine_pfad=info["pfad"], engine_version=info["version"],
                         vision_programm=info["vision_programm"],
                         flags_der_engine=strata_io.flags_der_engine(info["pfad"]),
-                        args=info["args"], env=info["env"], konfig=daten)
-    zeilen = []
+                        args=info["args"], env=info["env"], konfig=data)
+    lines = []
     for opt in katalog.ALLE_OPTS:
         # Auch pro Anfrage einstellbare Werte werden mit ihrer eigenen Familie und Werteliste
         # angezeigt; nur das direkte Schreiben in die Config bleibt für diese Klasse gesperrt.
-        urteil = pruefe(opt, umgebung)
-        aktuell = _aktueller_wert(opt, daten, info)
-        zeilen.append({"opt": opt.to_dict(), "urteil": urteil.to_dict(), "aktuell": aktuell})
-    return {"config": {k: v for k, v in daten.items() if not k.startswith("_")},
-            "pfad": pfad, "engine": {k: v for k, v in info.items() if k not in ("args", "env")},
-            "karten": umgebung.karten, "optionen": zeilen,
+        verdict = check(opt, environment)
+        current = _current_value(opt, data, info)
+        lines.append({"opt": opt.to_dict(), "urteil": verdict.to_dict(), "aktuell": current})
+    return {"config": {k: v for k, v in data.items() if not k.startswith("_")},
+            "pfad": path, "engine": {k: v for k, v in info.items() if k not in ("args", "env")},
+            "karten": environment.cards, "optionen": lines,
             "laufende": strata_io.lauf_info()}
 
 
-def _karten(daten: dict) -> int:
-    gpus = str(daten.get("gpus") or daten.get("gpu") or "")
-    teile = [t for t in gpus.replace(";", ",").split(",") if t.strip()]
-    if len(teile) > 1:
-        return len(teile)
-    args = strata_io.argumente(daten)
-    rollen = str(args.get("--gpu-roles") or args.get("--gpus") or "")
-    n = len([t for t in rollen.replace(";", ",").split(",") if t.strip()])
+def _cards(data: dict) -> int:
+    gpus = str(data.get("gpus") or data.get("gpu") or "")
+    parts = [t for t in gpus.replace(";", ",").split(",") if t.strip()]
+    if len(parts) > 1:
+        return len(parts)
+    args = strata_io.argumente(data)
+    roles = str(args.get("--gpu-roles") or args.get("--gpus") or "")
+    n = len([t for t in roles.replace(";", ",").split(",") if t.strip()])
     return max(1, n)
 
 
 _Chat_Vorgaben: dict[str, dict] = {}
 
 
-def _chat_vorgaben(daten: dict) -> dict:
+def _chat_vorgaben(data: dict) -> dict:
     """Die Chat-Vorgaben zu dieser Config, einmal gelesen."""
-    pfad = str(daten.get("_pfad") or "")
-    if pfad not in _Chat_Vorgaben:
-        _Chat_Vorgaben[pfad] = strata_io.lies_chat_vorgaben(pfad)
-    return _Chat_Vorgaben[pfad]
+    path = str(data.get("_pfad") or "")
+    if path not in _Chat_Vorgaben:
+        _Chat_Vorgaben[path] = strata_io.lies_chat_vorgaben(path)
+    return _Chat_Vorgaben[path]
 
 
-def _aktueller_wert(opt, daten: dict, info: dict):
+def _current_value(opt, data: dict, info: dict):
     """Der Wert, der in der Spalte „Aktuelle Einstellung" steht. Ein Schalter, den die Config nicht
     nennt, liefert None: was ohne Angabe gilt, steht in der Spalte „Vorgabe". Die Werte sind nur für
     den Bildschirm, zurückgeschrieben wird über sie nichts."""
@@ -259,31 +259,31 @@ def _aktueller_wert(opt, daten: dict, info: dict):
         if opt.typ == "bool":
             # Eine Boolean-Flag steht in der Config als leerer String: vorhanden heißt an.
             return "an" if name in info["args"] else None
-        wert = info["args"].get(name)
-        if wert is None and name == "--draft":
+        value = info["args"].get(name)
+        if value is None and name == "--draft":
             # Control baut --draft aus dem Config-Schlüssel drafting; in der Datei steht kein Flag.
-            wert = daten.get("drafting")
-        return wert
+            value = data.get("drafting")
+        return value
     if not name.startswith("--") and name.isupper():
         return info["env"].get(name)
     if name.startswith("sampling."):
-        block = daten.get("sampling")
-        wert = block.get(name.split(".", 1)[1]) if isinstance(block, dict) else None
+        block = data.get("sampling")
+        value = block.get(name.split(".", 1)[1]) if isinstance(block, dict) else None
     else:
-        wert = daten.get(name)
-    if wert is None:
+        value = data.get(name)
+    if value is None:
         # Was der laufende Server einstellt, steht nicht in der Config, sondern in den Chat-Vorgaben
         # daneben (POST /settings schreibt sie). Ohne diesen Blick wäre die Spalte für eine
         # „sofort"-Option immer leer (20.12.2026: reasoning_effort stand auf low, gezeigt wurde nichts).
-        wert = _chat_vorgaben(daten).get(name)
+        value = _chat_vorgaben(data).get(name)
     if opt.typ == "bool":
-        if isinstance(wert, bool):
-            return "an" if wert else "aus"
-        if isinstance(wert, str) and wert.strip().lower() in ("an", "ein", "ja", "true", "on", "1"):
+        if isinstance(value, bool):
+            return "an" if value else "aus"
+        if isinstance(value, str) and value.strip().lower() in ("an", "ein", "ja", "true", "on", "1"):
             return "an"
-        if isinstance(wert, str) and wert.strip().lower() in ("aus", "nein", "false", "off", "0"):
+        if isinstance(value, str) and value.strip().lower() in ("aus", "nein", "false", "off", "0"):
             return "aus"
-    return wert
+    return value
 
 
 # --------------------------------------------------------------------------- sofort einstellen
@@ -296,152 +296,152 @@ SETTINGS_FELDER: tuple[str, ...] = (
 )
 
 
-def settings_werte(pfad: str, daten: dict) -> tuple[dict, list[dict]]:
+def settings_werte(path: str, data: dict) -> tuple[dict, list[dict]]:
     """Die Live-Werte so, wie `POST /settings` sie haben will — vorher gegen den Katalog geprüft.
 
     Der Bildschirm schreibt `sampling.temperature`, der Server will `temperature`. Was `POST
     /settings` gar nicht annimmt (`min_p`, Penalties) und was die Modellfamilie nicht darf
     (ein Reasoning-Wert einer anderen Familie), bleibt mit Grund in `funde` stehen.
     """
-    familie = modellfamilie = ""
-    if pfad:
+    family = model_family = ""
+    if path:
         try:
-            info = strata_io.engine_info(strata_io.lies_config(pfad))
-            familie, modellfamilie = info["familie"], info.get("modellfamilie", "")
+            info = strata_io.engine_info(strata_io.lies_config(path))
+            family, model_family = info["familie"], info.get("modellfamilie", "")
         except Exception:                                       # noqa: BLE001 - ohne Pfad nur Typ-Prüfung
             pass
-    funde: list[dict] = []
-    werte: dict[str, Any] = {}
-    for name, wert in daten.items():
-        feld = name.split(".", 1)[1] if name.startswith("sampling.") else name
-        if feld not in SETTINGS_FELDER:
-            funde.append({"name": name,
-                          "grund": language.t("helper.live_field", values={"feld": feld})})
+    findings: list[dict] = []
+    values: dict[str, Any] = {}
+    for name, value in data.items():
+        field = name.split(".", 1)[1] if name.startswith("sampling.") else name
+        if field not in SETTINGS_FELDER:
+            findings.append({"name": name,
+                          "grund": language.t("helper.live_field", values={"feld": field})})
             continue
-        opt = (katalog.option_fuer(name, "live", familie=familie, modellfamilie=modellfamilie)
-               or katalog.option_fuer(feld, "live", familie=familie, modellfamilie=modellfamilie))
+        opt = (katalog.option_fuer(name, "live", family=family, model_family=model_family)
+               or katalog.option_fuer(field, "live", family=family, model_family=model_family))
         if opt is None:
-            funde.append({"name": name, "grund": language.t("apply.option_unknown")})
+            findings.append({"name": name, "grund": language.t("apply.option_unknown")})
             continue
-        wert, fehler = strata_io.normalisiere_wert(opt, wert)
-        if fehler:
-            funde.append({"name": name, "grund": fehler})
+        value, errors = strata_io.normalisiere_wert(opt, value)
+        if errors:
+            findings.append({"name": name, "grund": errors})
             continue
-        werte[feld] = wert
-    return werte, funde
+        values[field] = value
+    return values, findings
 
 
 # --------------------------------------------------------------------------- anwenden
 
-def anwenden(pfad: str, änderungen: list[dict], *, neu_starten: bool) -> dict:
-    daten = strata_io.lies_config(pfad)
-    info = strata_io.engine_info(daten)
-    umgebung = Umgebung(familie=info["familie"], modellfamilie=info.get("modellfamilie", ""),
-                        backend=info["backend"], karten=_karten(daten),
+def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
+    data = strata_io.lies_config(path)
+    info = strata_io.engine_info(data)
+    environment = Environment(family=info["familie"], model_family=info.get("modellfamilie", ""),
+                        backend=info["backend"], cards=_cards(data),
                         engine_pfad=info["pfad"], engine_version=info["version"],
                         vision_programm=info["vision_programm"],
                         flags_der_engine=strata_io.flags_der_engine(info["pfad"]),
-                        args=info["args"], env=info["env"], konfig=daten)
+                        args=info["args"], env=info["env"], konfig=data)
     protokol: list[dict] = []
-    for aenderung in änderungen:
-        name = aenderung["name"]
-        klasse = aenderung.get("klasse", "engine")
-        opt = katalog.option_fuer(name, klasse, familie=umgebung.familie,
-                                  modellfamilie=umgebung.modellfamilie)
-        wert = aenderung.get("wert")
+    for change in änderungen:
+        name = change["name"]
+        class_name = change.get("klasse", "engine")
+        opt = katalog.option_fuer(name, class_name, family=environment.family,
+                                  model_family=environment.model_family)
+        value = change.get("wert")
         if opt is None:
             protokol.append({"name": name, "erg": language.t("apply.rejected",
                                          values={"grund": language.t("apply.option_unknown")})})
             continue
-        if not opt.uebernehmbar:
+        if not opt.adoptable:
             protokol.append({"name": name,
                              "erg": language.t("apply.not_in_config", values={"name": name})})
             continue
-        urteil = pruefe(opt, umgebung)
-        if not urteil.anwendbar:
-            protokol.append({"name": name, "erg": language.t("apply.rejected", values={"grund": urteil.text()})})
+        verdict = check(opt, environment)
+        if not verdict.applicable:
+            protokol.append({"name": name, "erg": language.t("apply.rejected", values={"grund": verdict.text()})})
             continue
-        wert, fehler = strata_io.normalisiere_wert(opt, wert)
-        if fehler:
-            protokol.append({"name": name, "erg": fehler})
+        value, errors = strata_io.normalisiere_wert(opt, value)
+        if errors:
+            protokol.append({"name": name, "erg": errors})
             continue
-        if opt.klasse == "engine" and name in ("--draft", "drafting") and strata_io.setze_entwurf(daten, wert):
-            protokol.append({"name": name, "wert": wert,
+        if opt.class_name == "engine" and name in ("--draft", "drafting") and strata_io.set_draft(data, value):
+            protokol.append({"name": name, "wert": value,
                              "erg": language.t("helper.set_drafting"),
-                             "warnung": urteil.warnungs_text()})
+                             "warnung": verdict.warnungs_text()})
             continue
-        if opt.klasse == "engine" and name.startswith("--"):
-            strata_io.setze(daten, name, wert)
-        elif opt.klasse == "engine":
+        if opt.class_name == "engine" and name.startswith("--"):
+            strata_io.set_value(data, name, value)
+        elif opt.class_name == "engine":
             env = dict(info["env"])
-            if wert in (None, "", False, "off"):
+            if value in (None, "", False, "off"):
                 env.pop(name, None)
             else:
-                env[name] = str(wert)
-            daten["env"] = env
+                env[name] = str(value)
+            data["env"] = env
         else:
-            _setze_schluessel(daten, name, wert)
-        protokol.append({"name": name, "wert": wert, "erg": language.t("apply.set"),
-                             "warnung": urteil.warnungs_text()})
-    geschriebene = strata_io.schreibe_config(daten)
-    ergebnis = {"pfad": geschriebene, "protokoll": protokol}
-    if neu_starten:
-        profil = _profil_fuer(pfad)
-        port = int(daten.get("port") or 8080)
+            _set_keys(data, name, value)
+        protokol.append({"name": name, "wert": value, "erg": language.t("apply.set"),
+                             "warnung": verdict.warnungs_text()})
+    written_files = strata_io.schreibe_config(data)
+    result = {"pfad": written_files, "protokoll": protokol}
+    if new_start:
+        profil = _profil_fuer(path)
+        port = int(data.get("port") or 8080)
         try:
-            ergebnis["neustart"] = strata_io.neu_starten(profil, config=pfad, port=port, zwingen=True,
-                                                         melder=lambda mitteilung: protokol.append(
-                                                             {"name": "neustart", "erg": mitteilung}))
+            result["neustart"] = strata_io.new_start(profil, config=path, port=port, force=True,
+                                                         reporter=lambda message: protokol.append(
+                                                             {"name": "neustart", "erg": message}))
         except Exception as exc:                                   # noqa: BLE001 - der Grund gehört auf den Bildschirm
             # Die Config ist geschrieben: ohne das hier wäre der Fehler ein HTTP-Fehler und der
             # Bildschirm zeigte nichts, obwohl die Datei geändert ist (21.12.2026, 00:36 Uhr).
-            ergebnis["neustart"] = {"ok": False, "fehler": f"{type(exc).__name__}: {exc}", "ausgabe": ""}
-    return ergebnis
+            result["neustart"] = {"ok": False, "fehler": f"{type(exc).__name__}: {exc}", "ausgabe": ""}
+    return result
 
 
-def _schalter(wert):
+def _switch(value):
     """an/aus in echte Schalterwerte, wie Strata sie in der Konfiguration erwartet.
     Der Bildschirm trägt Schalter als Wort ein; Zahlen und Text bleiben, wie sie sind."""
-    if isinstance(wert, str):
-        w = wert.strip().lower()
+    if isinstance(value, str):
+        w = value.strip().lower()
         if w in ("an", "ein", "ja", "true", "on", "1"):
             return True
         if w in ("aus", "nein", "false", "off", "0"):
             return False
-    return wert
+    return value
 
 
-def _pruefe_bereich(opt, wert) -> str | None:
+def _check_range(opt, value) -> str | None:
     """Kompatibler Prüfaufruf; die Normalisierung steht zentral in strata_io."""
-    _, fehler = strata_io.normalisiere_wert(opt, wert)
-    return fehler or None
+    _, errors = strata_io.normalisiere_wert(opt, value)
+    return errors or None
 
 
-def _setze_schluessel(daten: dict, name: str, wert) -> None:
+def _set_keys(data: dict, name: str, value) -> None:
     if name.startswith("sampling."):
-        block = daten.get("sampling") if isinstance(daten.get("sampling"), dict) else {}
-        if wert in (None, "", False):
+        block = data.get("sampling") if isinstance(data.get("sampling"), dict) else {}
+        if value in (None, "", False):
             block.pop(name.split(".", 1)[1], None)
         else:
-            block[name.split(".", 1)[1]] = wert
-        daten["sampling"] = block
+            block[name.split(".", 1)[1]] = value
+        data["sampling"] = block
         return
-    if wert in (None, "", False):
-        daten.pop(name, None)
+    if value in (None, "", False):
+        data.pop(name, None)
     else:
-        daten[name] = wert
+        data[name] = value
 
 
-def _profil_fuer(pfad: str) -> str | None:
+def _profil_fuer(path: str) -> str | None:
     """Zum Config-Pfad die Preset- oder Profilverbindung, damit der Neustart dasselbe Modell trifft."""
-    p = Path(pfad)
-    if p.parent == strata_io.LAUF_ORDNER:
+    p = Path(path)
+    if p.parent == strata_io.RUN_FOLDER:
         return p.stem
     for l in strata_io.lauf_info():
         if str(l.get("config") or "") == str(p):
             return l.get("profile") or l.get("name")
     # Eine Installations-Config hat kein eigenes Startprofil: über die zugehörige Konfiguration gehen.
-    for k in strata_io.konfigurationen():
+    for k in strata_io.configs():
         if k["slug"] == p.stem and "Lauf-Config" in k["dateien"]:
             return k["slug"]
     return None
@@ -449,7 +449,7 @@ def _profil_fuer(pfad: str) -> str | None:
 
 # --------------------------------------------------------------------------- der Server
 
-class Behandlung(BaseHTTPRequestHandler):
+class Treatment(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, form: str, *args) -> None:                  # kein Protokoll-Rauschen im Terminal
@@ -458,166 +458,166 @@ class Behandlung(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ einfach
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
-        pfad, frage = parsed.path, parse_qs(parsed.query)
-        if pfad in ("/", "/index.html"):
-            self._datei(UI / "index.html", "text/html; charset=utf-8")
-        elif pfad in ("/ergebnis", "/ergebnis.html"):
-            self._datei(UI / "ergebnis.html", "text/html; charset=utf-8")
-        elif pfad in ("/app.js", "/ergebnis.js", "/style.css", "/app.css"):
-            self._datei(UI / pfad.lstrip("/"), "text/javascript; charset=utf-8" if pfad.endswith(".js")
+        path, frage = parsed.path, parse_qs(parsed.query)
+        if path in ("/", "/index.html"):
+            self._file(UI / "index.html", "text/html; charset=utf-8")
+        elif path in ("/ergebnis", "/ergebnis.html"):
+            self._file(UI / "ergebnis.html", "text/html; charset=utf-8")
+        elif path in ("/app.js", "/ergebnis.js", "/style.css", "/app.css"):
+            self._file(UI / path.lstrip("/"), "text/javascript; charset=utf-8" if path.endswith(".js")
                         else "text/css; charset=utf-8")
-        elif pfad == "/api/anfang":
-            self._json(anfang())
-        elif pfad == "/api/config":
-            selbst = frage.get("pfad", [""])[0]
+        elif path == "/api/anfang":
+            self._json(beginning())
+        elif path == "/api/config":
+            oneself = frage.get("pfad", [""])[0]
             try:
-                self._json(optionen_fuer(selbst))
+                self._json(options_for(oneself))
             except FileNotFoundError:
-                self._json({"fehler": language.t("helper.no_file", values={"datei": selbst})}, 404)
+                self._json({"fehler": language.t("helper.no_file", values={"datei": oneself})}, 404)
             except Exception as exc:                                   # noqa: BLE001
-                self._json({"fehler": f"{selbst}: {type(exc).__name__}: {exc}"}, 400)
-        elif pfad == "/api/lauf":
+                self._json({"fehler": f"{oneself}: {type(exc).__name__}: {exc}"}, 400)
+        elif path == "/api/lauf":
             self._json({"laufende": strata_io.lauf_info()})
-        elif pfad == "/api/laeufe":
-            self._json(sweep.laeufe_lesen())
-        elif pfad.startswith("/api/lauf/"):
+        elif path == "/api/laeufe":
+            self._json(sweep.runs_read())
+        elif path.startswith("/api/lauf/"):
             try:
-                inhalt = sweep.lauf_lesen(pfad[len("/api/lauf/"):])
+                content = sweep.run_read(path[len("/api/lauf/"):])
             except ValueError as exc:
                 self._json({"fehler": str(exc)}, 400)
                 return
-            self._json(inhalt or {"fehler": language.t("helper.no_saved_run")}, 200 if inhalt else 404)
-        elif pfad == "/api/plan":
-            selbst = frage.get("pfad", [""])[0]
-            self._json(plan_lesen(selbst) if selbst else {"fehler": language.t("helper.no_config")},
-                       200 if selbst else 400)
-        elif pfad == "/api/sweep":
+            self._json(content or {"fehler": language.t("helper.no_saved_run")}, 200 if content else 404)
+        elif path == "/api/plan":
+            oneself = frage.get("pfad", [""])[0]
+            self._json(plan_lesen(oneself) if oneself else {"fehler": language.t("helper.no_config")},
+                       200 if oneself else 400)
+        elif path == "/api/sweep":
             self._json(letzter_sweep())
-        elif pfad == "/api/wortschatz":
+        elif path == "/api/wortschatz":
             # Die Seite holt sich ihre Texte; fehlende Schlüssel bleiben sichtbar.
             self._json({"sprache": language.LANGUAGE,
                         "woerter": language.lexicon(),
                         "fehlend": language.missing_keys(language.LANGUAGE)})
-        elif pfad == "/api/update":
+        elif path == "/api/update":
             self._json(update_stand())
-        elif pfad == "/api/optionen":
-            selbst = frage.get("pfad", [""])[0]
-            self._json(self._optionen_vorlegen(selbst) if selbst else {"fehler": language.t("helper.no_config")},
-                       200 if selbst else 400)
+        elif path == "/api/optionen":
+            oneself = frage.get("pfad", [""])[0]
+            self._json(self._options_lay_out(oneself) if oneself else {"fehler": language.t("helper.no_config")},
+                       200 if oneself else 400)
         else:
             self._json({"fehler": language.t("helper.address_unknown")}, 404)
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
-        pfad = parsed.path
+        path = parsed.path
         koerper = self._koerper()
         try:
-            if pfad == "/api/anwenden":
-                self._json(anwenden(koerper["pfad"], koerper.get("aenderungen", []),
-                                    neu_starten=bool(koerper.get("neu_starten"))))
-            elif pfad == "/api/leben":
-                self._json(self._leben(koerper))
-            elif pfad == "/api/messen":
-                self._json(messung.messblock(int(koerper["port"]), konfiguration="Schnellmessung",
-                                             runden=int(koerper.get("runden", 2)),
-                                             schluessel=koerper.get("schluessel")))
-            elif pfad == "/api/sweep":
+            if path == "/api/anwenden":
+                self._json(apply(koerper["pfad"], koerper.get("aenderungen", []),
+                                    new_start=bool(koerper.get("neu_starten"))))
+            elif path == "/api/leben":
+                self._json(self._live(koerper))
+            elif path == "/api/messen":
+                self._json(measure.messblock(int(koerper["port"]), config="Schnellmessung",
+                                             rounds=int(koerper.get("runden", 2)),
+                                             keys=koerper.get("schluessel")))
+            elif path == "/api/sweep":
                 self._json(self._sweep_start(koerper))
-            elif pfad == "/api/nachmessung":
-                self._json(self._nachmessung(koerper))
-            elif pfad == "/api/update":
-                aktion = koerper.get("aktion")
-                if aktion == "pruefen":
+            elif path == "/api/nachmessung":
+                self._json(self._after_measure(koerper))
+            elif path == "/api/update":
+                action = koerper.get("aktion")
+                if action == "pruefen":
                     threading.Thread(target=update_pruefen, daemon=True).start()
                     self._json({"ok": True, "pruefung_laeuft": True})
-                elif aktion == "update":
+                elif action == "update":
                     port = koerper.get("port")
                     self._json(update_starten(modell_stopp=bool(koerper.get("modell_stopp")),
                                               port=int(port) if port else None))
                 else:
-                    self._json({"fehler": language.t("helper.update_action", values={"aktion": aktion})}, 400)
-            elif pfad == "/api/auto":
+                    self._json({"fehler": language.t("helper.update_action", values={"aktion": action})}, 400)
+            elif path == "/api/auto":
                 self._json(self._auto_start(koerper))
-            elif pfad == "/api/lauf/loeschen":
+            elif path == "/api/lauf/loeschen":
                 try:
-                    self._json({"geloescht": sweep.lauf_loeschen(str(koerper.get("id", "")))})
+                    self._json({"geloescht": sweep.run_delete(str(koerper.get("id", "")))})
                 except ValueError as exc:
                     self._json({"fehler": str(exc)}, 400)
-            elif pfad == "/api/sweep/abbruch":
-                for lauf in sweep.LAEUFE.values():
-                    lauf.abbrechen()
+            elif path == "/api/sweep/abbruch":
+                for run in sweep.RUNS.values():
+                    run.cancel()
                 self._json({"ok": True})
-            elif pfad == "/api/engine":
+            elif path == "/api/engine":
                 self._json(self._engine(koerper))
-            elif pfad == "/api/auswaehlen":
-                self._json(self._auswaehlen(koerper))
-            elif pfad == "/api/plan":
+            elif path == "/api/auswaehlen":
+                self._json(self._pick(koerper))
+            elif path == "/api/plan":
                 self._json(plan_schreiben(koerper.get("pfad", ""), koerper.get("plan") or {}))
-            elif pfad == "/api/ordner":
-                ZUSATZ_ORDNER.extend([p for p in koerper.get("pfade", []) if p])
-                self._json({"configs": strata_io.konfigurationen(ZUSATZ_ORDNER)})
+            elif path == "/api/ordner":
+                EXTRA_FOLDER.extend([p for p in koerper.get("pfade", []) if p])
+                self._json({"configs": strata_io.configs(EXTRA_FOLDER)})
             else:
                 self._json({"fehler": language.t("helper.address_unknown")}, 404)
         except Exception as exc:                                       # noqa: BLE001 - der Grund gehört in den Bildschirm
             self._json({"fehler": f"{type(exc).__name__}: {exc}"}, 400)
 
     # ------------------------------------------------------------------ Bausteine
-    def _leben(self, k: dict) -> dict:
+    def _live(self, k: dict) -> dict:
         port = int(k["port"])
-        aktion = k.get("aktion")
-        if aktion == "settings":
-            pfad = k.get("pfad") or strata_io.config_auf_port(port)
-            werte, funde = settings_werte(pfad, k.get("daten", {}))
-            if funde:
-                return {"fehler": language.t("helper.live_fits_not"), "fund": funde}
-            if not werte:
+        action = k.get("aktion")
+        if action == "settings":
+            path = k.get("pfad") or strata_io.config_auf_port(port)
+            values, findings = settings_werte(path, k.get("daten", {}))
+            if findings:
+                return {"fehler": language.t("helper.live_fits_not"), "fund": findings}
+            if not values:
                 return {"code": 200, "antwort": {"ok": True}, "uebersprungen": True}
-            code, antwort = strata_io.frage(port, "/settings", methode="POST",
-                                            daten={"defaults": werte}, schluessel=k.get("schluessel"))
-            return {"code": code, "antwort": antwort}
-        if aktion == "vram":
-            code, antwort = strata_io.frage(port, "/v1/vram", methode="POST",
-                                            daten={"reserve_mib": k.get("reserve_mib")}, schluessel=k.get("schluessel"))
-            return {"code": code, "antwort": antwort}
-        if aktion == "status":
-            code, antwort = strata_io.frage(port, "/status", schluessel=k.get("schluessel"))
-            return {"code": code, "antwort": antwort}
-        if aktion == "config":
-            code, antwort = strata_io.frage(port, "/config", schluessel=k.get("schluessel"))
-            return {"code": code, "antwort": antwort}
-        return {"fehler": language.t("helper.live_action", values={"aktion": aktion})}
+            code, answer = strata_io.frage(port, "/settings", methode="POST",
+                                            data={"defaults": values}, keys=k.get("schluessel"))
+            return {"code": code, "antwort": answer}
+        if action == "vram":
+            code, answer = strata_io.frage(port, "/v1/vram", methode="POST",
+                                            data={"reserve_mib": k.get("reserve_mib")}, keys=k.get("schluessel"))
+            return {"code": code, "antwort": answer}
+        if action == "status":
+            code, answer = strata_io.frage(port, "/status", keys=k.get("schluessel"))
+            return {"code": code, "antwort": answer}
+        if action == "config":
+            code, answer = strata_io.frage(port, "/config", keys=k.get("schluessel"))
+            return {"code": code, "antwort": answer}
+        return {"fehler": language.t("helper.live_action", values={"aktion": action})}
 
-    def _nachmessung(self, k: dict) -> dict:
+    def _after_measure(self, k: dict) -> dict:
         """Die gewählten Kandidaten gemeinsam messen — in dem Lauf, aus dem sie hervorgehen.
 
         Ein eigener Lauf wäre eine zweite Antwort auf dieselbe Frage; der Nutzer will den gemeinsamen
         Messblock als weiteren Kandidaten des früheren Laufes (22.12.2026)."""
         lauf_id = str(k.get("id") or "")
         try:
-            lauf = sweep.lauf_wiederherstellen(lauf_id)
+            run = sweep.lauf_wiederherstellen(lauf_id)
         except (ValueError, OSError, json.JSONDecodeError) as exc:
             return {"fehler": language.t("helper.run_not_found", values={"id": lauf_id,
                                                             "fehler": str(exc)})}
-        if lauf_id in [l.lauf_id for l in sweep.LAEUFE.values()] and lauf.status == sweep.Lauf.STATUS_LAEUFT:
+        if lauf_id in [l.lauf_id for l in sweep.RUNS.values()] and run.status == sweep.Run.STATUS_LAEUFT:
             return {"fehler": language.t("helper.run_still_running", values={"id": lauf_id})}
-        knoten: list[sweep.Aenderung] = []
+        nodes: list[sweep.Change] = []
         gesetzes: dict[str, Any] = {}
         for anderung in k.get("aenderungen", []):
             name = str(anderung.get("name") or "")
-            wert = anderung.get("wert")
-            if name in gesetzes and str(gesetzes[name]) != str(wert):
+            value = anderung.get("wert")
+            if name in gesetzes and str(gesetzes[name]) != str(value):
                 return {"fehler": language.t("helper.combination_conflict",
                                              values={"name": name, "ersten": gesetzes[name],
-                                                     "zweiten": wert})}
-            gesetzes[name] = wert
-            knoten.append(sweep.Aenderung(name=name, klasse=str(anderung.get("klasse") or "engine"),
-                                          wert=wert, aktion=str(anderung.get("aktion") or "")))
-        if not knoten:
+                                                     "zweiten": value})}
+            gesetzes[name] = value
+            nodes.append(sweep.Change(name=name, class_name=str(anderung.get("klasse") or "engine"),
+                                          value=value, action=str(anderung.get("aktion") or "")))
+        if not nodes:
             return {"fehler": language.t("helper.no_change")}
-        sweep.LAEUFE[lauf.config_pfad] = lauf
-        threading.Thread(target=lauf.nachmessen, args=(knoten,), daemon=True).start()
-        return {"ok": True, "lauf_id": lauf.lauf_id, "name": lauf.name,
-                "gruppe": [a.beschreibung() for a in knoten]}
+        sweep.RUNS[run.config_pfad] = run
+        threading.Thread(target=run.after_measure, args=(nodes,), daemon=True).start()
+        return {"ok": True, "lauf_id": run.lauf_id, "name": run.name,
+                "gruppe": [a.description() for a in nodes]}
 
     def _sweep_start(self, k: dict) -> dict:
         """Die Gruppe fester Änderungen und die Wertebereiche, die darin durchlaufen werden.
@@ -627,202 +627,202 @@ class Behandlung(BaseHTTPRequestHandler):
         Familie, Typ und jeder einzelne Wert gegen denselben Katalog geprüft wie beim Anwenden.
         """
         try:
-            daten = strata_io.lies_config(k["pfad"])
+            data = strata_io.lies_config(k["pfad"])
         except (KeyError, OSError, ValueError) as exc:
             return {"fehler": language.t("helper.config_readable", values={"fehler": str(exc)})}
-        info = strata_io.engine_info(daten)
-        umgebung = Umgebung(familie=info["familie"], modellfamilie=info.get("modellfamilie", ""),
-                            backend=info["backend"], karten=_karten(daten),
+        info = strata_io.engine_info(data)
+        environment = Environment(family=info["familie"], model_family=info.get("modellfamilie", ""),
+                            backend=info["backend"], cards=_cards(data),
                             engine_pfad=info["pfad"], engine_version=info["version"],
                             vision_programm=info["vision_programm"],
                             flags_der_engine=strata_io.flags_der_engine(info["pfad"]),
-                            args=info["args"], env=info["env"], konfig=daten)
-        gruppe: list[sweep.Aenderung] = []
-        variiere: list[sweep.Knopf] = []
+                            args=info["args"], env=info["env"], konfig=data)
+        group: list[sweep.Change] = []
+        vary: list[sweep.Knopf] = []
         gesetze_namen: dict[tuple[str, str], Any] = {}
         for knopf in k.get("knopfe", []):
             name = knopf.get("name", "")
-            klasse = knopf.get("klasse", "engine")
-            opt = katalog.option_fuer(name, klasse, familie=umgebung.familie,
-                                      modellfamilie=umgebung.modellfamilie)
+            class_name = knopf.get("klasse", "engine")
+            opt = katalog.option_fuer(name, class_name, family=environment.family,
+                                      model_family=environment.model_family)
             if opt is None:
                 return {"fehler": language.t("helper.family_unknown", values={"name": name})}
-            urteil = pruefe(opt, umgebung)
-            if not urteil.anwendbar:
-                return {"fehler": f"{name}: {urteil.text()}"}
+            verdict = check(opt, environment)
+            if not verdict.applicable:
+                return {"fehler": f"{name}: {verdict.text()}"}
             if "werte" in knopf and knopf.get("werte") is not None:
-                werte = sweep.werte_aus_text(knopf.get("werte"), opt.typ)
+                values = sweep.werte_aus_text(knopf.get("werte"), opt.typ)
             else:
                 try:
-                    von, fehler = strata_io.normalisiere_wert(opt, knopf["von"])
-                    if fehler:
-                        return {"fehler": f"{name}: {fehler}"}
-                    bis, fehler = strata_io.normalisiere_wert(opt, knopf["bis"])
-                    if fehler:
-                        return {"fehler": f"{name}: {fehler}"}
-                    werte = sweep.werte_bereich(float(von), float(bis), int(knopf.get("schritte", 4)),
+                    source, errors = strata_io.normalisiere_wert(opt, knopf["von"])
+                    if errors:
+                        return {"fehler": f"{name}: {errors}"}
+                    to, errors = strata_io.normalisiere_wert(opt, knopf["bis"])
+                    if errors:
+                        return {"fehler": f"{name}: {errors}"}
+                    values = sweep.values_range(float(source), float(to), int(knopf.get("schritte", 4)),
                                                 ganzzahlig=opt.typ == "int")
                 except (KeyError, TypeError, ValueError) as exc:
                     return {"fehler": language.t("helper.range_invalid", values={"name": name, "fehler": exc})}
             normalisierte = []
-            for wert in werte:
-                wert, fehler = strata_io.normalisiere_wert(opt, wert)
-                if fehler:
-                    return {"fehler": f"{name}: {fehler}"}
-                normalisierte.append(wert)
+            for value in values:
+                value, errors = strata_io.normalisiere_wert(opt, value)
+                if errors:
+                    return {"fehler": f"{name}: {errors}"}
+                normalisierte.append(value)
             if not normalisierte:
                 return {"fehler": language.t("helper.no_values", values={"name": name})}
             if len(normalisierte) == 1:
                 # Zwei Kandidaten zusammen gemessen, aber zwei setzen dieselbe Stelle auf einen
                 # anderen Wert: der Lauf darf nicht entscheiden, welcher Wert gewinnt.
-                vorher = gesetze_namen.get((name, klasse))
-                if vorher is not None and str(vorher) != str(normalisierte[0]):
+                before = gesetze_namen.get((name, class_name))
+                if before is not None and str(before) != str(normalisierte[0]):
                     return {"fehler": language.t("helper.combination_conflict",
-                                                 values={"name": name, "ersten": vorher,
+                                                 values={"name": name, "ersten": before,
                                                          "zweiten": normalisierte[0]})}
-                gesetze_namen[(name, klasse)] = normalisierte[0]
-                gruppe.append(sweep.Aenderung(name=name, klasse=klasse, wert=normalisierte[0],
-                                              aktion=knopf.get("aktion", "")))
+                gesetze_namen[(name, class_name)] = normalisierte[0]
+                group.append(sweep.Change(name=name, class_name=class_name, value=normalisierte[0],
+                                              action=knopf.get("aktion", "")))
             else:
-                variiere.append(sweep.Knopf(name=name, klasse=klasse, werte=normalisierte,
-                                            aktion=knopf.get("aktion", "")))
-        if not gruppe and not variiere:
+                vary.append(sweep.Knopf(name=name, class_name=class_name, values=normalisierte,
+                                            action=knopf.get("aktion", "")))
+        if not group and not vary:
             return {"fehler": language.t("helper.no_change")}
-        anzahl = sweep.kandidat_zahl(variiere)
-        if anzahl > sweep.KANDIDATENGRENZE:
+        count = sweep.candidate_number(vary)
+        if count > sweep.CANDIDATES_LIMIT:
             return {"fehler": language.t("helper.candidates_to_many",
-                                        values={"anzahl": anzahl, "grenze": sweep.KANDIDATENGRENZE})}
-        lauf = sweep.starte(config_pfad=k["pfad"], gruppe=gruppe, variiere=variiere,
-                            modus="übernehmen", runden=int(k.get("runden", sweep.RUNDEN_VORGABE)),
-                            schwelle=float(k.get("schwelle", 3.0)), schluessel=k.get("schluessel"),
+                                        values={"anzahl": count, "grenze": sweep.CANDIDATES_LIMIT})}
+        run = sweep.starte(config_pfad=k["pfad"], group=group, vary=vary,
+                            modus="übernehmen", rounds=int(k.get("runden", sweep.ROUNDS_DEFAULT_VALUE)),
+                            threshold=float(k.get("schwelle", 3.0)), keys=k.get("schluessel"),
                             profil=k.get("profil") or _profil_fuer(k["pfad"]))
-        return {"ok": True, "kandidaten": anzahl, "gruppe": [a.beschreibung() for a in gruppe],
-                "variiere": [x.beschreibung() for x in variiere],
-                "knopfe": [x.beschreibung() for x in variiere] + [a.beschreibung() for a in gruppe]}
+        return {"ok": True, "kandidaten": count, "gruppe": [a.description() for a in group],
+                "variiere": [x.description() for x in vary],
+                "knopfe": [x.description() for x in vary] + [a.description() for a in group]}
 
-    def _optionen_vorlegen(self, pfad: str) -> dict:
+    def _options_lay_out(self, path: str) -> dict:
         """Die ankreuzbaren Tempo-Optionen dieser Config, mit dem Grund für jeden, der nicht geht."""
         try:
-            daten = strata_io.lies_config(pfad)
+            data = strata_io.lies_config(path)
         except (OSError, ValueError) as exc:
-            return {"fehler": f"{pfad}: {exc}"}
-        gewaehlte, ausgelassen = auto_tune.vorschlaege(daten, zusaetze=auto_tune.zusatz_option(daten))
-        tabelle = optionen_extract.laden()
-        control_fassung = strata_io.engine_info(daten).get("version") or ""
-        return {"fassung": tabelle.get("fassung", ""),
-                "tabelle_unpassend": bool(tabelle.get("tabelle_unpassend")),
+            return {"fehler": f"{path}: {exc}"}
+        chosen, left_out = auto_tune.tips(data, extras=auto_tune.zusatz_option(data))
+        table = optionen_extract.load()
+        control_fassung = strata_io.engine_info(data).get("version") or ""
+        return {"fassung": table.get("fassung", ""),
+                "tabelle_unpassend": bool(table.get("tabelle_unpassend")),
                 "control_fassung": control_fassung,
-                "familie": auto_tune.familie_der_config(daten),
-                "backend": auto_tune.backend_der_config(daten),
-                "optionen": [self._options_woerter(v) for v in gewaehlte],
-                "ausgelassen": [{"id": kennung, "grund": grund} for kennung, grund in ausgelassen]}
+                "familie": auto_tune.familie_der_config(data),
+                "backend": auto_tune.backend_der_config(data),
+                "optionen": [self._options_woerter(v) for v in chosen],
+                "ausgelassen": [{"id": identifier, "grund": reason} for identifier, reason in left_out]}
 
     @staticmethod
-    def _options_woerter(vorschlag) -> dict:
-        return {"id": vorschlag.options_id, "etikett": vorschlag.etikett, "antwort": vorschlag.antwort,
-                "herkunft": vorschlag.herkunft,
-                "aenderungen": [{"name": a.name, "wert": a.wert} for a in vorschlag.aenderungen],
-                "kandidaten": [", ".join(str(a.wert) for a in variante)
-                               for variante in vorschlag.kandidaten()],
-                "bedingungen": list(vorschlag.bedingungen), "ungeprueft": list(vorschlag.ungeprueft)}
+    def _options_woerter(tip) -> dict:
+        return {"id": tip.options_id, "etikett": tip.etikett, "antwort": tip.answer,
+                "herkunft": tip.origin,
+                "aenderungen": [{"name": a.name, "wert": a.value} for a in tip.changes],
+                "kandidaten": [", ".join(str(a.value) for a in variant)
+                               for variant in tip.candidates()],
+                "bedingungen": list(tip.conditions), "ungeprueft": list(tip.unchecked)}
 
     def _auto_start(self, k: dict) -> dict:
         """Der automatische Lauf: die angekreuzten Optionen einzeln durchmessen, am Ende die Gewinne
         gemeinsam. Die Zeit ist das Maß, nicht die Kandidatenzahl."""
-        pfad = k.get("pfad") or ""
-        angekreuzt = [str(x) for x in (k.get("optionen") or [])]
-        if not pfad or not angekreuzt:
+        path = k.get("pfad") or ""
+        checked = [str(x) for x in (k.get("optionen") or [])]
+        if not path or not checked:
             return {"fehler": language.t("helper.no_config_no_option")}
         try:
-            daten = strata_io.lies_config(pfad)
+            data = strata_io.lies_config(path)
         except (OSError, ValueError) as exc:
-            return {"fehler": f"{pfad}: {exc}"}
-        zeit = float(k.get("zeit_min") or 60.0)
-        alle, ausgelassen = auto_tune.vorschlaege(
-            daten, erlaubt_platzierung=bool(k.get("erlaubt_platzierung", True)),
-            erlaubt_nicht_wiederholbar=bool(k.get("erlaubt_nicht_wiederholbar", True)),
-            zusaetze=auto_tune.zusatz_option(daten))
-        chosen = [v for v in alle if v.options_id in angekreuzt]
+            return {"fehler": f"{path}: {exc}"}
+        time = float(k.get("zeit_min") or 60.0)
+        all_items, left_out = auto_tune.tips(
+            data, allowed_placement=bool(k.get("erlaubt_platzierung", True)),
+            allowed_not_repeatable=bool(k.get("erlaubt_nicht_wiederholbar", True)),
+            extras=auto_tune.zusatz_option(data))
+        chosen = [v for v in all_items if v.options_id in checked]
         if not chosen:
             return {"fehler": language.t("helper.chosen_options_none")}
-        lauf = auto_tune.AutoLauf(
-            optionen=chosen, config_pfad=pfad, gruppe=[], variiere=[],
-            modus="übernehmen", runden=int(k.get("runden", sweep.RUNDEN_VORGABE)),
-            schwelle=float(k.get("schwelle", 3.0)), schluessel=k.get("schluessel"),
-            zeit_budget_s=zeit, profil=k.get("profil") or _profil_fuer(pfad))
-        sweep.LAEUFE[lauf.config_pfad] = lauf
-        faden = threading.Thread(target=lauf.durchlauf, daemon=True)
+        run = auto_tune.AutoLauf(
+            options=chosen, config_pfad=path, group=[], vary=[],
+            modus="übernehmen", rounds=int(k.get("runden", sweep.ROUNDS_DEFAULT_VALUE)),
+            threshold=float(k.get("schwelle", 3.0)), keys=k.get("schluessel"),
+            zeit_budget_s=time, profil=k.get("profil") or _profil_fuer(path))
+        sweep.RUNS[run.config_pfad] = run
+        faden = threading.Thread(target=run.durchlauf, daemon=True)
         faden.start()
-        return {"ok": True, "optionen": [v.options_id for v in chosen], "zeit_min": zeit,
-                "kandidaten": lauf.kandidaten_gesamt,
-                "uebrig": [v.options_id for v in alle if v.options_id not in angekreuzt]}
+        return {"ok": True, "optionen": [v.options_id for v in chosen], "zeit_min": time,
+                "kandidaten": run.candidates_whole,
+                "uebrig": [v.options_id for v in all_items if v.options_id not in checked]}
 
     def _engine(self, k: dict) -> dict:
-        aktion = k.get("aktion")
+        action = k.get("aktion")
         profil = k.get("profil")
-        if aktion == "stop":
+        if action == "stop":
             return strata_io.stop(profil)
-        if aktion in ("start", "neu_starten"):
+        if action in ("start", "neu_starten"):
             # Auch von hier aus gilt: der laufende Arbeiter muss vorher weg sein, sonst endet der
             # Start bei „Port already in use" (20.12.2026, 23:30 Uhr). Ist die Config-Datei bekannt,
             # startet sie selbst — das Preset kennt die abgestimmten Flags nicht und schreibt die
             # Datei neu (21.12.2026).
-            pfad = str(k.get("pfad") or "")
+            path = str(k.get("pfad") or "")
             port = k.get("port")
-            if pfad and not port:
+            if path and not port:
                 try:
-                    port = int(strata_io.lies_config(pfad).get("port") or 8080)
+                    port = int(strata_io.lies_config(path).get("port") or 8080)
                 except (OSError, ValueError):
                     port = None
-            anfang = profil or (_profil_fuer(pfad) if pfad else None)
+            beginning = profil or (_profil_fuer(path) if path else None)
             try:
-                return strata_io.neu_starten(anfang, config=pfad or None, port=port, zwingen=True,
-                                             melder=lambda s: print(s, flush=True))
+                return strata_io.new_start(beginning, config=path or None, port=port, force=True,
+                                             reporter=lambda s: print(s, flush=True))
             except Exception as exc:                               # noqa: BLE001 - der Grund gehört auf den Bildschirm
                 return {"ok": False, "fehler": f"{type(exc).__name__}: {exc}", "ausgabe": ""}
-        return {"fehler": f"unbekannte Engine-Aktion {aktion}"}
+        return {"fehler": f"unbekannte Engine-Aktion {action}"}
 
-    def _auswaehlen(self, k: dict) -> dict:
+    def _pick(self, k: dict) -> dict:
         """Ein echtes Dateiauswahlfenster (zenity, kdialog oder qarma), damit auch Configs außerhalb
         der bekannten Ordner geladen werden können."""
-        anfang = k.get("anfang") or str(Path.home() / ".local/share/strata/install")
-        for programm in (["zenity", "--file-selection", f"--filename={anfang}/", "--title=Config wählen"],
-                         ["kdialog", "--getopenfilename", anfang, "*.json"],
+        beginning = k.get("anfang") or str(Path.home() / ".local/share/strata/install")
+        for program in (["zenity", "--file-selection", f"--filename={beginning}/", "--title=Config wählen"],
+                         ["kdialog", "--getopenfilename", beginning, "*.json"],
                          ["qarma", "--title=Config wählen"]):
             try:
-                proc = subprocess.run(programm, capture_output=True, text=True, timeout=600)
+                proc = subprocess.run(program, capture_output=True, text=True, timeout=600)
             except (OSError, subprocess.SubprocessError):
                 continue
-            pfad = (proc.stdout or "").strip()
-            if proc.returncode == 0 and pfad and Path(pfad).is_file():
-                return {"pfad": pfad}
-            if proc.returncode != 0 and programm[0] in {"zenity", "kdialog", "qarma"} and not pfad:
+            path = (proc.stdout or "").strip()
+            if proc.returncode == 0 and path and Path(path).is_file():
+                return {"pfad": path}
+            if proc.returncode != 0 and program[0] in {"zenity", "kdialog", "qarma"} and not path:
                 continue
         return {"fehler": language.t("helper.no_file_dialog")}
 
     # ------------------------------------------------------------------kleinzeug
     def _koerper(self) -> dict:
-        laenge = int(self.headers.get("content-length") or 0)
-        if not laenge:
+        length = int(self.headers.get("content-length") or 0)
+        if not length:
             return {}
         try:
-            return json.loads(self.rfile.read(laenge).decode("utf-8"))
+            return json.loads(self.rfile.read(length).decode("utf-8"))
         except ValueError:
             return {}
 
-    def _json(self, daten, code: int = 200) -> None:
-        text = json.dumps(daten, ensure_ascii=False, indent=1).encode("utf-8")
+    def _json(self, data, code: int = 200) -> None:
+        text = json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8")
         self.send_response(code)
         self.send_header("content-type", "application/json; charset=utf-8")
         self.send_header("content-length", str(len(text)))
         self.end_headers()
         self.wfile.write(text)
 
-    def _datei(self, pfad: Path, typ: str) -> None:
-        if not pfad.is_file():
-            self._json({"fehler": f"{pfad.name} fehlt"}, 404)
+    def _file(self, path: Path, typ: str) -> None:
+        if not path.is_file():
+            self._json({"fehler": f"{path.name} fehlt"}, 404)
             return
-        text = pfad.read_bytes()
+        text = path.read_bytes()
         self.send_response(200)
         self.send_header("content-type", typ)
         self.send_header("content-length", str(len(text)))
@@ -840,7 +840,7 @@ def hauptlauf() -> int:
     parser.add_argument("--port", type=int, default=8790, help=language.t("helper.cli_port"))
     parser.add_argument("--config", default="", help=language.t("helper.cli_config"))
     args = parser.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Behandlung)
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), Treatment)
     print(f"Strata-Tuner: http://127.0.0.1:{args.port}")
     # Beim Start nach einem Strata-Update fragen: die Auskunft nennt auch die Startdatei je
     # Modellform, und neue Startdateien ohne Vorlage fallen erst hier auf. Der Start wartet

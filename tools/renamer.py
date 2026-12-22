@@ -15,9 +15,14 @@ der Strata-Flag bei `option.…`, der Gruppenname bei `gruppe.…`, der Antwortz
 """
 from __future__ import annotations
 
+import ast
+import builtins
+import io
 import json
+import keyword
 import re
 import sys
+import tokenize
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -59,7 +64,7 @@ def datenwert_stelle(teile: list[str]) -> int | None:
     return None
 
 QUELLTEXTE = (
-    "anwendung.py", "auto_tune.py", "katalog.py", "language.py", "messung.py",
+    "usage.py", "auto_tune.py", "katalog.py", "language.py", "measure.py",
     "optionen_extract.py", "strata_io.py", "sweep.py", "text_extract.py", "tuner.py",
     "ui/app.js", "ui/ergebnis.js", "ui/index.html", "ui/ergebnis.html",
 )
@@ -136,6 +141,192 @@ def schluessel(verzeichnis: Path = SPRACHDATEI) -> tuple[int, int, list[str]]:
     return len(paare), gefundene, []
 
 
+#: wordmap, Prüfer und Umbenenner selbst bleiben deutsch — der Prüfer nennt sie ausgenommen.
+AUSGENOMMEN = {"wordmap.py", "english_names.py", "renamer.py"}
+
+#: Ziele, die nie vergeben werden: reservierte Wörter und die eingebauten Namen.
+#: Ein `alle => all` würde z. B. die eingebaute Funktion `all` im selben Modul verdecken.
+RESERVIERT = set(keyword.kwlist) | set(dir(builtins))
+
+
+def bezeichner_im_wortvorrat(name: str) -> str | None:
+    """Das englische Ziel eines Bezeichners, mit Vorsilbe und Schreibweise; None, wenn der
+    Wortvorrat das Wort nicht ganz deckt oder das Ziel reserviert ist."""
+    if not name.isascii() or (name.startswith("__") and name.endswith("__")):
+        return None                        # Umlaut-Namen und Dunder bleiben stehen
+    vorsilbe = ""
+    grund = name
+    while grund.startswith("_"):
+        vorsilbe += "_"
+        grund = grund[1:]
+    if not grund or grund in keyword.kwlist:
+        return None
+    zerlegungen = [wordmap._wortteile(st) for st in grund.split("_")]
+    if any(z is None for z in zerlegungen):
+        return None
+    teile = [w for z in zerlegungen for w in z]
+    neu = "_".join(wordmap.WÖRTER[w] for w in teile)
+    if grund.isupper():
+        neu = neu.upper()
+    elif grund[0].isupper():
+        neu = neu[0].upper() + neu[1:]
+    neues = vorsilbe + neu
+    if neues == name or neues in RESERVIERT or neues in keyword.kwlist:
+        return None
+    return neues
+
+
+def ast_bezeichner(pfad: Path) -> set[str]:
+    """Jeder Bezeichner, der in einer Datei als Name auftritt (lesend, über `ast`)."""
+    astz = ast.parse(pfad.read_text(encoding="utf-8"))
+    funde: set[str] = set()
+    for knoten in ast.walk(astz):
+        for name in (getattr(knoten, "name", None), getattr(knoten, "id", None),
+                     getattr(knoten, "arg", None), getattr(knoten, "attr", None),
+                     knoten.arg if isinstance(knoten, ast.keyword) else None):
+            if isinstance(name, str):
+                funde.add(name)
+    return funde
+
+
+def _token_eraseetzen(quelltext: str, karten: dict[str, str]) -> tuple[str, int]:
+    """Setzt die Karten auf NAME-Token ein; Zeichenketten und Kommentare bleiben unberührt."""
+    stellen = [(token.start, token.end, token.string)
+               for token in tokenize.generate_tokens(io.StringIO(quelltext).readline)
+               if token.type == tokenize.NAME and token.string in karten]
+    if not stellen:
+        return quelltext, 0
+    zeilen = quelltext.splitlines(keepends=True)
+    zahl = 0
+    for (beginn, ende, wort) in sorted(stellen, key=lambda s: (s[0][0], s[0][1]), reverse=True):
+        if beginn[0] != ende[0]:
+            continue                       # ein Name liegt nie über zwei Zeilen
+        zeile = zeilen[beginn[0] - 1]
+        zeilen[beginn[0] - 1] = zeile[:beginn[1]] + karten[wort] + zeile[ende[1]:]
+        zahl += 1
+    return "".join(zeilen), zahl
+
+
+def _namensraume(pfad: Path) -> list[tuple[set[str], set[str]]]:
+    """Alle Namensräume einer Datei: je einer Satz (gebunden, gelesen) für Modul, Funktion,
+    Klasse und Listenverständnis. Gebunden sind Parameter, Zuweisungen, Importe und die
+    inneren Definitionen; gelesen die gelesenen Namen (auch die freien).
+
+    Die Prüfung auf Namensverschmelzung braucht die Bereiche: zwei Namen im selben Bereich,
+    die nach der Umbenennung denselben Namen bekommen, überschreiben einander still — ein
+    `daten` und ein `data` in einem Funktionskopf werden zu zwei Parametern namens `data`."""
+    astz = ast.parse(pfad.read_text(encoding="utf-8"))
+    grenzen = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda,
+               ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+    raume: list[tuple[set[str], set[str]]] = []
+
+    def verarbeite(eroeffnung):
+        gebunden: set[str] = set()
+        gelesen: set[str] = set()
+        raume.append((gebunden, gelesen))
+        stapel = [eroeffnung]
+        while stapel:
+            knoten = stapel.pop()
+            if knoten is not eroeffnung and isinstance(knoten, grenzen):
+                name = getattr(knoten, "name", None)
+                if isinstance(name, str):
+                    gebunden.add(name)         # die Definition selbst bindet hier
+                if isinstance(knoten, ast.ClassDef):
+                    stapel.extend(knoten.bases)
+                    stapel.extend(knoten.keywords)
+                if isinstance(knoten, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    stapel.extend(knoten.decorator_list)
+                if isinstance(knoten, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                    args = knoten.args
+                    stapel.extend(list(args.defaults) + [k for k in args.kw_defaults if k])
+                    for stelle in [*args.posonlyargs, *args.args, *args.kwonlyargs,
+                                   args.vararg, args.kwarg]:
+                        if stelle is not None and stelle.annotation is not None:
+                            stapel.append(stelle.annotation)
+                if getattr(knoten, "returns", None) is not None:
+                    stapel.append(knoten.returns)
+                verarbeite(knoten)             # der Rumpf bekommt einen eigenen Bereich
+                continue
+            if isinstance(knoten, ast.Name):
+                if isinstance(knoten.ctx, (ast.Store, ast.Del)):
+                    gebunden.add(knoten.id)
+                else:
+                    gelesen.add(knoten.id)
+            elif isinstance(knoten, ast.arg):
+                gebunden.add(knoten.arg)
+            elif isinstance(knoten, (ast.Import, ast.ImportFrom)):
+                for alias in knoten.names:
+                    gebunden.add(alias.asname or alias.name.split(".")[0])
+            elif isinstance(knoten, ast.ExceptHandler) and knoten.name:
+                gebunden.add(knoten.name)
+            elif isinstance(knoten, ast.Global):
+                gelesen.update(knoten.names)   # freie Namen, die zum Modul zeigen
+            stapel.extend(ast.iter_child_nodes(knoten))
+
+    verarbeite(astz)
+    return raume
+
+
+def _verschmelzungsgruende(pfad: Path, karten: dict[str, str]) -> list[str]:
+    """Gründe, die in dieser Datei gegen die Umbenennung sprechen: zwei gebundenen Namen,
+    die im selben Bereich dasselbe Ziel bekommen, und ein freier gelesener Name, dessen Ziel
+    im selben Bereich lokal gebunden ist (der Lesen läuft dann in die lokale Variable)."""
+    funde: list[str] = []
+    for gebunden, gelesen in _namensraume(pfad):
+        traeger: dict[str, list[str]] = {}
+        for name in gebunden:
+            traeger.setdefault(karten.get(name, name), []).append(name)
+        for ziel, quellen in sorted(traeger.items()):
+            if len(quellen) > 1:
+                funde.append(f"{pfad.name}: {', '.join(sorted(quellen))} binden alle als {ziel}")
+        for name in sorted(gelesen):
+            ziel = karten.get(name, name)
+            if ziel != name and name not in gebunden and ziel in gebunden:
+                funde.append(f"{pfad.name}: freier Name {name} liest nach {ziel}, "
+                             f"aber {ziel} ist hier selbst gebunden")
+    return funde
+
+
+def bezeichner(*, trockenlauf: bool = False) -> tuple[int, int, list[str]]:
+    """Benennt Python-Bezeichner englisch um — auf Token-Ebene, Zeichenketten bleiben unverändert.
+
+    Gibt die Zahl der Namen mit Ziel, die Zahl der Ersetzungen und die Funde zurück. Ein Ziel,
+    das von zwei deutschen Namen im selben Namensraum erreicht wird, oder ein Ziel, das dort
+    schon als eigener Name gebunden ist, lässt die Stufe abbrechen: zwei Namen, die einander
+    überschreiben, sind ein Fehler, kein Umbenennungsfall (genau die Klasse der leeren
+    Options-Tabelle). Die Prüfung folgt den Bereichen aus `ast`, nicht der Datei — zwei Namen
+    in verschiedenen Funktionen sind kein Konflikt."""
+    dateien = sorted([p for p in list(PROJEKT.glob("*.py")) + list((PROJEKT / "tools").glob("*.py"))
+                      if p.name not in AUSGENOMMEN])
+    alle_namen: set[str] = set()
+    for pfad in dateien:
+        alle_namen |= ast_bezeichner(pfad)
+
+    karten: dict[str, str] = {}
+    for name in sorted(alle_namen):
+        neues = bezeichner_im_wortvorrat(name)
+        if neues:
+            karten[name] = neues
+
+    funde: list[str] = []
+    for pfad in dateien:
+        funde.extend(_verschmelzungsgruende(pfad, karten))
+
+    if trockenlauf:
+        return len(karten), 0, funde
+    if funde:
+        return 0, 0, funde
+
+    gefundene = 0
+    for pfad in dateien:
+        quelltext = pfad.read_text(encoding="utf-8")
+        neu, zahl = _token_eraseetzen(quelltext, karten)
+        if neu != quelltext:
+            pfad.write_text(neu, encoding="utf-8")
+            gefundene += zahl
+    return len(karten), gefundene, []
+
+
 def main() -> int:
     gebiet = sys.argv[1] if len(sys.argv) > 1 else "schluessel"
     if gebiet == "schluessel":
@@ -144,6 +335,15 @@ def main() -> int:
         for konflikt in konflikte:
             print("  Konflikt:", konflikt)
         return 1 if konflikte else 0
+    if gebiet == "bezeichner":
+        trockenlauf = "--trocken" in sys.argv[2:]
+        anzahl, gefundene, funde = bezeichner(trockenlauf=trockenlauf)
+        print(("trocken: " if trockenlauf else "") + f"Bezeichner mit englischem Ziel: {anzahl}")
+        for grund in funde:
+            print("  ", grund)
+        if not trockenlauf:
+            print(f"Dateien neu geschrieben, geänderte Zeilen: {gefundene}")
+        return 1 if [g for g in funde if g.startswith("Ziel")] else 0
     print(f"gebiet unbekannt: {gebiet}")
     return 1
 

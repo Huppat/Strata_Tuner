@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 WURZEL = Path(__file__).resolve().parent
-DATEN = WURZEL / "data"
+DATA = WURZEL / "data"
 KONTROL_ROOT = Path.home() / ".local/share/strata/components/control"
 
 
@@ -34,29 +34,29 @@ def aktive_fassung() -> tuple[str, Path] | None:
     zeiger = KONTROL_ROOT / "active.json"
     if zeiger.is_file():
         try:
-            ordner = str(json.loads(zeiger.read_text(encoding="utf-8")).get("folder") or "")
+            folder = str(json.loads(zeiger.read_text(encoding="utf-8")).get("folder") or "")
         except (OSError, ValueError):
-            ordner = ""
-        pfad = KONTROL_ROOT / ordner
-        if (pfad / "strata_control" / "tune_knobs.py").is_file():
-            return ordner, pfad
-    kandidaten = [p.name for p in KONTROL_ROOT.iterdir()
+            folder = ""
+        path = KONTROL_ROOT / folder
+        if (path / "strata_control" / "tune_knobs.py").is_file():
+            return folder, path
+    candidates = [p.name for p in KONTROL_ROOT.iterdir()
                  if (p / "strata_control" / "tune_knobs.py").is_file()]
-    for name in sorted(kandidaten, reverse=True):
+    for name in sorted(candidates, reverse=True):
         return name, KONTROL_ROOT / name
     return None
 
 
-def optionen_aus_fassung(pfad: Path) -> tuple[list[dict[str, Any]], list[str]]:
+def options_off_version(path: Path) -> tuple[list[dict[str, Any]], list[str]]:
     """Die Optionstabelle einer Fassung, als Wörter und die bekannten Rechner-Bedingungen dazu."""
-    sys.path.insert(0, str(pfad))
+    sys.path.insert(0, str(path))
     try:
         knobs = importlib.import_module("strata_control.tune_knobs")
     except ImportError as exc:
-        raise SystemExit(f"die Optionstabelle in {pfad} ist nicht zu lesen: {exc}")
-    eintraege = []
+        raise SystemExit(f"die Optionstabelle in {path} ist nicht zu lesen: {exc}")
+    entries = []
     for arm in knobs.ARMS:
-        eintraege.append({
+        entries.append({
             "id": arm.id,
             "etikett": arm.label,
             "flags": {k: v for k, v in (arm.set_args or {}).items()},
@@ -72,12 +72,12 @@ def optionen_aus_fassung(pfad: Path) -> tuple[list[dict[str, Any]], list[str]]:
             "dynamic": {k: v for k, v in (arm.dynamic or {}).items()},
             "vorgaben": list(getattr(arm, "goals", ()) or ()),
         })
-    bedingungen = [n for n in dir(knobs) if n.startswith("COND")]
-    names = sorted({str(getattr(knobs, n, "")) for n in bedingungen if getattr(knobs, n)})
-    return eintraege, names
+    conditions = [n for n in dir(knobs) if n.startswith("COND")]
+    names = sorted({str(getattr(knobs, n, "")) for n in conditions if getattr(knobs, n)})
+    return entries, names
 
 
-def umgebungswerte(eintrag: dict[str, Any]) -> dict[str, Any]:
+def umgebungswerte(entry: dict[str, Any]) -> dict[str, Any]:
     """Die Umgebungs-Variablen einer Option aus der Hebeltabelle.
 
     Neu ausgelesene Tabellen schreiben das Feld `environment`, Tabellen vor der englischen
@@ -86,15 +86,15 @@ def umgebungswerte(eintrag: dict[str, Any]) -> dict[str, Any]:
     Tabelle auf der Platte schrieb `umgebung` — die Umgebungs-Änderung einer Option ging still
     verloren und der Kandidat lief ohne seine Änderung mit.)
     """
-    return eintrag.get("environment") or eintrag.get("umgebung") or {}
+    return entry.get("environment") or entry.get("umgebung") or {}
 
 
-def schreiben(fassung: str, eintraege: list[dict[str, Any]], bedingungen: list[str]) -> Path:
-    DATEN.mkdir(parents=True, exist_ok=True)
-    pfad = DATEN / f"optionen-{fassung}.json"
-    pfad.write_text(json.dumps({"fassung": fassung, "bedingungen": bedingungen, "optionen": eintraege},
+def write(version: str, entries: list[dict[str, Any]], conditions: list[str]) -> Path:
+    DATA.mkdir(parents=True, exist_ok=True)
+    path = DATA / f"optionen-{version}.json"
+    path.write_text(json.dumps({"fassung": version, "bedingungen": conditions, "optionen": entries},
                                indent=1, ensure_ascii=False), encoding="utf-8")
-    return pfad
+    return path
 
 
 def fassungs_Schlüssel(name: str) -> tuple[int, ...]:
@@ -104,12 +104,12 @@ def fassungs_Schlüssel(name: str) -> tuple[int, ...]:
 
 def tabellen_auf_der_platte() -> list[tuple[str, Path]]:
     """Alle ausgelesenen Tabellen, die neueste Fassung zuerst."""
-    funde = [(p.stem[len("optionen-"):], p) for p in DATEN.glob("optionen-*.json")
+    findings = [(p.stem[len("optionen-"):], p) for p in DATA.glob("optionen-*.json")
              if p.stem.startswith("optionen-")]
-    return sorted(funde, key=lambda e: fassungs_Schlüssel(e[0]), reverse=True)
+    return sorted(findings, key=lambda e: fassungs_Schlüssel(e[0]), reverse=True)
 
 
-def tabelle_fuer(fassung: str) -> dict[str, Any]:
+def table_for(version: str) -> dict[str, Any]:
     """Die Hebeltabelle zu einer Fassung — die genaue, sonst die neueste vorhandene.
 
     Ein neues Control-Paket darf die Auto-Liste nicht leer machen: die meisten Hebel sind
@@ -117,47 +117,47 @@ def tabelle_fuer(fassung: str) -> dict[str, Any]:
     Ist die gebrauchte Tabelle eine andere Fassung, meldet das Feld `tabelle_unpassend` das — die
     Seite weist darauf hin. So geschehen am 21.12.2026: Strata stellte um 00:17 Uhr auf 0.1.87 um,
     die Tabelle stammte von 0.1.85, und die Auto-Liste zeigte nur noch zwei Optionen."""
-    for name, pfad in tabellen_auf_der_platte():
-        if name != fassung:
+    for name, path in tabellen_auf_der_platte():
+        if name != version:
             continue
         try:
-            daten = json.loads(pfad.read_text(encoding="utf-8"))
+            data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        daten.setdefault("fassung", name)
-        daten["tabelle_unpassend"] = False
-        return daten
-    for name, pfad in tabellen_auf_der_platte():
+        data.setdefault("fassung", name)
+        data["tabelle_unpassend"] = False
+        return data
+    for name, path in tabellen_auf_der_platte():
         try:
-            daten = json.loads(pfad.read_text(encoding="utf-8"))
+            data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        daten.setdefault("fassung", name)
-        daten["tabelle_unpassend"] = True
-        return daten
+        data.setdefault("fassung", name)
+        data["tabelle_unpassend"] = True
+        return data
     return {"fassung": "", "optionen": [], "tabelle_unpassend": False}
 
 
-def laden() -> dict[str, Any]:
+def load() -> dict[str, Any]:
     """Die Optionstabelle für die laufende Fassung; fehlt sie, die neueste vorhandene — mit dem
     Vermerk `tabelle_unpassend`. Ohne jede Tabelle: leere Liste."""
-    fund = aktive_fassung()
-    return tabelle_fuer(fund[0] if fund else "")
+    hit = aktive_fassung()
+    return table_for(hit[0] if hit else "")
 
 
 def main() -> int:
-    fund = aktive_fassung()
-    if fund is None:
+    hit = aktive_fassung()
+    if hit is None:
         print("kein installiertes Control-Paket mit tune_knobs.py gefunden")
         return 1
-    fassung, pfad = fund
-    eintraege, bedingungen = optionen_aus_fassung(pfad)
-    ziel = schreiben(fassung, eintraege, bedingungen)
-    print(f"Fassung {fassung}: {len(eintraege)} Optionen nach {ziel.relative_to(WURZEL)}")
-    for eintrag in eintraege:
-        flags = " ".join(f"{k} {v}".strip() for k, v in eintrag["flags"].items()) or \
-            " ".join(f"{k}={v}" for k, v in umgebungswerte(eintrag).items())
-        print(f" {eintrag['id']:22s} {eintrag['antwort']:12s} {','.join(eintrag['familien']):11s} "
+    version, path = hit
+    entries, conditions = options_off_version(path)
+    target = write(version, entries, conditions)
+    print(f"Fassung {version}: {len(entries)} Optionen nach {target.relative_to(WURZEL)}")
+    for entry in entries:
+        flags = " ".join(f"{k} {v}".strip() for k, v in entry["flags"].items()) or \
+            " ".join(f"{k}={v}" for k, v in umgebungswerte(entry).items())
+        print(f" {entry['id']:22s} {entry['antwort']:12s} {','.join(entry['familien']):11s} "
               f"{flags}")
     return 0
 

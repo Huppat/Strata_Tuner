@@ -23,13 +23,13 @@ from pathlib import Path
 WURZEL = Path(__file__).parent
 
 
-def _Import_vorlegen(mit_ordner: str | None) -> None:
+def _Import_vorlegen(with_folder: str | None) -> None:
     """Die Module der gewählten Fassung zuerst suchen, damit die Gegenprüfung helfen kann."""
-    wenn = Path(mit_ordner).resolve() if mit_ordner else WURZEL
-    sys.path.insert(0, str(wenn))
+    when = Path(with_folder).resolve() if with_folder else WURZEL
+    sys.path.insert(0, str(when))
 
 
-def konfiguration() -> dict:
+def config() -> dict:
     """Eine gelesene Config, aber nicht die echte: hier wird nichts geschrieben."""
     import strata_io
     return strata_io.lies_config(str((Path.home() /
@@ -41,66 +41,66 @@ def aktuell_mit_drafting() -> bool:
     import katalog
     import tuner
     opt = katalog.BY_NAME[("--draft", "engine")]
-    daten = {"drafting": "dflash2", "user_args": [], "args": []}
+    data = {"drafting": "dflash2", "user_args": [], "args": []}
     info = {"args": {}, "env": {}}
-    wert = tuner._aktueller_wert(opt, daten, info)
-    if wert != "dflash2":
-        raise AssertionError(f"--draft zeigt {wert!r}, erwartet 'dflash2' aus dem Schlüssel drafting")
+    value = tuner._current_value(opt, data, info)
+    if value != "dflash2":
+        raise AssertionError(f"--draft zeigt {value!r}, erwartet 'dflash2' aus dem Schlüssel drafting")
 
 
 def dflash2_flags_dueren() -> list[str]:
     """2. Die DFlash2-Flags sind bei drafting=dflash2 offen, bei drafting=off zu."""
     import katalog
-    from anwendung import Umgebung, pruefe
+    from usage import Environment, check
     fehlen_soll = {"--draft-model": "dafür muss drafting auf off stehen",
                    "--draft-conf": "", "--draft-fallback": ""}
-    funde: list[str] = []
+    findings: list[str] = []
     for name in fehlen_soll:
         opt = katalog.BY_NAME[(name, "engine")]
-        for modus, offen in (("dflash2", True), ("off", False)):
-            umgebung = Umgebung(familie="qwen", backend="cuda", karten=2,
+        for modus, enabled in (("dflash2", True), ("off", False)):
+            environment = Environment(family="qwen", backend="cuda", cards=2,
                                 konfig={"drafting": modus, "mtp": True, "user_args": [], "args": []})
-            urteil = pruefe(opt, umgebung)
-            if urteil.anwendbar != offen:
-                funde.append(f"{name} bei drafting={modus}: anwendbar={urteil.anwendbar}, "
-                             f"erwartet {offen} (Grund: {urteil.grund})")
-    return funde
+            verdict = check(opt, environment)
+            if verdict.applicable != enabled:
+                findings.append(f"{name} bei drafting={modus}: anwendbar={verdict.applicable}, "
+                             f"erwartet {enabled} (Grund: {verdict.reason})")
+    return findings
 
 
 def schreib_weg() -> bool:
     """3. --draft schreiben geht in den Schlüssel, ein altes Flag bleibt nicht stehen."""
     import strata_io
-    daten = {"drafting": "dflash2", "user_args": ["--draft", "mtp", "--kv-grow"]}
-    geschrieben = strata_io.setze_entwurf(daten, "off")
-    if not geschrieben:
+    data = {"drafting": "dflash2", "user_args": ["--draft", "mtp", "--kv-grow"]}
+    written = strata_io.set_draft(data, "off")
+    if not written:
         raise AssertionError("setze_entwurf schreibt nicht, obwohl drafting in der Config steht")
-    if daten.get("drafting") != "off":
-        raise AssertionError(f"drafting = {daten.get('drafting')!r}, erwartet 'off'")
-    if "--draft" in (daten.get("user_args") or []):
+    if data.get("drafting") != "off":
+        raise AssertionError(f"drafting = {data.get('drafting')!r}, erwartet 'off'")
+    if "--draft" in (data.get("user_args") or []):
         raise AssertionError("das alte Flag --draft steht noch in user_args")
-    ohne = {"user_args": ["--kv-grow"]}
-    if strata_io.setze_entwurf(ohne, "off"):
+    without = {"user_args": ["--kv-grow"]}
+    if strata_io.set_draft(without, "off"):
         raise AssertionError("setze_entwurf schreibt in eine Config ohne Schlüssel drafting")
 
 
 def auto_bietet_Modi() -> bool:
     """4. Die Auto-Liste nennt die Spekulation mit aus, MTP und DFlash2."""
     import auto_tune
-    vorschlaege = auto_tune.zusatz_option(konfiguration())
-    spekulation = next((v for v in vorschlaege if v.options_id == "spekulation"), None)
+    tips = auto_tune.zusatz_option(config())
+    spekulation = next((v for v in tips if v.options_id == "spekulation"), None)
     if spekulation is None:
         raise AssertionError("die Auto-Liste bietet keine Spekulation an")
-    werte = [a.wert for variante in spekulation.kandidaten() for a in variante]
-    if werte != ["off", "mtp", "dflash2"]:
-        raise AssertionError(f"Modi sind {werte}, erwartet ['off', 'mtp', 'dflash2']")
-    klassen = {a.klasse for variante in spekulation.kandidaten() for a in variante}
-    if klassen != {"server"}:
-        raise AssertionError(f"Klassen sind {klassen}, erwartet 'server' (der Schlüssel sitzt oben)")
+    values = [a.value for variant in spekulation.candidates() for a in variant]
+    if values != ["off", "mtp", "dflash2"]:
+        raise AssertionError(f"Modi sind {values}, erwartet ['off', 'mtp', 'dflash2']")
+    classes = {a.class_name for variant in spekulation.candidates() for a in variant}
+    if classes != {"server"}:
+        raise AssertionError(f"Klassen sind {classes}, erwartet 'server' (der Schlüssel sitzt oben)")
 
 
 def main() -> int:
     _Import_vorlegen(sys.argv[1] if len(sys.argv) > 1 else None)
-    funde = 0
+    findings = 0
     for nam, probe in (("--draft liest drafting", aktuell_mit_drafting),
                        ("DFlash2-Flags nach drafting", dflash2_flags_dueren),
                        ("Schreiben in drafting", schreib_weg),
@@ -109,16 +109,16 @@ def main() -> int:
             fehl = probe()
         except (ImportError, AttributeError, AssertionError) as exc:
             print(f"  {nam}: {exc}")
-            funde += 1
+            findings += 1
             continue
         if fehl:
-            for grund in fehl:
-                print(f"  {nam}: {grund}")
-            funde += 1
+            for reason in fehl:
+                print(f"  {nam}: {reason}")
+            findings += 1
         else:
             print(f"  {nam}: in Ordnung")
-    print(f"Funde: {funde}")
-    return 1 if funde else 0
+    print(f"Funde: {findings}")
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

@@ -26,17 +26,17 @@ WURZEL = Path(__file__).parent
 ECHTE_CONFIG = Path.home() / ".local/state/strata/launch/iq3_s-324k-dflash2.json"
 
 
-def _Import_vorlegen(mit_ordner: str | None) -> None:
+def _Import_vorlegen(with_folder: str | None) -> None:
     """Die Module der gewählten Fassung zuerst suchen, damit die Gegenprüfung helfen kann."""
-    wenn = Path(mit_ordner).resolve() if mit_ordner else WURZEL
-    sys.path.insert(0, str(wenn))
+    when = Path(with_folder).resolve() if with_folder else WURZEL
+    sys.path.insert(0, str(when))
 
 
-def _abschrift(verzeichnis: Path, name: str = "probe.json") -> Path:
+def _copy(directory: Path, name: str = "probe.json") -> Path:
     """Eine Abschrift der laufenden Config, damit die echte Datei unberührt bleibt."""
-    ziel = verzeichnis / name
-    shutil.copy2(ECHTE_CONFIG, ziel)
-    return ziel
+    target = directory / name
+    shutil.copy2(ECHTE_CONFIG, target)
+    return target
 
 
 # --------------------------------------------------------------------------- 1. Live-Option gehört nicht in die Config
@@ -47,31 +47,31 @@ def grund_option_geht_nicht_in_die_Config() -> list[str]:
     werden geschrieben (reasoning_effort oben in die Config, serve/server.py:10529 liest sie)."""
     import tuner
 
-    with tempfile.TemporaryDirectory() as ordner:
-        pfad = _abschrift(Path(ordner))
-        antwort = tuner.anwenden(str(pfad),
+    with tempfile.TemporaryDirectory() as folder:
+        path = _copy(Path(folder))
+        answer = tuner.apply(str(path),
                                 [{"name": "reasoning_effort", "klasse": "live", "wert": "high"},
                                  {"name": "sampling.temperature", "klasse": "live", "wert": "0.4"},
                                  {"name": "presence_penalty", "klasse": "anfrage", "wert": "1.2"}],
-                                neu_starten=False)
-        protokoll = {e["name"]: str(e.get("erg", "")) for e in antwort["protokoll"]}
-        funde: list[str] = []
+                                new_start=False)
+        protokoll = {e["name"]: str(e.get("erg", "")) for e in answer["protokoll"]}
+        findings: list[str] = []
         if not protokoll.get("reasoning_effort", "").startswith("set"):
-            funde.append(f"reasoning_effort: {protokoll.get('reasoning_effort')!r}")
+            findings.append(f"reasoning_effort: {protokoll.get('reasoning_effort')!r}")
         if not protokoll.get("sampling.temperature", "").startswith("set"):
-            funde.append(f"sampling.temperature: {protokoll.get('sampling.temperature')!r}")
+            findings.append(f"sampling.temperature: {protokoll.get('sampling.temperature')!r}")
         if not protokoll.get("presence_penalty", "").startswith("refused"):
-            funde.append(f"presence_penalty (pro Anfrage) wird angenommen: {protokoll.get('presence_penalty')!r}")
-        daten = json.loads(pfad.read_text(encoding="utf-8"))
-        if daten.get("reasoning_effort") != "high":
-            funde.append(f"reasoning_effort in der Datei: {daten.get('reasoning_effort')!r}")
-        if (daten.get("sampling") or {}).get("temperature") != 0.4:
-            funde.append(f"temperature im sampling-Block: {(daten.get('sampling') or {}).get('temperature')!r}")
-        if "presence_penalty" in daten:
-            funde.append("presence_penalty steht in der Datei, obwohl es nur in der Anfrage steht")
-        if sorted(daten) != sorted(json.loads(pfad.read_text(encoding='utf-8'))):
-            funde.append("die Abschrift hat nach dem Schreiben andere Schlüssel")
-        return funde
+            findings.append(f"presence_penalty (pro Anfrage) wird angenommen: {protokoll.get('presence_penalty')!r}")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("reasoning_effort") != "high":
+            findings.append(f"reasoning_effort in der Datei: {data.get('reasoning_effort')!r}")
+        if (data.get("sampling") or {}).get("temperature") != 0.4:
+            findings.append(f"temperature im sampling-Block: {(data.get('sampling') or {}).get('temperature')!r}")
+        if "presence_penalty" in data:
+            findings.append("presence_penalty steht in der Datei, obwohl es nur in der Anfrage steht")
+        if sorted(data) != sorted(json.loads(path.read_text(encoding='utf-8'))):
+            findings.append("die Abschrift hat nach dem Schreiben andere Schlüssel")
+        return findings
 
 
 # --------------------------------------------------------------------------- 2. die Liste kennt den Unterschied
@@ -80,17 +80,17 @@ def grund_option_geht_nicht_in_die_Config() -> list[str]:
 def options_liste_kennt_die_Übernahme() -> list[str]:
     import katalog
 
-    for name, klasse, erwartet in (("reasoning_effort", "live", True),
+    for name, class_name, expects in (("reasoning_effort", "live", True),
                                    ("sampling.temperature", "live", True),
                                    ("presence_penalty", "anfrage", False),
                                    ("drafting", "server", True),
                                    ("--kv-grow", "engine", True)):
-        opt = katalog.BY_NAME.get((name, klasse))
+        opt = katalog.BY_NAME.get((name, class_name))
         if opt is None:
-            return [f"{name} ({klasse}) steht nicht im Katalog"]
-        if opt.to_dict().get("uebernehmbar") is not erwartet:
-            return [f"{name} ({klasse}): uebernehmbar = {opt.to_dict().get('uebernehmbar')}, "
-                    f"erwartet {erwartet}"]
+            return [f"{name} ({class_name}) steht nicht im Katalog"]
+        if opt.to_dict().get("uebernehmbar") is not expects:
+            return [f"{name} ({class_name}): uebernehmbar = {opt.to_dict().get('uebernehmbar')}, "
+                    f"erwartet {expects}"]
     return []
 
 
@@ -100,33 +100,33 @@ def options_liste_kennt_die_Übernahme() -> list[str]:
 def textwert_aus_der_Liste() -> list[str]:
     import tuner
 
-    funde: list[str] = []
-    with tempfile.TemporaryDirectory() as ordner:
+    findings: list[str] = []
+    with tempfile.TemporaryDirectory() as folder:
         # der Config-Schlüssel drafting (Klasse server)
-        pfad = _abschrift(Path(ordner))
-        antwort = tuner.anwenden(str(pfad), [{"name": "drafting", "klasse": "server", "wert": "dflash2"}],
-                                 neu_starten=False)
-        erg = antwort["protokoll"][0]
+        path = _copy(Path(folder))
+        answer = tuner.apply(str(path), [{"name": "drafting", "klasse": "server", "wert": "dflash2"}],
+                                 new_start=False)
+        erg = answer["protokoll"][0]
         if not str(erg.get("erg", "")).startswith("set"):
-            funde.append(f"drafting=dflash2 abgelehnt: {erg.get('erg')}")
+            findings.append(f"drafting=dflash2 abgelehnt: {erg.get('erg')}")
         else:
-            daten = json.loads(pfad.read_text(encoding="utf-8"))
-            if daten.get("drafting") != "dflash2":
-                funde.append(f"drafting steht in der Abschrift als {daten.get('drafting')!r}")
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if data.get("drafting") != "dflash2":
+                findings.append(f"drafting steht in der Abschrift als {data.get('drafting')!r}")
 
         # ein Engine-Flag mit fester Werteliste
-        pfad = _abschrift(Path(ordner), "flag.json")
-        antwort = tuner.anwenden(str(pfad), [{"name": "--rope-scaling", "klasse": "engine", "wert": "linear"}],
-                                 neu_starten=False)
-        erg = antwort["protokoll"][0]
+        path = _copy(Path(folder), "flag.json")
+        answer = tuner.apply(str(path), [{"name": "--rope-scaling", "klasse": "engine", "wert": "linear"}],
+                                 new_start=False)
+        erg = answer["protokoll"][0]
         if not str(erg.get("erg", "")).startswith("set"):
-            funde.append(f"--rope-scaling=linear abgelehnt: {erg.get('erg')}")
-    return funde
+            findings.append(f"--rope-scaling=linear abgelehnt: {erg.get('erg')}")
+    return findings
 
 
 def main() -> int:
     _Import_vorlegen(sys.argv[1] if len(sys.argv) > 1 else None)
-    funde = 0
+    findings = 0
     for nam, probe in (("Grund-Option nicht in die Config", grund_option_geht_nicht_in_die_Config),
                        ("Liste kennt Übernahme", options_liste_kennt_die_Übernahme),
                        ("Textwert aus der Werteliste", textwert_aus_der_Liste)):
@@ -134,16 +134,16 @@ def main() -> int:
             fehl = probe()
         except (ImportError, AttributeError, AssertionError, KeyError, TypeError) as exc:
             print(f"  {nam}: {exc}")
-            funde += 1
+            findings += 1
             continue
         if fehl:
-            for grund in fehl:
-                print(f"  {nam}: {grund}")
-            funde += 1
+            for reason in fehl:
+                print(f"  {nam}: {reason}")
+            findings += 1
         else:
             print(f"  {nam}: in Ordnung")
-    print(f"Funde: {funde}")
-    return 1 if funde else 0
+    print(f"Funde: {findings}")
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

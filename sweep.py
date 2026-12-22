@@ -30,75 +30,75 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import messung
+import measure
 import strata_io
 import katalog
 import language
 
 ARBEITS_ORDNER = Path(__file__).resolve().parent / "laeufe"
-KANDIDATENGRENZE = 24
+CANDIDATES_LIMIT = 24
 
 
 # --------------------------------------------------------------------------- der Plan
 
 @dataclass
-class Aenderung:
+class Change:
     """Eine feste Änderung der Gruppe: ein Name, ein Wert, eine Wirkungsklasse."""
     name: str
-    klasse: str                     # live | anfrage | engine
-    wert: Any = None
-    aktion: str = ""                # anfrage | settings | vram (nur bei live/anfrage)
+    class_name: str                     # live | anfrage | engine
+    value: Any = None
+    action: str = ""                # anfrage | settings | vram (nur bei live/anfrage)
 
-    def beschreibung(self) -> str:
-        return f"{self.name} = {self.wert}"
+    def description(self) -> str:
+        return f"{self.name} = {self.value}"
 
 
 @dataclass
 class Knopf:
     """Ein Wertebereich, der innerhalb der Gruppe durchprobiert wird."""
     name: str
-    klasse: str                     # live | anfrage | engine
-    werte: list[Any] = field(default_factory=list)
-    aktion: str = ""                # anfrage | settings | vram (nur bei live/anfrage)
+    class_name: str                     # live | anfrage | engine
+    values: list[Any] = field(default_factory=list)
+    action: str = ""                # anfrage | settings | vram (nur bei live/anfrage)
 
-    def beschreibung(self) -> str:
-        return f"{self.name} = {', '.join(str(v) for v in self.werte)}"
+    def description(self) -> str:
+        return f"{self.name} = {', '.join(str(v) for v in self.values)}"
 
 
-def kandidat_zahl(variiere: list[Knopf]) -> int:
+def candidate_number(vary: list[Knopf]) -> int:
     """Wie viele Kandidaten die Wertebereiche ergeben: das Produkt, mindestens einer."""
-    if not variiere:
+    if not vary:
         return 1
-    anzahl = 1
-    for knopf in variiere:
-        anzahl *= max(1, len(knopf.werte))
-    return anzahl
+    count = 1
+    for knopf in vary:
+        count *= max(1, len(knopf.values))
+    return count
 
 
-def werte_bereich(min_wert: float, max_wert: float, schritte: int, *, ganzzahlig: bool = False) -> list[Any]:
+def values_range(min_wert: float, max_wert: float, steps: int, *, ganzzahlig: bool = False) -> list[Any]:
     """Die Werte zwischen von und bis, gleichmäßig verteilt, ohne Duplikate."""
-    schritte = max(1, int(schritte))
+    steps = max(1, int(steps))
     out: list[Any] = []
-    for i in range(schritte):
-        wert = min_wert + (max_wert - min_wert) * (i / (schritte - 1) if schritte > 1 else 0)
-        out.append(int(round(wert)) if ganzzahlig else round(wert, 6))
-    eindeutig: list[Any] = []
+    for i in range(steps):
+        value = min_wert + (max_wert - min_wert) * (i / (steps - 1) if steps > 1 else 0)
+        out.append(int(round(value)) if ganzzahlig else round(value, 6))
+    clear: list[Any] = []
     for w in out:
-        if w not in eindeutig:
-            eindeutig.append(w)
-    return eindeutig
+        if w not in clear:
+            clear.append(w)
+    return clear
 
 
-def werte_aus_text(wert: Any, typ: str) -> list[Any]:
+def werte_aus_text(value: Any, typ: str) -> list[Any]:
     """Textlisten ohne Verlust von Dezimalkommas in eine Wertemenge umwandeln.
 
     Zahlenlisten werden mit dem Zahlenmuster gelesen: ``0,7; 1,0`` und ``0,7, 1,0`` ergeben zwei
     Werte. Benannte Reasoning-Werte und Enums trennen sich dagegen an Semikolon, neuer Zeile oder
     Komma. Kartenlisten (`pfadliste`) akzeptieren zusätzlich Komma als Trenner.
     """
-    if isinstance(wert, (list, tuple)):
-        return list(wert)
-    text = str(wert or "")
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    text = str(value or "")
     if typ in ("int", "zahl"):
         return re.findall(r"[-+]?\d+(?:[.,]\d+)?", text)
     if typ == "reasoning":
@@ -109,10 +109,10 @@ def werte_aus_text(wert: Any, typ: str) -> list[Any]:
         return re.findall(r"[-+]?\d+(?:[.,]\d+)?", text)
     if typ == "pfadliste":
         return [t.strip() for t in re.split(r"[;,\n]+", text) if t.strip()]
-    teile = [t.strip() for t in re.split(r"[;\n]+", text) if t.strip()]
-    if len(teile) == 1 and "," in text:
-        teile = [t.strip() for t in text.split(",") if t.strip()]
-    return teile
+    parts = [t.strip() for t in re.split(r"[;\n]+", text) if t.strip()]
+    if len(parts) == 1 and "," in text:
+        parts = [t.strip() for t in text.split(",") if t.strip()]
+    return parts
 
 
 # --------------------------------------------------------------------------- der Lauf
@@ -121,10 +121,10 @@ def werte_aus_text(wert: Any, typ: str) -> list[Any]:
 # nimmt sie als Standard, und ein dritter Ort in der Oberfläche ist überflüssig. Zwei Runden mehr
 # als früher (Vorgabe war 3): das Rauschen der Basis ist die Vergleichsschwelle des Laufes, also
 # hilft mitzählen mehr als alles andere (21.12.2026, Läufe mit 27,6 % und 36,5 % Rauschen).
-RUNDEN_VORGABE = 5
+ROUNDS_DEFAULT_VALUE = 5
 
 
-class Lauf:
+class Run:
     """Ein Sweep. Liefert Fortschritt als Wörterbuch, damit die Oberfläche ihn abfragen kann."""
 
     # Die Stände eines Laufes sind Daten, keine Texte: sie stehen in `laeufe/lauf-*.json` und werden
@@ -140,47 +140,47 @@ class Lauf:
     # englischen Sprachdatei lautete der Satz „port occupied …“ und der Grund blieb leer.)
     GRUND_PORT = "port_belegt"
     GRUND_NO_SERVER = "kein_server"
-    GRUND_BASIS = "basis_feht"
+    REASON_BASE = "basis_feht"
     GRUND_START = "engine_start"
-    GRUND_FEHLER = "fehler"
+    REASON_ERRORS = "fehler"
 
-    def __init__(self, *, config_pfad: str, gruppe: list[Aenderung], variiere: list[Knopf] | None = None,
+    def __init__(self, *, config_pfad: str, group: list[Change], vary: list[Knopf] | None = None,
                  modus: str = "übernehmen",
-                 runden: int = RUNDEN_VORGABE, schwelle: float = 3.0, schluessel: str | None = None,
+                 rounds: int = ROUNDS_DEFAULT_VALUE, threshold: float = 3.0, keys: str | None = None,
                  zeit_budget_s: float | None = None,
                  profil: str | None = None, pausen_s: float = 1.5) -> None:
         self.config_pfad = str(config_pfad)
-        self.gruppe = gruppe                      # die geänderten Werte, immer gemeinsam gesetzt
-        self.variiere = variiere or []            # Wertebereiche, die innerhalb der Gruppe durchlaufen
+        self.group = group                      # die geänderten Werte, immer gemeinsam gesetzt
+        self.vary = vary or []            # Wertebereiche, die innerhalb der Gruppe durchlaufen
         self.modus = modus
-        self.runden = int(runden)
-        self.schwelle = float(schwelle)
-        self.schluessel = schluessel
+        self.rounds = int(rounds)
+        self.threshold = float(threshold)
+        self.keys = keys
         self.profil = profil
         self.pausen_s = float(pausen_s)
         self.status = self.STATUS_WARTET
         self.status_code = ""
-        self.schritt = ""
+        self.step = ""
         self.fortschritt = 0.0
-        self.ergebnisse: list[dict[str, Any]] = []
-        self.basis: dict[str, Any] = {}
-        self.rauschen_prozent = 0.0
-        self.ereignisse: list[str] = []
+        self.results: list[dict[str, Any]] = []
+        self.base: dict[str, Any] = {}
+        self.noise_percent = 0.0
+        self.events: list[str] = []
         self.zeit_budget_s = None            # Sekunden; None = so viele Kandidaten wie passen
-        self.kandidaten_gesamt = kandidat_zahl(self.variiere)
+        self.candidates_whole = candidate_number(self.vary)
         self.zeit_budget_s = (float(zeit_budget_s) * 60.0 if zeit_budget_s else None)
         self.kandidaten_dauer_s: list[float] = []
-        self.ausschlag = float(schwelle)
-        self._abbruch = threading.Event()
-        self._arbeiter: strata_io.Arbeiter | None = None
+        self.swing = float(threshold)
+        self._abort = threading.Event()
+        self._worker: strata_io.Worker | None = None
         # Ob der Lauf die echte Config-Datei verändert hat und ob er das laufende Modell angehalten
         # hat: beides entscheidet am Ende über Zurücksetzen und Wiederhochfahren (und nicht die
         # Betriebsart, die ein Automatiklauf nie bekommt — Lauf vom 20.12.2026, 19:17).
         self._config_geschrieben = False
-        self._uebernommen_gewaehlt = False
+        self._adopted_chosen = False
         self._port_uebernommen = 0
-        self.konfiguration_basis = strata_io.lies_config(self.config_pfad)
-        self.startzeit = time.time()
+        self.config_base = strata_io.lies_config(self.config_pfad)
+        self.start_time = time.time()
         # Jeder Lauf bleibt für die Ergebnisseite erhalten: ein Lauf wird dazugeschrieben, nicht
         # überschrieben, und lässt sich dort einzeln wieder löschen.
         self.lauf_id = time.strftime("%Y%m%d-%H%M%S")
@@ -188,40 +188,40 @@ class Lauf:
 
     # ------------------------------------------------------------------ Fortschritt
 
-    def stand(self) -> dict[str, Any]:
+    def state(self) -> dict[str, Any]:
         return {"lauf_id": self.lauf_id, "name": self.name, "pfad": self.config_pfad,
-                "zeitpunkt": time.strftime("%Y-%m-%d %H:%M", time.localtime(self.startzeit)),
+                "zeitpunkt": time.strftime("%Y-%m-%d %H:%M", time.localtime(self.start_time)),
                 "status": self.status, "status_code": self.status_code,
-                "schritt": self.schritt, "fortschritt": round(self.fortschritt, 3),
-                "laufzeit_s": round(time.time() - self.startzeit, 1), "basis": self.basis,
-                "rauschen_warnt": messung.rauschen_warnt(self.rauschen_prozent),
-                "rauschen_prozent": round(self.rauschen_prozent, 2),
-                "schwelle_wirksam": round(messung.schwelle_wirksam(self.ausschlag,
-                                                                   self.rauschen_prozent), 2),
-                "ausschlag": round(self.ausschlag, 2),
-                "ergebnisse": self.ergebnisse,
-                "ereignisse": self.ereignisse[-40:], "modus": self.modus,
-                "kandidaten": self.kandidaten_gesamt,
-                "bewertung": messung.gesamturteil(self.basis, self.ergebnisse,
-                                                  schwelle=self.ausschlag,
-                                                  rauschen_prozent=self.rauschen_prozent),
-                "gruppe": [a.beschreibung() for a in self.gruppe],
-                "variiere": [k.beschreibung() for k in self.variiere],
-                "knopfe": [a.beschreibung() for a in self.gruppe] + [k.beschreibung() for k in self.variiere]}
+                "schritt": self.step, "fortschritt": round(self.fortschritt, 3),
+                "laufzeit_s": round(time.time() - self.start_time, 1), "basis": self.base,
+                "rauschen_warnt": measure.noise_warns(self.noise_percent),
+                "rauschen_prozent": round(self.noise_percent, 2),
+                "schwelle_wirksam": round(measure.threshold_effective(self.swing,
+                                                                   self.noise_percent), 2),
+                "ausschlag": round(self.swing, 2),
+                "ergebnisse": self.results,
+                "ereignisse": self.events[-40:], "modus": self.modus,
+                "kandidaten": self.candidates_whole,
+                "bewertung": measure.whole_verdict(self.base, self.results,
+                                                  threshold=self.swing,
+                                                  noise_percent=self.noise_percent),
+                "gruppe": [a.description() for a in self.group],
+                "variiere": [k.description() for k in self.vary],
+                "knopfe": [a.description() for a in self.group] + [k.description() for k in self.vary]}
 
-    def abbrechen(self) -> None:
-        self._abbruch.set()
+    def cancel(self) -> None:
+        self._abort.set()
 
     def _sage(self, text: str) -> None:
-        self.ereignisse.append(f"{time.strftime('%H:%M:%S')} {text}")
+        self.events.append(f"{time.strftime('%H:%M:%S')} {text}")
 
     # ------------------------------------------------------------------ der Kern
 
     def durchlauf(self) -> None:
         self.status = self.STATUS_LAEUFT
         try:
-            self._ausfuehren()
-            if self._abbruch.is_set():
+            self._run()
+            if self._abort.is_set():
                 self.status = self.STATUS_ABBRUCH
             elif self.status == self.STATUS_LAEUFT:
                 self.status = self.STATUS_FERTIG
@@ -230,211 +230,211 @@ class Lauf:
             self.status = language.t("sweep.log.port_busy", values={"grund": exc})
             self._sage(self.status)
         except Exception as exc:                                     # noqa: BLE001 - der Grund gehört in den Bildschirm
-            self.status_code = self.GRUND_FEHLER
+            self.status_code = self.REASON_ERRORS
             self.status = language.t("sweep.log.error", values={"grund": exc})
             self._sage(self.status)
         finally:
-            self._aufraeumen()
+            self._on_clear()
             self._schreibe_stand()
 
-    def _ausfuehren(self) -> None:
+    def _run(self) -> None:
         port = self._start_basis()
         if port is None:
             return
         self._sage(language.t("sweep.log.baseline_start"))
-        self.basis = self._messen(port, "Basis", None)
-        if self.basis.get("fehler"):
-            self.status_code = self.GRUND_BASIS
-            self.status = language.t("sweep.log.baseline_failed", values={"grund": self.basis["fehler"]})
+        self.base = self._measure(port, "Basis", None)
+        if self.base.get("fehler"):
+            self.status_code = self.REASON_BASE
+            self.status = language.t("sweep.log.baseline_failed", values={"grund": self.base["fehler"]})
             return
-        streuung = float(self.basis.get("decode_streuung") or 0.0)
-        decode = float(self.basis.get("decode_tok_s") or 0.0)
-        self.rauschen_prozent = (streuung / decode * 100.0) if decode else 0.0
+        spread = float(self.base.get("decode_streuung") or 0.0)
+        decode = float(self.base.get("decode_tok_s") or 0.0)
+        self.noise_percent = (spread / decode * 100.0) if decode else 0.0
         # Verglichen wird gegen den größeren Wert aus eingetragenem Ausschlag und dem Rauschen der
         # Basis (`messung.schwelle_wirksam`): was unter der Schwankung derselben Konfiguration
         # bleibt, ist kein Gewinn. Der Ausschlag bleibt darunter die Untergrenze.
-        schwelle = self.schwelle
-        self.ausschlag = schwelle
+        threshold = self.threshold
+        self.swing = threshold
         self._sage(language.t("sweep.log.baseline_summary", values={
-            "decode": f"{decode:.1f}", "rauschen": f"{self.rauschen_prozent:.1f}",
-            "ausschlag": f"{schwelle:.1f}"}))
-        if messung.rauschen_warnt(self.rauschen_prozent):
+            "decode": f"{decode:.1f}", "rauschen": f"{self.noise_percent:.1f}",
+            "ausschlag": f"{threshold:.1f}"}))
+        if measure.noise_warns(self.noise_percent):
             self._sage(language.t("sweep.log.noise_warning", values={
-                "rauschen": f"{self.rauschen_prozent:.1f}",
-                "schwelle": f"{messung.schwelle_wirksam(schwelle, self.rauschen_prozent):.1f}"}))
+                "rauschen": f"{self.noise_percent:.1f}",
+                "schwelle": f"{measure.threshold_effective(threshold, self.noise_percent):.1f}"}))
 
         # Die Kandidaten werden der Reihe nach geholt, nicht vorab gesammelt: ein Automatiklauf
         # fuegt seinen Kandidaten (die gewonnene Gruppe) erst hinzu, wenn die Einzelmessungen da sind.
-        varianten_alle = self._kandidaten()
-        gesamt = self.kandidaten_gesamt
-        uebrige = None
-        for kandidat_nr, varianten in enumerate(varianten_alle, 1):
-            if self.zeit_budget_s and not self._passt_ins_budget(kandidat_nr, gesamt):
+        variants_all_items = self._candidates()
+        whole = self.candidates_whole
+        remaining = None
+        for kandidat_nr, variants in enumerate(variants_all_items, 1):
+            if self.zeit_budget_s and not self._passt_ins_budget(kandidat_nr, whole):
                 self._sage(language.t("sweep.log.budget_drop",
                                      values={"minuten": f"{self.zeit_budget_s / 60.0:.0f}"}))
                 break
-            if self._abbruch.is_set():
+            if self._abort.is_set():
                 break
-            self.fortschritt = kandidat_nr / max(1, gesamt)
-            self.schritt = ", ".join(a.beschreibung() for a in varianten) or language.t("sweep.log.unchanged")
-            anfang = time.time()
-            mess, neu_port = self._kandidat_messen(varianten, port)
-            self.kandidaten_dauer_s.append(time.time() - anfang)
+            self.fortschritt = kandidat_nr / max(1, whole)
+            self.step = ", ".join(a.description() for a in variants) or language.t("sweep.log.unchanged")
+            beginning = time.time()
+            mess, neu_port = self._candidate_measure(variants, port)
+            self.kandidaten_dauer_s.append(time.time() - beginning)
             port = neu_port or port
-            beschreibung = ", ".join(a.beschreibung() for a in varianten) or language.t("sweep.log.unchanged")
-            ergebnis = {"knopf": beschreibung, "wert": beschreibung, "klasse": self._klassen(varianten),
-                        "aenderungen": [a.beschreibung() for a in varianten],
-                        "anderungen": [{"name": a.name, "wert": a.wert, "klasse": a.klasse, "aktion": a.aktion}
-                                      for a in varianten],
+            description = ", ".join(a.description() for a in variants) or language.t("sweep.log.unchanged")
+            result = {"knopf": description, "wert": description, "klasse": self._classes(variants),
+                        "aenderungen": [a.description() for a in variants],
+                        "anderungen": [{"name": a.name, "wert": a.value, "klasse": a.class_name, "aktion": a.action}
+                                      for a in variants],
                         "messung": mess}
             if mess.get("fehler"):
-                ergebnis["urteil"] = {"gewinn": None, "nimmt": False, "gruende": [mess.get("fehler", "")],
+                result["urteil"] = {"gewinn": None, "nimmt": False, "gruende": [mess.get("fehler", "")],
                                       "felder": {}}
             else:
                 # Die Schwelle ist das größer der beiden: eingetragen oder das Rauschen, das die
                 # Basis in diesem Lauf selbst zeigt (`messung.schwelle_wirksam`).
-                ergebnis["urteil"] = messung.vergleiche(self.basis, mess, schwelle=schwelle,
-                                                        rauschen_prozent=self.rauschen_prozent)
+                result["urteil"] = measure.compare(self.base, mess, threshold=threshold,
+                                                        noise_percent=self.noise_percent)
             # Die Speicher- und Expertenzahlen dieses Kandidaten: die Engine schreibt sie in ihre
             # eigene Ausgabe, der Rechnerstand kommt von dort, wo der Kandidat gerade misst.
-            ergebnis["speicher"] = dict(strata_io.speicherstand())
-            if self._arbeiter:
-                ergebnis["speicher"].update(strata_io.speicher_aus_protokoll(self._arbeiter.protokoll))
-            self.ergebnisse.append(ergebnis)
-            self._kandidat_bewertet(varianten, ergebnis["urteil"])
-            if (ergebnis["urteil"].get("nimmt") and self.basis
-                    and not self._abbruch.is_set() and ergebnis["urteil"].get("gewinn", 0) is not None):
-                self._aendern_am_gewinn(varianten)
+            result["speicher"] = dict(strata_io.speicherstand())
+            if self._worker:
+                result["speicher"].update(strata_io.speicher_aus_protokoll(self._worker.protokoll))
+            self.results.append(result)
+            self._candidate_scored(variants, result["urteil"])
+            if (result["urteil"].get("nimmt") and self.base
+                    and not self._abort.is_set() and result["urteil"].get("gewinn", 0) is not None):
+                self._change_at_the_gain(variants)
             if mess.get("fehler"):
                 self._sage(language.t("sweep.log.candidate_failed",
-                                 values={"beschreibung": beschreibung, "fehler": mess["fehler"]}))
+                                 values={"beschreibung": description, "fehler": mess["fehler"]}))
             else:
                 self._sage(language.t("sweep.log.candidate_result", values={
-                    "beschreibung": beschreibung, "antworten": mess.get("decode_tok_s"),
+                    "beschreibung": description, "antworten": mess.get("decode_tok_s"),
                     "lesen": mess.get("prompt_tok_s"), "reaktion": mess.get("ttft_ms"),
-                    "gewinn": ergebnis["urteil"].get("gewinn")}))
+                    "gewinn": result["urteil"].get("gewinn")}))
             self._schreibe_stand()
 
-    def _passt_ins_budget(self, kandidat_nr: int, gesamt: int) -> bool:
+    def _passt_ins_budget(self, kandidat_nr: int, whole: int) -> bool:
         """Ob die verbleibende Zeit für einen weiteren Kandidaten reicht. Gerechnet wird mit der
         mittleren Dauer der bisherigen Kandidaten, sonst mit 95 Sekunden (Engine-Neustart 22 s plus
         Messblock 70 s, gemessen an den Läufen am 20.12.2026 auf diesem Rechner)."""
-        uebrig = self.zeit_budget_s - (time.time() - self.startzeit)
+        rest = self.zeit_budget_s - (time.time() - self.start_time)
         durchschnitt = (sum(self.kandidaten_dauer_s) / len(self.kandidaten_dauer_s)
                         if self.kandidaten_dauer_s else 95.0)
-        return uebrig >= durchschnitt * 1.3
+        return rest >= durchschnitt * 1.3
 
-    def _kandidat_bewertet(self, varianten: list[Aenderung], urteil: dict[str, Any]) -> None:
+    def _candidate_scored(self, variants: list[Change], verdict: dict[str, Any]) -> None:
         """Nach jedem Kandidaten, unabhängig vom „nehmen"-Urteil: hier entscheidet, was mit dem
         gemessenen Gewinn weiter geschieht. Im normalen Messlauf geschieht nichts — die Gruppe steht
         schon fest und wird nur durchlaufen."""
 
-    def _aendern_am_gewinn(self, varianten: list[Aenderung]) -> None:
+    def _change_at_the_gain(self, variants: list[Change]) -> None:
         """Ein angenommener Kandidat verstärkt die Gruppe. Im normalen Messlauf tut das nichts: dort
         steht die Gruppe schon fest und wird nur durchlaufen."""
 
-    def _eigene_neustarts(self) -> bool:
+    def _own_restart(self) -> bool:
         """Ob die Kandidaten des Laufes die Engine neu starten, obwohl Gruppe und Wertebereiche leer
         sind. Ein normaler Messlauf verneint das; ein Automatiklauf weiß es aus seinen Optionen."""
         return False
 
-    def _klassen(self, varianten: list[Aenderung]) -> str:
+    def _classes(self, variants: list[Change]) -> str:
         """Die höchste Wirkung aller Änderungen des Kandidaten: engine vor anfrage vor live."""
-        for suche in ("engine", "server", "anfrage", "live"):
-            if any(a.klasse == suche for a in varianten):
-                return suche
+        for search in ("engine", "server", "anfrage", "live"):
+            if any(a.class_name == search for a in variants):
+                return search
         return "live"
 
     # ------------------------------------------------------------------ ein Kandidat
 
-    def _kandidaten(self):
+    def _candidates(self):
         """Jede Kombination der Wertebereiche, immer mit der ganzen Gruppe darunter."""
-        if not self.variiere:
-            if self.gruppe:
-                yield list(self.gruppe)
+        if not self.vary:
+            if self.group:
+                yield list(self.group)
             return
-        bereiche = [(k.werte or [None]) for k in self.variiere]
-        for kombination in itertools.product(*bereiche):
-            varianten = list(self.gruppe)
-            for knopf, wert in zip(self.variiere, kombination):
-                varianten.append(Aenderung(name=knopf.name, klasse=knopf.klasse, wert=wert, aktion=knopf.aktion))
-            yield varianten
+        ranges = [(k.values or [None]) for k in self.vary]
+        for kombination in itertools.product(*ranges):
+            variants = list(self.group)
+            for knopf, value in zip(self.vary, kombination):
+                variants.append(Change(name=knopf.name, class_name=knopf.class_name, value=value, action=knopf.action))
+            yield variants
 
     def _chat_vorgaben(self) -> dict[str, Any]:
         """Die Wort-Auswahl und den Reasoning-Grund, die der laufende Server hat (Datei neben der
         Config). Der Messblock schreibt sie in jede Anfrage, damit die Messung das einstellt, was
         der Nutzer sonst über POST /settings einstellt."""
-        return strata_io.anfrage_vorgaben(self.konfiguration_basis)
+        return strata_io.request_defaults(self.config_base)
 
-    def _messen(self, port: int, konfiguration: str, zusatz: dict[str, Any] | None,
-                qualitaet: bool = True) -> dict[str, Any]:
+    def _measure(self, port: int, config: str, extra: dict[str, Any] | None,
+                quality: bool = True) -> dict[str, Any]:
         """Der Messblock in drei Stufen und danach die drei Testanfragen. Die Kontrollmessung der
         Basis lässt die Testanfragen weg: sie fragt nur das Tempo ab, nicht die Antwort erneut ab."""
-        block = messung.messblock(port, konfiguration=konfiguration, runden=self.runden,
-                                  schluessel=self.schluessel, pausen_s=self.pausen_s, zusatz=zusatz,
-                                  vorgaben=self._chat_vorgaben())
-        if qualitaet:
-            block["qualitaet"] = messung.qualitaet_messen(port, konfiguration=konfiguration,
-                                                          schluessel=self.schluessel, pausen_s=self.pausen_s,
-                                                          zusatz=zusatz, vorgaben=self._chat_vorgaben())
+        block = measure.messblock(port, config=config, rounds=self.rounds,
+                                  keys=self.keys, pausen_s=self.pausen_s, extra=extra,
+                                  defaults=self._chat_vorgaben())
+        if quality:
+            block["qualitaet"] = measure.quality_measure(port, config=config,
+                                                          keys=self.keys, pausen_s=self.pausen_s,
+                                                          extra=extra, defaults=self._chat_vorgaben())
         return block
 
-    def _kandidat_messen(self, varianten: list[Aenderung], port: int) -> tuple[dict[str, Any], int | None]:
+    def _candidate_measure(self, variants: list[Change], port: int) -> tuple[dict[str, Any], int | None]:
         """Die ganze Gruppe einstellen und messen. Gibt die Messung und den (neuen) Port zurück."""
-        beschreibung = ", ".join(a.beschreibung() for a in varianten) or language.t("sweep.log.unchanged")
-        fehlgeschlagen = {"fehler": "", "konfiguration": beschreibung}
+        description = ", ".join(a.description() for a in variants) or language.t("sweep.log.unchanged")
+        failed = {"fehler": "", "konfiguration": description}
 
-        engine = [a for a in varianten if a.klasse in ("engine", "server")]
+        engine = [a for a in variants if a.class_name in ("engine", "server")]
         if engine:
-            neuer_port, grund = self._engine_starten(engine)
+            neuer_port, reason = self._engine_starten(engine)
             if neuer_port is None:
-                fehlgeschlagen["fehler"] = f"Engine startete nicht: {grund[:400]}"
-                return fehlgeschlagen, port
+                failed["fehler"] = f"Engine startete nicht: {reason[:400]}"
+                return failed, port
             port = neuer_port
 
-        vram = [a for a in varianten if a.aktion == "vram"]
-        for aenderung in vram:
-            code, antwort = strata_io.frage(port, "/v1/vram", methode="POST",
-                                            daten={"reserve_mib": int(aenderung.wert)}, schluessel=self.schluessel)
+        vram = [a for a in variants if a.action == "vram"]
+        for change in vram:
+            code, answer = strata_io.frage(port, "/v1/vram", methode="POST",
+                                            data={"reserve_mib": int(change.value)}, keys=self.keys)
             if code not in (200, 201):
-                fehlgeschlagen["fehler"] = language.t("sweep.log.vram_return_failed",
-                                                      values={"wert": aenderung.wert,
-                                                              "antwort": json.dumps(antwort)[:300]})
-                return fehlgeschlagen, port
+                failed["fehler"] = language.t("sweep.log.vram_return_failed",
+                                                      values={"wert": change.value,
+                                                              "antwort": json.dumps(answer)[:300]})
+                return failed, port
 
-        zusatz = anfrage_zusatz(varianten, self.konfiguration_basis) or None
-        mess = self._messen(port, beschreibung, zusatz)
-        for aenderung in vram:
-            strata_io.frage(port, "/v1/vram", methode="POST", daten={"reserve_mib": None}, schluessel=self.schluessel)
+        extra = request_extra(variants, self.config_base) or None
+        mess = self._measure(port, description, extra)
+        for change in vram:
+            strata_io.frage(port, "/v1/vram", methode="POST", data={"reserve_mib": None}, keys=self.keys)
         return mess, port
 
-    def _engine_starten(self, engine: list[Aenderung]) -> tuple[int | None, str]:
+    def _engine_starten(self, engine: list[Change]) -> tuple[int | None, str]:
         """Die Engine mit allen Engine-Änderungen der Gruppe starten. Gibt Port und Grund zurück."""
-        beschreibung = ", ".join(a.beschreibung() for a in engine)
-        if self._arbeiter:
-            self._arbeiter.beenden()
-            self._arbeiter = None
-        port = int(self.konfiguration_basis.get("port") or 8080)
+        description = ", ".join(a.description() for a in engine)
+        if self._worker:
+            self._worker.stop()
+            self._worker = None
+        port = int(self.config_base.get("port") or 8080)
         self._port_uebernommen = port
-        daten = copy.deepcopy(self.konfiguration_basis)
-        self._aenderungen_an(daten, engine)
-        strata_io.schreibe_config(daten, sicherung=False)     # die echte Datei; am Ende wird zurückgesetzt
+        data = copy.deepcopy(self.config_base)
+        self._changes_on(data, engine)
+        strata_io.schreibe_config(data, backup=False)     # die echte Datei; am Ende wird zurückgesetzt
         self._config_geschrieben = True
-        self._uebernommen_gewaehlt = True
-        arbeiter = strata_io.Arbeiter(self.config_pfad, port)
-        arbeiter.profil = self.profil
-        self._arbeiter = arbeiter
-        self._sage(language.t("sweep.log.engine_start", values={"port": port, "beschreibung": beschreibung}))
-        bereit, grund = arbeiter.starten(melder=self._sage)
-        if not bereit:
-            arbeiter.beenden()
-            self._arbeiter = None
-            return None, grund
+        self._adopted_chosen = True
+        worker = strata_io.Worker(self.config_pfad, port)
+        worker.profil = self.profil
+        self._worker = worker
+        self._sage(language.t("sweep.log.engine_start", values={"port": port, "beschreibung": description}))
+        ready, reason = worker.start(reporter=self._sage)
+        if not ready:
+            worker.stop()
+            self._worker = None
+            return None, reason
         return port, ""
 
     # ------------------------------------------------------------------ Helfer
 
-    def _basis_neustart_grund(self, port: int) -> str:
+    def _base_restart_reason(self, port: int) -> str:
         """Warum die Basis nicht einfach gegen den laufenden Server gemessen werden kann. Leer heißt:
         sie kann. Der laufende Arbeiter zählt nur dann als Basis, wenn die Config-Datei unverändert
         ist, seit er gestartet wurde — der Tuner schreibt bei jedem Kandidaten in diese Datei, und
@@ -452,10 +452,10 @@ class Lauf:
         if start is None:
             return language.t("helper.start_time_unknown", values={"port": port})
         try:
-            datei = Path(self.config_pfad).stat().st_mtime
+            file = Path(self.config_pfad).stat().st_mtime
         except OSError:
             return language.t("helper.config_not_readable", values={"pfad": self.config_pfad})
-        if datei > start:
+        if file > start:
             return language.t("helper.config_late", values={"pid": pid})
         return ""
 
@@ -465,61 +465,61 @@ class Lauf:
         Änderungen, die keinen Engine-Neustart brauchen, werden immer gegen den laufenden Server
         gemessen: eine zweite Instanz wäre verschwendeter Speicher und eine andere Messgrundlage als
         die Kandidaten sie später vorfinden."""
-        alle = list(self.gruppe) + [Aenderung(k.name, k.klasse, None, k.aktion) for k in self.variiere]
-        if not any(a.klasse in ("engine", "server") for a in alle) and not self._eigene_neustarts():
+        all_items = list(self.group) + [Change(k.name, k.class_name, None, k.action) for k in self.vary]
+        if not any(a.class_name in ("engine", "server") for a in all_items) and not self._own_restart():
             self.modus = "laufender Server"
-            laufende = strata_io.lauf_info()
-            port = int(laufende[0]["port"]) if laufende else int(self.konfiguration_basis.get("port") or 8080)
+            pending = strata_io.lauf_info()
+            port = int(pending[0]["port"]) if pending else int(self.config_base.get("port") or 8080)
             if not strata_io.warte_auf_bereit(port, 30.0):
                 self.status_code = self.GRUND_NO_SERVER
                 self.status = language.t("sweep.log.no_server", values={"port": port})
                 return None
-            self.schluessel = self.schluessel or _schluessel_aus_config(self.konfiguration_basis)
+            self.keys = self.keys or _schluessel_aus_config(self.config_base)
             self._sage(language.t("sweep.log.server_measure", values={"port": port}))
             return port
-        port = int(self.konfiguration_basis.get("port") or 8080)
-        laufende = strata_io.lauf_info()
-        if laufende:
-            port = int(laufende[0]["port"])
-        grund = self._basis_neustart_grund(port)
-        if not grund:
+        port = int(self.config_base.get("port") or 8080)
+        pending = strata_io.lauf_info()
+        if pending:
+            port = int(pending[0]["port"])
+        reason = self._base_restart_reason(port)
+        if not reason:
             self._port_uebernommen = port
-            self.schluessel = self.schluessel or _schluessel_aus_config(self.konfiguration_basis)
+            self.keys = self.keys or _schluessel_aus_config(self.config_base)
             self._sage(language.t("sweep.log.baseline_against_server", values={"port": port}))
             return port
-        self._sage(language.t("sweep.log.baseline_mismatch", values={"grund": grund}))
+        self._sage(language.t("sweep.log.baseline_mismatch", values={"grund": reason}))
         self._port_uebernommen = port
-        self._uebernommen_gewaehlt = True          # auch ein fehlender Start wird zurückgeholt
-        self.schluessel = self.schluessel or _schluessel_aus_config(self.konfiguration_basis)
+        self._adopted_chosen = True          # auch ein fehlender Start wird zurückgeholt
+        self.keys = self.keys or _schluessel_aus_config(self.config_base)
         self._sage(language.t("sweep.log.stop_and_start", values={"port": port}))
         self._sage(language.t("sweep.log.stop_frees_vram"))
-        arbeiter = strata_io.Arbeiter(self.config_pfad, port)
-        arbeiter.profil = self.profil
-        self._arbeiter = arbeiter
-        bereit, grund = arbeiter.starten(melder=self._sage)
-        if not bereit:
+        worker = strata_io.Worker(self.config_pfad, port)
+        worker.profil = self.profil
+        self._worker = worker
+        ready, reason = worker.start(reporter=self._sage)
+        if not ready:
             self.status_code = self.GRUND_START
-            self.status = language.t("sweep.log.engine_start_failed", values={"grund": grund[:400]})
+            self.status = language.t("sweep.log.engine_start_failed", values={"grund": reason[:400]})
             return None
         return port
 
-    def _aenderungen_an(self, daten: dict[str, Any], aenderungen: list[Aenderung]) -> None:
+    def _changes_on(self, data: dict[str, Any], changes: list[Change]) -> None:
         """Eine Gruppe in die Config- Abschrift schreiben: Flags in user_args, alles andere oben.
 
         Die Klasse „server“ steht in serve/runconfig.py und wird beim Start des Arbeiters gelesen;
         sie fehlt sonst in der Gruppe und die Ergebnismeldung behauptet eine Änderung, die nie kam."""
-        for aenderung in aenderungen:
-            aenderung = normalisiere_aenderung(daten, aenderung)
-            if aenderung.klasse == "server":
-                strata_io.setze_config(daten, aenderung.name, aenderung.wert)
-            elif aenderung.aktion == "environment":
-                strata_io.setze_env(daten, aenderung.name, aenderung.wert)
-            elif aenderung.name in ("--draft", "drafting") and strata_io.setze_entwurf(daten, aenderung.wert):
-                self._sage(language.t("sweep.log.draft_not_flag", values={"name": aenderung.name}))
+        for change in changes:
+            change = normalisiere_aenderung(data, change)
+            if change.class_name == "server":
+                strata_io.setze_config(data, change.name, change.value)
+            elif change.action == "environment":
+                strata_io.setze_env(data, change.name, change.value)
+            elif change.name in ("--draft", "drafting") and strata_io.set_draft(data, change.value):
+                self._sage(language.t("sweep.log.draft_not_flag", values={"name": change.name}))
             else:
-                strata_io.setze(daten, aenderung.name, aenderung.wert)
+                strata_io.set_value(data, change.name, change.value)
 
-    def _aufraeumen(self) -> None:
+    def _on_clear(self) -> None:
         """Dem Modell Port und Config zurückgeben: die Datei auf die Basis setzen und das Modell
         wieder hochfahren.
 
@@ -527,77 +527,77 @@ class Lauf:
         Automatiklauf läuft in der Betriebsart „laufender Server“, hat aber die Engine neu gestartet
         und die Config-Datei verändert. Ohne das hier bliebe das Modell mit den Kandidatenwerten
         stehen und gar nicht mehr laufen ( Lauf vom 20.12.2026, 19:17 Uhr)."""
-        if self._arbeiter:
-            self._arbeiter.beenden()
-            self._arbeiter = None
-        if not (self._config_geschrieben or self._uebernommen_gewaehlt):
+        if self._worker:
+            self._worker.stop()
+            self._worker = None
+        if not (self._config_geschrieben or self._adopted_chosen):
             return
         if self._config_geschrieben:
-            strata_io.schreibe_config(copy.deepcopy(self.konfiguration_basis), sicherung=False)
+            strata_io.schreibe_config(copy.deepcopy(self.config_base), backup=False)
             self._sage(language.t("sweep.log.config_reset"))
         else:
             self._sage(language.t("sweep.log.config_untouched"))
-        port = int(self._port_uebernommen or self.konfiguration_basis.get("port") or 8080)
+        port = int(self._port_uebernommen or self.config_base.get("port") or 8080)
         self._sage(language.t("sweep.log.model_restart"))
-        arbeiter = strata_io.Arbeiter(self.config_pfad, port)
-        arbeiter.profil = self.profil
+        worker = strata_io.Worker(self.config_pfad, port)
+        worker.profil = self.profil
         try:
-            bereit, grund = arbeiter.starten(timeout=900.0, melder=self._sage)
+            ready, reason = worker.start(timeout=900.0, reporter=self._sage)
         except strata_io.PortBelegtError as exc:
             self._sage(language.t("sweep.log.model_failed", values={"grund": exc}))
             return
-        if not bereit:
-            self._sage(language.t("sweep.log.model_failed", values={"grund": grund[:400]}))
+        if not ready:
+            self._sage(language.t("sweep.log.model_failed", values={"grund": reason[:400]}))
 
 
-    def nachmessen(self, varianten: list[Aenderung]) -> dict[str, Any]:
+    def after_measure(self, variants: list[Change]) -> dict[str, Any]:
         """Einen Kandidaten nach dem laufenden Messblock anfügen: derselbe Lauf, dieselbe Basis.
 
         Eine frei gewählte Zusammenmessung entsteht aus Kandidaten eines abgeschlossenen Laufes — sie wird
         deshalb in dessen Tabelle gehängt und nicht als eigener Lauf abgelegt (Nutzer am 22.12.2026:
         „der muss aber unten zu den anderen vorher ausgeführten hinzugefügt werden")."""
         self.status = self.STATUS_LAEUFT
-        beschreibung = ", ".join(a.beschreibung() for a in varianten)
-        self.schritt = language.t("sweep.log.remeasure_step", values={"beschreibung": beschreibung})
-        self._sage(language.t("sweep.log.remeasure", values={"beschreibung": beschreibung}))
-        port = int(self.konfiguration_basis.get("port") or 8080)
-        mess, neuer_port = self._kandidat_messen(varianten, port)
-        ergebnis = {"knopf": beschreibung, "wert": beschreibung, "klasse": self._klassen(varianten),
-                    "aenderungen": [a.beschreibung() for a in varianten],
-                    "anderungen": [{"name": a.name, "wert": a.wert, "klasse": a.klasse, "aktion": a.aktion}
-                                   for a in varianten],
+        description = ", ".join(a.description() for a in variants)
+        self.step = language.t("sweep.log.remeasure_step", values={"beschreibung": description})
+        self._sage(language.t("sweep.log.remeasure", values={"beschreibung": description}))
+        port = int(self.config_base.get("port") or 8080)
+        mess, neuer_port = self._candidate_measure(variants, port)
+        result = {"knopf": description, "wert": description, "klasse": self._classes(variants),
+                    "aenderungen": [a.description() for a in variants],
+                    "anderungen": [{"name": a.name, "wert": a.value, "klasse": a.class_name, "aktion": a.action}
+                                   for a in variants],
                     "messung": mess, "nachtrag": True}
         if mess.get("fehler"):
-            ergebnis["urteil"] = {"gewinn": None, "nimmt": False, "gruende": [mess.get("fehler", "")],
+            result["urteil"] = {"gewinn": None, "nimmt": False, "gruende": [mess.get("fehler", "")],
                                   "felder": {}}
         else:
-            ergebnis["urteil"] = messung.vergleiche(self.basis, mess, schwelle=self.schwelle,
-                                                    rauschen_prozent=self.rauschen_prozent)
-            ergebnis["speicher"] = dict(strata_io.speicherstand())
-            if self._arbeiter:
-                ergebnis["speicher"].update(strata_io.speicher_aus_protokoll(self._arbeiter.protokoll))
-        self.ergebnisse.append(ergebnis)
-        self.kandidaten_gesamt = len(self.ergebnisse)
+            result["urteil"] = measure.compare(self.base, mess, threshold=self.threshold,
+                                                    noise_percent=self.noise_percent)
+            result["speicher"] = dict(strata_io.speicherstand())
+            if self._worker:
+                result["speicher"].update(strata_io.speicher_aus_protokoll(self._worker.protokoll))
+        self.results.append(result)
+        self.candidates_whole = len(self.results)
         self.status = self.STATUS_FERTIG
-        self._aufraeumen()
+        self._on_clear()
         self._schreibe_stand()
-        return ergebnis
+        return result
 
     def _schreibe_stand(self) -> None:
         """Den laufenden Stand zweimal ablegen: einmal für die Steuerseite (überschrieben) und einmal
         unter seiner eigenen Kennung (für die Ergebnisseite, die alle Läufe nebeneinander zeigt)."""
         ARBEITS_ORDNER.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(self.stand(), indent=1, ensure_ascii=False)
+        text = json.dumps(self.state(), indent=1, ensure_ascii=False)
         (ARBEITS_ORDNER / "letzter-lauf.json").write_text(text, encoding="utf-8")
         (ARBEITS_ORDNER / f"lauf-{self.lauf_id}.json").write_text(text, encoding="utf-8")
 
 
-def zahl_wert(wert: Any) -> Any:
+def number_value(value: Any) -> Any:
     """Zahlen aus dem Bildschirm als Zahlen: liegt bei strata_io, damit Config und Anfrage dasselbe tun."""
-    return strata_io.zahl_wert(wert)
+    return strata_io.number_value(value)
 
 
-def anfrage_zusatz(varianten: list["Aenderung"], daten: dict[str, Any] | None = None) -> dict[str, Any]:
+def request_extra(variants: list["Aenderung"], data: dict[str, Any] | None = None) -> dict[str, Any]:
     """Die Prüfwerte, die in die Messanfrage gehören.
 
     Die Anfragen einer Messung nennen ihre Wort-Auswahl und den Reasoning-Grund selbst (sonst
@@ -605,91 +605,91 @@ def anfrage_zusatz(varianten: list["Aenderung"], daten: dict[str, Any] | None = 
     der Nutzer einstellt). Was die Klasse nach „pro Anfrage" dorthin stellt, ebenso wie die
     „sofort"-Optionen: die über POST /settings zu stellen wäre zweierlei — die Anfrage hätte es
     doch nicht, und der Server behielte den letzten Prüfwert als Vorgabe (20.12.2026)."""
-    zusatz: dict[str, Any] = {}
-    for aenderung in varianten:
-        if aenderung.aktion in ("anfrage", "settings"):
-            if daten is not None:
-                aenderung = normalisiere_aenderung(daten, aenderung)
-            zusatz[_anfrage_zusatz(aenderung.name)] = zahl_wert(aenderung.wert)
-    return zusatz
+    extra: dict[str, Any] = {}
+    for change in variants:
+        if change.action in ("anfrage", "settings"):
+            if data is not None:
+                change = normalisiere_aenderung(data, change)
+            extra[_request_extra(change.name)] = number_value(change.value)
+    return extra
 
 
-def normalisiere_aenderung(daten: dict[str, Any], aenderung: Aenderung) -> Aenderung:
+def normalisiere_aenderung(data: dict[str, Any], change: Change) -> Change:
     """Bekannte Werte vor einem Config- oder Anfrage-Schreiben prüfen.
 
     Die Automatik kann zusätzlich Flags aus ihrer eigenen Tabelle liefern. Solche unbekannten
     Namen bleiben unverändert; bei Reasoning ist eine fehlende passende Option jedoch ein Fehler,
     weil dort ein fremder Dialekt nicht still geschrieben werden darf.
     """
-    info = strata_io.engine_info(daten)
-    opt = katalog.option_fuer(aenderung.name, aenderung.klasse, familie=info["familie"],
-                              modellfamilie=info.get("modellfamilie", ""))
+    info = strata_io.engine_info(data)
+    opt = katalog.option_fuer(change.name, change.class_name, family=info["familie"],
+                              model_family=info.get("modellfamilie", ""))
     if opt is None:
-        if aenderung.name == "reasoning_effort":
-            raise ValueError(language.t("helper.reasoning_option_missing", values={"name": aenderung.name}))
-        return aenderung
-    wert, fehler = strata_io.normalisiere_wert(opt, aenderung.wert)
-    if fehler:
-        raise ValueError(fehler)
-    return Aenderung(name=aenderung.name, klasse=aenderung.klasse, wert=wert, aktion=aenderung.aktion)
+        if change.name == "reasoning_effort":
+            raise ValueError(language.t("helper.reasoning_option_missing", values={"name": change.name}))
+        return change
+    value, errors = strata_io.normalisiere_wert(opt, change.value)
+    if errors:
+        raise ValueError(errors)
+    return Change(name=change.name, class_name=change.class_name, value=value, action=change.action)
 
 
-def _anfrage_zusatz(name: str) -> str:
+def _request_extra(name: str) -> str:
     """Der Schlüssel, den die Anfrage selbst bekommt: ohne das sampling.-Voran gestellt."""
     return name.split(".", 1)[1] if name.startswith("sampling.") else name
 
 
-def _schluessel_aus_config(daten: dict[str, Any]) -> str | None:
-    schluessel = daten.get("api_key") or (daten.get("auth") or {}).get("api_key") if isinstance(daten.get("auth"), dict) \
-        else daten.get("api_key")
-    return str(schluessel) if schluessel else None
+def _schluessel_aus_config(data: dict[str, Any]) -> str | None:
+    keys = data.get("api_key") or (data.get("auth") or {}).get("api_key") if isinstance(data.get("auth"), dict) \
+        else data.get("api_key")
+    return str(keys) if keys else None
 
 
 # --------------------------------------------------------------------------- der Betrieb
 
-LAEUFE: dict[str, Lauf] = {}
+RUNS: dict[str, Run] = {}
 
 
 
-def lauf_wiederherstellen(lauf_id: str, *, lauf_klasse: type = Lauf) -> Lauf:
+def lauf_wiederherstellen(lauf_id: str, *, run_class: type = Run) -> Run:
     """Ein gespeicherter Lauf als Object, um ihn fortzusetzen: Kennung, Basis und die bisherigen
     Kandidaten kommen aus der Ablage-Datei zurück."""
-    gespeicherter = lauf_lesen(lauf_id)
-    if not gespeicherter:
+    saved = run_read(lauf_id)
+    if not saved:
         raise ValueError(f"kein Lauf mit der Kennung {lauf_id}")
-    lauf = lauf_klasse(config_pfad=str(gespeicherter.get("pfad") or ""), gruppe=[], variiere=[],
+    run = run_class(config_pfad=str(saved.get("pfad") or ""), group=[], vary=[],
                        modus="Nachmessung",
-                       runden=int((gespeicherter.get("basis") or {}).get("runden") or RUNDEN_VORGABE),
-                       schwelle=float(gespeicherter.get("ausschlag") or 3.0))
-    lauf.lauf_id = str(gespeicherter.get("lauf_id") or lauf_id)
-    lauf.basis = gespeicherter.get("basis") or {}
-    lauf.ergebnisse = list(gespeicherter.get("ergebnisse") or [])
-    lauf.rauschen_prozent = float(gespeicherter.get("rauschen_prozent") or 0.0)
-    lauf.ausschlag = float(gespeicherter.get("ausschlag") or lauf.schwelle)
-    lauf.kandidaten_gesamt = len(lauf.ergebnisse)
-    return lauf
+                       rounds=int((saved.get("basis") or {}).get("runden") or ROUNDS_DEFAULT_VALUE),
+                       threshold=float(saved.get("ausschlag") or 3.0))
+    run.lauf_id = str(saved.get("lauf_id") or lauf_id)
+    run.base = saved.get("basis") or {}
+    run.results = list(saved.get("ergebnisse") or [])
+    run.noise_percent = float(saved.get("rauschen_prozent") or 0.0)
+    run.swing = float(saved.get("ausschlag") or run.threshold)
+    run.candidates_whole = len(run.results)
+    return run
 
 
-def anhaengen(lauf_id: str, *, knopfe: list[Aenderung], lauf_klasse: type = Lauf) -> Lauf:
+def anhaengen(lauf_id: str, *, knopfe: list[Change], run_class: type = Run) -> Run:
     """Kandidaten gemeinsam in den bereits gespeicherten Lauf messen (Wunsch des Nutzers).
 
     Der gespeicherte Lauf bleibt erhalten: Kennung, Basis und die bisherigen Kandidaten werden
     übernommen, die Nachmessung kommt als weiterer Kandidat daneben."""
-    lauf = lauf_wiederherstellen(lauf_id, lauf_klasse=lauf_klasse)
-    LAEUFE[lauf.config_pfad] = lauf
-    lauf.nachmessen(list(knopfe))
-    return lauf
+    run = lauf_wiederherstellen(lauf_id, run_class=run_class)
+    RUNS[run.config_pfad] = run
+    run.after_measure(list(knopfe))
+    return run
 
 
-def starte(**kwargs: Any) -> Lauf:
-    lauf = Lauf(**kwargs)
-    LAEUFE[lauf.config_pfad] = lauf
-    faden = threading.Thread(target=lauf.durchlauf, daemon=True)
+def starte(**kwargs: Any) -> Run:
+    run = Run(**kwargs)
+    RUNS[run.config_pfad] = run
+    faden = threading.Thread(target=run.durchlauf, daemon=True)
     faden.start()
-    return lauf
+    return run
 
 
-def _lauf_pfad(lauf_id: str) -> Path:
+def _run_path(lauf_id: str) -> Path:
     """Der Ablagepfad eines Laufes; die Kennung ist auf Ziffern, Buchstaben, Punkt und Bindestrich
     beschränkt, damit ein Bildschirmwert niemals einen Pfad ergibt."""
     if not re.fullmatch(r"[A-Za-z0-9._-]+", str(lauf_id)):
@@ -697,75 +697,75 @@ def _lauf_pfad(lauf_id: str) -> Path:
     return ARBEITS_ORDNER / f"lauf-{lauf_id}.json"
 
 
-def laeufe_lesen() -> list[dict[str, Any]]:
+def runs_read() -> list[dict[str, Any]]:
     """Alle gespeicherten Messläufe, der neueste zuerst — die Ergebnisseite zeigt sie untereinander."""
     found = []
-    for pfad in sorted(ARBEITS_ORDNER.glob("lauf-*.json"), reverse=True):
+    for path in sorted(ARBEITS_ORDNER.glob("lauf-*.json"), reverse=True):
         try:
-            daten = json.loads(pfad.read_text(encoding="utf-8"))
+            data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        daten.setdefault("lauf_id", pfad.stem[len("lauf-"):])
-        found.append(_lauf_kurz(daten))
+        data.setdefault("lauf_id", path.stem[len("lauf-"):])
+        found.append(_run_short(data))
     return found
 
 
-def _lauf_kurz(daten: dict[str, Any]) -> dict[str, Any]:
+def _run_short(data: dict[str, Any]) -> dict[str, Any]:
     """Das Nötigste aus einem Lauf für die Liste: Kopfzeile, kein Messblock."""
-    gewinne = [e.get("urteil", {}).get("gewinn") for e in daten.get("ergebnisse", [])
+    gains = [e.get("urteil", {}).get("gewinn") for e in data.get("ergebnisse", [])
                if e.get("urteil", {}).get("gewinn") is not None]
-    status = str(daten.get("status", ""))
+    status = str(data.get("status", ""))
     # Der Grund eines Port-Streffers kommt aus `status_code`; der Satz daneben ist Anzeige. Läufe vor
     # diesem Stand kannten nur den Satz und seine deutsche Vorgabe.
-    grund = status if (daten.get("status_code") == Lauf.GRUND_PORT
+    reason = status if (data.get("status_code") == Run.GRUND_PORT
                        or status.startswith("Port belegt")) else ""
-    return {"lauf_id": daten.get("lauf_id"), "name": daten.get("name", ""),
-            "zeitpunkt": daten.get("zeitpunkt", ""), "status": status,
-            "status_code": daten.get("status_code", ""),
-            "modus": daten.get("modus", ""), "kandidaten": daten.get("kandidaten"),
-            "gruppe": daten.get("gruppe", []), "ergebnisse": len(daten.get("ergebnisse", [])),
-            "grund": grund,
-            "gewinn": max([g for g in gewinne if isinstance(g, (int, float))], default=None),
-            "bewertung": (daten.get("bewertung") or {}).get("kurz", "")}
+    return {"lauf_id": data.get("lauf_id"), "name": data.get("name", ""),
+            "zeitpunkt": data.get("zeitpunkt", ""), "status": status,
+            "status_code": data.get("status_code", ""),
+            "modus": data.get("modus", ""), "kandidaten": data.get("kandidaten"),
+            "gruppe": data.get("gruppe", []), "ergebnisse": len(data.get("ergebnisse", [])),
+            "grund": reason,
+            "gewinn": max([g for g in gains if isinstance(g, (int, float))], default=None),
+            "bewertung": (data.get("bewertung") or {}).get("kurz", "")}
 
 
-def pfad_nachtragen(stand: dict[str, Any]) -> dict[str, Any]:
+def path_after_carry(state: dict[str, Any]) -> dict[str, Any]:
     """Der Name eines gespeicherten Laufes ist der Stamm seiner Config-Datei. Läuft ein alter Stand
     ohne das Pfad-Feld ein, wird die Datei darüber nachgetragen; ohne sie kann die Ergebnisseite
     gewonnene Werte nicht übernehmen."""
-    if stand.get("pfad") or not stand.get("name"):
-        return stand
-    gefunden = strata_io.config_fuer_name(str(stand["name"]))
-    if gefunden:
-        stand["pfad"] = gefunden
-    return stand
+    if state.get("pfad") or not state.get("name"):
+        return state
+    found = strata_io.config_fuer_name(str(state["name"]))
+    if found:
+        state["pfad"] = found
+    return state
 
 
-def lauf_lesen(lauf_id: str) -> dict[str, Any]:
+def run_read(lauf_id: str) -> dict[str, Any]:
     """Den ganzen Inhalt eines gespeicherten Laufes."""
-    pfad = _lauf_pfad(lauf_id)
-    if not pfad.is_file():
+    path = _run_path(lauf_id)
+    if not path.is_file():
         return {}
     try:
-        return pfad_nachtragen(json.loads(pfad.read_text(encoding="utf-8")))
+        return path_after_carry(json.loads(path.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return {}
 
 
-def lauf_loeschen(lauf_id: str) -> bool:
+def run_delete(lauf_id: str) -> bool:
     """Einen gespeicherten Lauf von der Ergebnisseite nehmen."""
-    pfad = _lauf_pfad(lauf_id)
-    if not pfad.is_file():
+    path = _run_path(lauf_id)
+    if not path.is_file():
         return False
-    pfad.unlink()
+    path.unlink()
     return True
 
 
-def letzter_stand() -> dict[str, Any]:
-    pfad = ARBEITS_ORDNER / "letzter-lauf.json"
-    if pfad.is_file():
+def last_state() -> dict[str, Any]:
+    path = ARBEITS_ORDNER / "letzter-lauf.json"
+    if path.is_file():
         try:
-            return pfad_nachtragen(json.loads(pfad.read_text(encoding="utf-8")))
+            return path_after_carry(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             return {}
     return {}

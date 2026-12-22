@@ -18,15 +18,15 @@ INVENTUR = BASE / "data" / "inventur.json"
 
 # Die Meta-Variablen im Hilfetext der Engine: N ist eine ganze Zahl, F eine Fliesskommalzahl.
 # Andere einzelne Buchstaben (M, K, T, R, P) sind nur Namen in der Aufrufzeile, kein Typbeweis.
-GANZE_ZAHLEN = {"N", "U"}
+WHOLE_NUMBERS = {"N", "U"}
 FLIESSZAHLEN = {"F"}
 
 
-def quelltyp(name: str, erfassung: dict) -> str:
+def quelltyp(name: str, capture: dict) -> str:
     """Der Typ, den Strata in seinem Hilfetext ankuendigt, oder "" wenn dort nichts steht."""
-    info = erfassung.get(name) or {}
+    info = capture.get(name) or {}
     meta = (info.get("metavars") or [""])[0].strip()
-    if meta in GANZE_ZAHLEN:
+    if meta in WHOLE_NUMBERS:
         return "int"
     if meta in FLIESSZAHLEN:
         return "zahl"
@@ -39,54 +39,54 @@ def quelltyp(name: str, erfassung: dict) -> str:
     return ""
 
 
-def luecken_zeigen() -> int:
-    erfassung: dict = {}
+def gaps_show() -> int:
+    capture: dict = {}
     if INVENTUR.exists():
-        daten = json.loads(INVENTUR.read_text(encoding="utf-8"))
-        for familie in ("qwen", "dsv41"):
-            erfassung.update(daten.get(familie) or {})
+        data = json.loads(INVENTUR.read_text(encoding="utf-8"))
+        for family in ("qwen", "dsv41"):
+            capture.update(data.get(family) or {})
 
-    befundene = {"satz": [], "typ": [], "bereich": [], "vorgabe": [], "herkunft": [], "vorschlag": []}
+    gathered = {"satz": [], "typ": [], "bereich": [], "vorgabe": [], "herkunft": [], "vorschlag": []}
     for opt in katalog.ALLE_OPTS:
-        if not opt.ergebnis:
-            befundene["satz"].append(opt.name)
-        if opt.antwort not in katalog.ANTWORT:
-            befundene["typ"].append(f"{opt.name}: unbekannte Antwortklasse {opt.antwort}")
-        erwartet = quelltyp(opt.name, erfassung) if opt.name.startswith("--") else ""
-        if erwartet and erwartet != opt.typ and opt.typ not in ("text", "pfadliste"):
-            befundene["typ"].append(f"{opt.name}: Katalog {opt.typ}, Hilfetext der Engine {erwartet}")
+        if not opt.result:
+            gathered["satz"].append(opt.name)
+        if opt.answer not in katalog.ANSWER:
+            gathered["typ"].append(f"{opt.name}: unbekannte Antwortklasse {opt.answer}")
+        expects = quelltyp(opt.name, capture) if opt.name.startswith("--") else ""
+        if expects and expects != opt.typ and opt.typ not in ("text", "pfadliste"):
+            gathered["typ"].append(f"{opt.name}: Katalog {opt.typ}, Hilfetext der Engine {expects}")
         zahlentyp = opt.typ in ("int", "zahl")
-        if zahlentyp and not (opt.werte or opt.min is not None or opt.max is not None or opt.vorschlag):
-            befundene["bereich"].append(f"{opt.name} (Typ {opt.typ})")
-        if not opt.standard and opt.typ != "bool":
+        if zahlentyp and not (opt.values or opt.min is not None or opt.max is not None or opt.tip):
+            gathered["bereich"].append(f"{opt.name} (Typ {opt.typ})")
+        if not opt.default and opt.typ != "bool":
             # Ein Schalter ohne Angabe ist aus; das sagt das Bild, die Vorgabe muss dort nicht stehen.
-            befundene["vorgabe"].append(f"{opt.name} (Typ {opt.typ})")
-        if not opt.herkunft:
-            befundene["herkunft"].append(opt.name)
-        if len(opt.vorschlag) == 2:
-            a, b = opt.vorschlag
+            gathered["vorgabe"].append(f"{opt.name} (Typ {opt.typ})")
+        if not opt.origin:
+            gathered["herkunft"].append(opt.name)
+        if len(opt.tip) == 2:
+            a, b = opt.tip
             if opt.min is not None and a < opt.min:
-                befundene["vorschlag"].append(f"{opt.name}: Messvorschlag {a} unter der Grenze {opt.min}")
+                gathered["vorschlag"].append(f"{opt.name}: Messvorschlag {a} unter der Grenze {opt.min}")
             if opt.max is not None and b > opt.max:
-                befundene["vorschlag"].append(f"{opt.name}: Messvorschlag {b} ueber der Grenze {opt.max}")
+                gathered["vorschlag"].append(f"{opt.name}: Messvorschlag {b} ueber der Grenze {opt.max}")
             if a >= b:
-                befundene["vorschlag"].append(f"{opt.name}: Messvorschlag {a} bis {b} ist leer")
+                gathered["vorschlag"].append(f"{opt.name}: Messvorschlag {a} bis {b} ist leer")
 
     # Grundwert = der Wert, der ohne Angabe zaehlt. Nur eine Zahl, damit die Quelle der
     # Spalte „Aktuelle Einstellung" sichtbar ist; eine Luecke ist das nicht.
-    grundwerte = [o.name for o in katalog.ALLE_OPTS if o.grundwert]
+    base_values = [o.name for o in katalog.ALLE_OPTS if o.base_value]
 
     print(f"gepruefte Optionen: {len(katalog.ALLE_OPTS)}")
-    print(f"  grundwert  gesetzt: {len(grundwerte)}")
-    fehler = 0
-    for feld, namen in befundene.items():
-        print(f"  {feld:9} fehlt oder unpassend: {len(namen)}")
-        if feld in ("satz", "typ", "bereich", "vorschlag"):
-            fehler += len(namen)
-        for n in namen:
+    print(f"  grundwert  gesetzt: {len(base_values)}")
+    errors = 0
+    for field, names in gathered.items():
+        print(f"  {field:9} fehlt oder unpassend: {len(names)}")
+        if field in ("satz", "typ", "bereich", "vorschlag"):
+            errors += len(names)
+        for n in names:
             print(f"      {n}")
-    return fehler
+    return errors
 
 
 if __name__ == "__main__":
-    sys.exit(1 if luecken_zeigen() else 0)
+    sys.exit(1 if gaps_show() else 0)

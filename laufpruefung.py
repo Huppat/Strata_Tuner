@@ -36,9 +36,9 @@ WURZEL = Path(__file__).parent
 ECHTE_CONFIG = Path.home() / ".local/state/strata/launch/iq3_s-324k-dflash2.json"
 
 
-def _Import_vorlegen(mit_ordner: str | None) -> None:
-    wenn = Path(mit_ordner).resolve() if mit_ordner else WURZEL
-    sys.path.insert(0, str(wenn))
+def _Import_vorlegen(with_folder: str | None) -> None:
+    when = Path(with_folder).resolve() if with_folder else WURZEL
+    sys.path.insert(0, str(when))
 
 
 def auraumen_gibt_die_Config_zurueck() -> None:
@@ -46,52 +46,52 @@ def auraumen_gibt_die_Config_zurueck() -> None:
     import strata_io
     import sweep
 
-    ordner = Path(tempfile.mkdtemp(prefix="laufpruefung-"))
-    versuche = ordner / "probe.json"
-    shutil.copy(ECHTE_CONFIG, versuche)
-    basis = strata_io.lies_config(str(versuche))
+    folder = Path(tempfile.mkdtemp(prefix="laufpruefung-"))
+    tries = folder / "probe.json"
+    shutil.copy(ECHTE_CONFIG, tries)
+    base = strata_io.lies_config(str(tries))
 
-    gestartete = []
+    started = []
 
     class KeinStart:
         def __init__(self, config, port, **kwargs):
             self.port = port
 
-        def starten(self, timeout=0.0, melder=None):
-            gestartete.append(self.port)
+        def start(self, timeout=0.0, reporter=None):
+            started.append(self.port)
             return True, ""
 
-        def beenden(self):
+        def stop(self):
             pass
 
-    alt = getattr(strata_io, "Arbeiter", None)
-    strata_io.Arbeiter = KeinStart
+    old = getattr(strata_io, "Worker", None)
+    strata_io.Worker = KeinStart
     try:
-        laeufer = sweep.Lauf(config_pfad=str(versuche), gruppe=[], variiere=[], modus="laufender Server",
-                             runden=3, schwelle=3.0)
-        laeufer.konfiguration_basis = basis
-        laeufer._port_uebernommen = int(basis.get("port") or 8080)
+        laeufer = sweep.Run(config_pfad=str(tries), group=[], vary=[], modus="laufender Server",
+                             rounds=3, threshold=3.0)
+        laeufer.config_base = base
+        laeufer._port_uebernommen = int(base.get("port") or 8080)
         laeufer._config_geschrieben = True
-        laeufer._uebernommen_gewaehlt = True
+        laeufer._adopted_chosen = True
         # Ein Kandidatenwert, der in der Datei stehen geblieben ist.
-        daten = copy.deepcopy(basis)
-        strata_io.setze(daten, "--kv-grow", True)
-        strata_io.schreibe_config(daten, sicherung=False)
-        laeufer._aufraeumen()
-        zurueck = strata_io.lies_config(str(versuche))
+        data = copy.deepcopy(base)
+        strata_io.set_value(data, "--kv-grow", True)
+        strata_io.schreibe_config(data, backup=False)
+        laeufer._on_clear()
+        back = strata_io.lies_config(str(tries))
     finally:
-        if alt is not None:
-            strata_io.Arbeiter = alt
-        shutil.rmtree(ordner, ignore_errors=True)
+        if old is not None:
+            strata_io.Worker = old
+        shutil.rmtree(folder, ignore_errors=True)
 
-    if "--kv-grow" in (zurueck.get("user_args") or []):
+    if "--kv-grow" in (back.get("user_args") or []):
         raise AssertionError("--kv-grow aus dem Kandidaten steht noch in der Config")
-    if (zurueck.get("user_args") or []) != (basis.get("user_args") or []):
+    if (back.get("user_args") or []) != (base.get("user_args") or []):
         raise AssertionError("die user_args sind nicht auf der Basis")
-    if not gestartete:
+    if not started:
         raise AssertionError("das Modell wurde nach dem Lauf nicht wieder hochgefahren")
-    if gestartete[-1] != int(basis.get("port") or 8080):
-        raise AssertionError(f"auf Port {gestartete[-1]} gestartet, erwartet {basis.get('port')}")
+    if started[-1] != int(base.get("port") or 8080):
+        raise AssertionError(f"auf Port {started[-1]} gestartet, erwartet {base.get('port')}")
 
 
 def gewinner_stehen_in_der_Gruppe() -> None:
@@ -99,23 +99,23 @@ def gewinner_stehen_in_der_Gruppe() -> None:
     import auto_tune
     import sweep
 
-    daten = strata_io_lies()
-    angebote, _ = auto_tune.vorschlaege(daten)
-    if not angebote:
+    data = strata_io_lies()
+    offers, _ = auto_tune.tips(data)
+    if not offers:
         raise AssertionError("diese Config bietet keine Option an")
-    lauf = auto_tune.AutoLauf(optionen=angebote[:1], config_pfad=str(ECHTE_CONFIG), gruppe=[],
-                              variiere=[], modus="übernehmen", runden=3, schwelle=3.0)
-    vorschlag = angebote[0]
-    lauf._aktuelle_option = vorschlag
-    lauf._aendern_am_gewinn(list(vorschlag.kandidaten()[0]))
-    if not lauf.gruppe:
+    run = auto_tune.AutoLauf(options=offers[:1], config_pfad=str(ECHTE_CONFIG), group=[],
+                              vary=[], modus="übernehmen", rounds=3, threshold=3.0)
+    tip = offers[0]
+    run._aktuelle_option = tip
+    run._change_at_the_gain(list(tip.candidates()[0]))
+    if not run.group:
         raise AssertionError("„Gruppe speichern“ bekommt nach einem Gewinner nichts angeboten")
-    if lauf.auto_gewinner != [vorschlag.options_id]:
-        raise AssertionError(f"Gewinner-Liste ist {lauf.auto_gewinner}, erwartet [einmal]")
-    lauf._gruppe_nachgemessen = True
-    lauf._aendern_am_gewinn(list(lauf.gruppe))
-    if lauf.auto_gewinner != [vorschlag.options_id]:
-        raise AssertionError(f"doppelt gezählt: {lauf.auto_gewinner}")
+    if run.auto_gewinner != [tip.options_id]:
+        raise AssertionError(f"Gewinner-Liste ist {run.auto_gewinner}, erwartet [einmal]")
+    run._group_after_measured = True
+    run._change_at_the_gain(list(run.group))
+    if run.auto_gewinner != [tip.options_id]:
+        raise AssertionError(f"doppelt gezählt: {run.auto_gewinner}")
 
 
 def strata_io_lies():
@@ -129,18 +129,18 @@ def live_Kandidaten_gehen_in_die_Anfage() -> list[str]:
     Vorgabe zurück."""
     import sweep
 
-    funde: list[str] = []
-    probe = [sweep.Aenderung(name="reasoning_effort", klasse="live", wert="high", aktion="settings"),
-             sweep.Aenderung(name="sampling.temperature", klasse="live", wert="0.3", aktion="settings"),
-             sweep.Aenderung(name="presence_penalty", klasse="anfrage", wert="1.1", aktion="anfrage")]
-    gemischt = sweep.anfrage_zusatz(probe)
-    if gemischt.get("reasoning_effort") != "high":
-        funde.append(f"reasoning_effort in der Anfrage: {gemischt.get('reasoning_effort')!r}")
-    if gemischt.get("temperature") != 0.3:
-        funde.append(f"sampling.temperature in der Anfrage: {gemischt.get('temperature')!r}")
-    if gemischt.get("presence_penalty") != 1.1:
-        funde.append(f"presence_penalty in der Anfrage: {gemischt.get('presence_penalty')!r}")
-    return funde
+    findings: list[str] = []
+    probe = [sweep.Change(name="reasoning_effort", class_name="live", value="high", action="settings"),
+             sweep.Change(name="sampling.temperature", class_name="live", value="0.3", action="settings"),
+             sweep.Change(name="presence_penalty", class_name="anfrage", value="1.1", action="anfrage")]
+    mixed = sweep.request_extra(probe)
+    if mixed.get("reasoning_effort") != "high":
+        findings.append(f"reasoning_effort in der Anfrage: {mixed.get('reasoning_effort')!r}")
+    if mixed.get("temperature") != 0.3:
+        findings.append(f"sampling.temperature in der Anfrage: {mixed.get('temperature')!r}")
+    if mixed.get("presence_penalty") != 1.1:
+        findings.append(f"presence_penalty in der Anfrage: {mixed.get('presence_penalty')!r}")
+    return findings
 
 
 def lauf_ohne_Pfad_nennt_die_Config() -> list[str]:
@@ -149,19 +149,19 @@ def lauf_ohne_Pfad_nennt_die_Config() -> list[str]:
     Ergebnisseite gewonnene Werte nicht übernehmen (21.12.2026, Lauf von 23:46 Uhr)."""
     import sweep
 
-    funde: list[str] = []
-    stand = sweep.pfad_nachtragen({"name": ECHTE_CONFIG.stem, "status": "fertig"})
-    if not str(stand.get("pfad") or "").endswith(f"{ECHTE_CONFIG.stem}.json"):
-        funde.append(f"der Config-Pfad wird nicht nachgetragen: {stand}")
-    elif not Path(str(stand["pfad"])).is_file():
-        funde.append(f"der nachgetragene Pfad existiert nicht: {stand['pfad']}")
-    unbekannt = sweep.pfad_nachtragen({"name": "DieseConfigGibtEsNicht"})
-    if unbekannt.get("pfad"):
-        funde.append(f"ein unbekannter Name bekommt einen Pfad: {unbekannt}")
-    vorhanden = sweep.pfad_nachtragen({"name": "anderer", "pfad": "/sonst/eine/Config.json"})
-    if vorhanden.get("pfad") != "/sonst/eine/Config.json":
-        funde.append(f"ein vorhandener Pfad wird überschrieben: {vorhanden}")
-    return funde
+    findings: list[str] = []
+    state = sweep.path_after_carry({"name": ECHTE_CONFIG.stem, "status": "fertig"})
+    if not str(state.get("pfad") or "").endswith(f"{ECHTE_CONFIG.stem}.json"):
+        findings.append(f"der Config-Pfad wird nicht nachgetragen: {state}")
+    elif not Path(str(state["pfad"])).is_file():
+        findings.append(f"der nachgetragene Pfad existiert nicht: {state['pfad']}")
+    unknown = sweep.path_after_carry({"name": "DieseConfigGibtEsNicht"})
+    if unknown.get("pfad"):
+        findings.append(f"ein unbekannter Name bekommt einen Pfad: {unknown}")
+    present = sweep.path_after_carry({"name": "anderer", "pfad": "/sonst/eine/Config.json"})
+    if present.get("pfad") != "/sonst/eine/Config.json":
+        findings.append(f"ein vorhandener Pfad wird überschrieben: {present}")
+    return findings
 
 
 def optionstabelle_einer_Anderen_Fassung() -> list[str]:
@@ -171,24 +171,24 @@ def optionstabelle_einer_Anderen_Fassung() -> list[str]:
     Optionen statt der 16 gemessenen Hebel."""
     import optionen_extract
 
-    funde: list[str] = []
-    fund = optionen_extract.tabelle_fuer("0.0.0")          # eine Fassung ohne eigene Tabelle
-    if not (fund.get("optionen") or []):
-        funde.append(f"für eine neue Fassung gibt es keine Hebel: {fund.get('fassung')!r}")
-    if not str(fund.get("fassung") or ""):
-        funde.append("die benutzte Tabelle nennt keine Fassung")
-    if fund.get("tabelle_unpassend") is not True:
-        funde.append(f"die Tabelle einer anderen Fassung wird nicht gemeldet: {fund}")
+    findings: list[str] = []
+    hit = optionen_extract.table_for("0.0.0")          # eine Fassung ohne eigene Tabelle
+    if not (hit.get("optionen") or []):
+        findings.append(f"für eine neue Fassung gibt es keine Hebel: {hit.get('fassung')!r}")
+    if not str(hit.get("fassung") or ""):
+        findings.append("die benutzte Tabelle nennt keine Fassung")
+    if hit.get("tabelle_unpassend") is not True:
+        findings.append(f"die Tabelle einer anderen Fassung wird nicht gemeldet: {hit}")
 
-    aktive = optionen_extract.laden()
+    aktive = optionen_extract.load()
     if not (aktive.get("optionen") or []):
-        funde.append(f"die laufende Fassung bekommt keine Hebel: {aktive.get('fassung')!r}")
+        findings.append(f"die laufende Fassung bekommt keine Hebel: {aktive.get('fassung')!r}")
     if aktive.get("tabelle_unpassend") is True:
-        funde.append(f"die eigene Tabelle gilt als unpassend: {aktive.get('fassung')}")
-    return funde
+        findings.append(f"die eigene Tabelle gilt als unpassend: {aktive.get('fassung')}")
+    return findings
 
 
-def runden_vorgabe_und_Rauschwarnung() -> list[str]:
+def rounds_default_value_and_noise_warn() -> list[str]:
     """Fünf Runden statt drei: das Rauschen der Basis ist die Vergleichsschwelle, also macht eine
     mittlere Basis den Lauf brauchbar. Die Vorgabe steht an einer Stelle im Programm
     (`sweep.RUNDEN_VORGABE`), die Seite holt sie sich vom Helfer — nicht noch einmal im Bildschirm.
@@ -198,24 +198,24 @@ def runden_vorgabe_und_Rauschwarnung() -> list[str]:
     import sweep
     import tuner
 
-    funde: list[str] = []
-    if sweep.RUNDEN_VORGABE != 5:
-        funde.append(f"die Runden-Vorgabe ist {sweep.RUNDEN_VORGABE}, erwartet 5")
-    vorgaben = inspect.signature(sweep.Lauf.__init__).parameters
-    if vorgaben["runden"].default != sweep.RUNDEN_VORGABE:
-        funde.append(f"der Messlauf nimmt als Vorgabe {vorgaben['runden'].default} Runden")
-    if tuner.anfang().get("runden_vorgabe") != sweep.RUNDEN_VORGABE:
-        funde.append(f"der Helfer meldet der Seite keine Runden-Vorgabe: {tuner.anfang().get('runden_vorgabe')!r}")
+    findings: list[str] = []
+    if sweep.ROUNDS_DEFAULT_VALUE != 5:
+        findings.append(f"die Runden-Vorgabe ist {sweep.ROUNDS_DEFAULT_VALUE}, erwartet 5")
+    defaults = inspect.signature(sweep.Run.__init__).parameters
+    if defaults["rounds"].default != sweep.ROUNDS_DEFAULT_VALUE:
+        findings.append(f"der Messlauf nimmt als Vorgabe {defaults['rounds'].default} Runden")
+    if tuner.beginning().get("runden_vorgabe") != sweep.ROUNDS_DEFAULT_VALUE:
+        findings.append(f"der Helfer meldet der Seite keine Runden-Vorgabe: {tuner.beginning().get('runden_vorgabe')!r}")
 
-    lauf = sweep.Lauf(config_pfad=str(ECHTE_CONFIG), gruppe=[], variiere=[], modus="übernehmen")
-    lauf.rauschen_prozent = 36.5
-    stand = lauf.stand()
-    if stand.get("rauschen_warnt") is not True:
-        funde.append(f"36,5 % Rauschen warnen im Lauf-stand nicht: {stand.get('rauschen_warnt')}")
-    lauf.rauschen_prozent = 4.0
-    if lauf.stand().get("rauschen_warnt") is not False:
-        funde.append("4 % Rauschen warnen im Lauf-stand")
-    return funde
+    run = sweep.Run(config_pfad=str(ECHTE_CONFIG), group=[], vary=[], modus="übernehmen")
+    run.noise_percent = 36.5
+    state = run.state()
+    if state.get("rauschen_warnt") is not True:
+        findings.append(f"36,5 % Rauschen warnen im Lauf-stand nicht: {state.get('rauschen_warnt')}")
+    run.noise_percent = 4.0
+    if run.state().get("rauschen_warnt") is not False:
+        findings.append("4 % Rauschen warnen im Lauf-stand")
+    return findings
 
 
 def lauf_stand_und_bildschirm_gleich_namig() -> list[str]:
@@ -228,28 +228,28 @@ def lauf_stand_und_bildschirm_gleich_namig() -> list[str]:
     import sweep
 
     text = (WURZEL / "ui" / "ergebnis.js").read_text(encoding="utf-8")
-    funde: list[str] = []
-    laufend = re.search(r'const LAUF_STATUS = "([^"]+)"', text)
+    findings: list[str] = []
+    running = re.search(r'const LAUF_STATUS = "([^"]+)"', text)
     kurzel = re.search(r"const STATUS_KUERZEL = \{(.*?)\};", text, re.S)
-    if not laufend or not kurzel:
+    if not running or not kurzel:
         return ["die Ergebnisseite nennt keinen klaren Lauf-Stand (LAUF_STATUS, STATUS_KUERZEL)"]
-    namen = set(re.findall(r'"?([a-zäöüß]+)"?:', kurzel.group(1)))
-    vorgaben = {sweep.Lauf.STATUS_WARTET, sweep.Lauf.STATUS_LAEUFT,
-                sweep.Lauf.STATUS_ABBRUCH, sweep.Lauf.STATUS_FERTIG}
-    if laufend.group(1) != sweep.Lauf.STATUS_LAEUFT:
-        funde.append(f"die Seite hält {laufend.group(1)!r} für den laufenden Stand, "
-                      f"der Helfer schreibt {sweep.Lauf.STATUS_LAEUFT!r}")
-    if namen != vorgaben:
-        funde.append(f"die Seite kennt diese Stände nicht: {sorted(namen)}")
+    names = set(re.findall(r'"?([a-zäöüß]+)"?:', kurzel.group(1)))
+    defaults = {sweep.Run.STATUS_WARTET, sweep.Run.STATUS_LAEUFT,
+                sweep.Run.STATUS_ABBRUCH, sweep.Run.STATUS_FERTIG}
+    if running.group(1) != sweep.Run.STATUS_LAEUFT:
+        findings.append(f"die Seite hält {running.group(1)!r} für den laufenden Stand, "
+                      f"der Helfer schreibt {sweep.Run.STATUS_LAEUFT!r}")
+    if names != defaults:
+        findings.append(f"die Seite kennt diese Stände nicht: {sorted(names)}")
 
-    neu = sweep._lauf_kurz({"lauf_id": "1", "status": "port belegt: fremd",
-                            "status_code": sweep.Lauf.GRUND_PORT})
-    alt = sweep._lauf_kurz({"lauf_id": "2", "status": "Port belegt: ein fremder Server"})
-    if not neu["grund"]:
-        funde.append("ein Lauf mit dem Grund-Wort nennt der Ergebnisseite keinen Grund")
-    if not alt["grund"]:
-        funde.append("ein gespeicherter Lauf vor dem Grund-Wort nennt keine Ursache")
-    return funde
+    new = sweep._run_short({"lauf_id": "1", "status": "port belegt: fremd",
+                            "status_code": sweep.Run.GRUND_PORT})
+    old = sweep._run_short({"lauf_id": "2", "status": "Port belegt: ein fremder Server"})
+    if not new["grund"]:
+        findings.append("ein Lauf mit dem Grund-Wort nennt der Ergebnisseite keinen Grund")
+    if not old["grund"]:
+        findings.append("ein gespeicherter Lauf vor dem Grund-Wort nennt keine Ursache")
+    return findings
 
 
 def hebeltabelle_und_uebersetzer_gleich_feld() -> list[str]:
@@ -261,37 +261,37 @@ def hebeltabelle_und_uebersetzer_gleich_feld() -> list[str]:
     import auto_tune
     import optionen_extract
 
-    funde: list[str] = []
-    grund = {"id": "probe", "flags": {}, "familien": ["flash-next"], "backends": ["cuda"],
+    findings: list[str] = []
+    reason = {"id": "probe", "flags": {}, "familien": ["flash-next"], "backends": ["cuda"],
              "antwort": "exact", "bedingungen": [], "klassen": ["B"], "dynamic": {}, "messgroesse": ""}
-    for feld in ("environment", "umgebung"):
-        eintrag = dict(grund, **{feld: {"STRATA_PIN_BY_NEED": "1"}})
-        aenderungen, sag = auto_tune.aenderungen_aus(eintrag, {})
-        if not any(a.aktion == "environment" for a in aenderungen):
-            funde.append(f"eine Änderung aus dem Feld {feld!r} wird nicht gesetzt: {sag!r}")
-        if optionen_extract.umgebungswerte(eintrag) != {"STRATA_PIN_BY_NEED": "1"}:
-            funde.append(f"das Feld {feld!r} wird beim Auslesen nicht gefunden")
+    for field in ("environment", "umgebung"):
+        entry = dict(reason, **{field: {"STRATA_PIN_BY_NEED": "1"}})
+        changes, sag = auto_tune.changes_off(entry, {})
+        if not any(a.action == "environment" for a in changes):
+            findings.append(f"eine Änderung aus dem Feld {field!r} wird nicht gesetzt: {sag!r}")
+        if optionen_extract.umgebungswerte(entry) != {"STRATA_PIN_BY_NEED": "1"}:
+            findings.append(f"das Feld {field!r} wird beim Auslesen nicht gefunden")
 
-    import vergleich_fassungen
-    if "environment" not in vergleich_fassungen.FELDER:
-        funde.append("der Fassungs-Vergleich übersieht das Feld environment")
-    for datei in (WURZEL / "data").glob("optionen-*.json"):
-        daten = json.loads(datei.read_text(encoding="utf-8"))
-        for eintrag in daten.get("optionen") or []:
-            if optionen_extract.umgebungswerte(eintrag) and \
-                    not any(a.aktion == "environment"
-                            for a in auto_tune.aenderungen_aus(eintrag, {})[0]):
-                funde.append(f"{datei.name}: die Umgebungs-Änderung von {eintrag.get('id')} kommt nicht an")
-    return funde
+    import compare_versions
+    if "environment" not in compare_versions.FIELDS:
+        findings.append("der Fassungs-Vergleich übersieht das Feld environment")
+    for file in (WURZEL / "data").glob("optionen-*.json"):
+        data = json.loads(file.read_text(encoding="utf-8"))
+        for entry in data.get("optionen") or []:
+            if optionen_extract.umgebungswerte(entry) and \
+                    not any(a.action == "environment"
+                            for a in auto_tune.changes_off(entry, {})[0]):
+                findings.append(f"{file.name}: die Umgebungs-Änderung von {entry.get('id')} kommt nicht an")
+    return findings
 
 
 def main() -> int:
     _Import_vorlegen(sys.argv[1] if len(sys.argv) > 1 else None)
-    funde = 0
+    findings = 0
     for nam, probe in (("Prüfwerte in der Messanfrage", live_Kandidaten_gehen_in_die_Anfage),
                        ("Tabelle einer anderen Fassung", optionstabelle_einer_Anderen_Fassung),
                        ("Lauf ohne Pfad nennt die Config", lauf_ohne_Pfad_nennt_die_Config),
-                       ("Runden-Vorgabe und Rauschwarnung", runden_vorgabe_und_Rauschwarnung),
+                       ("Runden-Vorgabe und Rauschwarnung", rounds_default_value_and_noise_warn),
                        ("Lauf-Stände wie auf der Ergebnisseite", lauf_stand_und_bildschirm_gleich_namig),
                        ("Hebeltabelle und Übersetzer gleich Feld", hebeltabelle_und_uebersetzer_gleich_feld),
                        ("Aufräumen: Config zurück, Modell hoch", auraumen_gibt_die_Config_zurueck),
@@ -300,16 +300,16 @@ def main() -> int:
             fehl = probe()
         except (ImportError, AttributeError, AssertionError, KeyError, TypeError) as exc:
             print(f"  {nam}: {exc}")
-            funde += 1
+            findings += 1
             continue
         if fehl:
-            for grund in fehl:
-                print(f"  {nam}: {grund}")
-            funde += 1
+            for reason in fehl:
+                print(f"  {nam}: {reason}")
+            findings += 1
         else:
             print(f"  {nam}: in Ordnung")
-    print(f"Funde: {funde}")
-    return 1 if funde else 0
+    print(f"Funde: {findings}")
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

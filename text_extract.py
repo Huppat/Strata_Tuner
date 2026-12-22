@@ -26,11 +26,11 @@ from collections import defaultdict
 from pathlib import Path
 
 PROJEKT = Path(__file__).resolve().parent
-SPRACHEN = PROJEKT / "locales"
-VORRAT = PROJEKT / "daten" / "textvorrat.json"
+LANGUAGES = PROJEKT / "locales"
+STORE = PROJEKT / "daten" / "textvorrat.json"
 
 #: Die Textfelder einer Option und der Schlüssel, den sie in der Sprachdatei bekommt.
-FELDER = {
+FIELDS = {
     "deutsch": "text",
     "ergebnis": "result",
     "ergebnis_lang": "result_long",
@@ -42,7 +42,7 @@ FELDER = {
 }
 
 #: Die Familienkonstanten des Katalogs, wie sie im Schlüssel stehen.
-FAMILIEN = {
+FAMILIES = {
     "QWEN": "qwen",
     "QWEN3": "qwen3",
     "QWEN4": "qwen4",
@@ -57,7 +57,7 @@ FAMILIEN = {
 STD_FAMILIE = "qwen"
 
 #: Felder, deren Inhalt auch ein reiner Wert sein kann (dann bleibt er im Quelltext).
-WERT_FELDER = frozenset({"default", "rule"})   # die Schlüsselenden der Wertfelder
+VALUE_FIELDS = frozenset({"default", "rule"})   # die Schlüsselenden der Wertfelder
 
 #: Deutsche Funktionswörter; jedes davon weist einen Text als Sprache aus, nicht als Wert.
 DEUTSCH = frozenset({
@@ -74,282 +74,282 @@ DEUTSCH = frozenset({
 })
 
 
-def _marke(angabe: str) -> str:
+def _mark(statement: str) -> str:
     """Aus `--expert-cache` wird `expert_cache`, aus `sampling.top_p` wird `sampling_top_p`."""
-    geformt = re.sub(r"[^a-z0-9]+", "_", (angabe or "").strip().lower())
-    return geformt.strip("_")
+    formed = re.sub(r"[^a-z0-9]+", "_", (statement or "").strip().lower())
+    return formed.strip("_")
 
 
 def _deutsch(text: str) -> bool:
     """Ist der Text Sprache? Umlaute sind sicher, reine ASCII-Werte nur mit deutschem Wort."""
     if re.search(r"[äöüßÄÖÜ]", text):
         return True
-    woerter = set(re.findall(r"[a-zäöüß]+", text.lower()))
-    return bool(woerter & DEUTSCH)
+    words = set(re.findall(r"[a-zäöüß]+", text.lower()))
+    return bool(words & DEUTSCH)
 
 
-def _uebersetzbar(feld: str, text: str) -> bool:
+def _translatable(field: str, text: str) -> bool:
     """In die Sprachdatei kommt nur, was Sprache ist — kein leerer Text, kein Wert, kein Eigenname."""
     if not text.strip():
         return False
-    if feld in WERT_FELDER:
+    if field in VALUE_FIELDS:
         return _deutsch(text)
     return True
 
 
-def _familie(knoten: ast.AST | None) -> str:
+def _family(nodes: ast.AST | None) -> str:
     """Die Familie eines `familien=`-Werts; nicht auflösbare Angaben heißen `allgemein`."""
-    if knoten is None:
+    if nodes is None:
         return STD_FAMILIE
-    if isinstance(knoten, ast.Constant) and isinstance(knoten.value, str):
-        return _marke(knoten.value)
-    if isinstance(knoten, (ast.Tuple, ast.List)):
-        angaben = {_familie(eintrag) for eintrag in knoten.elts}
-        return "alle" if len(angaben) > 1 else (angaben.pop() if angaben else STD_FAMILIE)
-    return FAMILIEN.get(getattr(knoten, "id", ""), "allgemein")
+    if isinstance(nodes, ast.Constant) and isinstance(nodes.value, str):
+        return _mark(nodes.value)
+    if isinstance(nodes, (ast.Tuple, ast.List)):
+        statements = {_family(entry) for entry in nodes.elts}
+        return "alle" if len(statements) > 1 else (statements.pop() if statements else STD_FAMILIE)
+    return FAMILIES.get(getattr(nodes, "id", ""), "allgemein")
 
 
-def _wort(knoten: ast.AST | None) -> str:
+def _word(nodes: ast.AST | None) -> str:
     """Das Wort eines Textwerts, sonst `allgemein` (eine Variable, kein Wort)."""
-    if isinstance(knoten, ast.Constant) and isinstance(knoten.value, str):
-        return _marke(knoten.value)
+    if isinstance(nodes, ast.Constant) and isinstance(nodes.value, str):
+        return _mark(nodes.value)
     return "allgemein"
 
 
-def _fundstelle(
-    finden: list[dict], knoten: ast.AST, feld: str, datei: str,
-    *, name: str = "", klasse: str = "", familie: str = "", art: str = "option",
+def _hit_index(
+    finden: list[dict], nodes: ast.AST, field: str, file: str,
+    *, name: str = "", class_name: str = "", family: str = "", art: str = "option",
 ) -> None:
     """Nimmt ein wörtliches Textfeld auf, wenn es übersetzbar ist."""
-    if not isinstance(knoten, ast.Constant) or not isinstance(knoten.value, str):
+    if not isinstance(nodes, ast.Constant) or not isinstance(nodes.value, str):
         return
-    if not _uebersetzbar(feld, knoten.value):
+    if not _translatable(field, nodes.value):
         return
     finden.append({
         "art": art,
-        "feld": feld,
+        "feld": field,
         "name": name,
-        "klasse": klasse,
-        "familie": familie,
-        "text": knoten.value,
-        "datei": datei,
-        "zeile": knoten.lineno,
-        "spalte": knoten.col_offset,
-        "endzeile": knoten.end_lineno,
-        "endspalte": knoten.end_col_offset,
+        "klasse": class_name,
+        "familie": family,
+        "text": nodes.value,
+        "datei": file,
+        "zeile": nodes.lineno,
+        "spalte": nodes.col_offset,
+        "endzeile": nodes.end_lineno,
+        "endspalte": nodes.end_col_offset,
     })
 
 
-def _option(knoten: ast.Call, datei: str, finden: list[dict]) -> None:
+def _option(nodes: ast.Call, file: str, finden: list[dict]) -> None:
     """Die Textfelder eines `Opt(...)`-Aufrufs: `deutsch` steht an dritter Stelle."""
-    name = knoten.args[0].value if knoten.args and isinstance(knoten.args[0], ast.Constant) else ""
-    geformt = _marke(str(name))
-    if not geformt:
+    name = nodes.args[0].value if nodes.args and isinstance(nodes.args[0], ast.Constant) else ""
+    formed = _mark(str(name))
+    if not formed:
         return
-    klasse = _wort(knoten.args[4]) if len(knoten.args) > 4 else "allgemein"
-    familie = _familie(next((kw.value for kw in knoten.keywords if kw.arg == "familien"), None))
-    if len(knoten.args) > 2:
-        _fundstelle(finden, knoten.args[2], "text", datei,
-                    name=geformt, klasse=klasse, familie=familie)
-    for kw in knoten.keywords:
-        feld = FELDER.get(kw.arg or "")
-        if feld:
-            _fundstelle(finden, kw.value, feld, datei,
-                        name=geformt, klasse=klasse, familie=familie)
+    class_name = _word(nodes.args[4]) if len(nodes.args) > 4 else "allgemein"
+    family = _family(next((kw.value for kw in nodes.keywords if kw.arg == "familien"), None))
+    if len(nodes.args) > 2:
+        _hit_index(finden, nodes.args[2], "text", file,
+                    name=formed, class_name=class_name, family=family)
+    for kw in nodes.keywords:
+        field = FIELDS.get(kw.arg or "")
+        if field:
+            _hit_index(finden, kw.value, field, file,
+                        name=formed, class_name=class_name, family=family)
 
 
-def _elemente(knoten: ast.AST) -> list[ast.AST]:
-    if isinstance(knoten, (ast.Tuple, ast.List)):
-        return list(knoten.elts)
+def _elemente(nodes: ast.AST) -> list[ast.AST]:
+    if isinstance(nodes, (ast.Tuple, ast.List)):
+        return list(nodes.elts)
     return []
 
 
-def _gruppen(knoten: ast.AST, datei: str, finden: list[dict]) -> None:
+def _groups(nodes: ast.AST, file: str, finden: list[dict]) -> None:
     """Die Tabellenzeilen der Bildschirmgruppen: Kennung, Titel, Erklärung."""
-    for eintrag in _elemente(knoten):
-        if not isinstance(eintrag, (ast.Tuple, ast.List)) or len(eintrag.elts) < 3:
+    for entry in _elemente(nodes):
+        if not isinstance(entry, (ast.Tuple, ast.List)) or len(entry.elts) < 3:
             continue
-        kennung = eintrag.elts[0]
-        if not (isinstance(kennung, ast.Constant) and isinstance(kennung.value, str)):
+        identifier = entry.elts[0]
+        if not (isinstance(identifier, ast.Constant) and isinstance(identifier.value, str)):
             continue
-        _fundstelle(finden, eintrag.elts[1], "titel", datei,
-                    name=kennung.value, art="gruppe")
-        _fundstelle(finden, eintrag.elts[2], "text", datei,
-                    name=kennung.value, art="gruppe")
+        _hit_index(finden, entry.elts[1], "titel", file,
+                    name=identifier.value, art="gruppe")
+        _hit_index(finden, entry.elts[2], "text", file,
+                    name=identifier.value, art="gruppe")
 
 
-def _antwortklassen(knoten: ast.AST, datei: str, finden: list[dict]) -> None:
+def _answer_classes(nodes: ast.AST, file: str, finden: list[dict]) -> None:
     """Die Antwortklassen: Kurztext und Langtext zu einer Klasse."""
-    if not isinstance(knoten, ast.Dict):
+    if not isinstance(nodes, ast.Dict):
         return
-    for schluessel, wert in zip(knoten.keys, knoten.values):
-        if not (isinstance(schluessel, ast.Constant) and isinstance(schluessel.value, str)):
+    for keys, value in zip(nodes.keys, nodes.values):
+        if not (isinstance(keys, ast.Constant) and isinstance(keys.value, str)):
             continue
-        teile = _elemente(wert)
-        if len(teile) < 2:
+        parts = _elemente(value)
+        if len(parts) < 2:
             continue
-        _fundstelle(finden, teile[0], "kurz", datei, name=schluessel.value, art="antwort")
-        _fundstelle(finden, teile[1], "lang", datei, name=schluessel.value, art="antwort")
+        _hit_index(finden, parts[0], "kurz", file, name=keys.value, art="antwort")
+        _hit_index(finden, parts[1], "lang", file, name=keys.value, art="antwort")
 
 
-def _zuweisung(knoten: ast.AST) -> tuple[str, ast.AST] | None:
+def _assignment(nodes: ast.AST) -> tuple[str, ast.AST] | None:
     """Name und Wert einer Zuweisung, auch mit Typangabe (`GRUPPEN: tuple[...] = (...)`)."""
-    if isinstance(knoten, ast.Assign) and knoten.targets:
-        ziel = knoten.targets[0]
-    elif isinstance(knoten, ast.AnnAssign):
-        ziel = knoten.target
+    if isinstance(nodes, ast.Assign) and nodes.targets:
+        target = nodes.targets[0]
+    elif isinstance(nodes, ast.AnnAssign):
+        target = nodes.target
     else:
         return None
-    if isinstance(ziel, ast.Name):
-        return ziel.id, knoten.value
+    if isinstance(target, ast.Name):
+        return target.id, nodes.value
     return None
 
 
-def _schluessel_vergeben(finden: list[dict]) -> None:
+def _keys_given(finden: list[dict]) -> None:
     """Trägt die Schlüssel ein: Grundname, und bei mehreren Texten Klasse, Familie, Altlast."""
-    for fund in finden:
-        if fund["art"] != "option":
-            fund["schluessel"] = f"{fund['art']}.{_marke(fund['name'])}.{fund['feld']}"
-    gruppen: dict[tuple[str, str], list[dict]] = defaultdict(list)
-    for fund in finden:
-        if fund["art"] == "option":
-            gruppen[(fund["name"], fund["feld"])].append(fund)
-    for (name, feld), eintraege in gruppen.items():
-        grund = f"option.{name}"
-        if len({eintrag["text"] for eintrag in eintraege}) == 1:
-            for eintrag in eintraege:
-                eintrag["schluessel"] = f"{grund}.{feld}"
+    for hit in finden:
+        if hit["art"] != "option":
+            hit["schluessel"] = f"{hit['art']}.{_mark(hit['name'])}.{hit['feld']}"
+    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for hit in finden:
+        if hit["art"] == "option":
+            groups[(hit["name"], hit["feld"])].append(hit)
+    for (name, field), entries in groups.items():
+        reason = f"option.{name}"
+        if len({entry["text"] for entry in entries}) == 1:
+            for entry in entries:
+                entry["schluessel"] = f"{reason}.{field}"
             continue
-        for stufe in (
-            lambda eintrag: eintrag["klasse"],
-            lambda eintrag: f"{eintrag['klasse']}.{eintrag['familie']}",
-            lambda eintrag: f"{eintrag['klasse']}.{eintrag['familie']}.alt",
+        for stage in (
+            lambda entry: entry["klasse"],
+            lambda entry: f"{entry['klasse']}.{entry['familie']}",
+            lambda entry: f"{entry['klasse']}.{entry['familie']}.alt",
         ):
-            kontexte = {stufe(eintrag) for eintrag in eintraege}
-            if len(kontexte) == len(eintraege):
+            contexts = {stage(entry) for entry in entries}
+            if len(contexts) == len(entries):
                 break
-        for eintrag in eintraege:
-            eintrag["schluessel"] = f"{grund}.{stufe(eintrag)}.{feld}"
+        for entry in entries:
+            entry["schluessel"] = f"{reason}.{stage(entry)}.{field}"
 
 
-def funde(quelltext: str, datei: str) -> list[dict]:
+def findings(quelltext: str, file: str) -> list[dict]:
     """Alle übersetzbaren Textstellen einer Datei, mit Zeile und erzeugtem Schlüssel."""
     baum = ast.parse(quelltext)
     finden: list[dict] = []
-    for knoten in ast.walk(baum):
-        if isinstance(knoten, ast.Call) and getattr(knoten.func, "id", "") == "Opt":
-            _option(knoten, datei, finden)
-    for knoten in ast.walk(baum):
-        zuweisung = _zuweisung(knoten)
-        if not zuweisung:
+    for nodes in ast.walk(baum):
+        if isinstance(nodes, ast.Call) and getattr(nodes.func, "id", "") == "Opt":
+            _option(nodes, file, finden)
+    for nodes in ast.walk(baum):
+        assignment = _assignment(nodes)
+        if not assignment:
             continue
-        name, wert = zuweisung
+        name, value = assignment
         if name == "GRUPPEN":
-            _gruppen(wert, datei, finden)
+            _groups(value, file, finden)
         elif name == "ANTWORT":
-            _antwortklassen(wert, datei, finden)
-    _schluessel_vergeben(finden)
+            _answer_classes(value, file, finden)
+    _keys_given(finden)
     return finden
 
 
-def _gelesen(datei: Path) -> dict[str, str]:
+def _read(file: Path) -> dict[str, str]:
     """Der Inhalt einer Sprachdatei, leer bei fehlender oder kaputter Datei."""
     try:
-        inhalts = json.loads(Path(datei).read_text(encoding="utf-8"))
+        contents = json.loads(Path(file).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    if not isinstance(inhalts, dict):
+    if not isinstance(contents, dict):
         return {}
-    return {str(schluessel): str(wert) for schluessel, wert in inhalts.items()}
+    return {str(keys): str(value) for keys, value in contents.items()}
 
 
-def sprachdateien_write(funden: list[dict], *, verzeichnis: Path | str = SPRACHEN) -> dict[str, int]:
+def sprachdateien_write(discovered: list[dict], *, directory: Path | str = LANGUAGES) -> dict[str, int]:
     """Schreibt die Sprachdatei mit den gefundenen Texten.
 
     Vorhandene Texte bleiben stehen: ein zweiter Lauf ergänzt nur Neues.
     """
-    ordner = Path(verzeichnis)
-    ordner.mkdir(parents=True, exist_ok=True)
-    grund = {fund["schluessel"]: fund["text"] for fund in funden if fund.get("schluessel")}
-    zahlen: dict[str, int] = {}
-    for sprache_name, gewollt in (("en-US", grund),):
-        datei = ordner / f"{sprache_name}.json"
-        gemischt = _gelesen(datei)
-        for schluessel, text in gewollt.items():
-            gemischt.setdefault(schluessel, text)
-        geordnet = {schluessel: gemischt[schluessel] for schluessel in sorted(gemischt)}
-        datei.write_text(json.dumps(geordnet, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        zahlen[sprache_name] = len(geordnet)
-    return zahlen
+    folder = Path(directory)
+    folder.mkdir(parents=True, exist_ok=True)
+    reason = {hit["schluessel"]: hit["text"] for hit in discovered if hit.get("schluessel")}
+    numbers: dict[str, int] = {}
+    for sprache_name, wanted in (("en-US", reason),):
+        file = folder / f"{sprache_name}.json"
+        mixed = _read(file)
+        for keys, text in wanted.items():
+            mixed.setdefault(keys, text)
+        ordered = {keys: mixed[keys] for keys in sorted(mixed)}
+        file.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        numbers[sprache_name] = len(ordered)
+    return numbers
 
 
-def vorrat_write(funden: list[dict], *, pfad: Path | str = VORRAT) -> None:
+def vorrat_write(discovered: list[dict], *, path: Path | str = STORE) -> None:
     """Legt jede Fundstelle als Beleg ab: Schlüssel, Text, Datei und Zeile."""
-    ziel = Path(pfad)
-    ziel.parent.mkdir(parents=True, exist_ok=True)
-    eintraege = [
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    entries = [
         {
-            "schluessel": fund["schluessel"],
-            "text": fund["text"],
-            "datei": fund["datei"],
-            "zeile": fund["zeile"],
+            "schluessel": hit["schluessel"],
+            "text": hit["text"],
+            "datei": hit["datei"],
+            "zeile": hit["zeile"],
         }
-        for fund in funden
-        if fund.get("schluessel")
+        for hit in discovered
+        if hit.get("schluessel")
     ]
-    ziel.write_text(json.dumps(eintraege, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    target.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def einbauen(quelltext: str, funden: list[dict]) -> str:
+def build_in(quelltext: str, discovered: list[dict]) -> str:
     """Setzt die gefundenen Texte im Quelltext durch ihre Schlüssel ersetzt.
 
     Erarbeitet wird von hinten nach vorne, damit die angegebenen Zeilen und Spalten
     während des Schreibens gültig bleiben.
     """
-    if not funden:
+    if not discovered:
         return quelltext
-    zeilen = quelltext.splitlines(keepends=True)
-    reihenfolge = sorted(funden, key=lambda fund: (fund["zeile"], fund["spalte"]), reverse=True)
-    for fund in reihenfolge:
-        anfang = fund["zeile"] - 1
-        ende = fund["endzeile"] - 1
+    lines = quelltext.splitlines(keepends=True)
+    order = sorted(discovered, key=lambda hit: (hit["zeile"], hit["spalte"]), reverse=True)
+    for hit in order:
+        beginning = hit["zeile"] - 1
+        end = hit["endzeile"] - 1
         # ast zählt Spalten in Bytes — geschnitten wird deshalb in Bytes, nicht in Zeichen.
-        anfangs_zeile = zeilen[anfang].encode("utf-8")
-        end_zeile = zeilen[ende].encode("utf-8")
-        zusammen = (
-            anfangs_zeile[:fund["spalte"]]
-            + f'"{fund["schluessel"]}"'.encode("utf-8")
-            + end_zeile[fund["endspalte"]:]
+        beginning_line = lines[beginning].encode("utf-8")
+        end_zeile = lines[end].encode("utf-8")
+        together = (
+            beginning_line[:hit["spalte"]]
+            + f'"{hit["schluessel"]}"'.encode("utf-8")
+            + end_zeile[hit["endspalte"]:]
         )
-        zeilen[anfang] = zusammen.decode("utf-8")
-        del zeilen[anfang + 1:ende + 1]
-    return "".join(zeilen)
+        lines[beginning] = together.decode("utf-8")
+        del lines[beginning + 1:end + 1]
+    return "".join(lines)
 
 
-def hauptlauf(dateien: tuple[str, ...], *, schreiben: bool = False) -> int:
+def hauptlauf(files: tuple[str, ...], *, write: bool = False) -> int:
     """Sammelt die Texte aller genannten Dateien, legt den Vorrat ab und baut sie ein, wenn gewollt."""
-    gesamt: list[dict] = []
-    for datei in dateien:
-        quelltext = Path(datei).read_text(encoding="utf-8")
-        finden = funde(quelltext, datei)
-        gesamt.extend(finden)
-        print(f"{datei}: {len(finden)} Fundstellen")
-        if schreiben:
-            Path(datei).write_text(einbauen(quelltext, finden), encoding="utf-8")
-    vorrat_write(gesamt)
-    grund = sprachdateien_write(gesamt)
-    print(f"Schlüssel gesamt: {len({fund['schluessel'] for fund in gesamt})}")
-    print("Sprachdateien:", grund)
+    whole: list[dict] = []
+    for file in files:
+        quelltext = Path(file).read_text(encoding="utf-8")
+        finden = findings(quelltext, file)
+        whole.extend(finden)
+        print(f"{file}: {len(finden)} Fundstellen")
+        if write:
+            Path(file).write_text(build_in(quelltext, finden), encoding="utf-8")
+    vorrat_write(whole)
+    reason = sprachdateien_write(whole)
+    print(f"Schlüssel gesamt: {len({hit['schluessel'] for hit in whole})}")
+    print("Sprachdateien:", reason)
     return 0
 
 
 if __name__ == "__main__":
     import argparse
 
-    befehl = argparse.ArgumentParser(description="Textvorrat anlegen und Schlüssel einbauen.")
-    befehl.add_argument("dateien", nargs="*", help="Queltdateien (Standard: katalog.py)")
-    befehl.add_argument("--schreiben", action="store_true",
+    command = argparse.ArgumentParser(description="Textvorrat anlegen und Schlüssel einbauen.")
+    command.add_argument("dateien", nargs="*", help="Queltdateien (Standard: katalog.py)")
+    command.add_argument("--schreiben", action="store_true",
                         help="die Schlüssel in den Quelltext setzen")
-    empfehlung = befehl.parse_args()
+    advice = command.parse_args()
     raise SystemExit(hauptlauf(
-        tuple(empfehlung.dateien) or ("katalog.py",), schreiben=empfehlung.schreiben))
+        tuple(advice.files) or ("katalog.py",), write=advice.write))

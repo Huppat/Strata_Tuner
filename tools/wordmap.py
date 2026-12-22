@@ -256,7 +256,52 @@ WÖRTER.update({
     "anfrage": "request",
 })
 
-# Was trotz deutscher Schreibweise nicht übersetzt wird (Fachwörter und Eigennamen).
+# Die Zielwörter: mehrere deutsche Wörter fallen ins selbe englische Wort. Ohne eigene Ziele entstehen
+# zwei Namen, die einander überschreiben — genau die Klasse, die im Tuner schon die Options-Tabelle
+# leer laufen ließ (`namenspruefung.py`). Diese Zeilen überschreiben die früheren Einträge.
+# (Abgestimmt am 22.12.2026, 14:10 Uhr, gegen die Konfliktliste des Prüfers `english_names.py`.)
+WÖRTER.update({
+    "abbruch": "abort", "abbrechen": "cancel",
+    "anwendung": "usage", "anwenden": "apply",
+    "grundwert": "base_value", "grundwerte": "base_values",
+    "standard": "default", "vorgabe": "default_value",
+    "beenden": "stop", "ende": "end",
+    "anzahl": "count", "rechnung": "calculation",
+    "inhalt": "content", "inhalts": "contents",
+    "befund": "finding", "befundene": "gathered", "fund": "hit",
+    "funden": "discovered", "gefunden": "found",
+    "zusatz": "extra", "zusaetzliche": "additional",
+    "uebrig": "rest", "uebrige": "remaining",
+    "fehlen": "lack", "fehlende": "missing",
+    "neu": "new", "neue": "new_value",
+    "pfad": "path", "pfade": "paths", "weg": "route",
+    "bericht": "report", "melden": "notify",
+    "lauf": "run", "laufe": "runs", "laufend": "running",
+    "laeuft": "running", "laufende": "pending",
+    "alle": "all_items",
+    "worter": "words", "denkt": "thinks", "einer": "one", "selbst": "oneself",
+    "beste": "top",
+    "bereiche": "ranges", "kennung": "identifier", "klasse": "class_name",
+    "liste": "listing", "offen": "enabled", "runde": "trial", "setze": "set_value",
+    "von": "source", "fuer": "match_list",
+    "families": "families",
+    "anfang": "beginning", "starten": "start",
+    "denken": "reasoning", "denk": "thought",
+    "urteil": "verdict", "urteile": "verdicts",
+    "bekannt": "known", "bekannte": "known_names", "bekannten": "known", "bekannter": "known",
+    "aktuell": "current", "aktuelle": "current_value",
+    "geschrieben": "written", "geschriebene": "written_files",
+    "vorhanden": "present", "vorhandene": "existing",
+    "gewinn": "gain", "gewinne": "gains",
+    "kontext": "context", "kontexte": "contexts",
+    "bedingung": "condition", "bedingungen": "conditions",
+    "befehl": "command", "befehle": "commands",
+    "paar": "pair", "paare": "pairs",
+    "wort": "word", "woerter": "words", "wörter": "words", "örter": "words",
+    "eintraege": "entries", "einträge": "entries",
+})
+
+
 FOLGE = {
     "strata", "engine", "reasoning", "prompt", "token", "sweep", "cache", "thread",
     "kv", "prefill", "drafting", "sampling", "yarn", "rope", "vram", "mtp", "dsv",
@@ -269,7 +314,6 @@ FOLGE = {
 
 
 MINDESTLAENGE = 3      # in Komposita zählt nur ein langes Stück als Wort
-
 # Die regelmäßigen Endungen, die an Namen kleben: aktuelle, aktuellen, fehlenden,
 # Kandidaten. Längere Endungen zuerst, damit nicht ein Stück zu früh abgeschnitten wird.
 ENDUNGEN = ("stem", "ern", "eren", "erner", "ste", "em", "er", "en", "es", "e", "s")
