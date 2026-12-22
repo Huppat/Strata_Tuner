@@ -32,17 +32,17 @@ class Environment:
     model_family: str = ""               # feine Familie für Reasoning: qwen3 | qwen4 | ...
     backend: str = ""                     # cuda | hip | sycl | metal | cpu
     cards: int = 1
-    engine_pfad: str = ""
+    engine_path: str = ""
     engine_version: str = ""
-    vision_programm: bool = False
-    flags_der_engine: frozenset[str] = frozenset()
+    vision_program: bool = False
+    flags_of_engine: frozenset[str] = frozenset()
     args: dict[str, str] = field(default_factory=dict)      # --flag -> Wert ("" bei Boolean)
     env: dict[str, str] = field(default_factory=dict)
     konfig: dict[str, Any] = field(default_factory=dict)
     grafikspeicher_mib: int = 0
-    arbeitsspeicher_gib: int = 0
+    work_memory_gib: int = 0
 
-    def hat_flag(self, name: str) -> bool:
+    def has_flag(self, name: str) -> bool:
         return name in self.args or bool(self.env.get(_env_aequivalent(name)))
 
     def value(self, name: str) -> str | None:
@@ -96,24 +96,24 @@ def conditions(u: Environment) -> dict[str, tuple[bool, str, dict[str, object]]]
     # Der Entwurf: die Engine-Flags nennt die Config selten, weil Control sie beim Start aus ihrem
     # Schlüssel „drafting“ baut (serve/qwen4_kind.py; die Modi in strata_control/drafting.py:46).
     # Der Schlüssel ist die Quelle, --draft ist die Ausgabe beim Start.
-    modus = (u.konfig.get("drafting") or u.value("--draft") or "").strip().lower()
-    if not modus and u.konfig.get("mtp") is True:
-        modus = "mtp"                                     # mtp ist das Modi-Wort „on“ (qwen4_family.py:1319)
-    ebene = bool(u.value("--mtp") is not None or u.konfig.get("mtp")) and modus != "off"
+    mode = (u.konfig.get("drafting") or u.value("--draft") or "").strip().lower()
+    if not mode and u.konfig.get("mtp") is True:
+        mode = "mtp"                                     # mtp ist das Modi-Wort „on“ (qwen4_family.py:1319)
+    ebene = bool(u.value("--mtp") is not None or u.konfig.get("mtp")) and mode != "off"
     set_value("mtp", ebene, "apply.condition.mtp")
     set_value("draft_on", bool(ebene or (u.value("--suffix-draft") not in (None, "0")) or bool(u.value("--draft"))),
           "apply.condition.draft_on")
     set_value("lookup_chain", number(u.value("--lookup-chain")) not in (None, 0),
           "apply.condition.lookup_chain")
-    set_value("draft_dflash2", modus in ("dflash2", "auto"), "apply.condition.draft_dflash2")
-    set_value("draft_auto", modus == "auto", "apply.condition.draft_auto")
+    set_value("draft_dflash2", mode in ("dflash2", "auto"), "apply.condition.draft_dflash2")
+    set_value("draft_auto", mode == "auto", "apply.condition.draft_auto")
     set_value("prompt_cache", number(u.value("--prompt-cache")) not in (None, 0) or "--prompt-cache" not in a,
           "apply.condition.prompt_cache")
     set_value("prompt_cache_every", number(u.value("--prompt-cache-every")) not in (None, 0),
           "apply.condition.prompt_cache_every")
     set_value("control_vector", u.value("--control-vector") is not None or u.value("--control-vector-scaled") is not None,
           "apply.condition.control_vector")
-    set_value("vision_program", u.vision_programm, "apply.condition.vision_program")
+    set_value("vision_program", u.vision_program, "apply.condition.vision_program")
     set_value("io_prefetch", u.env.get("STRATA_IO_PREFETCH", "1") != "0", "apply.condition.io_prefetch")
     set_value("ssd_cache", number(u.value("--ssd-cache")) not in (None, 0), "apply.condition.ssd_cache")
     set_value("dspark_on", (u.value("--dspark") or "auto").lower() in ("auto", "on"),
@@ -137,7 +137,7 @@ class Verdict:
             return ""
         return language.t(self.reason, values=self.values)
 
-    def warnungs_text(self) -> str:
+    def warning_text(self) -> str:
         """Der gemessene Hinweis."""
         if not self.warning:
             return ""
@@ -145,7 +145,7 @@ class Verdict:
 
     def to_dict(self) -> dict[str, Any]:
         return {"anwendbar": self.applicable, "grund": self.text(),
-                "warnung": self.warnungs_text(), "unbekannt": self.unknown}
+                "warnung": self.warning_text(), "unbekannt": self.unknown}
 
 
 def check(opt: Opt, u: Environment) -> Verdict:
@@ -156,7 +156,7 @@ def check(opt: Opt, u: Environment) -> Verdict:
     if opt.legacy and u.model_family in ("qwen3", "qwen4", "nemochonk", "inkling2"):
         return Verdict(False, "apply.own_reasoning")
 
-    if opt.name.startswith("--") and u.flags_der_engine and opt.name not in u.flags_der_engine:
+    if opt.name.startswith("--") and u.flags_of_engine and opt.name not in u.flags_of_engine:
         return Verdict(False, "apply.flag_unknown", unknown=True,
                       values={"version": f" {u.engine_version}" if u.engine_version else ""})
 

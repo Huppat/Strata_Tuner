@@ -20,7 +20,7 @@ import sweep
 
 # Die Namen des Geschichttests liegen in messung.NAMEN; dieser Mustertext ist lang und jeder Satz
 # verschieden, damit er als „zwei Seiten“ durchgeht.
-def _muster_geschichte(words: int = 900) -> str:
+def _pattern_history(words: int = 900) -> str:
     names = [pair[0] for pair in measure.NAMES]
     saetze = [f"{names[run % 3]} ging {run + 1} Schritte weit und dachte an {names[(run + 1) % 3]}."
               for run in range(words // 10)]
@@ -38,13 +38,13 @@ EXPECTS = (
     {"muster": "Rechen-Muster", "prueft": measure._rechnet,
      "richtig": "327", "falsch": "337", "erklaerung": "nennt 327"},
     {"muster": "Geschichts-Muster", "prueft": measure._erzählt,
-     "richtig": _muster_geschichte(), "falsch": "Kivandel, Tobrelle und Marenthal.",
+     "richtig": _pattern_history(), "falsch": "Kivandel, Tobrelle und Marenthal.",
      "erklaerung": "erzählt lang und ohne Aussetzer"},
 )
 
 # Die Stufenziele in Prompt-Wörtern sind auf den Texten gemessen, nicht vom Server (der zählt mehr);
 # der Prüfdurchgang vergleicht deshalb die Wortzahlen des Textes miteinander.
-STUFEN_TEXT = {"kurz": measure.KURZER_PROMPT, "mittel": measure.MITTLERER_PROMPT, "lang": measure.LANGER_PROMPT}
+STAGES_TEXT = {"kurz": measure.SHORT_PROMPT, "mittel": measure.MITTLERER_PROMPT, "lang": measure.LONG_PROMPT}
 
 
 def prüfschritte() -> list[str]:
@@ -54,7 +54,7 @@ def prüfschritte() -> list[str]:
         if stage["hauptfeld"] not in ("ttft_ms", "decode_tok_s", "prompt_tok_s"):
             finding.append(f"Stufe {stage['name']}: unbekanntes Hauptfeld {stage['hauptfeld']}")
         hauptfelder.add(stage["hauptfeld"])
-        prompt = STUFEN_TEXT.get(stage["name"])
+        prompt = STAGES_TEXT.get(stage["name"])
         if prompt is None:
             finding.append(f"Stufe {stage['name']}: kein Prompttext gefunden")
             continue
@@ -64,7 +64,7 @@ def prüfschritte() -> list[str]:
         finding.append("zwei Stufen haben dasselbe Hauptfeld")
 
     # Der lange Prompt muss der längste sein, der mittlere länger als der kurze.
-    length = {name: len(text.split()) for name, text in STUFEN_TEXT.items()}
+    length = {name: len(text.split()) for name, text in STAGES_TEXT.items()}
     if not (length["kurz"] < length["mittel"] < length["lang"]):
         finding.append(f"Stufen sind nicht nach der Länge gestaffelt: {length}")
 
@@ -93,7 +93,7 @@ def prüfqualitaet() -> list[str]:
             finding.append(f"Testanfrage {expects['muster']} fehlt")
             continue
         name = test["name"]
-        if test["prompt"] == measure.KURZER_PROMPT and expects["prueft"] is not measure._zaehlt:
+        if test["prompt"] == measure.SHORT_PROMPT and expects["prueft"] is not measure._zaehlt:
             finding.append(f"{name}: dieselbe Anfrage wie die Messstufe kurz")
         passed, reason = test["prueft"](expects["richtig"])
         if not passed:
@@ -124,12 +124,12 @@ def prüfqualitaet() -> list[str]:
         passed, reason = erzaehl["prueft"](endlos)
         if passed:
             finding.append(f"{erzaehl_name}: eine endlose Wiederholung besteht ({reason})")
-        wiederholung = language.t(measure.SCHLUESSEL_WIEDERHOLUNG,
+        repetition = language.t(measure.KEYS_REPETITION,
                                   values={"verschieden": 0, "saetze": 0})
-        vorn = wiederholung.split("(")[0].strip()
+        vorn = repetition.split("(")[0].strip()
         if not vorn or not reason.startswith(vorn):
             finding.append(f"{erzaehl_name}: die Wiederholung wird nicht so erkannt: {reason}")
-        without_names = _muster_geschichte()
+        without_names = _pattern_history()
         for _, variants in measure.NAMES:
             for variant in variants:
                 without_names = without_names.replace(variant, "wer")
@@ -159,13 +159,13 @@ def prüfumstellung() -> list[str]:
     für die Testanfragen kann drei Zustände (bestanden, falsch, nicht gemessen)."""
     finding = []
     data = {"port": 8123, "effort_position": "end", "sampling": {"temperature": 0.7}, "user_args": []}
-    strata_io.setze_config(data, "effort_position", "start")
+    strata_io.set_config(data, "effort_position", "start")
     if data.get("effort_position") != "start":
         finding.append("effort_position wird nicht oben in der Config geändert")
-    strata_io.setze_config(data, "sampling.top_p", 0.9)
+    strata_io.set_config(data, "sampling.top_p", 0.9)
     if data.get("sampling", {}).get("top_p") != 0.9:
         finding.append("sampling.top_p kommt nicht in den sampling-Block")
-    strata_io.setze_config(data, "mtp", "aus")
+    strata_io.set_config(data, "mtp", "aus")
     if data.get("mtp") is not False:
         finding.append(f"der Schalter „aus“ wird nicht zu False: {data.get('mtp')!r}")
     mixed = [sweep.Change("--adapt-every", "engine", "5", ""),
@@ -181,10 +181,10 @@ def prüfumstellung() -> list[str]:
     base = {"qualitaet": [{"name": "Zähltest", "bestanden": True}, {"name": "Formtest", "bestanden": True}]}
     candidate = {"qualitaet": [{"name": "Zähltest", "bestanden": False, "grund": "zu kurz"},
                               {"name": "Formtest", "bestanden": None, "grund": "keine Antwort"}]}
-    if not measure._qualität_vergleichen(base, candidate, verdict):
+    if not measure._quality_compare(base, candidate, verdict):
         finding.append("ein durchgefallener Test verbietet das „nehmen“ nicht")
     verdict = {"gruende": []}
-    if measure._qualität_vergleichen({"qualitaet": [{"name": "Zähltest", "bestanden": None}]},
+    if measure._quality_compare({"qualitaet": [{"name": "Zähltest", "bestanden": None}]},
                                       {"qualitaet": [{"name": "Zähltest", "bestanden": None}]}, verdict):
         finding.append("zweimal „nicht gemessen“ darf nicht verbieten")
     return finding
@@ -197,7 +197,7 @@ def prüfumrechnung() -> list[str]:
     def trial(value: float) -> measure.Round:
         r = measure.Round("Basis", "mittel")
         r.ttft_s, r.decode_tok_s, r.prompt_tok_s = 0.5, value, 0.0
-        r.prompt_woerter, r.generated_words = 1150, 96
+        r.prompt_words, r.generated_words = 1150, 96
         r.answer_words, r.reasoning_words = 20, 76
         return r
 
@@ -276,19 +276,19 @@ def prüfumrechnung() -> list[str]:
 
     # Der runde Prompt: gleiche Länge, aber ein anderer Anfang, damit der Zwischenspeicher nicht trifft.
     long = next(s for s in measure.STAGES if s["name"] == "lang")
-    a, b = measure._frischer_prompt(long, 1), measure._frischer_prompt(long, 2)
+    a, b = measure._fresh_prompt(long, 1), measure._fresh_prompt(long, 2)
     if a == b:
         finding.append("zwei Runden derselben Stufe haben denselben Prompt (Zwischenspeicher-Trick)")
-    if abs(len(a.split()) - len(measure.LANGER_PROMPT.split())) > 8:
+    if abs(len(a.split()) - len(measure.LONG_PROMPT.split())) > 8:
         finding.append("der frische Prompt verschiebt die Wortzahl des Promptes")
     short = next(s for s in measure.STAGES if s["name"] == "kurz")
-    if measure._frischer_prompt(short, 1) != measure.KURZER_PROMPT:
+    if measure._fresh_prompt(short, 1) != measure.SHORT_PROMPT:
         finding.append("die Kurzstufe soll ihren festen Prompt behalten")
 
     # Die Testanfragen müssen Platz für das Denken bekommen: das letzte Mal war die Antwort leer.
     for test in measure.QUALITY:
-        if test["woerter"] + measure.DENK_PLATZ < 900:
-            finding.append(f"{test['name']}: zu wenig Platz fürs Denken ({test['woerter']} + {measure.DENK_PLATZ})")
+        if test["woerter"] + measure.THOUGHT_SPACE < 900:
+            finding.append(f"{test['name']}: zu wenig Platz fürs Denken ({test['woerter']} + {measure.THOUGHT_SPACE})")
     return finding
 
 
@@ -297,8 +297,8 @@ def display() -> int:
     print(f"Stufen: {', '.join(stage['name'] for stage in measure.STAGES)}")
     print(f"Testanfragen: {', '.join(test['name'] for test in measure.QUALITY)}")
     print(f"Wortzahlen der Prompttexte: "
-          f"kurz {len(measure.KURZER_PROMPT.split())}, mittel {len(measure.MITTLERER_PROMPT.split())}, "
-          f"lang {len(measure.LANGER_PROMPT.split())}")
+          f"kurz {len(measure.SHORT_PROMPT.split())}, mittel {len(measure.MITTLERER_PROMPT.split())}, "
+          f"lang {len(measure.LONG_PROMPT.split())}")
     print(f"Kandidaten ohne Wertebereich: {sweep.candidate_number([])}")
     print(f"Funde: {len(findings)}")
     for hit in findings:

@@ -26,10 +26,10 @@ import tempfile
 from pathlib import Path
 
 WURZEL = Path(__file__).parent
-ECHTE_CONFIG = Path.home() / ".local/state/strata/launch/iq3_s-324k-dflash2.json"
+REAL_CONFIG = Path.home() / ".local/state/strata/launch/iq3_s-324k-dflash2.json"
 
 
-def _Import_vorlegen(with_folder: str | None) -> None:
+def _Import_prepare(with_folder: str | None) -> None:
     """Die Module der gewählten Fassung zuerst suchen, damit die Gegenprüfung helfen kann."""
     when = Path(with_folder).resolve() if with_folder else WURZEL
     sys.path.insert(0, str(when))
@@ -38,8 +38,8 @@ def _Import_vorlegen(with_folder: str | None) -> None:
 def _copy(directory: Path) -> Path:
     """Config und Chat-Vorgaben als Abschrift, damit die echten Dateien unberührt bleiben."""
     path = directory / "probe.json"
-    shutil.copy2(ECHTE_CONFIG, path)
-    next_to = ECHTE_CONFIG.with_name(ECHTE_CONFIG.stem + ".shared-settings.json")
+    shutil.copy2(REAL_CONFIG, path)
+    next_to = REAL_CONFIG.with_name(REAL_CONFIG.stem + ".shared-settings.json")
     if next_to.is_file():
         shutil.copy2(next_to, directory / "probe.shared-settings.json")
     return path
@@ -48,19 +48,19 @@ def _copy(directory: Path) -> Path:
 # --------------------------------------------------------------------------- 1. die Chat-Vorgaben lesen
 
 
-def chat_vorgaben_gelesen() -> list[str]:
+def chat_defaults_read() -> list[str]:
     import strata_io
 
     with tempfile.TemporaryDirectory() as folder:
         path = _copy(Path(folder))
         (path.parent / "probe.shared-settings.json").write_text(
             json.dumps({"reasoning_effort": "low", "temperature": 0.9}), encoding="utf-8")
-        data = strata_io.lies_chat_vorgaben(str(path))
+        data = strata_io.read_chat_defaults(str(path))
         if data.get("reasoning_effort") != "low":
             return [f"reasoning_effort aus den Chat-Vorgaben: {data.get('reasoning_effort')!r}"]
         if data.get("temperature") != 0.9:
             return [f"temperature aus den Chat-Vorgaben: {data.get('temperature')!r}"]
-        empty = strata_io.lies_chat_vorgaben(str(path.parent / "unbekannt.json"))
+        empty = strata_io.read_chat_defaults(str(path.parent / "unbekannt.json"))
         if empty != {}:
             return [f"ohne Datei ein leeres Wörterbuch erwartet, bekommen {empty!r}"]
     return []
@@ -72,15 +72,15 @@ def chat_vorgaben_gelesen() -> list[str]:
 def request_with_the_defaults() -> list[str]:
     import measure
 
-    koerper = measure.anfrage_koerper("Ein Prompt.", words=64,
+    body = measure.request_body("Ein Prompt.", words=64,
                                       defaults={"temperature": 0.9, "reasoning_effort": "low"})
-    if koerper.get("temperature") != 0.9:
-        return [f"die Messanfrage schickt temperature {koerper.get('temperature')!r} statt 0,9"]
-    if koerper.get("reasoning_effort") != "low":
-        return [f"die Messanfrage schickt keinen Reasoning-Grund: {koerper.get('reasoning_effort')!r}"]
-    if koerper.get("stream") is not True or koerper.get("max_tokens") != 64:
-        return [f"Grundfelder der Anfrage fehlen: {sorted(koerper)}"]
-    mixed = measure.anfrage_koerper("Ein Prompt.", words=64,
+    if body.get("temperature") != 0.9:
+        return [f"die Messanfrage schickt temperature {body.get('temperature')!r} statt 0,9"]
+    if body.get("reasoning_effort") != "low":
+        return [f"die Messanfrage schickt keinen Reasoning-Grund: {body.get('reasoning_effort')!r}"]
+    if body.get("stream") is not True or body.get("max_tokens") != 64:
+        return [f"Grundfelder der Anfrage fehlen: {sorted(body)}"]
+    mixed = measure.request_body("Ein Prompt.", words=64,
                                        defaults={"temperature": 0.9}, extra={"temperature": 0.3})
     if mixed.get("temperature") != 0.3:
         return [f"der Prüfwert setzt sich nicht durch: {mixed.get('temperature')!r}"]
@@ -90,7 +90,7 @@ def request_with_the_defaults() -> list[str]:
 # --------------------------------------------------------------------------- 3. die Anzeige liest mit
 
 
-def aktuelle_einstellung_aus_den_chat_vorgaben() -> list[str]:
+def current_setting_from_the_chat_defaults() -> list[str]:
     import catalog
     import tuner
 
@@ -128,7 +128,7 @@ def quality_keeps_greedy() -> list[str]:
     return []
 
 
-def vorgaben_aus_config_und_Chatdatei() -> list[str]:
+def defaults_from_config_and_chat_file() -> list[str]:
     """Die Messanfrage nennt, was eingestellt ist: die Config-Datei (sampling-Block,
     reasoning_budget_tokens, reasoning_effort) und die Chat-Vorgaben daneben; die Datei gewinnt,
     weil POST /settings sie schreibt und die Anfrage gegen beides gewinnt (serve/server.py:5187)."""
@@ -139,7 +139,7 @@ def vorgaben_aus_config_und_Chatdatei() -> list[str]:
         path = _copy(Path(folder))
         (path.parent / "probe.shared-settings.json").write_text(
             json.dumps({"reasoning_effort": "low", "temperature": 0.9}), encoding="utf-8")
-        data = strata_io.lies_config(str(path))
+        data = strata_io.read_config(str(path))
         data["reasoning_budget_tokens"] = 512
         # Auch in der Datei muss der Schlüssel stehen: der Messlauf liest seine Config neu.
         content = json.loads(path.read_text(encoding="utf-8"))
@@ -155,19 +155,19 @@ def vorgaben_aus_config_und_Chatdatei() -> list[str]:
             findings.append(f"temperature: {mixed.get('temperature')!r}, erwartet 0,9 aus der Chat-Datei")
         if "max_tokens" in mixed:
             findings.append("max_tokens gehört nicht in die Messvorgaben")
-        run = sweep.Run(config_pfad=str(path), group=[], vary=[])
-        if run._chat_vorgaben().get("reasoning_budget_tokens") != 512:
+        run = sweep.Run(config_path=str(path), group=[], vary=[])
+        if run._chat_defaults().get("reasoning_budget_tokens") != 512:
             findings.append("der Messlauf nimmt die Messvorgaben nicht")
         return findings
 
 
 def main() -> int:
-    _Import_vorlegen(sys.argv[1] if len(sys.argv) > 1 else None)
+    _Import_prepare(sys.argv[1] if len(sys.argv) > 1 else None)
     findings = 0
-    for nam, probe in (("Chat-Vorgaben lesen", chat_vorgaben_gelesen),
-                       ("Messvorgaben aus Config und Chatdatei", vorgaben_aus_config_und_Chatdatei),
+    for nam, probe in (("Chat-Vorgaben lesen", chat_defaults_read),
+                       ("Messvorgaben aus Config und Chatdatei", defaults_from_config_and_chat_file),
                        ("Messanfrage mit den Vorgaben", request_with_the_defaults),
-                       ("Aktuelle Einstellung aus den Chat-Vorgaben", aktuelle_einstellung_aus_den_chat_vorgaben),
+                       ("Aktuelle Einstellung aus den Chat-Vorgaben", current_setting_from_the_chat_defaults),
                        ("Qualitätsprüfung bleibt gierig", quality_keeps_greedy)):
         try:
             fehl = probe()

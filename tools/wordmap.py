@@ -282,7 +282,7 @@ WÖRTER.update({
     "worter": "words", "denkt": "thinks", "einer": "one", "selbst": "oneself",
     "beste": "top",
     "bereiche": "ranges", "kennung": "identifier", "klasse": "class_name",
-    "liste": "listing", "offen": "enabled", "runde": "trial", "setze": "set_value",
+    "liste": "listing", "offen": "enabled", "runde": "trial",
     "von": "source", "fuer": "match_list",
     "nachmessung": "recheck", "nachmessen": "recheck",
     "families": "families",
@@ -303,6 +303,37 @@ WÖRTER.update({
 })
 
 
+# Die Wörter der Namensstufe: was in den Bezeichnern des Tuners steckt, inklusive der
+# Satzwörter in den Prüfnamen. (Abgestimmt am 22.12.2026 gegen die Meldung des Prüfers.)
+WÖRTER.update({
+    "alt": "old", "arbeit": "work", "arbeits": "work", "aktive": "active",
+    "aktuelle": "current", "bildschirm": "screen", "dauer": "duration", "dazu": "added",
+    "denk": "thought", "doppelte": "duplicate", "hebel": "lever",
+    "hebeltabelle": "lever_table", "inhabter": "owner", "kennt": "knows",
+    "kontrol": "control", "macht": "makes", "merke": "note", "modus": "mode",
+    "muster": "pattern", "platz": "space", "platte": "disk", "prozess": "process",
+    "protokoll": "log", "pruefbar": "checkable", "schreib": "write", "schreibe": "write",
+    "schlüssel": "key", "soll": "should", "speicher": "memory", "stufig": "staged",
+    "sucht": "searches", "uebersetzer": "translator", "wiederherstellen": "restore",
+    "wiederholung": "repetition", "warte": "wait", "qualität": "quality",
+    "machen": "make", "gelesen": "read", "erkannt": "recognized", "erkennt": "recognizes",
+    "haelt": "keeps", "geht": "goes", "wird": "becomes", "stehen": "stand",
+    "freimachen": "make_free", "und": "and", "mit": "with", "auf": "on", "ohne": "without",
+    "nicht": "not","den": "the", "die": "the", "das": "the", "dem": "the",
+    "der": "the", "des": "the", "ein": "one", "eine": "one", "im": "in_the", "ins": "in_the",
+    "lies": "read", "lesen": "read", "fuer": "for", "aus": "from", "in": "in",
+    "koerper": "body", "körper": "body", "skript": "script", "vorgaben": "defaults",
+    "gibt": "gives", "vorlegen": "prepare", "register": "register",
+    "start": "start", "startet": "starts", "starten": "start", "starte": "start",
+    "nimmt": "takes", "argumente": "arguments", "normalisiere": "normalize",
+    "merk": "note", "fall": "case", "textwert": "text_value", "chatdatei": "chat_file",
+    "flaggrund": "flag_reason", "optionstabelle": "option_table", "optionsfall": "option_case",
+    "portfreigabe": "port_release", "uebernahme": "apply", "übernahme": "apply",
+    "übernehmbar": "can_apply", "gesetze": "set", "namig": "named", "geschichte": "history",
+    "geschicht": "history", "verbotene": "forbidden", "anfrage": "request",
+    "stopp": "stop", "sprachdateien": "language_files",
+})
+
 FOLGE = {
     "strata", "engine", "reasoning", "prompt", "token", "sweep", "cache", "thread",
     "kv", "prefill", "drafting", "sampling", "yarn", "rope", "vram", "mtp", "dsv",
@@ -311,6 +342,12 @@ FOLGE = {
     "config", "api", "pid", "id", "ok", "io", "flag", "flags", "timeout", "update",
     "auto", "live", "plan", "port", "pool", "profil", "span", "slug", "backend",
     "draft", "answer", "count", "state", "base", "hand", "model", "order",
+    "form", "write", "tuning", "root", "help", "build", "inet",
+    "all", "items", "args", "best", "budget", "chat", "control", "detail", "dir", "end",
+    "env", "error", "import", "info", "install", "key", "name", "no", "nr", "opt", "opts",
+    "option", "options", "registry", "sec", "server", "settings", "s", "std", "stream",
+    "status", "sources", "terminal", "test", "tests", "text", "txt", "up", "vision",
+    "e", "a", "b",
 }
 
 

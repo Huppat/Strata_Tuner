@@ -23,7 +23,7 @@ from pathlib import Path
 WURZEL = Path(__file__).parent
 
 
-def _Import_vorlegen(with_folder: str | None) -> None:
+def _Import_prepare(with_folder: str | None) -> None:
     """Die Module der gewählten Fassung zuerst suchen, damit die Gegenprüfung helfen kann."""
     when = Path(with_folder).resolve() if with_folder else WURZEL
     sys.path.insert(0, str(when))
@@ -32,11 +32,11 @@ def _Import_vorlegen(with_folder: str | None) -> None:
 def config() -> dict:
     """Eine gelesene Config, aber nicht die echte: hier wird nichts geschrieben."""
     import strata_io
-    return strata_io.lies_config(str((Path.home() /
+    return strata_io.read_config(str((Path.home() /
         ".local/state/strata/launch/iq3_s-324k-dflash2.json")))
 
 
-def aktuell_mit_drafting() -> bool:
+def current_with_drafting() -> bool:
     """1. Der Wert von --draft kommt aus dem Config-Schlüssel drafting."""
     import catalog
     import tuner
@@ -52,22 +52,22 @@ def dflash2_flags_dueren() -> list[str]:
     """2. Die DFlash2-Flags sind bei drafting=dflash2 offen, bei drafting=off zu."""
     import catalog
     from usage import Environment, check
-    fehlen_soll = {"--draft-model": "dafür muss drafting auf off stehen",
+    lack_should = {"--draft-model": "dafür muss drafting auf off stehen",
                    "--draft-conf": "", "--draft-fallback": ""}
     findings: list[str] = []
-    for name in fehlen_soll:
+    for name in lack_should:
         opt = catalog.BY_NAME[(name, "engine")]
-        for modus, enabled in (("dflash2", True), ("off", False)):
+        for mode, enabled in (("dflash2", True), ("off", False)):
             environment = Environment(family="qwen", backend="cuda", cards=2,
-                                konfig={"drafting": modus, "mtp": True, "user_args": [], "args": []})
+                                konfig={"drafting": mode, "mtp": True, "user_args": [], "args": []})
             verdict = check(opt, environment)
             if verdict.applicable != enabled:
-                findings.append(f"{name} bei drafting={modus}: anwendbar={verdict.applicable}, "
+                findings.append(f"{name} bei drafting={mode}: anwendbar={verdict.applicable}, "
                              f"erwartet {enabled} (Grund: {verdict.reason})")
     return findings
 
 
-def schreib_weg() -> bool:
+def write_route() -> bool:
     """3. --draft schreiben geht in den Schlüssel, ein altes Flag bleibt nicht stehen."""
     import strata_io
     data = {"drafting": "dflash2", "user_args": ["--draft", "mtp", "--kv-grow"]}
@@ -86,7 +86,7 @@ def schreib_weg() -> bool:
 def auto_bietet_Modi() -> bool:
     """4. Die Auto-Liste nennt die Spekulation mit aus, MTP und DFlash2."""
     import auto_tune
-    tips = auto_tune.zusatz_option(config())
+    tips = auto_tune.extra_option(config())
     spekulation = next((v for v in tips if v.options_id == "spekulation"), None)
     if spekulation is None:
         raise AssertionError("die Auto-Liste bietet keine Spekulation an")
@@ -99,11 +99,11 @@ def auto_bietet_Modi() -> bool:
 
 
 def main() -> int:
-    _Import_vorlegen(sys.argv[1] if len(sys.argv) > 1 else None)
+    _Import_prepare(sys.argv[1] if len(sys.argv) > 1 else None)
     findings = 0
-    for nam, probe in (("--draft liest drafting", aktuell_mit_drafting),
+    for nam, probe in (("--draft liest drafting", current_with_drafting),
                        ("DFlash2-Flags nach drafting", dflash2_flags_dueren),
-                       ("Schreiben in drafting", schreib_weg),
+                       ("Schreiben in drafting", write_route),
                        ("Auto-Liste mit Spekulation", auto_bietet_Modi)):
         try:
             fehl = probe()

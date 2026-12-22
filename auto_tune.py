@@ -23,7 +23,7 @@ import sweep
 import language
 
 #: Die Antwortklassen der Optionstabelle in kurzen Worten.
-ANTWORT_TXT = {
+ANSWER_TXT = {
     "exact": language.t("ui.answer.exact"),
     "placement": language.t("ui.answer.placement"),
     "nonrepeatable": language.t("ui.answer.nonrepeatable"),
@@ -31,7 +31,7 @@ ANTWORT_TXT = {
 }
 
 #: Bedingungen, die der Tuner aus der Config selbst liest; der Rest heißt „nicht geprüft“.
-PRUEFBARE_BEDINGUNGEN = ("ctx_ge_128k", "one_gpu", "hybrid_experts", "hybrid_cpu", "resident_ram")
+CHECKABLE_CONDITIONS = ("ctx_ge_128k", "one_gpu", "hybrid_experts", "hybrid_cpu", "resident_ram")
 
 
 @dataclass
@@ -58,7 +58,7 @@ class Optionsvorschlag:
         return f"{self.options_id}: {self.etikett} ({texte})"
 
 
-def familie_der_config(data: dict[str, Any]) -> str:
+def family_of_config(data: dict[str, Any]) -> str:
     """Die Modellfamilie dieser Config für die automatische Optionsauswahl."""
     fine = strata_io.model_family(data)
     if fine in ("qwen4", "inkling2", "nemochonk", "dsv41"):
@@ -74,7 +74,7 @@ def familie_der_config(data: dict[str, Any]) -> str:
     return "flash-next"
 
 
-def backend_der_config(data: dict[str, Any]) -> str:
+def backend_of_config(data: dict[str, Any]) -> str:
     """Das Backend, auf dem die Engine läuft — so, wie der Tuner es aus der Config abliest."""
     info = strata_io.engine_info(data) if data else {}
     # Das Backend steht in dieser Config nicht als Wort da; es steckt im Pfad der Engine-Datei
@@ -115,11 +115,11 @@ def conditions_check(conditions: tuple[str, ...], args: dict[str, str]
                 (erfuelt if len(devices) == 1 else intact).append(condition)
             else:
                 unchecked.append(condition)
-        elif condition in PRUEFBARE_BEDINGUNGEN:
-            kennt = {"hybrid_experts": ("--expert-cache", "--expert-profile"),
+        elif condition in CHECKABLE_CONDITIONS:
+            knows = {"hybrid_experts": ("--expert-cache", "--expert-profile"),
                      "hybrid_cpu": ("--cpu-threads", "--pool-workers"),
                      "resident_ram": ("--resident-budget-gib", "--resident-experts")}[condition]
-            if any(flag in args for flag in kennt):
+            if any(flag in args for flag in knows):
                 erfuelt.append(condition)
             else:
                 unchecked.append(condition)
@@ -166,9 +166,9 @@ def tips(config: dict[str, Any], *, allowed_placement: bool = True,
     `zusaetze` sind von Hand vorgegebene Optionen (zum Beispiel die Kontextgröße), die in der
     Optionstabelle fehlen; sie tragen den ausdrücklichen Vermerk „nicht gemessen“."""
     data = options_extract.load()
-    family = familie_der_config(config)
-    backend = backend_der_config(config)
-    args = strata_io.argumente(config)
+    family = family_of_config(config)
+    backend = backend_of_config(config)
+    args = strata_io.arguments(config)
 
     chosen: list[Optionsvorschlag] = []
     left_out: list[tuple[str, str]] = []
@@ -205,20 +205,20 @@ def tips(config: dict[str, Any], *, allowed_placement: bool = True,
     return chosen, left_out
 
 
-def kontext_option(data: dict[str, Any]) -> Optionsvorschlag | None:
+def context_option(data: dict[str, Any]) -> Optionsvorschlag | None:
     """Die Kontextgröße als ankreuzbare Option — ausdrücklich ohne eigene Messung.
 
     Die Optionstabelle des mitgelieferten Tuners kennt für die Kontextgröße keinen Eintrag: sie ist
     keine Tempo-Option, sondern Speicher und Inhalt. Größer heißt mehr Speicher und mehr Nachladen,
     kleiner heißt weniger. Die Option wird mit dem Vermerk „nicht gemessen“ angeboten und misst
     dieselbe Gruppe mit drei verschiedenen Größen durch."""
-    args = strata_io.argumente(data)
+    args = strata_io.arguments(data)
     current_value = args.get("--max-context")
     try:
         number = int(float(str(current_value).split()[0]))
     except (ValueError, IndexError, AttributeError):
         return None
-    opt = next((o for o in catalog.ALLE_OPTS if o.name == "--max-context"), None)
+    opt = next((o for o in catalog.ALL_ITEMS_OPTS if o.name == "--max-context"), None)
     below = int(opt.min) if opt and opt.min else 1024
     oben = int(opt.max) if opt and opt.max else 1048576
     values: list[int] = []
@@ -232,7 +232,7 @@ def kontext_option(data: dict[str, Any]) -> Optionsvorschlag | None:
     return Optionsvorschlag(options_id="kontext_groesse",
                           etikett=language.t("auto.option.context.label"),
                           answer="exact", changes=changes, mehrere=mehrere,
-                          family=familie_der_config(data), backends=(),
+                          family=family_of_config(data), backends=(),
                           origin=language.t("auto.option.context.origin"))
 
 
@@ -245,13 +245,13 @@ def spekulation_option(data: dict[str, Any]) -> Optionsvorschlag:
     strata_control/drafting.py:15 sagt. Die Zahl des Speichers steht in DRAFTER_MIB ebenda."""
     changes = [sweep.Change(name="drafting", class_name="server", value=data.get("drafting"), action="")]
     # NemoChonk zieht mit dem Modell-eigenen Vorrat (mtp); einen anderen Entwerfer hat es nicht.
-    words = ("off", "mtp") if familie_der_config(data) == "nemochonk" else ("off", "mtp", "dflash2")
+    words = ("off", "mtp") if family_of_config(data) == "nemochonk" else ("off", "mtp", "dflash2")
     mehrere = [[sweep.Change(name="drafting", class_name="server", value=w, action="")]
                for w in words]
     return Optionsvorschlag(options_id="spekulation",
                             etikett=language.t("auto.option.speculation.label"),
                             answer="exact", changes=changes, mehrere=mehrere,
-                            family=familie_der_config(data), backends=(),
+                            family=family_of_config(data), backends=(),
                             origin=language.t("auto.option.speculation.origin"))
 
 
@@ -263,19 +263,19 @@ def catalog_options(data: dict[str, Any]) -> list[Optionsvorschlag]:
     Geschwindigkeitsspeicher, Bildpaket. Zu ihnen liegt keine Tempo-Messung von Strata vor, deshalb
     tragen sie den ausdruecklichen Vermerk. Eine boese Ausnahme: die Familie darf nichts bekommen,
     was ihre Engine nicht annimmt — das prueft der Katalog beim Anlegen der Liste."""
-    family = familie_der_config(data)
+    family = family_of_config(data)
     info = strata_io.engine_info(data)
-    args = strata_io.argumente(data)
+    args = strata_io.arguments(data)
     tips: list[Optionsvorschlag] = []
-    for opt in catalog.ALLE_OPTS:
+    for opt in catalog.ALL_ITEMS_OPTS:
         if opt.class_name == "anfrage" or not opt.can_apply:
             continue
         if not catalog.family_fits(opt.families, info["familie"], info.get("modellfamilie", "")):
             continue
-        if opt.legacy and info.get("modellfamilie") in catalog.DETAIL_FAMILIEN:
+        if opt.legacy and info.get("modellfamilie") in catalog.DETAIL_FAMILIES:
             continue
         if opt.name == "reasoning_effort":
-            passende = catalog.option_fuer(opt.name, opt.class_name, family=info["familie"],
+            passende = catalog.option_for(opt.name, opt.class_name, family=info["familie"],
                                            model_family=info.get("modellfamilie", ""))
             if passende is not opt:
                 continue
@@ -295,33 +295,33 @@ def catalog_options(data: dict[str, Any]) -> list[Optionsvorschlag]:
     return tips
 
 
-def zusatz_option(data: dict[str, Any]) -> list[Optionsvorschlag]:
+def extra_option(data: dict[str, Any]) -> list[Optionsvorschlag]:
     """Die Optionen, die Stratas Optionstabelle nicht kennt, die sich aber messen lassen.
 
     Fuer Familien ohne eigene Eintraege in Stratas Tabelle (NemoChonk) springt der Katalog ein:
     er kennt die Schalter, die jedes Modell hat."""
     extra: list[Optionsvorschlag] = []
-    context = kontext_option(data)
+    context = context_option(data)
     if context:
         extra.append(context)
     if "drafting" in data or "mtp" in data:      # nur hier ist drafting der eigentliche Schalter
         extra.append(spekulation_option(data))
-    if not auto_tabelle_fuer(data):
+    if not auto_table_for(data):
         extra += catalog_options(data)
     return extra
 
 
-def auto_tabelle_fuer(data: dict[str, Any]) -> list[dict]:
+def auto_table_for(data: dict[str, Any]) -> list[dict]:
     """Die Eintraege von Stratas Optionstabelle, die zu dieser Familie hoeren (leere Liste =
     die Tabelle kennt diese Familie nicht)."""
-    family = familie_der_config(data)
+    family = family_of_config(data)
     return [entry for entry in (options_extract.load().get("optionen") or [])
             if family in tuple(entry.get("familien") or ())]
 
 
 # --------------------------------------------------------------------------- der Automatiklauf
 
-class AutoLauf(sweep.Run):
+class AutoRun(sweep.Run):
     """Ein Messlauf, der die angekreuzten Optionen einzeln durchmisst und am Ende die Gewinne zusammen."""
 
     def __init__(self, *, options: list[Optionsvorschlag], **kwargs: Any) -> None:
@@ -330,8 +330,8 @@ class AutoLauf(sweep.Run):
         self.candidates_whole = sum(len(v.candidates()) for v in options) + 1
         self.winners: list[sweep.Change] = []
         self.kombination: list[sweep.Change] = []
-        self.auto_gewinner: list[str] = []
-        self._aktuelle_option: Optionsvorschlag | None = None
+        self.auto_winners: list[str] = []
+        self._current_option: Optionsvorschlag | None = None
         self._group_after_measured = False
 
     def _own_restart(self) -> bool:
@@ -347,7 +347,7 @@ class AutoLauf(sweep.Run):
     def _candidates(self):
         """Erst jede Option allein, danach die Combination der Kandidaten mit Gewinn."""
         for tip in self.options:
-            self._aktuelle_option = tip
+            self._current_option = tip
             for variants in tip.candidates():
                 yield list(variants)
         if self.kombination:
@@ -360,7 +360,7 @@ class AutoLauf(sweep.Run):
         Die wirksame Schwelle ist das größere aus Ausschlag und Basisrauschen: bei dem Rauschen
         des Laufes vom 22.12.2026, 01:57 Uhr (38,5 %) galt kein Kandidat als „genommen", und die
         Combination fiel ganz aus — der Nutzer bekam nie gemessen, was zusammen wirkt."""
-        if self._group_after_measured or self._aktuelle_option is None:
+        if self._group_after_measured or self._current_option is None:
             return
         gain = verdict.get("gewinn")
         if gain is None or gain < self.swing:
@@ -376,15 +376,15 @@ class AutoLauf(sweep.Run):
         Die Gruppennachmessung am Schluss ist kein eigener Gewinner: sie enthält die Gewinner schon,
         und ein zweiter Eintrag derselben Option wäre ein Zählfehler ( Lauf vom 20.12.2026, 19:25 Uhr,
         der `kontext_groesse` doppelt nannte)."""
-        if self._group_after_measured or self._aktuelle_option is None:
+        if self._group_after_measured or self._current_option is None:
             return
         self.winners.extend(variants)
-        self.auto_gewinner.append(self._aktuelle_option.options_id)
+        self.auto_winners.append(self._current_option.options_id)
         # Die Gewinner sind zugleich die Gruppe, die der Knopf „Gruppe speichern“ übernimmt.
         self.group = list(self.winners)
 
     def state(self) -> dict[str, Any]:
         d = super().state()
         d["auto_optionen"] = [v.options_id for v in self.options]
-        d["auto_gewinner"] = list(self.auto_gewinner)
+        d["auto_gewinner"] = list(self.auto_winners)
         return d

@@ -33,49 +33,49 @@ SRC_COMPARE = re.compile(r'(?:==|!=)\s*"(--[a-z][a-z0-9-]*)"|"(--[a-z][a-z0-9-]*
 SRC_ANY = re.compile(r'"(--[a-z][a-z0-9-]*)"')
 
 
-KONTROL_ROOT = Path.home() / ".local/share/strata/components/control"
+CONTROL_ROOT = Path.home() / ".local/share/strata/components/control"
 
 #: Familien ohne Hilfetext: ihre Schalter stehen als Wort in den Modulen des Control-Paketes.
 FAMILIES_SOURCES = {"nemochonk": ("nemochonk_fit.py", "nemochonk_family.py")}
 
 #:Vom Nutzer bestätigte Flags, die nicht im Control-Quelltext stehen. Sie müssen bei jeder
 #: Extraktion erhalten bleiben, sonst verschwindet die Option wieder aus dem Tuner.
-ZUSATZ_FLAGS = {
+EXTRA_FLAGS = {
     "nemochonk": {"--max-ckpts": "vom Nutzer geliefertes Cache-Material: --max-ckpts 12"},
 }
 
 
-def letzte_kontrol() -> Path | None:
+def last_control() -> Path | None:
     """Die neueste Control-Fassung auf der Platte, wenn es eine gibt."""
-    if not KONTROL_ROOT.is_dir():
+    if not CONTROL_ROOT.is_dir():
         return None
-    for version in sorted((p for p in KONTROL_ROOT.iterdir() if p.is_dir()), reverse=True):
+    for version in sorted((p for p in CONTROL_ROOT.iterdir() if p.is_dir()), reverse=True):
         if (version / "strata_control").is_dir():
             return version
     return None
 
 
-def schalter_aus_der_kontrol(family: str) -> tuple[dict[str, dict], str]:
+def switch_from_the_control(family: str) -> tuple[dict[str, dict], str]:
     """Die Schalter einer Familie, wörtlich aus ihren Control-Modulen gelesen — nicht gemessen.
     Dazu die Fassung, aus der sie stammen."""
-    kontrol = letzte_kontrol()
-    if not kontrol:
+    control = last_control()
+    if not control:
         return {}, ""
     entries: dict[str, dict] = {}
     for file in FAMILIES_SOURCES.get(family, ()):
-        path = kontrol / "strata_control" / file
+        path = control / "strata_control" / file
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         for flag in sorted(set(SRC_ANY.findall(text))):
             entry = entries.setdefault(flag, {"help": [], "metavars": [], "help_default": None})
             entry["accepted_by_source"] = True
-            entry.setdefault("source_doc", f"control {kontrol.name}: strata_control/{file}")
-    for flag, source in ZUSATZ_FLAGS.get(family, {}).items():
+            entry.setdefault("source_doc", f"control {control.name}: strata_control/{file}")
+    for flag, source in EXTRA_FLAGS.get(family, {}).items():
         entry = entries.setdefault(flag, {"help": [], "metavars": [], "help_default": None})
         entry["accepted_by_source"] = True
         entry["source_doc"] = source
-    return (entries, kontrol.name) if entries else ({}, "")
+    return (entries, control.name) if entries else ({}, "")
 
 
 def engine_binaries() -> list[Path]:
@@ -228,7 +228,7 @@ def main() -> int:
                 entry.setdefault("source_doc", doc)
 
     for family in FAMILIES_SOURCES:
-        entries, version = schalter_aus_der_kontrol(family)
+        entries, version = switch_from_the_control(family)
         inventur[family] = entries
         if entries:
             print(f"  {family}: {len(entries)} Schalter aus Control {version}")

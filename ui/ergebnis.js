@@ -21,9 +21,9 @@ const STATUS_SHORT = {
   done: "ui.result.status.done",
 };
 const MODE_SHORT = {
-  apply_changes: "ui.result.modus.apply_changes",
-  live_server: "ui.result.modus.live_server",
-  recheck: "ui.result.modus.remeasure",
+  apply_changes: "ui.result.mode.apply_changes",
+  live_server: "ui.result.mode.live_server",
+  recheck: "ui.result.mode.remeasure",
 };
 const modusText = (value) => {
   const key = MODE_SHORT[String(value)];

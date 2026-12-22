@@ -23,26 +23,26 @@ from pathlib import Path
 
 WURZEL = Path(__file__).parent
 FILES = ("ui/app.js", "ui/ergebnis.js")
-MUSTER = re.compile(r"^(?:async\s+)?(?:function|class)\s+([A-Za-z_$][\w$]*)")
+PATTERN = re.compile(r"^(?:async\s+)?(?:function|class)\s+([A-Za-z_$][\w$]*)")
 
 #: Die alten deutschen Argument-Wörter der Sprachschicht. Freie Wörter sind erlaubt: ein Aufruf wie
 #: `t("text", anzahl=3)` setzt genau die Platzhalter des Textes.
-VERBOTENE_WÖRTER = {"werte", "sprache_name", "schluessel", "verzeichnis", "sprache"}
+FORBIDDEN_WORDS = {"werte", "sprache_name", "schluessel", "verzeichnis", "sprache"}
 
 
-def doppelte_namen(path: Path) -> list[tuple[str, list[int]]]:
+def duplicate_names(path: Path) -> list[tuple[str, list[int]]]:
     """Die Namen auf der obersten Datei-Ebene, die zweimal definiert sind, samt Zeilen."""
     if not path.is_file():
         raise SystemExit(f"keine Datei: {path}")
     place: dict[str, list[int]] = collections.defaultdict(list)
     for nr, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        hits = MUSTER.match(line.strip())
+        hits = PATTERN.match(line.strip())
         if hits:
             place[hits.group(1)].append(nr)
     return sorted((name, orte) for name, orte in place.items() if len(orte) > 1)
 
 
-def sprach_argumente(folder: Path) -> list[str]:
+def language_arguments(folder: Path) -> list[str]:
     """Jeder Aufruf der Sprachschicht, der ein veraltetes Argument-Wort benutzt — samt Ort."""
     findings: list[str] = []
     for path in sorted(p for p in folder.rglob("*.py") if "__pycache__" not in p.parts):
@@ -55,7 +55,7 @@ def sprach_argumente(folder: Path) -> list[str]:
             if name != "t":
                 continue
             for kw in nodes.keywords:
-                if kw.arg in VERBOTENE_WÖRTER:
+                if kw.arg in FORBIDDEN_WORDS:
                     ort = kw.value.lineno if kw.value is not None else nodes.lineno
                     findings.append(f"{path.name}:{ort}: {kw.arg}= in {name}(…) — die Platzhalter "
                                  f"des Textes bleiben dann unversetzt stehen")
@@ -66,10 +66,10 @@ def main() -> int:
     beginning = Path(sys.argv[1]) if len(sys.argv) > 1 else WURZEL
     findings = 0
     for relativ in FILES:
-        for name, orte in doppelte_namen(beginning / relativ):
+        for name, orte in duplicate_names(beginning / relativ):
             print(f"{relativ}: {name} zweimal in Zeile {', '.join(map(str, orte))}")
             findings += 1
-    for reason in sprach_argumente(beginning):
+    for reason in language_arguments(beginning):
         print(reason)
         findings += 1
     if findings:

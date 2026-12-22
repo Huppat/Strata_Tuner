@@ -54,7 +54,7 @@ FAMILIES = {
 }
 
 #: Ohne Familienangabe gilt die Qwen-Familie — derselbe Standard wie in `Opt.familien`.
-STD_FAMILIE = "qwen"
+STD_FAMILY = "qwen"
 
 #: Felder, deren Inhalt auch ein reiner Wert sein kann (dann bleibt er im Quelltext).
 VALUE_FIELDS = frozenset({"default", "rule"})   # die Schlüsselenden der Wertfelder
@@ -100,12 +100,12 @@ def _translatable(field: str, text: str) -> bool:
 def _family(nodes: ast.AST | None) -> str:
     """Die Familie eines `familien=`-Werts; nicht auflösbare Angaben heißen `allgemein`."""
     if nodes is None:
-        return STD_FAMILIE
+        return STD_FAMILY
     if isinstance(nodes, ast.Constant) and isinstance(nodes.value, str):
         return _mark(nodes.value)
     if isinstance(nodes, (ast.Tuple, ast.List)):
         statements = {_family(entry) for entry in nodes.elts}
-        return "alle" if len(statements) > 1 else (statements.pop() if statements else STD_FAMILIE)
+        return "alle" if len(statements) > 1 else (statements.pop() if statements else STD_FAMILY)
     return FAMILIES.get(getattr(nodes, "id", ""), "allgemein")
 
 
@@ -263,7 +263,7 @@ def _read(file: Path) -> dict[str, str]:
     return {str(keys): str(value) for keys, value in contents.items()}
 
 
-def sprachdateien_write(discovered: list[dict], *, directory: Path | str = LANGUAGES) -> dict[str, int]:
+def language_files_write(discovered: list[dict], *, directory: Path | str = LANGUAGES) -> dict[str, int]:
     """Schreibt die Sprachdatei mit den gefundenen Texten.
 
     Vorhandene Texte bleiben stehen: ein zweiter Lauf ergänzt nur Neues.
@@ -272,18 +272,18 @@ def sprachdateien_write(discovered: list[dict], *, directory: Path | str = LANGU
     folder.mkdir(parents=True, exist_ok=True)
     reason = {hit["schluessel"]: hit["text"] for hit in discovered if hit.get("schluessel")}
     numbers: dict[str, int] = {}
-    for sprache_name, wanted in (("en-US", reason),):
-        file = folder / f"{sprache_name}.json"
+    for language_name, wanted in (("en-US", reason),):
+        file = folder / f"{language_name}.json"
         mixed = _read(file)
         for keys, text in wanted.items():
             mixed.setdefault(keys, text)
         ordered = {keys: mixed[keys] for keys in sorted(mixed)}
         file.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        numbers[sprache_name] = len(ordered)
+        numbers[language_name] = len(ordered)
     return numbers
 
 
-def vorrat_write(discovered: list[dict], *, path: Path | str = STORE) -> None:
+def store_write(discovered: list[dict], *, path: Path | str = STORE) -> None:
     """Legt jede Fundstelle als Beleg ab: Schlüssel, Text, Datei und Zeile."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -315,11 +315,11 @@ def build_in(quelltext: str, discovered: list[dict]) -> str:
         end = hit["endzeile"] - 1
         # ast zählt Spalten in Bytes — geschnitten wird deshalb in Bytes, nicht in Zeichen.
         beginning_line = lines[beginning].encode("utf-8")
-        end_zeile = lines[end].encode("utf-8")
+        end_line = lines[end].encode("utf-8")
         together = (
             beginning_line[:hit["spalte"]]
             + f'"{hit["schluessel"]}"'.encode("utf-8")
-            + end_zeile[hit["endspalte"]:]
+            + end_line[hit["endspalte"]:]
         )
         lines[beginning] = together.decode("utf-8")
         del lines[beginning + 1:end + 1]
@@ -336,8 +336,8 @@ def hauptlauf(files: tuple[str, ...], *, write: bool = False) -> int:
         print(f"{file}: {len(finden)} Fundstellen")
         if write:
             Path(file).write_text(build_in(quelltext, finden), encoding="utf-8")
-    vorrat_write(whole)
-    reason = sprachdateien_write(whole)
+    store_write(whole)
+    reason = language_files_write(whole)
     print(f"Schlüssel gesamt: {len({hit['schluessel'] for hit in whole})}")
     print("Sprachdateien:", reason)
     return 0

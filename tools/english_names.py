@@ -51,8 +51,7 @@ def schirm_namen():
     die bleiben deutsch, weil der Helfer sie so schickt."""
     namen = set()
     muster = (r'(?:class|id)="([^"]*)"', r'(?<![\w-])data-([a-z][a-z0-9-]*)',
-              r"dataset\.([A-Za-z][\w]*)", r"(?m)^\s*([.#][A-Za-z][\w-]*(?:[.#][\w-]*)*)[^{}]*\{",
-              r"(?m)([.#][A-Za-z][\w-]*(?:[.#][\w-]*)*)\s*[,{:]")
+              r"dataset\.([A-Za-z][\w]*)", r"(?m)^\s*([.#][A-Za-z][\w-]*(?:[.#][\w-]*)*)[^{}]*\{")
     for weg in sorted(p for p in (PROJEKT / "ui").iterdir() if p.suffix in {".html", ".css", ".js"}):
         text = weg.read_text(encoding="utf-8")
         for mustergruppe in muster:
@@ -107,12 +106,44 @@ def woerter(textwort):
     return [w for w in (wordmap._wortteile(textwort) or []) if w in wordmap.WÖRTER]
 
 
+def fugwoerter(name):
+    """Die Grundwörter eines Namens: Unterstrich, Bindestrich, Punkt und ein
+    Großbuchstabe sind Fugen — `config_pfad`, `ConfigPfad` und `config-pfad` zählen
+    alle mit `pfad`. Ein Wort, das schon sein eigenes Ziel trägt (`start`, `text`,
+    `name`), ist kein deutsches Wort und zählt nicht mit."""
+    teile = []
+    for stuck in re.split(r"[_\-/.\s]", name):
+        for fug in re.findall(r"[A-ZÄÖÜ]?[a-zäöüß]+|[A-ZÄÖÜ]+(?![a-zäöüß])", stuck):
+            teile.extend(wordmap._wortteile(fug.lower()) or [])
+    return [w for w in teile if w in wordmap.WÖRTER and wordmap.WÖRTER[w] != w]
+
+
+def sprach_funde():
+    """Die Sprachschlüssel mit ihren deutschen Wörtern — ohne das Datenwert-Segment
+    (der Flagname bei `option.…`, der Gruppenname bei `gruppe.…`, der Klassenwert bei
+    `ui.class.…` und die Bedingung bei `apply.…`). Die stehen so in der Datei, weil der
+    Helfer sie als Datenwerte schickt."""
+    import renamer
+    funde = []
+    for schluessel in sprachschluessel():
+        segmente = schluessel.split(".")
+        stellen = renamer.datenwert_stelle(segmente)
+        deutsche = []
+        for nr, segment in enumerate(segmente):
+            if nr == stellen:
+                continue
+            deutsche.extend(fugwoerter(segment))
+        if deutsche:
+            funde.append((schluessel, deutsche))
+    return funde
+
+
 def main():
     gebiete = {
-        "Python-Bezeichner": [(n, woerter(n)) for n in python_bezeichner()],
-        "Sprachschluessel": [(s, woerter(s.replace(".", "_"))) for s in sprachschluessel()],
-        "API-Felder": [(n, woerter(n.replace("/", "_"))) for n in api_felder()],
-        "Schirm-Namen": [(n, woerter(n.replace("-", "_"))) for n in schirm_namen()],
+        "Python-Bezeichner": [(n, fugwoerter(n)) for n in python_bezeichner()],
+        "Sprachschluessel": sprach_funde(),
+        "API-Felder": [(n, fugwoerter(n)) for n in api_felder()],
+        "Schirm-Namen": [(n, fugwoerter(n)) for n in schirm_namen()],
     }
     kommentar_woerter = set()
     for stueck in re.findall(r"[A-Za-zäöüßÄÖÜ_]+", kommentare()):
@@ -123,7 +154,7 @@ def main():
     for name, funde in gebiete.items():
         # Ein Name, der schon sein eigenes englisches Ziel trägt (families, FAMILIES),
         # ist keine Meldung — verglichen wird gegen das Ziel, nicht gegen das Grundwort.
-        stellen = [f for f in funde if f[1] and f[0].lower() !=
+        stellen = [f for f in funde if f[1] and f[0].lower().replace(".", "_").replace("/", "_") !=
                    "_".join(wordmap.WÖRTER.get(wort, wort) for wort in f[1])]
         gesamt += len(stellen)
         print(f"{name}: {len(stellen)} Stellen mit deutschen Wörtern")

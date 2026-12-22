@@ -30,37 +30,37 @@ SWITCH = ("--ctx", "drafting", "--mtp-depth", "--kv", "--elastic", "--prefix-cac
 SAMPLING = ("sampling.temperature", "sampling.top_p", "sampling.top_k", "sampling.min_p")
 
 
-def die_config() -> str:
+def the_config() -> str:
     """Die echte Start-Config dieses Modells, falls sie auf der Platte liegt."""
     match_list = [p for p in glob.glob(str(strata_io.RUN_FOLDER / "*.json")) if FAMILY in p or "nano" in p]
     return match_list[0] if match_list else ""
 
 
 def environment_form(path: str) -> usage.Environment | None:
-    data = strata_io.lies_config(path)
+    data = strata_io.read_config(path)
     info = strata_io.engine_info(data)
     return usage.Environment(family=info["familie"], backend=info["backend"], cards=1,
-                              engine_pfad=info["pfad"], engine_version=info["version"],
-                              vision_programm=info["vision_programm"],
-                              flags_der_engine=strata_io.flags_der_engine(info["pfad"]),
+                              engine_path=info["pfad"], engine_version=info["version"],
+                              vision_program=info["vision_programm"],
+                              flags_of_engine=strata_io.flags_of_engine(info["pfad"]),
                               args=info["args"], env=info["env"], konfig=data)
 
 
 def prüffamilie() -> list[str]:
     """Familie, Engine-Pfad und Flag-Kenntnis an der echten Config."""
     finding = []
-    path = die_config()
+    path = the_config()
     if not path:
         return [f"keine Start-Config fuer {FAMILY} gefunden]"]
     u = environment_form(path)
     if u.family != FAMILY:
         finding.append(f"die Config heisst Familie {u.family}, erwartet {FAMILY}")
-    if not u.engine_pfad:
+    if not u.engine_path:
         finding.append("der Pfad der Engine bleibt leer")
-    elif "nemochonk" not in u.engine_pfad:
-        finding.append(f"die Engine heisst {u.engine_pfad}, erwartet eine zu nemochonk")
+    elif "nemochonk" not in u.engine_path:
+        finding.append(f"die Engine heisst {u.engine_path}, erwartet eine zu nemochonk")
     for flag in ("--ctx", "--mtp", "--kv"):
-        if u.flags_der_engine and flag not in u.flags_der_engine:
+        if u.flags_of_engine and flag not in u.flags_of_engine:
             finding.append(f"{flag} fehlt in der Flag-Kenntnis")
     return finding
 
@@ -68,10 +68,10 @@ def prüffamilie() -> list[str]:
 def prüfschalter() -> list[str]:
     """Die allgemein gueltigen Schalter hoeren zu dieser Familie und sind uebernehmbar."""
     finding = []
-    path = die_config()
+    path = the_config()
     u = environment_form(path) if path else usage.Environment(family=FAMILY, backend="cuda")
     for name in SWITCH:
-        hits = [o for o in catalog.ALLE_OPTS if o.name == name and FAMILY in o.families]
+        hits = [o for o in catalog.ALL_ITEMS_OPTS if o.name == name and FAMILY in o.families]
         if not hits:
             finding.append(f"{name}: keine Option zu {FAMILY}")
             continue
@@ -86,7 +86,7 @@ def prüfsampling() -> list[str]:
     der Server (serve/runconfig.py), sie gelten also fuer jede Familie gleich."""
     finding = []
     for name in SAMPLING:
-        hits = [o for o in catalog.ALLE_OPTS if o.name == name and FAMILY in o.families]
+        hits = [o for o in catalog.ALL_ITEMS_OPTS if o.name == name and FAMILY in o.families]
         if not hits:
             finding.append(f"{name}: nicht fuer {FAMILY} eingetragen")
         elif not hits[0].can_apply:
@@ -101,8 +101,8 @@ def prüforbner() -> list[str]:
     normale Strata statt der eigenen Engine — unabhaengig davon, welche Version installiert ist."""
     finding = []
     for path in sorted(glob.glob(str(strata_io.RUN_FOLDER / "mistral-5-nano-ultra-*.json"))):
-        data = strata_io.lies_config(path)
-        if _familie_der_config(data) != FAMILY:
+        data = strata_io.read_config(path)
+        if _family_of_config(data) != FAMILY:
             continue
         folder = strata_io._worker_folder(data)
         if not (Path(folder) / "serve" / "nemochonk_kind.py").is_file():
@@ -114,7 +114,7 @@ def prüforbner() -> list[str]:
     return finding
 
 
-def _familie_der_config(data: dict) -> str:
+def _family_of_config(data: dict) -> str:
     return strata_io._family(str(data.get("exe") or ""), str(data.get("model") or ""), data)
 
 
@@ -125,7 +125,7 @@ def worker_command(path: str, port: int) -> str:
 
 def display() -> int:
     findings = []
-    if die_config():
+    if the_config():
         findings += prüffamilie()
     else:
         print(f"(keine Start-Config fuer {FAMILY} auf der Platte — Familie und Engine nicht geprueft)")

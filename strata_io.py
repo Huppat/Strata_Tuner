@@ -39,9 +39,9 @@ HOME = Path.home()
 #: state/strata/launch/iq3_s-324k-dflash2.json gehören zum selben Startvorgang.
 DEFAULTS_FOLDER = HOME / ".config/strata/launch-presets"        # gespeicherte Startvorgaben
 RUN_FOLDER = HOME / ".local/state/strata/launch"               # Lauf-Config: args und user_args
-INSTALL_ORDNER = HOME / ".local/share/strata/install"           # Modellinstallation (App-Weg)
-PROFIL_ORDNER = HOME / ".config/strata/profiles"                # Serving-Profile (host, port)
-TUNING_ORDNER = HOME / ".config/strata/presets"                 # Ergebnisse von strata tune
+INSTALL_FOLDER = HOME / ".local/share/strata/install"           # Modellinstallation (App-Weg)
+PROFIL_FOLDER = HOME / ".config/strata/profiles"                # Serving-Profile (host, port)
+TUNING_FOLDER = HOME / ".config/strata/presets"                 # Ergebnisse von strata tune
 ENGINE_ROOT = HOME / ".local/share/strata/components/engine"
 #: Seit den Familien-Bauten liegt die Engine nicht mehr nur in einem Ordner, sondern nach Familie
 #: sortiert: components/shapes/<Familie>/engine/<Bau>.
@@ -70,9 +70,9 @@ def _time(path: Path) -> str:
 
 def _time_value(text: str) -> float:
     """Aus „2026-12-20 03:02“ eine Zahl zum Sortieren; ohne Angabe ganz nach hinten."""
-    for muster in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d %Hh", "%Y-%m-%d"):
+    for pattern in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d %Hh", "%Y-%m-%d"):
         try:
-            return time.mktime(time.strptime((text or "")[:19], muster))
+            return time.mktime(time.strptime((text or "")[:19], pattern))
         except ValueError:
             continue
     return 0.0
@@ -112,7 +112,7 @@ def _terminal_json(extra: list[str], timeout: int = 120) -> dict[str, Any]:
     einer Klammer anfängt. Diese Datei wird nicht über `_ausfuehren` gelesen: das kürzt die Ausgabe
     auf die letzten Zeichen, und eine abgeschnittene Modell-Liste wäre ein halbes JSON."""
     try:
-        proc = subprocess.run(strata_befehl() + extra, capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(strata_command() + extra, capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
         return {}
     for line in (proc.stdout or "").splitlines():
@@ -127,7 +127,7 @@ def _terminal_json(extra: list[str], timeout: int = 120) -> dict[str, Any]:
     return {}
 
 
-def modell_registry() -> list[dict[str, Any]]:
+def model_registry() -> list[dict[str, Any]]:
     """Die Modellinstallationen, wie Strata sie selbst meldet: `id`, `name`, `source_config`,
     `component_status`.
 
@@ -159,8 +159,8 @@ def configs(additional: list[str] | None = None) -> list[dict[str, Any]]:
     `zusaetzliche` sind Ordner, die der Nutzer über die Dateiauswahl hinzugnommen hat; ihre Dateien
     kommen als eigene Punkte dazu, damit eine frei gewählte Config weiter ladinbar bleibt.
     """
-    registry = {str(m.get("name") or ""): m for m in modell_registry() if m.get("name")}
-    pending = {str(l.get("config") or "") for l in lauf_info()}
+    registry = {str(m.get("name") or ""): m for m in model_registry() if m.get("name")}
+    pending = {str(l.get("config") or "") for l in run_info()}
 
     defaults: dict[str, dict[str, Any]] = {}
     if DEFAULTS_FOLDER.is_dir():
@@ -200,22 +200,22 @@ def configs(additional: list[str] | None = None) -> list[dict[str, Any]]:
         values = RUN_FOLDER / f"{slug}.choices.json"
         if values.is_file():
             files["gewählte Werte"] = str(values)
-        profil = PROFIL_ORDNER / f"launch-{slug}.json"
+        profil = PROFIL_FOLDER / f"launch-{slug}.json"
         if profil.is_file():
             files["Serving-Profil"] = str(profil)
         if reason and reason.get("source_config"):
             installation = Path(str(reason["source_config"]))
             files["Modellinstallation"] = str(installation)
-            skript = INSTALL_ORDNER / f"run-{installation.stem.removeprefix('strata-')}.sh"
-            if skript.is_file():
-                files["Startskript"] = str(skript)
+            script = INSTALL_FOLDER / f"run-{installation.stem.removeprefix('strata-')}.sh"
+            if script.is_file():
+                files["Startskript"] = str(script)
         tuning: dict[str, Any] = {}
         identifier = str((default_value or {}).get("tuned_preset") or "")
         if identifier:
-            tuning_pfad = TUNING_ORDNER / f"{identifier}.json"
-            if tuning_pfad.is_file():
-                result = _load(tuning_pfad)
-                files["Tuning-Ergebnis"] = str(tuning_pfad)
+            tuning_path = TUNING_FOLDER / f"{identifier}.json"
+            if tuning_path.is_file():
+                result = _load(tuning_path)
+                files["Tuning-Ergebnis"] = str(tuning_path)
                 tuning = {"name": str(result.get("name") or identifier),
                           "gewinn": (result.get("measured") or {}).get("gain_decode_pct"),
                           "seit": str(result.get("created") or "")[:16]}
@@ -289,14 +289,14 @@ def configs(additional: list[str] | None = None) -> list[dict[str, Any]]:
     return off
 
 
-def lies_config(path: str | Path) -> dict[str, Any]:
+def read_config(path: str | Path) -> dict[str, Any]:
     p = Path(path)
     data = json.loads(p.read_text(encoding="utf-8"))
     data["_pfad"] = str(p)
     return data
 
 
-def config_fuer_name(name: str) -> str:
+def config_for_name(name: str) -> str:
     """Die Lauf-Config zu einem Startvorgang-Namen, oder „“ wenn es sie nicht gibt.
 
     Ein Messlauf trägt nur den Namen der Config; über ihn lässt sich die Datei wiederfinden, die der
@@ -307,7 +307,7 @@ def config_fuer_name(name: str) -> str:
     return str(p) if p.is_file() else ""
 
 
-def argumente(data: dict[str, Any]) -> dict[str, str]:
+def arguments(data: dict[str, Any]) -> dict[str, str]:
     """args und user_args zu einer Flag-Zuordnung; user_args gewinnt. Eine Boolean-Flag ohne Wert
     steht als leerer String drin, eine Flag mit Wert mit ihren (einzelnen oder mehreren) Werten."""
     out: dict[str, str] = {}
@@ -386,7 +386,7 @@ def set_draft(data: dict[str, Any], value: Any) -> bool:
     return True
 
 
-def setze_env(data: dict[str, Any], name: str, value: Any) -> None:
+def set_env(data: dict[str, Any], name: str, value: Any) -> None:
     """Eine Umgebungsvariable der Engine in die Config schreiben (None oder False: entfernen).
 
     Die Engine schaltet ihre eigenen Tempowege ueber Umgebungsvariaben; der mitgelieferte Tuner
@@ -418,19 +418,19 @@ def request_defaults(data: dict[str, Any]) -> dict[str, Any]:
     if isinstance(block, dict):
         defaults.update({k: v for k, v in block.items() if k in REQUEST_FIELDS and v is not None})
     defaults.update({k: data[k] for k in REQUEST_FIELDS if data.get(k) is not None})
-    chat = lies_chat_vorgaben(str(data.get("_pfad") or ""))
+    chat = read_chat_defaults(str(data.get("_pfad") or ""))
     defaults.update({k: v for k, v in chat.items() if k in REQUEST_FIELDS and v is not None})
     return defaults
 
 
-def lies_chat_vorgaben(config_pfad: str) -> dict[str, Any]:
+def read_chat_defaults(config_path: str) -> dict[str, Any]:
     """Die Chat-Vorgaben neben der Config-Datei: `<Name>.shared-settings.json`.
 
     `POST /settings` schreibt dorthin, und der Server liest die Datei beim nächsten Start wieder
     (serve/server_parts/http_api.py `load_shared_settings`, Zeile 336). Was hier steht, ist also die
     Einstellung des laufenden Servers — für `reasoning_effort` und die Wort-Auswahl ist sie die
     einzige Stelle, die beim Lauf zählt. Fehlt die Datei, kommt ein leeres Wörterbuch."""
-    when = str(config_pfad or "")
+    when = str(config_path or "")
     if not when:
         return {}
     path = Path(when)
@@ -463,7 +463,7 @@ def number_value(value: Any) -> Any:
     return value
 
 
-def normalisiere_wert(opt: Any, value: Any) -> tuple[Any, str]:
+def normalize_value(opt: Any, value: Any) -> tuple[Any, str]:
     """Einen Katalogwert vor dem Schreiben in das richtige Format bringen.
 
     Der Bildschirm liefert häufig Text. Komma-Dezimalwerte werden deshalb erst hier in Zahlen
@@ -546,7 +546,7 @@ def normalisiere_wert(opt: Any, value: Any) -> tuple[Any, str]:
     return value, ""
 
 
-def setze_config(data: dict[str, Any], name: str, value: Any) -> None:
+def set_config(data: dict[str, Any], name: str, value: Any) -> None:
     """Einen Schlüssel der Laufzeit-Konfiguration setzen (None: entfernen).
 
     Diese Schlüssel stehen oben in der Config, nicht in user_args — der Arbeiter liest sie beim Start.
@@ -568,7 +568,7 @@ def setze_config(data: dict[str, Any], name: str, value: Any) -> None:
     data[name] = value
 
 
-def schreibe_config(data: dict[str, Any], *, backup: bool = True) -> str:
+def write_config(data: dict[str, Any], *, backup: bool = True) -> str:
     """Die Config zurück schreiben; die alte Datei bleibt als .vor-tuner erhalten."""
     path = Path(data["_pfad"])
     if backup and path.is_file():
@@ -592,7 +592,7 @@ def _version_key(path: Path) -> tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"\d+", version))
 
 
-def _engine_bauten() -> list[Path]:
+def _engine_built() -> list[Path]:
     """Die Engine-Bauten auf der Platte, neueste zuerst. Frueher lag jeder in einem Ordner
     (components/engine/<Bau>), seit den Familien-Bauten in components/shapes/<Familie>/engine/<Bau>
     — deshalb werden beide Stellen gesammelt und zusammen sortiert."""
@@ -604,7 +604,7 @@ def _engine_bauten() -> list[Path]:
     return sorted(built, key=lambda b: (_version_key(b), b.name), reverse=True)
 
 
-def _engine_pfad(exe: str) -> str:
+def _engine_path(exe: str) -> str:
     """Die Engine-Datei zu einer Config-Referenz, aus dem eigenen Familienordner und der neuesten
     passenden Version. Ein generisches strata darf nicht als NemoChonk-Engine eingesetzt werden."""
     if not exe.startswith("component:"):
@@ -621,7 +621,7 @@ def _engine_pfad(exe: str) -> str:
         shape = name[len("strata-"):].replace("-", "_")
     else:
         shape = ""
-    for bau in _engine_bauten():
+    for bau in _engine_built():
         manifest = _load(bau / "engine-component.json")
         ident = str(manifest.get("id") or manifest.get("name") or "")
         if name in {"strata-engine", "strata-dsv41"}:
@@ -709,7 +709,7 @@ def _family(exe: str, path: str = "", data: dict[str, Any] | None = None) -> str
 def engine_info(data: dict[str, Any]) -> dict[str, Any]:
     """Woher die Engine kommt, welche Version, welches Backend und ob das Bildprogramm dabei ist."""
     exe = str(data.get("exe") or "")
-    path = _engine_pfad(exe)
+    path = _engine_path(exe)
     version = ""
     backend = ""
     if path:
@@ -724,13 +724,13 @@ def engine_info(data: dict[str, Any]) -> dict[str, Any]:
         family = fine
     elif fine in ("qwen3", "qwen4"):
         family = "qwen"
-    args = argumente(data)
+    args = arguments(data)
     return {"pfad": path, "version": version, "backend": backend, "familie": family,
             "modellfamilie": fine,
             "vision_programm": bool(data.get("vision")), "args": args, "env": environment(data)}
 
 
-def flags_der_engine(path: str) -> frozenset[str]:
+def flags_of_engine(path: str) -> frozenset[str]:
     """Die Flags, die diese Engine annimmt. Der Hilfetext bricht bei der Qwen-Engine mit einem
     Segfault ab und nennt längst nicht alles, deshalb wird er mit der Inventur aus dem Quelltext
     zusammengeführt, wenn sie vorhanden ist."""
@@ -758,12 +758,12 @@ def flags_der_engine(path: str) -> frozenset[str]:
     return frozenset(off_help | extra) if (off_help or extra) else frozenset()
 
 
-def lauf_info() -> list[dict[str, Any]]:
+def run_info() -> list[dict[str, Any]]:
     """Was gerade dient: über das Terminal, damit Adresse und Port stimmen.
 
     Dient ein Modell, das der Tuner selbst gestartet hat (nach einem Messlauf mit „übernehmen“),
     kennt das Terminal nichts davon. Dann wird der Port der Config direkt gefragt."""
-    cmd = strata_befehl() + ["launch", "--status", "--output", "json"]
+    cmd = strata_command() + ["launch", "--status", "--output", "json"]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.SubprocessError):
@@ -784,7 +784,7 @@ def lauf_info() -> list[dict[str, Any]]:
     return own_runs()
 
 
-def prozess_args(pid: int) -> list[str]:
+def process_args(pid: int) -> list[str]:
     """Die Argumente eines Prozesses, so wie er sie bekommen hat."""
     try:
         raw = Path(f"/proc/{pid}/cmdline").read_bytes()
@@ -793,17 +793,17 @@ def prozess_args(pid: int) -> list[str]:
     return [arg.decode("utf-8", "replace") for arg in raw.split(b"\0") if arg]
 
 
-def config_auf_port(port: int) -> str:
+def config_on_port(port: int) -> str:
     """Die Config-Datei, die der Server auf diesem Port tatsächlich liest.
 
     Die Config-Datei ist die einzige Stelle, an der die abgestimmten Werte stehen. `/health` nennt
     zwar das Modell, aber nicht die Datei: zwei Configs mit demselben Modell können sich in einer
     Option unterscheiden (21.12.2026: `mistral-5-nano-ultra-200k-2.json` mit Prefix-Cache gegen
     `mistral-5-nano-ultra-200k.json` ohne ihn)."""
-    pid = arbeiter_auf_port(port)
+    pid = worker_on_port(port)
     if pid is None:
         return ""
-    args = prozess_args(pid)
+    args = process_args(pid)
     for i, arg in enumerate(args):
         if arg == "--config" and i + 1 < len(args):
             return args[i + 1]
@@ -822,7 +822,7 @@ def own_runs() -> list[dict[str, Any]]:
     """
     out: list[dict[str, Any]] = []
     halter: dict[int, tuple[str, str]] = {}
-    for d in (RUN_FOLDER, INSTALL_ORDNER):
+    for d in (RUN_FOLDER, INSTALL_FOLDER):
         if not d.is_dir():
             continue
         for p in d.glob("*.json"):
@@ -839,7 +839,7 @@ def own_runs() -> list[dict[str, Any]]:
         code, answer = frage(port, "/health", timeout=1.5)
         if code != 200:
             continue
-        path = config_auf_port(port)
+        path = config_on_port(port)
         data: dict[str, Any] = {}
         if path:
             p = Path(path)
@@ -857,7 +857,7 @@ def own_runs() -> list[dict[str, Any]]:
     return out
 
 
-def strata_befehl() -> list[str]:
+def strata_command() -> list[str]:
     """Den Terminal-Befehl finden: das eingetragene `strata`, sonst das kopierte Terminal unter ~/.local/share."""
     for folder in (HOME / ".local/bin", HOME / ".local/share/strata/terminal/current"):
         p = folder / "strata"
@@ -873,25 +873,25 @@ def strata_befehl() -> list[str]:
     return ["strata"]
 
 
-def update_befehl(*, modell_stopp: bool = False) -> list[str]:
+def update_command(*, model_stop: bool = False) -> list[str]:
     """Der Befehl, der Strata tatsächlich updad.
 
     Ohne `modell_stopp` verweigert Strata das Update, solange ein Modell lädt — es sei denn, man
     will das ausdrücklich (`--stop-model --start-again` hält das Modell an und startet es danach
     wieder). Das ist die einzige Variante, die einen laufenden Betrieb unterbricht.
     """
-    command = strata_befehl() + ["update", "--yes"]
-    if modell_stopp:
+    command = strata_command() + ["update", "--yes"]
+    if model_stop:
         command += ["--stop-model", "--start-again"]
     return command + ["--output", "json"]
 
 
-def update_pruefbefehl() -> list[str]:
+def update_check_command() -> list[str]:
     """Der Befehl, der nur den Feed liest und sagt, was sich ändern würde — ohne etwas zu ändern."""
-    return strata_befehl() + ["update", "--check", "--output", "json"]
+    return strata_command() + ["update", "--check", "--output", "json"]
 
 
-def engine_zeile(engine: dict[str, Any]) -> str:
+def engine_line(engine: dict[str, Any]) -> str:
     """Die Engine-Aussage in einem Satz, mit der Karte, die gemeint ist.
 
     „Engine: aktuell" ist zu wenig: Die Engine-Fassung gilt je Plattform und je Backend, und für
@@ -905,11 +905,11 @@ def engine_zeile(engine: dict[str, Any]) -> str:
                         "angeboten": engine.get("angeboten"), "karte": card})
                 if installiert and engine.get("angeboten")
                 else language.t("helper.engine_state", values={"installiert": installiert, "karte": card}))
-    karte_text = f" für {card}" if card else ""
-    return language.t("helper.engine_no_new", values={"installiert": installiert, "karte": karte_text})
+    card_text = f" für {card}" if card else ""
+    return language.t("helper.engine_no_new", values={"installiert": installiert, "karte": card_text})
 
 
-def update_auswerten(answer: str) -> dict[str, Any]:
+def update_evaluate(answer: str) -> dict[str, Any]:
     """Die JSON-Auskunft von `strata update --check` in die Form des Tuners bringen.
 
     Die Antwort nennt je Modellform die **Startdatei** (`component`) samt installierter und
@@ -923,7 +923,7 @@ def update_auswerten(answer: str) -> dict[str, Any]:
     components = []
     for entry in data.get("shape_engines") or []:
         components.append({
-            "name": catalog._startdatei_name(str(entry.get("component") or "")),
+            "name": catalog._start_file_name(str(entry.get("component") or "")),
             "form": entry.get("shape", ""),
             "installiert": entry.get("installed") or "",
             "angeboten": entry.get("offered") or "",
@@ -931,17 +931,17 @@ def update_auswerten(answer: str) -> dict[str, Any]:
             "download_bytes": int(entry.get("download_bytes") or 0),
         })
     control = data.get("control") or {}
-    engine_kasten = data.get("engine") or {}
-    installiert = engine_kasten.get("installed") or {}
-    offered = engine_kasten.get("offered") or {}
+    engine_box = data.get("engine") or {}
+    installiert = engine_box.get("installed") or {}
+    offered = engine_box.get("offered") or {}
     engine = {
-        "status": engine_kasten.get("status") or "",
+        "status": engine_box.get("status") or "",
         "installiert": installiert.get("version") or "",
         "angeboten": offered.get("version") or "",
         "plattform": installiert.get("platform") or offered.get("platform") or "",
         "karte": installiert.get("variant") or offered.get("variant")
                  or installiert.get("backend") or "",
-        "download_bytes": int(offered.get("size") or engine_kasten.get("download_bytes") or 0),
+        "download_bytes": int(offered.get("size") or engine_box.get("download_bytes") or 0),
     }
     to_get = [k["status"] for k in components if k["status"] == "available"]
     if control.get("status") == "available":
@@ -954,23 +954,23 @@ def update_auswerten(answer: str) -> dict[str, Any]:
             "feed": str(((data.get("feed") or {}).get("source")) or "")}
 
 
-def update_pruefung(timeout: int = 180) -> dict[str, Any]:
+def update_check(timeout: int = 180) -> dict[str, Any]:
     """`strata update --check` lesen: ändert nichts, nennt aber jede verfügbare Fassung."""
     try:
-        result = subprocess.run(update_pruefbefehl(), capture_output=True, text=True, timeout=timeout)
+        result = subprocess.run(update_check_command(), capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError) as exc:
         return {"fehler": f"die Prüfung läuft nicht: {exc}", "komponenten": [],
                 "aktualisiert_notwendig": False, "modell_laeuft": False, "control": {}}
-    report = update_auswerten(result.stdout)
+    report = update_evaluate(result.stdout)
     if report["fehler"] is not None and result.stderr:
-        report = update_auswerten("")                       # Grund ist die Fehlerausgabe, nicht das JSON
+        report = update_evaluate("")                       # Grund ist die Fehlerausgabe, nicht das JSON
         report["fehler"] = f"die Update-Auskunft kommt nicht: {result.stderr.strip().splitlines()[-1]}"
     elif report["fehler"] is None and result.returncode not in (0, None):
         report["fehler"] = f"strata update --check meldete Fehler (Status {result.returncode})"
     return report
 
 
-def update_erfolg(output: str) -> dict[str, Any]:
+def update_success(output: str) -> dict[str, Any]:
     """Die Ausgabe von `strata update` lesen: ok, Grund und die Meldung, die Strata nennt.
 
     Strata antwortet im JSON-Format, auch wenn es ablent — Fehler 7 heißt zum Beispiel, dass ein
@@ -990,8 +990,8 @@ def update_erfolg(output: str) -> dict[str, Any]:
 
 def stop(profil: str | None = None) -> dict[str, Any]:
     if check_safe():
-        raise PortBelegtError(language.t("helper.test_piece_stop"))
-    cmd = strata_befehl() + ["launch", "--stop"]
+        raise PortBusyError(language.t("helper.test_piece_stop"))
+    cmd = strata_command() + ["launch", "--stop"]
     if profil:
         cmd += ["--preset", profil]
     return _run(cmd)
@@ -1006,7 +1006,7 @@ def pgrep_server_argv(port: int) -> list[str]:
     return ["pgrep", "-f", "--", rf"--port {port}( |$)"]
 
 
-def server_befehl_erkannt(command_line: str, port: int) -> bool:
+def server_command_recognized(command_line: str, port: int) -> bool:
     """Ob eine Befehlszeile einen Strata-Server auf diesem Port nennt.
 
     Zwei Formen: der Arbeiter des Tuners (`…/serve/server.py --config … --port 8080`) und der Server
@@ -1018,18 +1018,18 @@ def server_befehl_erkannt(command_line: str, port: int) -> bool:
     return "serve/server.py" in command_line or "-m serve.server" in command_line
 
 
-def port_wird_frei(port: int, timeout: float = 30.0) -> bool:
+def port_becomes_free(port: int, timeout: float = 30.0) -> bool:
     """Auf das Freiwerden des Portes warten — ein angehaltenes Modell gibt seine Adresse erst nach
     dem Herunterfahren frei."""
     end = time.time() + timeout
     while time.time() < end:
-        if port_frei(port):
+        if port_free(port):
             return True
         time.sleep(0.5)
-    return port_frei(port)
+    return port_free(port)
 
 
-def port_freimachen(port: int, reporter=None, profil: str | None = None) -> tuple[bool, str]:
+def port_make_free(port: int, reporter=None, profil: str | None = None) -> tuple[bool, str]:
     """Den Port eines Strata-Servers frei machen, bevor etwas Neues startet.
 
     Das Terminal kennt einen Arbeiter nicht wieder, den der Tuner oder ein Lauf hochgeladen hat:
@@ -1039,14 +1039,14 @@ def port_freimachen(port: int, reporter=None, profil: str | None = None) -> tupl
     Mit `profil` — dem Startvorgang, unter dem das Modell läuft — wird zuerst das Terminal gefragt:
     ein Modell, das über `strata launch` läuft, hat eine Aufsicht (`strata_control.runtime`), die ihr
     Kind sonst einfach neu hochstartet (21.12.2026, 00:36 Uhr). Gibt (angehalten, grund) zurück."""
-    if port_frei(port):
+    if port_free(port):
         return False, ""
-    pid = arbeiter_auf_port(port)
+    pid = worker_on_port(port)
     if pid is None:
         return False, language.t("helper.other_server", values={"port": port})
     t0 = time.monotonic()
     if profil:
-        if stop(profil).get("ok") and port_wird_frei(int(port)):
+        if stop(profil).get("ok") and port_becomes_free(int(port)):
             if reporter:
                 reporter(language.t("helper.over_terminal_stopped",
                                  values={"profil": profil, "port": port,
@@ -1072,7 +1072,7 @@ def new_start(profil: str | None = None, config: str | None = None, port: int | 
     „Port already in use", wenn der laufende Arbeiter dem Terminal nicht bekannt ist."""
     before = ""
     if force and port and not config:
-        stopped, before = port_freimachen(int(port), reporter=reporter, profil=profil)
+        stopped, before = port_make_free(int(port), reporter=reporter, profil=profil)
         if before:
             return {"ok": False, "befehl": "Portfreigabe", "quelle": str(config or profil or ""),
                     "ausgabe": "", "fehler": before}
@@ -1086,12 +1086,12 @@ def new_start(profil: str | None = None, config: str | None = None, port: int | 
         worker.profil = profil if force else None
         try:
             ready, reason = worker.start(timeout=900.0, reporter=reporter)
-        except PortBelegtError as exc:
+        except PortBusyError as exc:
             ready, reason = False, str(exc)
         return {"ok": ready, "befehl": f"Arbeiter auf Port {int(port or 8080)} aus {config}",
                 "quelle": str(config), "ausgabe": reason or "",
                 "fehler": "" if ready else (reason or "der Arbeiter startet nicht")}
-    cmd = strata_befehl() + ["launch", "--yes", "--no-tui", "--restart"]
+    cmd = strata_command() + ["launch", "--yes", "--no-tui", "--restart"]
     if profil:
         cmd += ["--preset", profil]
     if port:
@@ -1143,7 +1143,7 @@ def frage(port: int, path: str, *, data: dict | None = None, methode: str = "GET
         return 200, {"roh": text[:2000]}
 
 
-def warte_auf_bereit(port: int, timeout: float = 900.0, prozess: subprocess.Popen | None = None,
+def wait_for_ready(port: int, timeout: float = 900.0, process: subprocess.Popen | None = None,
                      config: str | None = None) -> bool:
     """Auf /health warten; ein toter Prozess zählt sofort als Scheitern.
 
@@ -1152,14 +1152,14 @@ def warte_auf_bereit(port: int, timeout: float = 900.0, prozess: subprocess.Pope
     schon bereit, während der neue noch gar nicht gebunden hat (21.12.2026, beim Messlauf)."""
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        if prozess is not None and prozess.poll() is not None:
+        if process is not None and process.poll() is not None:
             return False
         code, _ = frage(port, "/health", timeout=2.0)
         if code == 200:
-            pid = getattr(prozess, "pid", None)
+            pid = getattr(process, "pid", None)
             if pid is None:
                 return True
-            if arbeiter_auf_port(port) == pid and (not config or config_auf_port(port) == str(config)):
+            if worker_on_port(port) == pid and (not config or config_on_port(port) == str(config)):
                 return True
         time.sleep(0.4)
     return False
@@ -1167,7 +1167,7 @@ def warte_auf_bereit(port: int, timeout: float = 900.0, prozess: subprocess.Pope
 
 # --------------------------------------------------------------------------- ein Arbeiter für Messläufe
 
-class PortBelegtError(RuntimeError):
+class PortBusyError(RuntimeError):
     """Auf dem Port dient ein Server, den der Tuner nicht selbst gestartet hat. Ein Messlauf darf
     dann nicht einfach weiterlaufen: er würde sonst die alten Werte des laufenden Modells messen und
     das Ergebnis für die neuen halten (so geschehen am 20.12.2026 ab 17:04 Uhr)."""
@@ -1178,21 +1178,21 @@ def check_safe() -> bool:
     anhalten, solange ein Prüfstück es nicht wieder hochfährt.
 
     Am 21.12.2026, 00:47 Uhr hat ein Prüfstück das laufende Modell des Terminals beendet — es hat
-    `arbeiter_beenden` nicht durchgespielt bekommen und der Port war durch die echte Engine belegt.
+    `worker_stop` nicht durchgespielt bekommen und der Port war durch die echte Engine belegt.
     Die Prüfstücke setzen die Umgebungsvariable `STRATA_TUNER_PRUEFUNG`; wer ein echtes Anhalten
     wirklich prüfen will, schaltet die Variable bewusst ab."""
     return bool(os.environ.get("STRATA_TUNER_PRUEFUNG"))
 
 
-def _last(muster: str, text: str) -> re.Match | None:
+def _last(pattern: str, text: str) -> re.Match | None:
     """Der letzte Fund des Musters: ein Kandidat schreibt seine Zahlen erst am Ende seiner Engine."""
     hit = None
-    for versuch in re.finditer(muster, text):
+    for versuch in re.finditer(pattern, text):
         hit = versuch
     return hit
 
 
-def speicher_aus_protokoll(path: Path | str) -> dict[str, Any]:
+def memory_from_log(path: Path | str) -> dict[str, Any]:
     """Die Speicher- und Expertenzahlen aus der Engine-Ausgabe eines Kandidaten.
 
     Die Engine nennt sie beim Start und beim Ablauf (`expert cache: 13 cached, 0 missed, 10442 MB`
@@ -1204,8 +1204,8 @@ def speicher_aus_protokoll(path: Path | str) -> dict[str, Any]:
     except OSError:
         return output
     counter = _last(r"experts cached:\s*(\d+) cached,\s*(\d+) missed(?:,\s*(\d+) MB)?", text)
-    ohne_e = _last(r"expert cache:\s*(\d+) cached,\s*(\d+) missed(?:,\s*(\d+) MB)?", text)
-    hit = counter or ohne_e
+    without_e = _last(r"expert cache:\s*(\d+) cached,\s*(\d+) missed(?:,\s*(\d+) MB)?", text)
+    hit = counter or without_e
     if hit:
         output["experten_im_cache"] = int(hit.group(1))
         output["experten_verworfen"] = int(hit.group(2))
@@ -1226,7 +1226,7 @@ def speicher_aus_protokoll(path: Path | str) -> dict[str, Any]:
     return output
 
 
-def speicherstand() -> dict[str, Any]:
+def memory_state() -> dict[str, Any]:
     """Der freie Speicher des Rechners in MiB: RAM aus `/proc/meminfo`, Grafik aus `nvidia-smi`.
 
     Beide Zahlen gehören zu jedem Kandidaten dazu: ein Wert, der Grafikspeicher oder RAM knapper
@@ -1251,7 +1251,7 @@ def speicherstand() -> dict[str, Any]:
     return output
 
 
-def port_frei(port: int) -> bool:
+def port_free(port: int) -> bool:
     """Ist der Port wirklich frei? `/health` allein reicht nicht: während des Herunterfahrens
     antwortet der Server oft schon nicht mehr, während sein Socket den Port noch belegt."""
     code, _ = frage(port, "/health", timeout=1.5)
@@ -1269,7 +1269,7 @@ def port_frei(port: int) -> bool:
     return True
 
 
-def arbeiter_auf_port(port: int) -> int | None:
+def worker_on_port(port: int) -> int | None:
     """Der Prozess des Strata-Arbeiters auf diesem Port — gleich, ob das Terminal, die App oder der
     Tuner ihn gestartet hat.
 
@@ -1289,12 +1289,12 @@ def arbeiter_auf_port(port: int) -> int | None:
             command_line = Path(f"/proc/{int(pid)}/cmdline").read_text(encoding="utf-8")
         except OSError:
             continue
-        if server_befehl_erkannt(command_line.replace("\0", " "), port):
+        if server_command_recognized(command_line.replace("\0", " "), port):
             return int(pid)
     return None
 
 
-def prozess_startzeit(pid: int) -> float | None:
+def process_start_time(pid: int) -> float | None:
     """Der Zeitpunkt (Sekunden seit Epoch) des Prozessstarts; der /proc-Eintrag entsteht mit dem
     Prozess, sein `st_ctime` ist deshalb dessen Startzeit."""
     try:
@@ -1310,12 +1310,12 @@ def worker_stop(port: int, timeout: float = 30.0, reporter=None) -> bool:
     Tuner nicht gegründet hat, kann alles Mögliche enthalten — ein killpg trifft dann die Shell des
     Terminals. Der Arbeiter fährt sein Kind (die Engine) beim SIGTERM selbst herunter."""
     if check_safe():
-        raise PortBelegtError(
+        raise PortBusyError(
             f"ein Prüfstück darf auf Port {port} kein laufendes Modell anhalten — es startet es "
             f"nicht wieder hoch; für eine echte Prüfung die Variable STRATA_TUNER_PRUEFUNG absetzen")
-    pid = arbeiter_auf_port(port)
+    pid = worker_on_port(port)
     if pid is None:
-        return port_frei(port)
+        return port_free(port)
     if reporter:
         reporter(f"der eigene Arbeiter auf Port {port} (Prozess {pid}) wird angehalten")
     try:
@@ -1324,13 +1324,13 @@ def worker_stop(port: int, timeout: float = 30.0, reporter=None) -> bool:
         return False
     end = time.time() + timeout
     while time.time() < end:
-        if port_frei(port):
+        if port_free(port):
             return True
         time.sleep(0.5)
-    return port_frei(port)
+    return port_free(port)
 
 
-def engine_prozesse() -> list[int]:
+def engine_process() -> list[int]:
     """Die Prozesse, die hier eine Strata-Engine darstellen und Grafikspeicher halten können.
 
     Seit den Familien-Bauten liegen die Engine-Programme nicht mehr nur unter `components/engine`,
@@ -1352,7 +1352,7 @@ def engine_prozesse() -> list[int]:
         pid = int(entry.name)
         if pid == os.getpid():
             continue
-        args = prozess_args(pid)
+        args = process_args(pid)
         if not args:
             continue
         exe = str(Path(args[0]))
@@ -1363,12 +1363,12 @@ def engine_prozesse() -> list[int]:
     return out
 
 
-def engine_beenden(timeout: float = 20.0, reporter=None) -> str:
+def engine_stop(timeout: float = 20.0, reporter=None) -> str:
     """Engine-Prozesse, die nach einem Arbeiter sterben wollten und es nicht taten, hart beenden.
 
     Ein hängender Engine-Prozess hält den Grafikspeicher: der nächste Start schlägt beim ersten
     cudaMalloc fehl, statt neu zu messen. Angehalten wird nur, was der Tuner selbst übernommen hat."""
-    pids = engine_prozesse()
+    pids = engine_process()
     if not pids:
         return ""
     if reporter:
@@ -1381,24 +1381,24 @@ def engine_beenden(timeout: float = 20.0, reporter=None) -> str:
             pass
     end = time.time() + timeout
     while time.time() < end:
-        if not engine_prozesse():
+        if not engine_process():
             return ""
         time.sleep(0.5)
-    for pid in engine_prozesse():
+    for pid in engine_process():
         try:
             os.kill(pid, signal.SIGKILL)
         except OSError:
             pass
     end = time.time() + 5.0
     while time.time() < end:
-        if not engine_prozesse():
+        if not engine_process():
             return ""
         time.sleep(0.5)
     return language.t("helper.engine_keeps",
-                      values={"prozesse": ", ".join(map(str, engine_prozesse()))})
+                      values={"prozesse": ", ".join(map(str, engine_process()))})
 
 
-def warte_auf_leere_engine(timeout: float = 45.0, reporter=None) -> bool:
+def wait_for_empty_engine(timeout: float = 45.0, reporter=None) -> bool:
     """Warten, bis kein Engine-Prozess mehr läuft, der den Grafikspeicher hält.
 
     Ein beendeter Arbeiter gibt den Speicher erst beim letzten Kind ab. Wer zu früh startet, scheitert
@@ -1408,14 +1408,14 @@ def warte_auf_leere_engine(timeout: float = 45.0, reporter=None) -> bool:
     end = time.time() + timeout
     reported = False
     while time.time() < end:
-        pids = engine_prozesse()
+        pids = engine_process()
         if not pids:
             return True
         if not reported and reporter:
             reported = True
             reporter("wartet, bis der vorige Engine-Prozess den Grafikspeicher freigibt")
         time.sleep(1.0)
-    return not engine_prozesse()
+    return not engine_process()
 
 
 class Worker:
@@ -1425,67 +1425,67 @@ class Worker:
     def __init__(self, config: str, port: int, *, protokol: str | None = None) -> None:
         self.config = str(config)
         self.port = int(port)
-        self.protokoll = Path(protokol) if protokol else Path(config).with_suffix(".tuner.log")
-        self.prozess: subprocess.Popen | None = None
+        self.log = Path(protokol) if protokol else Path(config).with_suffix(".tuner.log")
+        self.process: subprocess.Popen | None = None
         self.profil: str | None = None
 
     def _argv(self) -> list[str]:
         data = json.loads(Path(self.config).read_text(encoding="utf-8"))
         exe = str(data.get("exe") or "")
-        arbeiter_dir = _worker_folder(data)
-        python = _python(data, arbeiter_dir)
+        worker_dir = _worker_folder(data)
+        python = _python(data, worker_dir)
         # Die Adresse der Config, nicht die schlechteste: ein Modell, das dem Rechner im Netz dient,
         # soll nach dem Lauf wieder im Netz dienen (access lan, gemerkt am 20.12.2026, 19:28 Uhr).
         host = str(data.get("host") or "127.0.0.1")
-        return [python, str(Path(arbeiter_dir) / "serve" / "server.py"), "--engine", "strata",
+        return [python, str(Path(worker_dir) / "serve" / "server.py"), "--engine", "strata",
                 "--config", self.config, "--host", host, "--port", str(self.port)]
 
-    def _port_freimachen(self, reporter=None) -> tuple[bool, str]:
+    def _port_make_free(self, reporter=None) -> tuple[bool, str]:
         """Den eigenen Port frei machen, bevor der Arbeiter startet.
 
         Ohne das läuft der neue Arbeiter nicht an („port is already in use“), die alte Engine aber
         antwortet weiter auf /health — der Lauf misst dann still gegen das alte Modell mit den alten
         Werten. Ein Strata-Arbeiter auf dem Port wird übernommen, weil das in diesem Modus der Zweck
         ist; ein anderer Server ist ein Grund abzubrechen. Gibt (übernommen, grund) zurück."""
-        stopped, reason = port_freimachen(int(self.port), reporter=reporter, profil=self.profil)
+        stopped, reason = port_make_free(int(self.port), reporter=reporter, profil=self.profil)
         if reason:
-            raise PortBelegtError(language.t("helper.port_change", values={"grund": reason}))
+            raise PortBusyError(language.t("helper.port_change", values={"grund": reason}))
         return stopped, ""
 
 
     def start(self, timeout: float = 900.0, reporter=None) -> tuple[bool, str]:
         argv = self._argv()
-        taken_over, reason = self._port_freimachen(reporter)
+        taken_over, reason = self._port_make_free(reporter)
         if reason:
             return False, reason
-        if not warte_auf_leere_engine(reporter=reporter) and taken_over:
+        if not wait_for_empty_engine(reporter=reporter) and taken_over:
             # Der übernommene Arbeiter hat seine Engine nicht mitgenommen: ohne das hier bliebe der
             # Speicher belegt und der nächste Start scheitert beim ersten cudaMalloc.
-            reason = engine_beenden(reporter=reporter)
+            reason = engine_stop(reporter=reporter)
             if reason:
                 return False, reason
-        self.protokoll.parent.mkdir(parents=True, exist_ok=True)
-        file = self.protokoll.open("w", encoding="utf-8")
-        self.prozess = subprocess.Popen(argv, cwd=_worker_folder(json.loads(Path(self.config).read_text(encoding="utf-8"))),
+        self.log.parent.mkdir(parents=True, exist_ok=True)
+        file = self.log.open("w", encoding="utf-8")
+        self.process = subprocess.Popen(argv, cwd=_worker_folder(json.loads(Path(self.config).read_text(encoding="utf-8"))),
                                         stdout=file, stderr=subprocess.STDOUT, start_new_session=True)
-        if warte_auf_bereit(self.port, timeout, self.prozess, self.config):
+        if wait_for_ready(self.port, timeout, self.process, self.config):
             return True, ""
-        end = self._fehler_protokoll()
+        end = self._errors_log()
         self.stop()
         return False, end
 
-    def _fehler_protokoll(self) -> str:
+    def _errors_log(self) -> str:
         """Das Protokoll des gescheiterten Starts: die Arbeiterausgabe und die Engine-Datei.
 
         Die Engine schreibt bei Familien wie NemoChonk in ihre eigene Log-Datei; der eigentliche
         Fehler (zum Beispiel „VRAM budget too small for the expert pool“) steht dort und nicht in der
         kurzen Arbeiterausgabe (21.12.2026, Messlauf)."""
         parts: list[str] = []
-        paths = [self.protokoll]
+        paths = [self.log]
         try:
-            engine_pfad = str(json.loads(Path(self.config).read_text(encoding="utf-8")).get("log") or "")
-            if engine_pfad:
-                paths.append(Path(engine_pfad))
+            engine_path = str(json.loads(Path(self.config).read_text(encoding="utf-8")).get("log") or "")
+            if engine_path:
+                paths.append(Path(engine_path))
         except (OSError, ValueError):
             pass
         for path in paths:
@@ -1497,23 +1497,23 @@ class Worker:
         return "\n\n--- ---\n\n".join(parts)[-8000:]
 
     def stop(self) -> None:
-        if self.prozess is None:
+        if self.process is None:
             return
         try:
-            os.killpg(os.getpgid(self.prozess.pid), signal.SIGTERM)
+            os.killpg(os.getpgid(self.process.pid), signal.SIGTERM)
         except (OSError, ProcessLookupError):
             try:
-                self.prozess.terminate()
+                self.process.terminate()
             except OSError:
                 pass
         try:
-            self.prozess.wait(timeout=60)
+            self.process.wait(timeout=60)
         except subprocess.TimeoutExpired:
             try:
-                os.killpg(os.getpgid(self.prozess.pid), signal.SIGKILL)
+                os.killpg(os.getpgid(self.process.pid), signal.SIGKILL)
             except OSError:
-                self.prozess.kill()
-        self.prozess = None
+                self.process.kill()
+        self.process = None
 
 
 def _worker_folder(data: dict[str, Any]) -> str:
@@ -1528,8 +1528,8 @@ def _worker_folder(data: dict[str, Any]) -> str:
     return str(HOME / ".local/share/strata/terminal/current")
 
 
-def _python(data: dict[str, Any], arbeiter_dir: str) -> str:
-    p = Path(arbeiter_dir) / "python"
+def _python(data: dict[str, Any], worker_dir: str) -> str:
+    p = Path(worker_dir) / "python"
     if p.is_dir():
         for candidate in sorted(p.glob("bin/python3*")):
             return str(candidate)

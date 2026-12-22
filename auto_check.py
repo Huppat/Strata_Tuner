@@ -28,13 +28,13 @@ def tip_path() -> str:
 
 def main() -> int:
     path = sys.argv[1] if len(sys.argv) > 1 else tip_path()
-    data = strata_io.lies_config(path)
-    chosen, left_out = auto_tune.tips(data, extras=auto_tune.zusatz_option(data))
+    data = strata_io.read_config(path)
+    chosen, left_out = auto_tune.tips(data, extras=auto_tune.extra_option(data))
     known = {v.options_id for v in auto_tune.tips(data)[0]}
 
     print(f"Config: {path}")
-    print(f"Familie {auto_tune.familie_der_config(data)} | "
-          f"Backend {auto_tune.backend_der_config(data) or '?'} | "
+    print(f"Familie {auto_tune.family_of_config(data)} | "
+          f"Backend {auto_tune.backend_of_config(data) or '?'} | "
           f"Options-Fassung {options_extract.load().get('fassung', '?')}")
     for v in chosen:
         values = ", ".join(" ".join(f"{a.name}={a.value}" for a in variant) for variant in v.candidates())

@@ -47,7 +47,7 @@ def gaps_show() -> int:
             capture.update(data.get(family) or {})
 
     gathered = {"satz": [], "typ": [], "bereich": [], "vorgabe": [], "herkunft": [], "vorschlag": []}
-    for opt in catalog.ALLE_OPTS:
+    for opt in catalog.ALL_ITEMS_OPTS:
         if not opt.result:
             gathered["satz"].append(opt.name)
         if opt.answer not in catalog.ANSWER:
@@ -74,9 +74,9 @@ def gaps_show() -> int:
 
     # Grundwert = der Wert, der ohne Angabe zaehlt. Nur eine Zahl, damit die Quelle der
     # Spalte „Aktuelle Einstellung" sichtbar ist; eine Luecke ist das nicht.
-    base_values = [o.name for o in catalog.ALLE_OPTS if o.base_value]
+    base_values = [o.name for o in catalog.ALL_ITEMS_OPTS if o.base_value]
 
-    print(f"gepruefte Optionen: {len(catalog.ALLE_OPTS)}")
+    print(f"gepruefte Optionen: {len(catalog.ALL_ITEMS_OPTS)}")
     print(f"  grundwert  gesetzt: {len(base_values)}")
     errors = 0
     for field, names in gathered.items():

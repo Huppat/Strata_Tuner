@@ -25,7 +25,7 @@ import language
 # --------------------------------------------------------------------------- Gruppen des Bildschirms
 
 #: Die Felder einer Option, deren Inhalt ein Schlüssel in die Sprachdatei ist.
-TEXT_FELDER = ("deutsch", "ergebnis", "ergebnis_lang", "standard", "grundwert", "regel",
+TEXT_FIELDS = ("deutsch", "ergebnis", "ergebnis_lang", "standard", "grundwert", "regel",
                "warnung", "herkunft")
 
 GROUPS: tuple[tuple[str, str, str], ...] = (
@@ -143,7 +143,7 @@ class Opt:
              "tempo": self.name in SPEED or self.name.startswith(SPEED_BEGINNING),
              "uebernehmbar": self.can_apply}
         # Die Textfelder enthalten Schlüssel in die Sprachdatei; Werte wie `auto` gehen leer aus.
-        for field in TEXT_FELDER:
+        for field in TEXT_FIELDS:
             if d.get(field):
                 d[field] = language.t(d[field])
         return d
@@ -158,7 +158,7 @@ ALL_ITEMS = ("qwen", "dsv41")
 NEMO = ("nemochonk",)
 INKLING2 = ("inkling2",)
 ALL_ITEMS_FAMILIES = ("qwen", "dsv41", "nemochonk", "inkling2")
-DETAIL_FAMILIEN = frozenset(("qwen3", "qwen4", "nemochonk", "inkling2"))
+DETAIL_FAMILIES = frozenset(("qwen3", "qwen4", "nemochonk", "inkling2"))
 
 ENGINE_OPTS: tuple[Opt, ...] = (
     # ---------------------------------------------------------------- Grafikspeicher und Experten
@@ -658,7 +658,7 @@ ENGINE_OPTS: tuple[Opt, ...] = (
 
 # Flags, die die Engine annimmt, aber keine Tuning-Option sind: Pfade, Diagnose, Experimente.
 # Der Grund steht im Bildschirm dabei, damit nichts einfach fehlt.
-ENTWICKLER_FLAGGRUND = {
+DEVELOPER_FLAG_REASON = {
     "native": language.t("flag_reason.computation_paths"),
     "dump": language.t("flag_reason.raw_data"),
     "--ple-delay-us": language.t("flag_reason.fault_injection"),
@@ -1001,10 +1001,10 @@ class Template:
     model_family: str
     deutsch: str
     reasoning_live: tuple[str, ...]      # was POST /settings und die Config-Prüfung annehmen
-    reasoning_anfrage: tuple[str, ...]   # was die einzelne Anfrage annimmt
+    reasoning_request: tuple[str, ...]   # was die einzelne Anfrage annimmt
 
 
-STARTE_VORLAGEN: tuple[Template, ...] = (
+START_TEMPLATES: tuple[Template, ...] = (
     Template("component:strata-engine", "qwen3", "Strata selbst (Qwen3.8 flash-next, Qwen3.6)",
             ("none", "low", "medium", "high"),
             ("none", "low", "medium", "high", "xhigh")),
@@ -1023,7 +1023,7 @@ STARTE_VORLAGEN: tuple[Template, ...] = (
 )
 
 
-def _startdatei_name(exe: str) -> str:
+def _start_file_name(exe: str) -> str:
     """Der reine Startdateiname aus dem `exe`-Feld einer Config (`component:strata-q4-lite/strata-q4-lite`)."""
     name = str(exe or "").strip()
     if name.startswith("component:"):
@@ -1033,11 +1033,11 @@ def _startdatei_name(exe: str) -> str:
 
 def template_for(exe: str) -> Template | None:
     """Die Optionen-Vorlage zu dieser Startdatei — None, wenn der Tuner sie nicht kennt."""
-    name = _startdatei_name(exe)
+    name = _start_file_name(exe)
     if not name:
         return None
-    for template in STARTE_VORLAGEN:
-        if _startdatei_name(template.start_file) == name:
+    for template in START_TEMPLATES:
+        if _start_file_name(template.start_file) == name:
             return template
     return None
 
@@ -1052,7 +1052,7 @@ def templates_lack(components: list[dict]) -> list[dict]:
     """
     missing = []
     for entry in components:
-        name = _startdatei_name(str(entry.get("name") or ""))
+        name = _start_file_name(str(entry.get("name") or ""))
         if name and template_for(name) is None:
             missing.append({"name": name, "form": entry.get("form", ""),
                              "installiert": entry.get("installiert", ""),
@@ -1085,16 +1085,16 @@ FAMILY_TO_TEMPLATE: dict[str, tuple[str, ...]] = {
 
 #: Familien, deren einzelne Anfrage Zahlen von 0 bis 0,99 annimmt statt fester Stufen
 #: (serve/inkling_dialect.py::normalize_effort). Die Config-Prüfung bleibt bei den Namen.
-ZAHLEN_STUFIG = ("inkling2",)
+NUMBERS_STAGED = ("inkling2",)
 
 #: Eine Reasoning-Option je Startdatei: eine für Config und POST /settings, eine für die Anfrage.
 REASONING_OPTS: tuple[Opt, ...] = tuple(
     opt
-    for template in STARTE_VORLAGEN
+    for template in START_TEMPLATES
     for opt in (
         _reasoning_opt("live", FAMILY_TO_TEMPLATE[template.model_family], template.reasoning_live),
-        _reasoning_opt("anfrage", FAMILY_TO_TEMPLATE[template.model_family], template.reasoning_anfrage,
-                       "reasoning" if template.model_family in ZAHLEN_STUFIG else "enum"),
+        _reasoning_opt("anfrage", FAMILY_TO_TEMPLATE[template.model_family], template.reasoning_request,
+                       "reasoning" if template.model_family in NUMBERS_STAGED else "enum"),
     )
 )
 
@@ -1133,33 +1133,33 @@ STEPS: dict[str, str] = {
 }
 
 
-ALLE_OPTS: tuple[Opt, ...] = ENGINE_OPTS + DSV41_OPTS + CONFIG_OPTS + REQUEST_OPTS + ENV_OPTS + REASONING_OPTS
+ALL_ITEMS_OPTS: tuple[Opt, ...] = ENGINE_OPTS + DSV41_OPTS + CONFIG_OPTS + REQUEST_OPTS + ENV_OPTS + REASONING_OPTS
 BY_NAME: dict[str, Opt] = {}
 # Ältere Prüfskripte erwarten für eine unbekannte Qwen-Config den generischen Eintrag. Die
 # familienabhängige Auswahl erfolgt ausdrücklich über option_fuer, nicht über diese Reihenfolge.
-for _o in sorted(ALLE_OPTS, key=lambda o: not o.legacy):
+for _o in sorted(ALL_ITEMS_OPTS, key=lambda o: not o.legacy):
     BY_NAME.setdefault((_o.name, _o.class_name), _o)
 
 
-def family_fits(opt_familien: tuple[str, ...], family: str, model_family: str = "") -> bool:
+def family_fits(opt_families: tuple[str, ...], family: str, model_family: str = "") -> bool:
     """Ob eine Option zur breiten und zur feinen Modellfamilie passt."""
-    if not opt_familien:
+    if not opt_families:
         return True
     if model_family:
-        return model_family in opt_familien or family in opt_familien
+        return model_family in opt_families or family in opt_families
     if family == "qwen":
         # Ohne erkennbare feine Familie bleibt der generische Qwen-Eintrag maßgeblich.
-        return "qwen" in opt_familien
-    return family in opt_familien
+        return "qwen" in opt_families
+    return family in opt_families
 
 
-def option_fuer(name: str, class_name: str, family: str = "", model_family: str = "") -> Opt | None:
+def option_for(name: str, class_name: str, family: str = "", model_family: str = "") -> Opt | None:
     """Die zu dieser Config passende Katalogoption, auch bei doppelten Namen.
 
     Ein detaillierter Familienname gewinnt immer. Nur bei einer unbekannten Qwen-Config wird der
     generische Legacy-Eintrag genommen; eine fremde Reasoning-Werteliste wird nie still gewählt.
     """
-    candidates = [o for o in ALLE_OPTS if o.name == name and o.class_name == class_name]
+    candidates = [o for o in ALL_ITEMS_OPTS if o.name == name and o.class_name == class_name]
     if not candidates:
         return None
     if model_family:
@@ -1168,7 +1168,7 @@ def option_fuer(name: str, class_name: str, family: str = "", model_family: str 
                 return opt
         # Wenn es familienabhängige Alternativen gibt, aber keine passt, nicht auf einen
         # anderen Dialekt ausweichen.
-        if any(any(f in DETAIL_FAMILIEN for f in o.families) and
+        if any(any(f in DETAIL_FAMILIES for f in o.families) and
                not any(f in ("qwen", "dsv41") for f in o.families) for o in candidates):
             return None
     if family:
@@ -1235,5 +1235,5 @@ SPEED_BEGINNING = ("--adapt-", "--peer-", "--ple-", "--pool-", "--conversation-c
                 "--prompt-cache", "--mtp-", "--dspark-", "--spec-", "--vram-", "--prefill-")
 
 
-def gruppen_text() -> list[dict[str, str]]:
+def groups_text() -> list[dict[str, str]]:
     return [{"id": g, "titel": t, "text": x} for g, t, x in GROUPS]

@@ -149,11 +149,55 @@ AUSGENOMMEN = {"wordmap.py", "english_names.py", "renamer.py"}
 RESERVIERT = set(keyword.kwlist) | set(dir(builtins))
 
 
+#: Einzelne Namen, die der Wortschatz nicht sauber baut: Prüfsatz-Namen mit einem
+#: Tippfehler im Grundwort, und die englischen Besitzfäden („familie_der_config").
+#: Sie geben das Ziel vor; der Rest der Namen folgt dem Wortvorrat.
+NAMEN_ZIELE = {
+    "auraumen_gibt_die_Config_zurueck": "clean_returns_the_config",
+    "live_Kandidaten_gehen_in_die_Anfage": "live_candidates_go_into_the_request",
+    "lauf_stand_und_bildschirm_gleich_namig": "run_state_and_screen_same_names",
+    "optionstabelle_einer_Anderen_Fassung": "option_table_of_other_version",
+    "portfreigabe_haelt_das_Terminal_an": "port_release_keeps_the_terminal_up",
+    "options_liste_kennt_die_Übernahme": "options_list_knows_the_apply",
+    "gewinner_stehen_in_der_Gruppe": "winners_stand_in_the_group",
+    "grund_option_geht_nicht_in_die_Config": "base_option_goes_not_into_the_config",
+    "anwenden_startet_mit_der_config": "apply_starts_with_the_config",
+    "neustart_nimmt_die_Config_Datei": "restart_takes_the_config_file",
+    "neustart_macht_den_Port_frei": "restart_makes_the_port_free",
+    "vorgaben_aus_config_und_Chatdatei": "defaults_from_config_and_chat_file",
+    "gesetzes": "combined_values",
+    "winners_stand_in_the_group": "winners_end_up_in_the_group",
+    "tabellen_auf_der_platte": "tables_on_the_disk",
+    "textwert_aus_der_Liste": "text_value_from_the_list",
+    "aktuelle_einstellung_aus_den_chat_vorgaben": "current_setting_from_the_chat_defaults",
+    "arbeiter_auf_port_erkennt_das_Terminal": "worker_on_port_recognizes_the_terminal",
+    "arbeiter_sucht_ohne_Optionsfall": "worker_searches_without_option_case",
+    "vorhanden_im_skript": "present_in_the_script",
+    "_Chat_Vorgaben": "_ChatDefaults",
+    "_familie_der_config": "_family_of_config",
+    "familie_der_config": "family_of_config",
+    "backend_der_config": "backend_of_config",
+    "flags_der_engine": "flags_of_engine",
+    "die_config": "the_config",
+    "warte_auf_bereit": "wait_for_ready",
+    "warte_auf_leere_engine": "wait_for_empty_engine",
+    "speicher_aus_protokoll": "memory_from_log",
+}
+
+
 def bezeichner_im_wortvorrat(name: str) -> str | None:
     """Das englische Ziel eines Bezeichners, mit Vorsilbe und Schreibweise; None, wenn der
-    Wortvorrat das Wort nicht ganz deckt oder das Ziel reserviert ist."""
-    if not name.isascii() or (name.startswith("__") and name.endswith("__")):
-        return None                        # Umlaut-Namen und Dunder bleiben stehen
+    Wortvorrat das Wort nicht ganz deckt oder das Ziel reserviert ist.
+
+    Gefugt wird an jedem Unterstrich und an jedem Großbuchstaben: `config_pfad` zerfällt in
+    `config` und `pfad`, `AutoLauf` in `Auto` und `Lauf`. Ein Stück, das nicht im Wortvorrat
+    steht, lässt den Namen unangetastet; Fachwörter aus `wordmap.FOLGE` bleiben, wie sie heißen
+    (22.12.2026: vorher las der Umbenenner nur das ganze Wort, und jede gefugte Name blieb deutsch).
+    """
+    if name.startswith("__") and name.endswith("__"):
+        return None                                       # Dunder bleiben stehen
+    if name in NAMEN_ZIELE:
+        return NAMEN_ZIELE[name]
     vorsilbe = ""
     grund = name
     while grund.startswith("_"):
@@ -161,15 +205,35 @@ def bezeichner_im_wortvorrat(name: str) -> str | None:
         grund = grund[1:]
     if not grund or grund in keyword.kwlist:
         return None
-    zerlegungen = [wordmap._wortteile(st) for st in grund.split("_")]
-    if any(z is None for z in zerlegungen):
-        return None
-    teile = [w for z in zerlegungen for w in z]
-    neu = "_".join(wordmap.WÖRTER[w] for w in teile)
-    if grund.isupper():
-        neu = neu.upper()
-    elif grund[0].isupper():
-        neu = neu[0].upper() + neu[1:]
+    fugung = "_" in grund or grund.isupper()
+    fugen = []
+    for stueck in grund.split("_"):
+        einzeln = re.findall(r"[A-ZÄÖÜ]?[a-zäöüß]+|[A-ZÄÖÜ]+(?![a-zäöüß])", stueck)
+        if not einzeln or "".join(einzeln).lower() != stueck.lower():
+            return None                                  # Zahl oder Zeichen im Stück
+        fugen.extend(einzeln)
+    neue: list[str] = []
+    fugen = fugen if fugen else [grund]
+    for einzeln in fugen:
+        wort = einzeln.lower()
+        if wort in wordmap.WÖRTER:
+            neue.extend(wordmap.WÖRTER[wort].split("_"))
+        elif wort in wordmap.FOLGE:
+            neue.append(einzeln)                     # Fachwort: bleibt, wie es heißt
+        else:
+            zerlegung = wordmap._wortteile(wort)
+            if not zerlegung:
+                return None
+            for wortteil in zerlegung:
+                neue.extend(wordmap.WÖRTER[wortteil].split("_"))
+    if fugung:
+        neu = "_".join(neue)
+        if grund.isupper():
+            neu = neu.upper()
+    elif grund == grund.lower() and len(neue) > 1:
+        neu = "_".join(neue)                   # ein Wort, das in mehrere zerfällt: Snake
+    else:
+        neu = neue[0] + "".join(w[0].upper() + w[1:] for w in neue[1:])
     neues = vorsilbe + neu
     if neues == name or neues in RESERVIERT or neues in keyword.kwlist:
         return None

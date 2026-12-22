@@ -23,10 +23,10 @@ import tempfile
 from pathlib import Path
 
 WURZEL = Path(__file__).parent
-ECHTE_CONFIG = Path.home() / ".local/state/strata/launch/iq3_s-324k-dflash2.json"
+REAL_CONFIG = Path.home() / ".local/state/strata/launch/iq3_s-324k-dflash2.json"
 
 
-def _Import_vorlegen(with_folder: str | None) -> None:
+def _Import_prepare(with_folder: str | None) -> None:
     """Die Module der gewählten Fassung zuerst suchen, damit die Gegenprüfung helfen kann."""
     when = Path(with_folder).resolve() if with_folder else WURZEL
     sys.path.insert(0, str(when))
@@ -35,14 +35,14 @@ def _Import_vorlegen(with_folder: str | None) -> None:
 def _copy(directory: Path, name: str = "probe.json") -> Path:
     """Eine Abschrift der laufenden Config, damit die echte Datei unberührt bleibt."""
     target = directory / name
-    shutil.copy2(ECHTE_CONFIG, target)
+    shutil.copy2(REAL_CONFIG, target)
     return target
 
 
 # --------------------------------------------------------------------------- 1. Live-Option gehört nicht in die Config
 
 
-def grund_option_geht_nicht_in_die_Config() -> list[str]:
+def base_option_goes_not_into_the_config() -> list[str]:
     """Nur die Klasse „pro Anfrage" hat keinen Platz in der Datei; die „sofort"-Optionen dagegen
     werden geschrieben (reasoning_effort oben in die Config, serve/server.py:10529 liest sie)."""
     import tuner
@@ -54,14 +54,14 @@ def grund_option_geht_nicht_in_die_Config() -> list[str]:
                                  {"name": "sampling.temperature", "klasse": "live", "wert": "0.4"},
                                  {"name": "presence_penalty", "klasse": "anfrage", "wert": "1.2"}],
                                 new_start=False)
-        protokoll = {e["name"]: str(e.get("erg", "")) for e in answer["protokoll"]}
+        log = {e["name"]: str(e.get("erg", "")) for e in answer["protokoll"]}
         findings: list[str] = []
-        if not protokoll.get("reasoning_effort", "").startswith("set"):
-            findings.append(f"reasoning_effort: {protokoll.get('reasoning_effort')!r}")
-        if not protokoll.get("sampling.temperature", "").startswith("set"):
-            findings.append(f"sampling.temperature: {protokoll.get('sampling.temperature')!r}")
-        if not protokoll.get("presence_penalty", "").startswith("refused"):
-            findings.append(f"presence_penalty (pro Anfrage) wird angenommen: {protokoll.get('presence_penalty')!r}")
+        if not log.get("reasoning_effort", "").startswith("set"):
+            findings.append(f"reasoning_effort: {log.get('reasoning_effort')!r}")
+        if not log.get("sampling.temperature", "").startswith("set"):
+            findings.append(f"sampling.temperature: {log.get('sampling.temperature')!r}")
+        if not log.get("presence_penalty", "").startswith("refused"):
+            findings.append(f"presence_penalty (pro Anfrage) wird angenommen: {log.get('presence_penalty')!r}")
         data = json.loads(path.read_text(encoding="utf-8"))
         if data.get("reasoning_effort") != "high":
             findings.append(f"reasoning_effort in der Datei: {data.get('reasoning_effort')!r}")
@@ -77,7 +77,7 @@ def grund_option_geht_nicht_in_die_Config() -> list[str]:
 # --------------------------------------------------------------------------- 2. die Liste kennt den Unterschied
 
 
-def options_liste_kennt_die_Übernahme() -> list[str]:
+def options_list_knows_the_apply() -> list[str]:
     import catalog
 
     for name, class_name, expects in (("reasoning_effort", "live", True),
@@ -97,7 +97,7 @@ def options_liste_kennt_die_Übernahme() -> list[str]:
 # --------------------------------------------------------------------------- 3. Textwerte aus der Werteliste
 
 
-def textwert_aus_der_Liste() -> list[str]:
+def text_value_from_the_list() -> list[str]:
     import tuner
 
     findings: list[str] = []
@@ -125,11 +125,11 @@ def textwert_aus_der_Liste() -> list[str]:
 
 
 def main() -> int:
-    _Import_vorlegen(sys.argv[1] if len(sys.argv) > 1 else None)
+    _Import_prepare(sys.argv[1] if len(sys.argv) > 1 else None)
     findings = 0
-    for nam, probe in (("Grund-Option nicht in die Config", grund_option_geht_nicht_in_die_Config),
-                       ("Liste kennt Übernahme", options_liste_kennt_die_Übernahme),
-                       ("Textwert aus der Werteliste", textwert_aus_der_Liste)):
+    for nam, probe in (("Grund-Option nicht in die Config", base_option_goes_not_into_the_config),
+                       ("Liste kennt Übernahme", options_list_knows_the_apply),
+                       ("Textwert aus der Werteliste", text_value_from_the_list)):
         try:
             fehl = probe()
         except (ImportError, AttributeError, AssertionError, KeyError, TypeError) as exc:

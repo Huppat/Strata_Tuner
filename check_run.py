@@ -33,27 +33,27 @@ from pathlib import Path
 os.environ["STRATA_TUNER_PRUEFUNG"] = "1"
 
 WURZEL = Path(__file__).parent
-ECHTE_CONFIG = Path.home() / ".local/state/strata/launch/iq3_s-324k-dflash2.json"
+REAL_CONFIG = Path.home() / ".local/state/strata/launch/iq3_s-324k-dflash2.json"
 
 
-def _Import_vorlegen(with_folder: str | None) -> None:
+def _Import_prepare(with_folder: str | None) -> None:
     when = Path(with_folder).resolve() if with_folder else WURZEL
     sys.path.insert(0, str(when))
 
 
-def auraumen_gibt_die_Config_zurueck() -> None:
+def clean_returns_the_config() -> None:
     """1. Nach einem Kandidaten-Lauf: Config zurück auf die Basis, Modell wieder hoch."""
     import strata_io
     import sweep
 
     folder = Path(tempfile.mkdtemp(prefix="check_run-"))
     tries = folder / "probe.json"
-    shutil.copy(ECHTE_CONFIG, tries)
-    base = strata_io.lies_config(str(tries))
+    shutil.copy(REAL_CONFIG, tries)
+    base = strata_io.read_config(str(tries))
 
     started = []
 
-    class KeinStart:
+    class noStart:
         def __init__(self, config, port, **kwargs):
             self.port = port
 
@@ -65,20 +65,20 @@ def auraumen_gibt_die_Config_zurueck() -> None:
             pass
 
     old = getattr(strata_io, "Worker", None)
-    strata_io.Worker = KeinStart
+    strata_io.Worker = noStart
     try:
-        laeufer = sweep.Run(config_pfad=str(tries), group=[], vary=[], modus=sweep.Run.MODE_LIVE_SERVER,
+        laeufer = sweep.Run(config_path=str(tries), group=[], vary=[], mode=sweep.Run.MODE_LIVE_SERVER,
                              rounds=3, threshold=3.0)
         laeufer.config_base = base
-        laeufer._port_uebernommen = int(base.get("port") or 8080)
-        laeufer._config_geschrieben = True
+        laeufer._port_applied = int(base.get("port") or 8080)
+        laeufer._config_written = True
         laeufer._worker_taken_over = True
         # Ein Kandidatenwert, der in der Datei stehen geblieben ist.
         data = copy.deepcopy(base)
         strata_io.set_value(data, "--kv-grow", True)
-        strata_io.schreibe_config(data, backup=False)
+        strata_io.write_config(data, backup=False)
         laeufer._on_clear()
-        back = strata_io.lies_config(str(tries))
+        back = strata_io.read_config(str(tries))
     finally:
         if old is not None:
             strata_io.Worker = old
@@ -94,36 +94,36 @@ def auraumen_gibt_die_Config_zurueck() -> None:
         raise AssertionError(f"auf Port {started[-1]} gestartet, erwartet {base.get('port')}")
 
 
-def gewinner_stehen_in_der_Gruppe() -> None:
+def winners_end_up_in_the_group() -> None:
     """2. Gewonnene Hebel werden Gruppe; die Gruppennachmessung zählt nicht doppelt."""
     import auto_tune
     import sweep
 
-    data = strata_io_lies()
+    data = strata_io_read()
     offers, _ = auto_tune.tips(data)
     if not offers:
         raise AssertionError("diese Config bietet keine Option an")
-    run = auto_tune.AutoLauf(options=offers[:1], config_pfad=str(ECHTE_CONFIG), group=[],
-                              vary=[], modus=sweep.Run.MODE_APPLY_CHANGES, rounds=3, threshold=3.0)
+    run = auto_tune.AutoRun(options=offers[:1], config_path=str(REAL_CONFIG), group=[],
+                              vary=[], mode=sweep.Run.MODE_APPLY_CHANGES, rounds=3, threshold=3.0)
     tip = offers[0]
-    run._aktuelle_option = tip
+    run._current_option = tip
     run._change_at_the_gain(list(tip.candidates()[0]))
     if not run.group:
         raise AssertionError("„Gruppe speichern“ bekommt nach einem Gewinner nichts angeboten")
-    if run.auto_gewinner != [tip.options_id]:
-        raise AssertionError(f"Gewinner-Liste ist {run.auto_gewinner}, erwartet [einmal]")
+    if run.auto_winners != [tip.options_id]:
+        raise AssertionError(f"Gewinner-Liste ist {run.auto_winners}, erwartet [einmal]")
     run._group_after_measured = True
     run._change_at_the_gain(list(run.group))
-    if run.auto_gewinner != [tip.options_id]:
-        raise AssertionError(f"doppelt gezählt: {run.auto_gewinner}")
+    if run.auto_winners != [tip.options_id]:
+        raise AssertionError(f"doppelt gezählt: {run.auto_winners}")
 
 
-def strata_io_lies():
+def strata_io_read():
     import strata_io
-    return strata_io.lies_config(str(ECHTE_CONFIG))
+    return strata_io.read_config(str(REAL_CONFIG))
 
 
-def live_Kandidaten_gehen_in_die_Anfage() -> list[str]:
+def live_candidates_go_into_the_request() -> list[str]:
     """Ein Prüfwert einer „sofort"-Option gehört in die Messanfrage, nicht auf den Server: die
     Anfrage nennt ihre Auswahl immer selbst, und POST /settings ließe den letzten Prüfwert als
     Vorgabe zurück."""
@@ -143,15 +143,15 @@ def live_Kandidaten_gehen_in_die_Anfage() -> list[str]:
     return findings
 
 
-def lauf_ohne_Pfad_nennt_die_Config() -> list[str]:
+def run_without_path_names_the_Config() -> list[str]:
     """Ein gespeicherter Lauf nennt keinen Config-Pfad, wenn er vor diesem Feld geschrieben wurde.
     Über seinen Namen (der Datei-Stamm) muss die Datei nachgetragen werden, sonst kann die
     Ergebnisseite gewonnene Werte nicht übernehmen (21.12.2026, Lauf von 23:46 Uhr)."""
     import sweep
 
     findings: list[str] = []
-    state = sweep.path_after_carry({"name": ECHTE_CONFIG.stem, "status": "done"})
-    if not str(state.get("pfad") or "").endswith(f"{ECHTE_CONFIG.stem}.json"):
+    state = sweep.path_after_carry({"name": REAL_CONFIG.stem, "status": "done"})
+    if not str(state.get("pfad") or "").endswith(f"{REAL_CONFIG.stem}.json"):
         findings.append(f"der Config-Pfad wird nicht nachgetragen: {state}")
     elif not Path(str(state["pfad"])).is_file():
         findings.append(f"der nachgetragene Pfad existiert nicht: {state['pfad']}")
@@ -164,7 +164,7 @@ def lauf_ohne_Pfad_nennt_die_Config() -> list[str]:
     return findings
 
 
-def optionstabelle_einer_Anderen_Fassung() -> list[str]:
+def option_table_of_other_version() -> list[str]:
     """Die Hebeltabelle darf nicht an einer bestimmten Fassung hängen: die meisten Optionen sind
     durchgängig gültig. Am 21.12.2026, 00:17 Uhr stellte Strata sein Control-Paket auf 0.1.87 um —
     die Tabelle stammte von 0.1.85, und die Auto-Liste zeigte nur noch zwei von Hand gesetzte
@@ -180,11 +180,11 @@ def optionstabelle_einer_Anderen_Fassung() -> list[str]:
     if hit.get("tabelle_unpassend") is not True:
         findings.append(f"die Tabelle einer anderen Fassung wird nicht gemeldet: {hit}")
 
-    aktive = options_extract.load()
-    if not (aktive.get("optionen") or []):
-        findings.append(f"die laufende Fassung bekommt keine Hebel: {aktive.get('fassung')!r}")
-    if aktive.get("tabelle_unpassend") is True:
-        findings.append(f"die eigene Tabelle gilt als unpassend: {aktive.get('fassung')}")
+    active = options_extract.load()
+    if not (active.get("optionen") or []):
+        findings.append(f"die laufende Fassung bekommt keine Hebel: {active.get('fassung')!r}")
+    if active.get("tabelle_unpassend") is True:
+        findings.append(f"die eigene Tabelle gilt als unpassend: {active.get('fassung')}")
     return findings
 
 
@@ -207,7 +207,7 @@ def rounds_default_value_and_noise_warn() -> list[str]:
     if tuner.beginning().get("runden_vorgabe") != sweep.ROUNDS_DEFAULT_VALUE:
         findings.append(f"der Helfer meldet der Seite keine Runden-Vorgabe: {tuner.beginning().get('runden_vorgabe')!r}")
 
-    run = sweep.Run(config_pfad=str(ECHTE_CONFIG), group=[], vary=[], modus=sweep.Run.MODE_APPLY_CHANGES)
+    run = sweep.Run(config_path=str(REAL_CONFIG), group=[], vary=[], mode=sweep.Run.MODE_APPLY_CHANGES)
     run.noise_percent = 36.5
     state = run.state()
     if state.get("rauschen_warnt") is not True:
@@ -218,7 +218,7 @@ def rounds_default_value_and_noise_warn() -> list[str]:
     return findings
 
 
-def lauf_stand_und_bildschirm_gleich_namig() -> list[str]:
+def run_state_and_screen_same_names() -> list[str]:
     """Die Stände eines Laufes sind Daten: Python vergleicht sie, die Ergebnisseite vergleicht sie
     nach. Stimmt beides nicht überein, hält die Seite einen laufenden Lauf für beendet. Geprüft wird
     deshalb der Wortvorrat aus `sweep.Lauf` gegen das, was `ui/ergebnis.js` festschreibt — und dass
@@ -234,16 +234,16 @@ def lauf_stand_und_bildschirm_gleich_namig() -> list[str]:
     if not running or not kurzel:
         return ["die Ergebnisseite nennt keinen klaren Lauf-Stand (RUN_STATUS, STATUS_SHORT)"]
     names = set(re.findall(r'"?([a-zäöüß]+)"?:', kurzel.group(1)))
-    defaults = {sweep.Run.STATUS_WARTET, sweep.Run.STATUS_LAEUFT,
-                sweep.Run.STATUS_ABBRUCH, sweep.Run.STATUS_FERTIG}
-    if running.group(1) != sweep.Run.STATUS_LAEUFT:
+    defaults = {sweep.Run.STATUS_WAITS, sweep.Run.STATUS_RUNNING,
+                sweep.Run.STATUS_ABORT, sweep.Run.STATUS_DONE}
+    if running.group(1) != sweep.Run.STATUS_RUNNING:
         findings.append(f"die Seite hält {running.group(1)!r} für den laufenden Stand, "
-                      f"der Helfer schreibt {sweep.Run.STATUS_LAEUFT!r}")
+                      f"der Helfer schreibt {sweep.Run.STATUS_RUNNING!r}")
     if names != defaults:
         findings.append(f"die Seite kennt diese Stände nicht: {sorted(names)}")
 
     new = sweep._run_short({"lauf_id": "1", "status": "port belegt: fremd",
-                            "status_code": sweep.Run.GRUND_PORT})
+                            "status_code": sweep.Run.REASON_PORT})
     old = sweep._run_short({"lauf_id": "2", "status": "Port belegt: ein fremder Server"})
     if not new["grund"]:
         findings.append("ein Lauf mit dem Grund-Wort nennt der Ergebnisseite keinen Grund")
@@ -252,7 +252,7 @@ def lauf_stand_und_bildschirm_gleich_namig() -> list[str]:
     return findings
 
 
-def hebeltabelle_und_uebersetzer_gleich_feld() -> list[str]:
+def lever_table_and_translator_same_field() -> list[str]:
     """Die Hebeltabelle des mitgelieferten Tuners wird ausgelesen (`options_extract`) und in
     Änderungen übersetzt (`auto_tune`). Heißt ein Feld dort anders als hier, fällt eine Änderung still
     aus. Geprüft wird das Feld für Umgebungs-Variablen in beiden Schreibweisen — Tabellen vor der
@@ -286,16 +286,16 @@ def hebeltabelle_und_uebersetzer_gleich_feld() -> list[str]:
 
 
 def main() -> int:
-    _Import_vorlegen(sys.argv[1] if len(sys.argv) > 1 else None)
+    _Import_prepare(sys.argv[1] if len(sys.argv) > 1 else None)
     findings = 0
-    for nam, probe in (("Prüfwerte in der Messanfrage", live_Kandidaten_gehen_in_die_Anfage),
-                       ("Tabelle einer anderen Fassung", optionstabelle_einer_Anderen_Fassung),
-                       ("Lauf ohne Pfad nennt die Config", lauf_ohne_Pfad_nennt_die_Config),
+    for nam, probe in (("Prüfwerte in der Messanfrage", live_candidates_go_into_the_request),
+                       ("Tabelle einer anderen Fassung", option_table_of_other_version),
+                       ("Lauf ohne Pfad nennt die Config", run_without_path_names_the_Config),
                        ("Runden-Vorgabe und Rauschwarnung", rounds_default_value_and_noise_warn),
-                       ("Lauf-Stände wie auf der Ergebnisseite", lauf_stand_und_bildschirm_gleich_namig),
-                       ("Hebeltabelle und Übersetzer gleich Feld", hebeltabelle_und_uebersetzer_gleich_feld),
-                       ("Aufräumen: Config zurück, Modell hoch", auraumen_gibt_die_Config_zurueck),
-                       ("Gewinner werden Gruppe", gewinner_stehen_in_der_Gruppe)):
+                       ("Lauf-Stände wie auf der Ergebnisseite", run_state_and_screen_same_names),
+                       ("Hebeltabelle und Übersetzer gleich Feld", lever_table_and_translator_same_field),
+                       ("Aufräumen: Config zurück, Modell hoch", clean_returns_the_config),
+                       ("Gewinner werden Gruppe", winners_end_up_in_the_group)):
         try:
             fehl = probe()
         except (ImportError, AttributeError, AssertionError, KeyError, TypeError) as exc:

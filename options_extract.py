@@ -24,26 +24,26 @@ from typing import Any
 
 WURZEL = Path(__file__).resolve().parent
 DATA = WURZEL / "data"
-KONTROL_ROOT = Path.home() / ".local/share/strata/components/control"
+CONTROL_ROOT = Path.home() / ".local/share/strata/components/control"
 
 
-def aktive_fassung() -> tuple[str, Path] | None:
+def active_version() -> tuple[str, Path] | None:
     """Die Fassung, die Strata gerade benutzt (active.json), sonst die neueste auf der Platte."""
-    if not KONTROL_ROOT.is_dir():
+    if not CONTROL_ROOT.is_dir():
         return None
-    zeiger = KONTROL_ROOT / "active.json"
+    zeiger = CONTROL_ROOT / "active.json"
     if zeiger.is_file():
         try:
             folder = str(json.loads(zeiger.read_text(encoding="utf-8")).get("folder") or "")
         except (OSError, ValueError):
             folder = ""
-        path = KONTROL_ROOT / folder
+        path = CONTROL_ROOT / folder
         if (path / "strata_control" / "tune_knobs.py").is_file():
             return folder, path
-    candidates = [p.name for p in KONTROL_ROOT.iterdir()
+    candidates = [p.name for p in CONTROL_ROOT.iterdir()
                  if (p / "strata_control" / "tune_knobs.py").is_file()]
     for name in sorted(candidates, reverse=True):
-        return name, KONTROL_ROOT / name
+        return name, CONTROL_ROOT / name
     return None
 
 
@@ -97,16 +97,16 @@ def write(version: str, entries: list[dict[str, Any]], conditions: list[str]) ->
     return path
 
 
-def fassungs_Schlüssel(name: str) -> tuple[int, ...]:
+def version_key(name: str) -> tuple[int, ...]:
     """Zahlen aus einem Fassungsnamen, damit „0.1.87“ vor „0.1.9“ steht."""
     return tuple(int(z) for z in re.findall(r"\d+", str(name)))
 
 
-def tabellen_auf_der_platte() -> list[tuple[str, Path]]:
+def tables_on_the_disk() -> list[tuple[str, Path]]:
     """Alle ausgelesenen Tabellen, die neueste Fassung zuerst."""
     findings = [(p.stem[len("optionen-"):], p) for p in DATA.glob("optionen-*.json")
              if p.stem.startswith("optionen-")]
-    return sorted(findings, key=lambda e: fassungs_Schlüssel(e[0]), reverse=True)
+    return sorted(findings, key=lambda e: version_key(e[0]), reverse=True)
 
 
 def table_for(version: str) -> dict[str, Any]:
@@ -117,7 +117,7 @@ def table_for(version: str) -> dict[str, Any]:
     Ist die gebrauchte Tabelle eine andere Fassung, meldet das Feld `tabelle_unpassend` das — die
     Seite weist darauf hin. So geschehen am 21.12.2026: Strata stellte um 00:17 Uhr auf 0.1.87 um,
     die Tabelle stammte von 0.1.85, und die Auto-Liste zeigte nur noch zwei Optionen."""
-    for name, path in tabellen_auf_der_platte():
+    for name, path in tables_on_the_disk():
         if name != version:
             continue
         try:
@@ -127,7 +127,7 @@ def table_for(version: str) -> dict[str, Any]:
         data.setdefault("fassung", name)
         data["tabelle_unpassend"] = False
         return data
-    for name, path in tabellen_auf_der_platte():
+    for name, path in tables_on_the_disk():
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -141,12 +141,12 @@ def table_for(version: str) -> dict[str, Any]:
 def load() -> dict[str, Any]:
     """Die Optionstabelle für die laufende Fassung; fehlt sie, die neueste vorhandene — mit dem
     Vermerk `tabelle_unpassend`. Ohne jede Tabelle: leere Liste."""
-    hit = aktive_fassung()
+    hit = active_version()
     return table_for(hit[0] if hit else "")
 
 
 def main() -> int:
-    hit = aktive_fassung()
+    hit = active_version()
     if hit is None:
         print("kein installiertes Control-Paket mit tune_knobs.py gefunden")
         return 1
