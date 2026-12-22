@@ -364,6 +364,31 @@ Dazu die Messtechnik, die sich dabei als nötig erwiesen hat:
   der Tuner vor jedem Start den Port, hält seinen eigenen Arbeiter auf diesem Port an (und danach
   eine hängende Engine), und bricht mit einer Meldung ab, wenn ein **fremder** Server den Port hält.
 
+## Der deutsche Stand bleibt erhalten
+
+Die englische Umbenennung (Zweig `f-english-code`) überschreibt die deutsche Fassung nicht. Zwei
+Marken und ein Zweig halten sie fest:
+
+| Marke | Stand | Was dort steht |
+| --- | --- | --- |
+| `deutsch-vor-i18n` | `c37188c` | Der letzte Stand ganz ohne Sprachschicht: alle Texte stehen hart im Quelltext |
+| `deutsch-mit-sprachdateien` | `f99a19d` | Der Stand mit voller deutscher Datei: `sprache.py`, `sprachen/de-DE.json` (1027 Schlüssel), Deutsch als Grundfassung und Rückfall |
+
+Dazu derselbe Stand als Zweig `archiv/deutsch`. Herausholen und nebenher weiterarbeiten:
+
+```sh
+git worktree add ../strata-tuner-deutsch archiv/deutsch
+```
+
+Geprüft am 22.12.2026: in dieser Ausfassung läuft `python3 messpruefung.py` fehlerfrei (`Funde: 0`).
+Auf dem englischen Zweig bricht dasselbe Prüfstück mit `KeyError: 'Reaktion'` ab — dort stehen die
+Anzeigenamen schon in der Sprachdatei, das Prüfstück nennt sie aber weiter deutsch. Der deutsche Stand
+ist damit die letzte Fassung, in der alle Prüfskripte geschlossen laufen.
+
+Dieses Projekt hat keinen `origin`. Die zweite Kopie auf derselben Platte ist das Bündel
+`../sicherungen/strata-tuner-deutsch-20261222.bundle` (304 kB, alle Zweige und beide Marken,
+`git bundle verify` bestanden).
+
 ## Grenzen, die ich kenne
 
 - Der Hilfetext der Qwen-Engine bricht nach 203 Zeilen mit einem **Segfault** ab (Rückgabewert 139)
