@@ -331,7 +331,7 @@ function optionenZeigen() {
 
     for (const gruppeId of gruppenReihenfolge) {
       if (gruppenFilter && gruppeId !== gruppenFilter) continue;
-      if (!auchDiagnose && gruppeId === "entwickler") continue;
+      if (!auchDiagnose && gruppeId === "developer") continue;
       const zeilen = inKlasse.filter((z) => z.opt.gruppe === gruppeId)
         .filter((z) => !nurTempo || z.opt.tempo);
       const gangbar = zeilen.filter((z) => z.urteil.anwendbar)
@@ -397,7 +397,7 @@ function zeileBauen(zeile) {
       heute.title = t("ui.today.nothing");
     }
   } else {
-    heute.textContent = text(zeile.aktuell);
+    heute.textContent = anzeige(zeile.aktuell);
     heute.title = t("ui.today.config_holds");
   }
   knoten.append(heute);
@@ -493,7 +493,7 @@ function eingabeBauen(opt, aktuell) {
     feld.value = vor;
     feld.dataset.name = opt.name;
     feld.title = t("ui.input.before_busy_current") +
-                 (vor ? ": " + vor : t("ui.input.default_column"));
+                 (vor ? ": " + anzeige(vor) : t("ui.input.default_column"));
     feld.addEventListener("change", () => merke(opt, feld.value === "an" ? true : feld.value === "aus" ? null : undefined));
     return feld;
   }
@@ -534,7 +534,7 @@ function eingabeBauen(opt, aktuell) {
     const vor = vorgabeWert(opt, aktuell) || "";
     feld.value = vor;
     feld.dataset.name = opt.name;
-    feld.title = t("ui.input.before_busy_current") + (vor ? ": " + vor : t("ui.input.default_column"));
+    feld.title = t("ui.input.before_busy_current") + (vor ? ": " + anzeige(vor) : t("ui.input.default_column"));
     feld.addEventListener("change", () => merke(opt, feld.value || undefined));
     return feld;
   }
@@ -1021,8 +1021,13 @@ function sweepZeigen(stand) {
   behaelter.append(knopf);
 }
 
-const anzeige = (wert) => (wert === true ? t("ui.input.on") : wert === false ? t("ui.input.off") :
-                           wert === null || wert === undefined ? "—" : String(wert));
+// Der Helfer nennt Schalter als Datenwert „an“/„aus“ (tuner.py::_aktueller_wert); gezeigt wird der
+// Text der Sprache. true/false bleiben daneben möglich, weil andere Stellen sie so schicken.
+const anzeige = (wert) => {
+  if (wert === true || wert === "an") return t("ui.input.on");
+  if (wert === false || wert === "aus") return t("ui.input.off");
+  return (wert === null || wert === undefined) ? "—" : String(wert);
+};
 
 // Die breite Ergebnisseite liegt für sich in ergebnis.html + ergebnis.js: sie fragt denselben Lauf ab
 // und ein Neuladen dort unterbricht den Messlauf nicht. Hier bleibt nur die schmale Tabelle oben.

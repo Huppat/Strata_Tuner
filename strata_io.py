@@ -1184,6 +1184,73 @@ def pruefung_sichert() -> bool:
     return bool(os.environ.get("STRATA_TUNER_PRUEFUNG"))
 
 
+def _letzte(muster: str, text: str) -> re.Match | None:
+    """Der letzte Fund des Musters: ein Kandidat schreibt seine Zahlen erst am Ende seiner Engine."""
+    fund = None
+    for versuch in re.finditer(muster, text):
+        fund = versuch
+    return fund
+
+
+def speicher_aus_protokoll(pfad: Path | str) -> dict[str, Any]:
+    """Die Speicher- und Expertenzahlen aus der Engine-Ausgabe eines Kandidaten.
+
+    Die Engine nennt sie beim Start und beim Ablauf (`expert cache: 13 cached, 0 missed, 10442 MB`
+    und `Memory: 22.12 / 4.58 / 31.98 GB (38.8%), processes: total 22.12 GB = 17.44 GPU + 4.68 CPU`).
+    Gelesen wird die **letzte** Zeile jeder Art, weil ein Kandidat seine eigene Engine hat."""
+    ausgabe: dict[str, Any] = {}
+    try:
+        text = Path(pfad).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ausgabe
+    zaehler = _letzte(r"experts cached:\s*(\d+) cached,\s*(\d+) missed(?:,\s*(\d+) MB)?", text)
+    ohne_e = _letzte(r"expert cache:\s*(\d+) cached,\s*(\d+) missed(?:,\s*(\d+) MB)?", text)
+    fund = zaehler or ohne_e
+    if fund:
+        ausgabe["experten_im_cache"] = int(fund.group(1))
+        ausgabe["experten_verworfen"] = int(fund.group(2))
+        if fund.group(3):
+            ausgabe["experten_mib"] = int(fund.group(3))
+    treffer = _letzte(r"Memory:\s*([\d.]+)\s*/\s*([\d.]+)\s*/\s*([\d.]+)\s*GB", text)
+    wenn = _letzte(r"=\s*([\d.]+)\s*GPU\s*\+\s*([\d.]+)\s*CPU", text)
+    if treffer:
+        ausgabe["engine_belegt_ganz"] = float(treffer.group(1))
+        ausgabe["engine_leer_ganz"] = float(treffer.group(2))
+        ausgabe["engine_ganz_gesamt"] = float(treffer.group(3))
+    if wenn:
+        ausgabe["grafik_belegt_ganz"] = float(wenn.group(1))
+        ausgabe["arbeiter_belegt_ganz"] = float(wenn.group(2))
+    lader = _letzte(r"experts loaded:\s*([\d.]+)\s*GiB", text)
+    if lader:
+        ausgabe["experten_ganz_giB"] = float(lader.group(1))
+    return ausgabe
+
+
+def speicherstand() -> dict[str, Any]:
+    """Der freie Speicher des Rechners in MiB: RAM aus `/proc/meminfo`, Grafik aus `nvidia-smi`.
+
+    Beide Zahlen gehören zu jedem Kandidaten dazu: ein Wert, der Grafikspeicher oder RAM knapper
+    macht, ist kein Tempo-Gewinn, sondern eine andere Rechnung."""
+    ausgabe = {"ram_ganz": 0, "ram_leer": 0, "vram_belegt": 0, "vram_ganz": 0, "vram_leer": 0}
+    try:
+        zeilen = Path("/proc/meminfo").read_text(encoding="utf-8").splitlines()
+        spalten = {zeile.split(":")[0]: int(zeile.split()[1]) for zeile in zeilen}
+        ausgabe["ram_ganz"] = spalten.get("MemTotal", 0)
+        ausgabe["ram_belegt"] = spalten.get("MemTotal", 0) - spalten.get("MemAvailable", 0)
+        ausgabe["ram_leer"] = spalten.get("MemAvailable", 0)
+    except (OSError, ValueError):
+        pass
+    try:
+        ergebnis = subprocess.run(["nvidia-smi", "--query-gpu=memory.total,memory.used,memory.free",
+                                   "--format=csv,noheader,nounits"],
+                                  capture_output=True, text=True, timeout=6.0)
+        spalten = [float(wert) for wert in ergebnis.stdout.strip().splitlines()[0].split(",")]
+        ausgabe["vram_ganz"], ausgabe["vram_belegt"], ausgabe["vram_leer"] = spalten[:3]
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        pass
+    return ausgabe
+
+
 def port_frei(port: int) -> bool:
     """Ist der Port wirklich frei? `/health` allein reicht nicht: während des Herunterfahrens
     antwortet der Server oft schon nicht mehr, während sein Socket den Port noch belegt."""

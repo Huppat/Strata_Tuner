@@ -133,34 +133,36 @@ def _update_ausfuehren(*, modell_stopp: bool, port: int | None) -> None:
     try:
         if modell_stopp and port:
             pfad = strata_io.config_auf_port(port)
-            melden(f"der Server auf Port {port} wird angehalten …")
+            melden(language.t("helper.update_stop_server", values={"port": port}))
             angehalten, grund = strata_io.port_freimachen(
                 port, melder=melden, profil=_profil_fuer(pfad) if pfad else None)
-            melden("Modell ist angehalten." if angehalten else f"Modell nicht angehalten: {grund}")
-        melden("strata update läuft …")
+            melden(language.t("helper.update_model_stopped") if angehalten else
+                   language.t("helper.update_model_not_stopped", values={"grund": grund}))
+        melden(language.t("helper.update_running"))
         ergebnis = subprocess.run(strata_io.update_befehl(modell_stopp=not angehalten),
                                   capture_output=True, text=True, timeout=3600)
         stand = strata_io.update_erfolg(ergebnis.stdout)
         UPDATE["status"] = ergebnis.returncode
         UPDATE["meldung"] = stand["meldung"]
         if stand["ok"]:
-            melden("das Update ist durch.")
+            melden(language.t("helper.update_through"))
         else:
-            melden(f"Strata meldet zurück: {stand['meldung'] or 'kein Grund genannt'}")
+            melden(language.t("helper.update_answer",
+                              values={"meldung": stand["meldung"] or language.t("helper.update_no_reason")}))
             if stand["code"] == 7:
-                melden("Grund: der Server gehört nicht zu `strata launch` — der Tuner hält ihn "
-                       "selbst an, wenn du den Haken setzt.")
+                melden(language.t("helper.update_reason_7"))
         if ergebnis.stderr:
             melden((ergebnis.stderr or "").strip()[-2000:])
         if angehalten and pfad:
             # Ob das Update gelungen ist oder nicht: das Modell war weg und muss wieder dienen.
-            melden(f"{Path(pfad).name} wird wieder gestartet …")
+            melden(language.t("helper.update_starts_again", values={"name": Path(pfad).name}))
             neu = strata_io.neu_starten(_profil_fuer(pfad), config=pfad, port=port, zwingen=True,
                                         melder=melden)
-            melden("Modell dient wieder." if neu.get("ok") else f"Neustart fehlgeschlagen: {neu}")
+            melden(language.t("helper.model_serves_again") if neu.get("ok") else
+                   language.t("helper.restart_failed", values={"neu": neu}))
     except (OSError, subprocess.SubprocessError) as exc:
         UPDATE["status"] = -1
-        UPDATE["meldung"] = f"das Update bricht ab: {exc}"
+        UPDATE["meldung"] = language.t("helper.update_aborted", values={"exc": exc})
         melden(UPDATE["meldung"])
     UPDATE["laufend"] = False
     update_pruefen()                    # danach neu prüfen: neue Fassungen, neue Startdateien
@@ -195,12 +197,8 @@ def anfang() -> dict:
             "runden_vorgabe": sweep.RUNDEN_VORGABE,
             "rauschen_warnung": messung.RAUSCHEN_WARNUNG,
             "antwortklassen": {k: {"titel": t, "text": x} for k, (t, x) in katalog.ANTWORT.items()},
-            "klassen": {
-                "live": "wirkt sofort auf den laufenden Server",
-                "anfrage": "pro Anfrage einstellbar",
-                "server": "braucht einen Neustart des Arbeiters",
-                "engine": "braucht einen Neustart der Engine",
-            },
+            "klassen": {klasse: language.t(f"ui.class.{klasse}.long")
+                        for klasse in katalog.KLASSENWERTE},
             "configs": strata_io.konfigurationen(ZUSATZ_ORDNER),
             "laufende": laufende,
             "terminal": " ".join(strata_io.strata_befehl()),
@@ -512,7 +510,6 @@ class Behandlung(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
         pfad = parsed.path
-        self._sprache(parse_qs(parsed.query))
         koerper = self._koerper()
         try:
             if pfad == "/api/anwenden":
@@ -526,6 +523,8 @@ class Behandlung(BaseHTTPRequestHandler):
                                              schluessel=koerper.get("schluessel")))
             elif pfad == "/api/sweep":
                 self._json(self._sweep_start(koerper))
+            elif pfad == "/api/nachmessung":
+                self._json(self._nachmessung(koerper))
             elif pfad == "/api/update":
                 aktion = koerper.get("aktion")
                 if aktion == "pruefen":
@@ -588,6 +587,38 @@ class Behandlung(BaseHTTPRequestHandler):
             return {"code": code, "antwort": antwort}
         return {"fehler": language.t("helper.live_action", values={"aktion": aktion})}
 
+    def _nachmessung(self, k: dict) -> dict:
+        """Die gewählten Kandidaten gemeinsam messen — in dem Lauf, aus dem sie hervorgehen.
+
+        Ein eigener Lauf wäre eine zweite Antwort auf dieselbe Frage; der Nutzer will den gemeinsamen
+        Messblock als weiteren Kandidaten des früheren Laufes (22.12.2026)."""
+        lauf_id = str(k.get("id") or "")
+        try:
+            lauf = sweep.lauf_wiederherstellen(lauf_id)
+        except (ValueError, OSError, json.JSONDecodeError) as exc:
+            return {"fehler": language.t("helper.run_not_found", values={"id": lauf_id,
+                                                            "fehler": str(exc)})}
+        if lauf_id in [l.lauf_id for l in sweep.LAEUFE.values()] and lauf.status == "läuft":
+            return {"fehler": language.t("helper.run_still_running", values={"id": lauf_id})}
+        knoten: list[sweep.Aenderung] = []
+        gesetzes: dict[str, Any] = {}
+        for anderung in k.get("aenderungen", []):
+            name = str(anderung.get("name") or "")
+            wert = anderung.get("wert")
+            if name in gesetzes and str(gesetzes[name]) != str(wert):
+                return {"fehler": language.t("helper.combination_conflict",
+                                             values={"name": name, "ersten": gesetzes[name],
+                                                     "zweiten": wert})}
+            gesetzes[name] = wert
+            knoten.append(sweep.Aenderung(name=name, klasse=str(anderung.get("klasse") or "engine"),
+                                          wert=wert, aktion=str(anderung.get("aktion") or "")))
+        if not knoten:
+            return {"fehler": language.t("helper.no_change")}
+        sweep.LAEUFE[lauf.config_pfad] = lauf
+        threading.Thread(target=lauf.nachmessen, args=(knoten,), daemon=True).start()
+        return {"ok": True, "lauf_id": lauf.lauf_id, "name": lauf.name,
+                "gruppe": [a.beschreibung() for a in knoten]}
+
     def _sweep_start(self, k: dict) -> dict:
         """Die Gruppe fester Änderungen und die Wertebereiche, die darin durchlaufen werden.
 
@@ -608,6 +639,7 @@ class Behandlung(BaseHTTPRequestHandler):
                             args=info["args"], env=info["env"], konfig=daten)
         gruppe: list[sweep.Aenderung] = []
         variiere: list[sweep.Knopf] = []
+        gesetze_namen: dict[tuple[str, str], Any] = {}
         for knopf in k.get("knopfe", []):
             name = knopf.get("name", "")
             klasse = knopf.get("klasse", "engine")
@@ -641,6 +673,14 @@ class Behandlung(BaseHTTPRequestHandler):
             if not normalisierte:
                 return {"fehler": language.t("helper.no_values", values={"name": name})}
             if len(normalisierte) == 1:
+                # Zwei Kandidaten zusammen gemessen, aber zwei setzen dieselbe Stelle auf einen
+                # anderen Wert: der Lauf darf nicht entscheiden, welcher Wert gewinnt.
+                vorher = gesetze_namen.get((name, klasse))
+                if vorher is not None and str(vorher) != str(normalisierte[0]):
+                    return {"fehler": language.t("helper.combination_conflict",
+                                                 values={"name": name, "ersten": vorher,
+                                                         "zweiten": normalisierte[0]})}
+                gesetze_namen[(name, klasse)] = normalisierte[0]
                 gruppe.append(sweep.Aenderung(name=name, klasse=klasse, wert=normalisierte[0],
                                               aktion=knopf.get("aktion", "")))
             else:

@@ -20,6 +20,15 @@ const STATUS_KUERZEL = {
   abgebrochen: "ui.result.status.aborted",
   fertig: "ui.result.status.done",
 };
+const MODUS_KUERZEL = {
+  "übernehmen": "ui.result.modus.takeover",
+  "laufender Server": "ui.result.modus.live_server",
+  "Nachmessung": "ui.result.modus.remeasure",
+};
+const modusText = (wert) => {
+  const schluessel = MODUS_KUERZEL[String(wert)];
+  return schluessel ? t(schluessel) : text(wert);
+};
 const statusText = (wert) => {
   const schluessel = STATUS_KUERZEL[String(wert)];
   return schluessel ? t(schluessel) : text(wert);
@@ -68,6 +77,12 @@ async function wortschatzLaden() {
 async function frage(pfad) {
   const antwort = await fetch(pfad);
   if (!antwort.ok) throw new Error(pfad + ": " + antwort.status);
+  return antwort.json();
+}
+
+async function senden(pfad, daten) {
+  const antwort = await fetch(pfad, { method: "POST", headers: { "content-type": "application/json" },
+                                      body: JSON.stringify(daten) });
   return antwort.json();
 }
 
@@ -126,11 +141,20 @@ function qualitaetsListe(mess) {
   }).join("")}</ul>`;
 }
 
+// Die Bewertungsfelder werden nach dem Anzeigenamen gespeichert, und der kommt aus der Sprachdatei.
+// Ein Lauf von vor der Sprachumstellung speichert sie noch deutsch, also sucht die Seite nach beiden.
+const FELDER_SUCHE = () => [
+  ["ui.result.field.answers", [t("measure.field.answers"), "Antworten"]],
+  ["ui.result.field.prompt_read", [t("measure.field.read"), "Prompt lesen"]],
+  ["ui.result.field.reaction", [t("measure.field.reaction"), "Reaktion"]],
+];
+
 function bewertungsBlock(stand) {
   const bw = stand.bewertung || {};
   if (!bw.punkte) return "";
   // Die Feldnamen in der Bewertung kommen vom Helfer; die Anzeige stammt aus der Sprachdatei.
-  const felder = [["Antworten", "antworten"], ["Prompt lesen", "prompt_lesen"], ["Reaktion", "reaktion"]].map(([daten, schluessel]) => {
+  const felder = FELDER_SUCHE().map(([beschriftung, namen]) => {
+    const daten = namen.find((name) => (bw.felder || {})[name] !== undefined) || namen[0];
     const wert = (bw.felder || {})[daten];
     const best = (bw.felder || {})[daten + " best"];
     const ohne = (wert === null || wert === undefined);
@@ -138,7 +162,7 @@ function bewertungsBlock(stand) {
     const zweite = (best === null || best === undefined) ? "" : (best > 0 ? "+" : "") + best + " %" + " " + t("ui.result.best_round_short");
     const kelas = ohne ? "" : (wert > 0 ? "zu" : wert < 0 ? "ab" : "");
     return `<div class="zahl ${kelas}"><b>${anzeige}</b>` +
-      `${zweite ? `<i>${zweite}</i>` : ""}<span>${t("ui.result.field." + schluessel)}</span></div>`;
+      `${zweite ? `<i>${zweite}</i>` : ""}<span>${t(beschriftung)}</span></div>`;
   }).join("");
   const schnellster = schnellsterKandidat(stand);
   const knopf = schnellster === null ? "" :
@@ -195,6 +219,56 @@ async function gruppeSpeichern(stelle, meldung) {
   }
 }
 
+// Die frei gewählte Kombination: die angekreuzten Kandidaten werden zu EINEM Lauf zusammengefasst.
+// Der Automatiklauf misst die Zusammenmessung der Kandidaten mit Gewinn von selbst; hier entscheidet
+// der Nutzer (Lauf vom 22.12.2026, 01:57 Uhr: bei 38,5 % Rauschen galt kein Kandidat als gewonnen,
+// die gemeinsame Messung zweier Optionen fand dadurch gar nicht statt).
+async function kombinationStarten(stand, meldung) {
+  if (!stand || !stand.pfad) { meldung.textContent = t("ui.result.no_run"); return; }
+  const stellen = [...document.querySelectorAll("[data-kombi]")]
+    .filter((kasten) => kasten.checked)
+    .map((kasten) => Number(kasten.dataset.kombi));
+  if (stellen.length < 2) { meldung.textContent = t("ui.result.combinate_two"); return; }
+  const anderungen = [];
+  for (const stelle of stellen) {
+    const kandidat = (stand.ergebnisse || [])[stelle];
+    const aenderungen = (kandidat && (kandidat.anderungen || kandidat.aenderungen)) || [];
+    for (const a of aenderungen) {
+      anderungen.push({ name: a.name, wert: a.wert, klasse: a.klasse, aktion: a.aktion || "" });
+    }
+  }
+  meldung.textContent = t("ui.result.combinate_running");
+  try {
+    const antwort = await senden("/api/nachmessung", { id: stand.lauf_id, anderungen });
+    if (antwort.fehler) { meldung.textContent = t("ui.result.works_not", { grund: antwort.fehler }); return; }
+    meldung.textContent = t("ui.result.started", { gruppe: (antwort.gruppe || []).join(", ") });
+    await neuZeichnen();
+  } catch (fehler) {
+    meldung.textContent = t("ui.result.works_not", { grund: fehler });
+  }
+}
+
+// Die Speicherzeile eines Kandidaten: die Engine nennt ihre Experten- und Expertenzahlen selbst,
+// der Rest ist der Stand des Rechners am Ende der Messung.
+function speicherZeile(speicher) {
+  if (!speicher || !Object.keys(speicher).length) return "";
+  const gesamt = (wert) => (wert === undefined || wert === null || !wert) ? "" : (wert / 1024).toFixed(1);
+  const stuecke = [];
+  if (speicher.experten_im_cache !== undefined) {
+    stuecke.push(t("ui.result.memory.experts", { anzahl: speicher.experten_im_cache,
+                                                    fehlt: speicher.experten_verworfen }));
+  }
+  if (speicher.engine_belegt_ganz !== undefined) {
+    stuecke.push(t("ui.result.memory.engine", { belegt: speicher.engine_belegt_ganz,
+                                                  ganz: speicher.engine_ganz_gesamt,
+                                                  grafik: speicher.grafik_belegt_ganz }));
+  }
+  if (speicher.ram_leer) stuecke.push(t("ui.result.memory.ram", { leer: gesamt(speicher.ram_leer) }));
+  if (speicher.vram_leer) stuecke.push(t("ui.result.memory.vram", { leer: gesamt(speicher.vram_leer) }));
+  if (!stuecke.length) return "";
+  return `<p class="hinweis">${stuecke.join(" · ")}</p>`;
+}
+
 function urteilsZeile(e) {
   const urteil = e.urteil || {};
   const felder = Object.entries(urteil.felder || {}).map(([name, w]) => {
@@ -211,13 +285,17 @@ function urteilsZeile(e) {
 
 function zeiger(stand) {
   const basis = stand.basis || {};
-  const kandidaten = (stand.ergebnisse || []).map((e) => `
+  const kandidaten = (stand.ergebnisse || []).map((e, stelle) => `
     <article class="karte kandidat">
-      <h3>${e.knopf}</h3>
+      <h3>${e.knopf}${e.nachtrag ? ` — ${t("ui.result.nachtrag")}` : ""}</h3>
+      <p class="kombiZEile"><input type="checkbox" class="kombi" data-kombi="${stelle}"
+        ${kombiMarke.has(stelle) ? "checked" : ""}>
+        <label>${t("ui.result.combinate_with")}</label></p>
       ${e.messung && e.messung.fehler ? `<p class="grund">${t("ui.result.errors", { grund: e.messung.fehler })}</p>` : ""}
       ${stufenTabelle(e.messung || {})}
       ${qualitaetsListe(e.messung)}
       ${urteilsZeile(e)}
+      ${speicherZeile(e.speicher || {})}
     </article>`).join("");
   return `${bewertungsBlock(stand)}
     <article class="karte kandidat">
@@ -228,12 +306,14 @@ function zeiger(stand) {
       ${stand.rauschen_warnt ? `<p class="warnung">${t("ui.sweep.noise_warns", { rauschen: text(stand.rauschen_prozent), schwelle: text(schwelle_von(stand)) })}</p>` : ""}
     </article>
     ${kandidaten || `<p class="leer">${t("ui.result.no_candidate")}</p>`}
+    <p class="kombiWerkzeug"><button class="sekundaer" id="kombi-start">${t("ui.result.combinate_start")}</button>
+      <span data-kombimeldung class="hinweis"></span></p>
     <div class="ereignisse">${(stand.ereignisse || []).join("\n")}</div>`;
 }
 
 function laufZeile(lauf, inhalt) {
   const gewinn = (lauf.gewinn === null || lauf.gewinn === undefined) ? "" : t("ui.result.best_gain", { wert: lauf.gewinn });
-  return `<summary class="laufkopf">${text(lauf.zeitpunkt)} · ${text(lauf.name)} · ${text(lauf.status)}
+  return `<summary class="laufkopf">${text(lauf.zeitpunkt)} · ${text(lauf.name)} · ${statusText(lauf.status)}
       · ${t("ui.result.candidates_number", { anzahl: text(lauf.ergebnisse) })}
       · ${(lauf.gruppe || []).join(", ") || t("ui.result.without_fixed_change")}
       ${lauf.bewertung ? ` · <span class="bewertungskurz">${lauf.bewertung}</span>` : ""}
@@ -291,7 +371,7 @@ function kopf(stand) {
   feld.textContent = stand.schritt ? `${status} · ${stand.schritt}` : status;
   feld.classList.toggle("läuft", String(stand.status).includes(LAUF_STATUS));
   document.getElementById("standzeit").textContent =
-    t("ui.result.elapsed", { zeit: text(stand.laufzeit_s), anzahl: text(stand.kandidaten), modus: stand.modus || "?" });
+    t("ui.result.elapsed", { zeit: text(stand.laufzeit_s), anzahl: text(stand.kandidaten), modus: modusText(stand.modus) });
   return `
     <p class="hinweis">${t("ui.result.group", { werte: (stand.gruppe || []).join(", ") || t("ui.result.no_fixed_change") })} ·
       ${t("ui.result.varies", { werte: (stand.variiere || []).join(", ") || t("ui.result.no_range") })}</p>`;
@@ -303,6 +383,9 @@ let poller = null;
 // ihr schon geladener Inhalt werden über ein Neuzeichnen hinweg behalten (Vorgabe: Neuladen alle
 // 10 Sekunden, nicht alle 2).
 const geoeffnete = new Set();
+// Was der Nutzer für die gemeinsame Messung angekreuzt hat, bleibt über ein Neuladen der Seite
+// erhalten: die Seite zeichnet sich alle zehn Sekunden neu, sonst fielen die Häkchen dabei weg.
+const kombiMarke = new Set();
 const korper_inhalt = new Map();
 async function neuZeichnen() {
   let stand;
@@ -345,6 +428,17 @@ document.getElementById("ergebnis-seite").addEventListener("click", (ereignis) =
   }
   const knopf = ereignis.target.closest("button[data-loeschen]");
   if (knopf) loeschen(knopf.dataset.loeschen, knopf);
+  if (ereignis.target.closest && ereignis.target.closest("#kombi-start")) {
+    const werkzeug = ereignis.target.closest(".kombiWerkzeug");
+    kombinationStarten(letzter_stand, werkzeug.querySelector("[data-kombimeldung]"));
+  }
+});
+document.getElementById("ergebnis-seite").addEventListener("change", (ereignis) => {
+  const kasten = ereignis.target.closest ? ereignis.target.closest("[data-kombi]") : null;
+  if (!kasten) return;
+  const stelle = Number(kasten.dataset.kombi);
+  if (kasten.checked) kombiMarke.add(stelle);
+  else kombiMarke.delete(stelle);
 });
 document.getElementById("ergebnis-seite").addEventListener("toggle", (ereignis) => {
   const knoten = ereignis.target;

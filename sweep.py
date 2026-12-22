@@ -179,6 +179,7 @@ class Lauf:
                 "rauschen_prozent": round(self.rauschen_prozent, 2),
                 "schwelle_wirksam": round(messung.schwelle_wirksam(self.ausschlag,
                                                                    self.rauschen_prozent), 2),
+                "ausschlag": round(self.ausschlag, 2),
                 "ergebnisse": self.ergebnisse,
                 "ereignisse": self.ereignisse[-40:], "modus": self.modus,
                 "kandidaten": self.kandidaten_gesamt,
@@ -206,11 +207,11 @@ class Lauf:
             elif self.status == "läuft":
                 self.status = "fertig"
         except strata_io.PortBelegtError as exc:
-            self.status = f"Port belegt: {exc}"
-            self._sage(f"Port belegt: {exc}")
+            self.status = language.t("sweep.log.port_busy", values={"grund": exc})
+            self._sage(self.status)
         except Exception as exc:                                     # noqa: BLE001 - der Grund gehört in den Bildschirm
-            self.status = f"Fehler: {exc}"
-            self._sage(f"Fehler: {exc}")
+            self.status = language.t("sweep.log.error", values={"grund": exc})
+            self._sage(self.status)
         finally:
             self._aufraeumen()
             self._schreibe_stand()
@@ -219,10 +220,10 @@ class Lauf:
         port = self._start_basis()
         if port is None:
             return
-        self._sage("Basis messen (drei Stufen, dann die Testanfragen)")
+        self._sage(language.t("sweep.log.baseline_start"))
         self.basis = self._messen(port, "Basis", None)
         if self.basis.get("fehler"):
-            self.status = f"Basis gemessen fehlgeschlagen: {self.basis['fehler']}"
+            self.status = language.t("sweep.log.baseline_failed", values={"grund": self.basis["fehler"]})
             return
         streuung = float(self.basis.get("decode_streuung") or 0.0)
         decode = float(self.basis.get("decode_tok_s") or 0.0)
@@ -232,13 +233,13 @@ class Lauf:
         # bleibt, ist kein Gewinn. Der Ausschlag bleibt darunter die Untergrenze.
         schwelle = self.schwelle
         self.ausschlag = schwelle
-        self._sage(f"Basis: {decode:.1f} Wörter/s, Messrauschen {self.rauschen_prozent:.1f} %, "
-                   f"Ausschlag {schwelle:.1f} %")
+        self._sage(language.t("sweep.log.baseline_summary", values={
+            "decode": f"{decode:.1f}", "rauschen": f"{self.rauschen_prozent:.1f}",
+            "ausschlag": f"{schwelle:.1f}"}))
         if messung.rauschen_warnt(self.rauschen_prozent):
-            self._sage(f"Warnung: {self.rauschen_prozent:.1f} % Rauschen der Basis — verglichen wird "
-                       f"gegen {messung.schwelle_wirksam(schwelle, self.rauschen_prozent):.1f} %; "
-                       f"kleinere Gewinne sind in diesem Lauf nicht nachweisbar. Mehr Runden oder "
-                       f"ein ruhigerer Rechner senken das Rauschen.")
+            self._sage(language.t("sweep.log.noise_warning", values={
+                "rauschen": f"{self.rauschen_prozent:.1f}",
+                "schwelle": f"{messung.schwelle_wirksam(schwelle, self.rauschen_prozent):.1f}"}))
 
         # Die Kandidaten werden der Reihe nach geholt, nicht vorab gesammelt: ein Automatiklauf
         # fuegt seinen Kandidaten (die gewonnene Gruppe) erst hinzu, wenn die Einzelmessungen da sind.
@@ -247,18 +248,18 @@ class Lauf:
         uebrige = None
         for kandidat_nr, varianten in enumerate(varianten_alle, 1):
             if self.zeit_budget_s and not self._passt_ins_budget(kandidat_nr, gesamt):
-                self._sage(f"die Zeit reicht fuer die uebrigen Kandidaten nicht mehr — der Rest "
-                           f"fällt aus ({self.zeit_budget_s / 60.0:.0f} Minuten waren gesetzt)")
+                self._sage(language.t("sweep.log.budget_drop",
+                                     values={"minuten": f"{self.zeit_budget_s / 60.0:.0f}"}))
                 break
             if self._abbruch.is_set():
                 break
             self.fortschritt = kandidat_nr / max(1, gesamt)
-            self.schritt = ", ".join(a.beschreibung() for a in varianten) or "unverändert"
+            self.schritt = ", ".join(a.beschreibung() for a in varianten) or language.t("sweep.log.unchanged")
             anfang = time.time()
             mess, neu_port = self._kandidat_messen(varianten, port)
             self.kandidaten_dauer_s.append(time.time() - anfang)
             port = neu_port or port
-            beschreibung = ", ".join(a.beschreibung() for a in varianten) or "unverändert"
+            beschreibung = ", ".join(a.beschreibung() for a in varianten) or language.t("sweep.log.unchanged")
             ergebnis = {"knopf": beschreibung, "wert": beschreibung, "klasse": self._klassen(varianten),
                         "aenderungen": [a.beschreibung() for a in varianten],
                         "anderungen": [{"name": a.name, "wert": a.wert, "klasse": a.klasse, "aktion": a.aktion}
@@ -272,16 +273,24 @@ class Lauf:
                 # Basis in diesem Lauf selbst zeigt (`messung.schwelle_wirksam`).
                 ergebnis["urteil"] = messung.vergleiche(self.basis, mess, schwelle=schwelle,
                                                         rauschen_prozent=self.rauschen_prozent)
+            # Die Speicher- und Expertenzahlen dieses Kandidaten: die Engine schreibt sie in ihre
+            # eigene Ausgabe, der Rechnerstand kommt von dort, wo der Kandidat gerade misst.
+            ergebnis["speicher"] = dict(strata_io.speicherstand())
+            if self._arbeiter:
+                ergebnis["speicher"].update(strata_io.speicher_aus_protokoll(self._arbeiter.protokoll))
             self.ergebnisse.append(ergebnis)
+            self._kandidat_bewertet(varianten, ergebnis["urteil"])
             if (ergebnis["urteil"].get("nimmt") and self.basis
                     and not self._abbruch.is_set() and ergebnis["urteil"].get("gewinn", 0) is not None):
                 self._aendern_am_gewinn(varianten)
             if mess.get("fehler"):
-                self._sage(f"{beschreibung}: {mess['fehler']}")
+                self._sage(language.t("sweep.log.candidate_failed",
+                                 values={"beschreibung": beschreibung, "fehler": mess["fehler"]}))
             else:
-                self._sage(f"{beschreibung}: Antworten {mess.get('decode_tok_s')} Wörter/s, "
-                           f"Lesen {mess.get('prompt_tok_s')} Wörter/s, Reaktion {mess.get('ttft_ms')} ms, "
-                           f"Gewinn {ergebnis['urteil'].get('gewinn')} %")
+                self._sage(language.t("sweep.log.candidate_result", values={
+                    "beschreibung": beschreibung, "antworten": mess.get("decode_tok_s"),
+                    "lesen": mess.get("prompt_tok_s"), "reaktion": mess.get("ttft_ms"),
+                    "gewinn": ergebnis["urteil"].get("gewinn")}))
             self._schreibe_stand()
 
     def _passt_ins_budget(self, kandidat_nr: int, gesamt: int) -> bool:
@@ -292,6 +301,11 @@ class Lauf:
         durchschnitt = (sum(self.kandidaten_dauer_s) / len(self.kandidaten_dauer_s)
                         if self.kandidaten_dauer_s else 95.0)
         return uebrig >= durchschnitt * 1.3
+
+    def _kandidat_bewertet(self, varianten: list[Aenderung], urteil: dict[str, Any]) -> None:
+        """Nach jedem Kandidaten, unabhängig vom „nehmen"-Urteil: hier entscheidet, was mit dem
+        gemessenen Gewinn weiter geschieht. Im normalen Messlauf geschieht nichts — die Gruppe steht
+        schon fest und wird nur durchlaufen."""
 
     def _aendern_am_gewinn(self, varianten: list[Aenderung]) -> None:
         """Ein angenommener Kandidat verstärkt die Gruppe. Im normalen Messlauf tut das nichts: dort
@@ -345,7 +359,7 @@ class Lauf:
 
     def _kandidat_messen(self, varianten: list[Aenderung], port: int) -> tuple[dict[str, Any], int | None]:
         """Die ganze Gruppe einstellen und messen. Gibt die Messung und den (neuen) Port zurück."""
-        beschreibung = ", ".join(a.beschreibung() for a in varianten) or "unverändert"
+        beschreibung = ", ".join(a.beschreibung() for a in varianten) or language.t("sweep.log.unchanged")
         fehlgeschlagen = {"fehler": "", "konfiguration": beschreibung}
 
         engine = [a for a in varianten if a.klasse in ("engine", "server")]
@@ -387,7 +401,7 @@ class Lauf:
         arbeiter = strata_io.Arbeiter(self.config_pfad, port)
         arbeiter.profil = self.profil
         self._arbeiter = arbeiter
-        self._sage(f"Engine auf Port {port} starten: {beschreibung}")
+        self._sage(language.t("sweep.log.engine_start", values={"port": port, "beschreibung": beschreibung}))
         bereit, grund = arbeiter.starten(melder=self._sage)
         if not bereit:
             arbeiter.beenden()
@@ -434,10 +448,10 @@ class Lauf:
             laufende = strata_io.lauf_info()
             port = int(laufende[0]["port"]) if laufende else int(self.konfiguration_basis.get("port") or 8080)
             if not strata_io.warte_auf_bereit(port, 30.0):
-                self.status = f"auf Port {port} dient nichts; zuerst das Modell starten"
+                self.status = language.t("sweep.log.no_server", values={"port": port})
                 return None
             self.schluessel = self.schluessel or _schluessel_aus_config(self.konfiguration_basis)
-            self._sage(f"gegen den laufenden Server auf Port {port} gemessen, ohne jeden Neustart")
+            self._sage(language.t("sweep.log.server_measure", values={"port": port}))
             return port
         port = int(self.konfiguration_basis.get("port") or 8080)
         laufende = strata_io.lauf_info()
@@ -447,15 +461,14 @@ class Lauf:
         if not grund:
             self._port_uebernommen = port
             self.schluessel = self.schluessel or _schluessel_aus_config(self.konfiguration_basis)
-            self._sage(f"Basis direkt gegen den laufenden Server auf Port {port} gemessen; "
-                       f"die Engine kommt erst für die Kandidaten neu")
+            self._sage(language.t("sweep.log.baseline_against_server", values={"port": port}))
             return port
-        self._sage(f"die Basis passt nicht zum laufenden Modell ({grund}) — Neustart für die Basis")
+        self._sage(language.t("sweep.log.baseline_mismatch", values={"grund": grund}))
         self._port_uebernommen = port
         self._uebernommen_gewaehlt = True          # auch ein fehlender Start wird zurückgeholt
         self.schluessel = self.schluessel or _schluessel_aus_config(self.konfiguration_basis)
-        self._sage(f"laufendes Modell anhalten und die Basis selbst auf Port {port} starten")
-        self._sage("das laufende Modell anhalten; der Grafikspeicher wird dabei frei")
+        self._sage(language.t("sweep.log.stop_and_start", values={"port": port}))
+        self._sage(language.t("sweep.log.stop_frees_vram"))
         arbeiter = strata_io.Arbeiter(self.config_pfad, port)
         arbeiter.profil = self.profil
         self._arbeiter = arbeiter
@@ -477,7 +490,7 @@ class Lauf:
             elif aenderung.aktion == "environment":
                 strata_io.setze_env(daten, aenderung.name, aenderung.wert)
             elif aenderung.name in ("--draft", "drafting") and strata_io.setze_entwurf(daten, aenderung.wert):
-                self._sage(f"{aenderung.name} nicht als Flag: der Config-Schlüssel drafting ist der Schalter")
+                self._sage(language.t("sweep.log.draft_not_flag", values={"name": aenderung.name}))
             else:
                 strata_io.setze(daten, aenderung.name, aenderung.wert)
 
@@ -496,20 +509,54 @@ class Lauf:
             return
         if self._config_geschrieben:
             strata_io.schreibe_config(copy.deepcopy(self.konfiguration_basis), sicherung=False)
-            self._sage("Konfiguration zurückgesetzt; das Modell läuft mit den ursprünglichen Werten weiter")
+            self._sage(language.t("sweep.log.config_reset"))
         else:
-            self._sage("die Config-Datei ist unverändert, es wird nichts zurückgesetzt")
+            self._sage(language.t("sweep.log.config_untouched"))
         port = int(self._port_uebernommen or self.konfiguration_basis.get("port") or 8080)
-        self._sage("das Modell wieder hochfahren (dauert eine knappe Minute)")
+        self._sage(language.t("sweep.log.model_restart"))
         arbeiter = strata_io.Arbeiter(self.config_pfad, port)
         arbeiter.profil = self.profil
         try:
             bereit, grund = arbeiter.starten(timeout=900.0, melder=self._sage)
         except strata_io.PortBelegtError as exc:
-            self._sage(f"das Modell ging nicht wieder hoch: {exc}")
+            self._sage(language.t("sweep.log.model_failed", values={"grund": exc}))
             return
         if not bereit:
-            self._sage(f"das Modell ging nicht wieder hoch: {grund[:400]}")
+            self._sage(language.t("sweep.log.model_failed", values={"grund": grund[:400]}))
+
+
+    def nachmessen(self, varianten: list[Aenderung]) -> dict[str, Any]:
+        """Einen Kandidaten nach dem laufenden Messblock anfügen: derselbe Lauf, dieselbe Basis.
+
+        Eine frei gewählte Zusammenmessung entsteht aus Kandidaten eines abgeschlossenen Laufes — sie wird
+        deshalb in dessen Tabelle gehängt und nicht als eigener Lauf abgelegt (Nutzer am 22.12.2026:
+        „der muss aber unten zu den anderen vorher ausgeführten hinzugefügt werden")."""
+        self.status = "läuft"
+        beschreibung = ", ".join(a.beschreibung() for a in varianten)
+        self.schritt = language.t("sweep.log.remeasure_step", values={"beschreibung": beschreibung})
+        self._sage(language.t("sweep.log.remeasure", values={"beschreibung": beschreibung}))
+        port = int(self.konfiguration_basis.get("port") or 8080)
+        mess, neuer_port = self._kandidat_messen(varianten, port)
+        ergebnis = {"knopf": beschreibung, "wert": beschreibung, "klasse": self._klassen(varianten),
+                    "aenderungen": [a.beschreibung() for a in varianten],
+                    "anderungen": [{"name": a.name, "wert": a.wert, "klasse": a.klasse, "aktion": a.aktion}
+                                   for a in varianten],
+                    "messung": mess, "nachtrag": True}
+        if mess.get("fehler"):
+            ergebnis["urteil"] = {"gewinn": None, "nimmt": False, "gruende": [mess.get("fehler", "")],
+                                  "felder": {}}
+        else:
+            ergebnis["urteil"] = messung.vergleiche(self.basis, mess, schwelle=self.schwelle,
+                                                    rauschen_prozent=self.rauschen_prozent)
+            ergebnis["speicher"] = dict(strata_io.speicherstand())
+            if self._arbeiter:
+                ergebnis["speicher"].update(strata_io.speicher_aus_protokoll(self._arbeiter.protokoll))
+        self.ergebnisse.append(ergebnis)
+        self.kandidaten_gesamt = len(self.ergebnisse)
+        self.status = "fertig"
+        self._aufraeumen()
+        self._schreibe_stand()
+        return ergebnis
 
     def _schreibe_stand(self) -> None:
         """Den laufenden Stand zweimal ablegen: einmal für die Steuerseite (überschrieben) und einmal
@@ -576,6 +623,37 @@ def _schluessel_aus_config(daten: dict[str, Any]) -> str | None:
 # --------------------------------------------------------------------------- der Betrieb
 
 LAEUFE: dict[str, Lauf] = {}
+
+
+
+def lauf_wiederherstellen(lauf_id: str, *, lauf_klasse: type = Lauf) -> Lauf:
+    """Ein gespeicherter Lauf als Object, um ihn fortzusetzen: Kennung, Basis und die bisherigen
+    Kandidaten kommen aus der Ablage-Datei zurück."""
+    gespeicherter = lauf_lesen(lauf_id)
+    if not gespeicherter:
+        raise ValueError(f"kein Lauf mit der Kennung {lauf_id}")
+    lauf = lauf_klasse(config_pfad=str(gespeicherter.get("pfad") or ""), gruppe=[], variiere=[],
+                       modus="Nachmessung",
+                       runden=int((gespeicherter.get("basis") or {}).get("runden") or RUNDEN_VORGABE),
+                       schwelle=float(gespeicherter.get("ausschlag") or 3.0))
+    lauf.lauf_id = str(gespeicherter.get("lauf_id") or lauf_id)
+    lauf.basis = gespeicherter.get("basis") or {}
+    lauf.ergebnisse = list(gespeicherter.get("ergebnisse") or [])
+    lauf.rauschen_prozent = float(gespeicherter.get("rauschen_prozent") or 0.0)
+    lauf.ausschlag = float(gespeicherter.get("ausschlag") or lauf.schwelle)
+    lauf.kandidaten_gesamt = len(lauf.ergebnisse)
+    return lauf
+
+
+def anhaengen(lauf_id: str, *, knopfe: list[Aenderung], lauf_klasse: type = Lauf) -> Lauf:
+    """Kandidaten gemeinsam in den bereits gespeicherten Lauf messen (Wunsch des Nutzers).
+
+    Der gespeicherte Lauf bleibt erhalten: Kennung, Basis und die bisherigen Kandidaten werden
+    übernommen, die Nachmessung kommt als weiterer Kandidat daneben."""
+    lauf = lauf_wiederherstellen(lauf_id, lauf_klasse=lauf_klasse)
+    LAEUFE[lauf.config_pfad] = lauf
+    lauf.nachmessen(list(knopfe))
+    return lauf
 
 
 def starte(**kwargs: Any) -> Lauf:

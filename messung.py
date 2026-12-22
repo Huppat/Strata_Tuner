@@ -52,11 +52,11 @@ LANGER_PROMPT = _VORTEXT + SATZ * 46
 # letzte Messung zählte 2 413 Prompt-Wörter bei LANGER_PROMPT (20.12.2026, derselbe Rechner). Beim
 # kurzen Prompt steht die Zielzahl auf 0 — dort geht es um die Reaktion, nicht um die Promptgröße.
 STUFEN = (
-    {"name": "kurz", "anzeige": "kurz (Reaktion)", "prompt": KURZER_PROMPT, "woerter": 24,
+    {"name": "kurz", "anzeige": language.t("measure.stage.short"), "prompt": KURZER_PROMPT, "woerter": 24,
      "ziel_prompt_woerter": 0, "hauptfeld": "ttft_ms"},
-    {"name": "mittel", "anzeige": "mittel (Antworten)", "prompt": MITTLERER_PROMPT, "woerter": 96,
+    {"name": "mittel", "anzeige": language.t("measure.stage.medium"), "prompt": MITTLERER_PROMPT, "woerter": 96,
      "ziel_prompt_woerter": 1150, "hauptfeld": "decode_tok_s", "frisch": True},
-    {"name": "lang", "anzeige": "lang (Prompt lesen)", "prompt": LANGER_PROMPT, "woerter": 96,
+    {"name": "lang", "anzeige": language.t("measure.stage.long"), "prompt": LANGER_PROMPT, "woerter": 96,
      "ziel_prompt_woerter": 2400, "hauptfeld": "prompt_tok_s", "frisch": True},
 )
 
@@ -407,19 +407,19 @@ NAMEN = (("Elon Musk", ("Elon Musk", "Musk")),
 GESCHICHT_MIN_WÖRTER = 500
 
 QUALITAET = (
-    {"name": "Zähltest",
+    {"name": language.t("measure.query.count"),
      "prompt": "Zähle rückwärts: nenne die Zahlen von 40 bis 1, durch Kommas getrennt, ohne Erklärung.",
-     "woerter": 220, "prueft": _zaehlt, "erklaerung": "zählt 40 bis 1 rückwärts durch"},
-    {"name": "Rechentest",
+     "woerter": 220, "prueft": _zaehlt, "erklaerung": language.t("measure.query.count_explain")},
+    {"name": language.t("measure.query.math"),
      "prompt": ("Ein Verein kauft 17 Kisten mit je 23 Flaschen. Nach einer Feier sind 118 Flaschen "
                 "verkauft, und 6 weitere Kisten mit je 9 Flaschen kommen dazu. Wie viele Flaschen hat "
                 "der Verein jetzt? Antworte nur mit der Zahl."),
-     "woerter": 200, "prueft": _rechnet, "erklaerung": "nennt 327 (drei Schritte)"},
-    {"name": "Geschichttest",
+     "woerter": 200, "prueft": _rechnet, "erklaerung": language.t("measure.query.math_explain")},
+    {"name": language.t("measure.query.story"),
      "prompt": ("Schreibe eine Geschichte über zwei volle DIN-A4-Seiten, also rund 1 000 Wörter, über "
                 "die drei Personen Elon Musk, Jeff Bezos und Bill Gates. Sie hat einen Anfang, einen "
                 "Mittelteil und ein Ende. Antworte nur mit der Geschichte."),
-     "woerter": 2600, "prueft": _erzählt, "erklaerung": "erzählt lang und ohne Aussetzer"},
+     "woerter": 2600, "prueft": _erzählt, "erklaerung": language.t("measure.query.story_explain")},
 )
 
 
@@ -442,13 +442,14 @@ def qualitaet_messen(port: int, *, konfiguration: str, schluessel: str | None = 
             bestanden, grund = False, runde.fehler
         elif not runde.antwort_woerter:
             bestanden = None
-            grund = (f"keine sichtbare Antwort: {runde.denken_woerter} Wörter gedacht, "
-                     f"{test['woerter'] + DENK_PLATZ} Wörter Platz"
-                     + (", am Wortlimit abgeschnitten" if runde.abbruch == "length" else ""))
+            grund = language.t("measure.query.no_answer_thinking",
+                               values={"gedacht": runde.denken_woerter,
+                                       "platz": test["woerter"] + DENK_PLATZ}) + (
+                language.t("measure.query.cut_at_limit") if runde.abbruch == "length" else "")
         else:
             bestanden, grund = test["prueft"](runde.antwort)
             if grund and runde.abbruch == "length":
-                grund += " (die Antwort war am Wortlimit abgeschnitten)"
+                grund += language.t("measure.query.cut_reason")
         ergebnisse.append({"name": test["name"], "erklaerung": test["erklaerung"], "bestanden": bestanden,
                            "grund": grund, "antwort": runde.antwort[:1200], "gedacht": runde.gedacht[:400],
                            "antwort_woerter": runde.antwort_woerter, "denken_woerter": runde.denken_woerter,
@@ -501,13 +502,13 @@ def _status(port: int, schluessel: str | None) -> tuple[int, Any]:
 # --------------------------------------------------------------------------- das Urteil
 
 FELDER = (
-    {"anzeige": "Antworten", "feld": "decode_tok_s", "schluessel": "antworten", "stufe": "mittel",
+    {"anzeige": language.t("measure.field.answers"), "feld": "decode_tok_s", "schluessel": "antworten", "stufe": "mittel",
      "bestfeld": "decode_best", "niedriger_besser": False, "entscheidend": True},
-    {"anzeige": "Prompt lesen", "feld": "prompt_tok_s", "schluessel": "prompt", "stufe": "lang",
+    {"anzeige": language.t("measure.field.read"), "feld": "prompt_tok_s", "schluessel": "prompt", "stufe": "lang",
      "bestfeld": "prompt_best", "niedriger_besser": False, "entscheidend": True},
     # Die Reaktion entscheidet nicht mehr über „nehmen“ (Entscheidung des Nutzers am 20.12.2026):
     # die kurze Stufe mit 24 Antwortwörtern ist die unzuverlässigste des Blockes. Angezeigt wird sie.
-    {"anzeige": "Reaktion", "feld": "ttft_ms", "schluessel": "reaktion", "stufe": "kurz",
+    {"anzeige": language.t("measure.field.reaction"), "feld": "ttft_ms", "schluessel": "reaktion", "stufe": "kurz",
      "bestfeld": "ttft_best", "niedriger_besser": True, "entscheidend": False},
 )
 
@@ -594,12 +595,15 @@ def gesamturteil(basis: dict[str, Any], ergebnisse: list[dict[str, Any]], *,
     ergebnis: dict[str, Any] = {"felder": {}, "punkte": [], "kurz": "", "bestanden": None,
                                 "bester": "", "gewinn": None}
 
-    def deutsch(zahl: float, vorzeichen: str = "") -> str:
-        return f"{zahl:{vorzeichen}.1f}".replace(".", ",")
+    def zahl_text(zahl: float, vorzeichen: str = "") -> str:
+        return f"{zahl:{vorzeichen}.1f}"
+
+    feld_namen = (language.t("measure.field.answers"), language.t("measure.field.read"),
+                  language.t("measure.field.reaction"))
 
     if not gemessen:
-        ergebnis["kurz"] = "kein Kandidat gemessen"
-        ergebnis["punkte"] = ["Kein Kandidat ist in diesem Lauf gültig gemessen worden."]
+        ergebnis["kurz"] = language.t("measure.rating.none")
+        ergebnis["punkte"] = [language.t("measure.rating.none_point")]
         return ergebnis
 
     zeilen: list[str] = []
@@ -607,74 +611,79 @@ def gesamturteil(basis: dict[str, Any], ergebnisse: list[dict[str, Any]], *,
         stand, urteil = beste
         ergebnis["bester"] = stand.get("knopf", "")
         ergebnis["gewinn"] = urteil.get("gewinn")
-        for anzeige in ("Antworten", "Prompt lesen", "Reaktion"):
+        for anzeige in feld_namen:
             feld = (urteil.get("felder") or {}).get(anzeige) or {}
             ergebnis["felder"][anzeige] = feld.get("gewinn_prozent")
             ergebnis["felder"][anzeige + " best"] = feld.get("gewinn_best")
         werte = []
-        for anzeige in ("Antworten", "Prompt lesen", "Reaktion"):
+        for anzeige in feld_namen:
             wert = ergebnis["felder"].get(anzeige)
             best = ergebnis["felder"].get(anzeige + " best")
             if isinstance(wert, (int, float)):
-                zeile = f"{anzeige} Median {deutsch(wert, '+')} %"
-                if isinstance(best, (int, float)):
-                    zeile += f", beste Runde {deutsch(best, '+')} %"
-                werte.append(zeile)
+                werte.append(language.t("measure.rating.value",
+                                        values={"name": anzeige, "wert": zahl_text(wert, "+"),
+                                                "best": (zahl_text(best, "+")
+                                                         if isinstance(best, (int, float)) else "")}))
             else:
-                werte.append(f"{anzeige} ohne Wert")
-        zeilen.append("Tempo des besten Kandidaten: " + "; ".join(werte) + ".")
-        if urteil.get("beide"):
-            zeilen.append("Median und beste Runde zeigen dasselbe Bild — beides liegt über dem "
-                          "eingetragenen Ausschlag.")
-        else:
-            zeilen.append("Median und beste Runde zeigen nicht beide über den Ausschlag — der "
-                          "Unterschied ist kleiner als die Schwankung des Laufes.")
+                werte.append(language.t("measure.rating.without_value", values={"name": anzeige}))
+        zeilen.append(language.t("measure.rating.speed", values={"werte": "; ".join(werte)}))
+        zeilen.append(language.t("measure.rating.both" if urteil.get("beide") else "measure.rating.not_both"))
         ttft, basis_ttft = (stand.get("messung") or {}).get("ttft_ms"), (basis or {}).get("ttft_ms")
         if isinstance(ttft, (int, float)) and isinstance(basis_ttft, (int, float)) and basis_ttft:
-            zeilen.append(f"Reaktion von {basis_ttft:.0f} ms auf {ttft:.0f} ms.")
-        bestanden = [q for q in ((stand.get("messung") or {}).get("qualitaet") or []) if q.get("bestanden") is True]
-        falsch = [q for q in ((stand.get("messung") or {}).get("qualitaet") or []) if q.get("bestanden") is False]
-        grundlos = [q for q in ((stand.get("messung") or {}).get("qualitaet") or []) if q.get("bestanden") is None]
+            zeilen.append(language.t("measure.rating.reaction",
+                                     values={"von": f"{basis_ttft:.0f}", "auf": f"{ttft:.0f}"}))
+        qualitaet = (stand.get("messung") or {}).get("qualitaet") or []
+        bestanden = [q for q in qualitaet if q.get("bestanden") is True]
+        falsch = [q for q in qualitaet if q.get("bestanden") is False]
+        grundlos = [q for q in qualitaet if q.get("bestanden") is None]
         basis_tests = {q.get("name"): q.get("bestanden") for q in (basis or {}).get("qualitaet") or []}
         neu_dazu = [q.get("name") for q in falsch if basis_tests.get(q.get("name")) is True]
         weg = [q.get("name") for q in (bestanden + grundlos) if basis_tests.get(q.get("name")) is False]
         ergebnis["bestanden"] = len(bestanden)
-        anzahl = len(bestanden + falsch + grundlos)
+        namen = ", ".join(q.get("name", "") for q in falsch)
         if falsch:
-            zeilen.append(f"Antwortqualität: {len(bestanden)} von {anzahl} "
-                          f"Testanfrage{'n' if anzahl != 1 else ''} bestanden, dabei falsch: "
-                          f"{', '.join(q.get('name', '') for q in falsch)}.")
+            zeilen.append(language.t("measure.rating.quality_fail",
+                                     values={"bestanden": len(bestanden),
+                                             "anzahl": len(bestanden + falsch + grundlos), "falsche": namen}))
         else:
-            anzahl = len(bestanden + grundlos)
-            zeilen.append(f"Antwortqualität: {len(bestanden)} von {anzahl} "
-                          f"Testanfrage{'n' if anzahl != 1 else ''} bestanden." +
-                          (f" Ohne Antwort blieben: {', '.join(q.get('name', '') for q in grundlos)}."
-                           if grundlos else ""))
+            grundlose = ", ".join(q.get("name", "") for q in grundlos)
+            if grundlos:
+                zeilen.append(language.t("measure.rating.quality_without_answer",
+                                         values={"bestanden": len(bestanden),
+                                                 "anzahl": len(bestanden + grundlos), "ohne": grundlose}))
+            else:
+                zeilen.append(language.t("measure.rating.quality_ok",
+                                         values={"bestanden": len(bestanden),
+                                                 "anzahl": len(bestanden + grundlos)}))
         if weg:
-            zeilen.append(f"Dafür zurück: {', '.join(weg)} — das hatte die Basis nicht mehr geschafft.")
+            zeilen.append(language.t("measure.rating.still_good", values={"namen": ", ".join(weg)}))
         if neu_dazu:
-            zeilen.append(f"Neu falsch gegenüber der Basis: {', '.join(neu_dazu)}.")
+            zeilen.append(language.t("measure.rating.new_wrong", values={"namen": ", ".join(neu_dazu)}))
         if urteil.get("nimmt"):
-            zeilen.append("Empfehlung: diese Gruppe mit ‚Gruppe speichern‘ übernehmen.")
+            zeilen.append(language.t("measure.rating.take"))
         else:
-            zeilen.append("Empfehlung: nichts übernehmen — " +
-                          ("; ".join(urteil.get("gruende") or []) or "der Gewinn reicht nicht").rstrip(".") + ".")
+            zeilen.append(language.t("measure.rating.keep", values={
+                "grund": ("; ".join(urteil.get("gruende") or []) or "the gain is not enough").rstrip(".")}))
     schwache = [e for e, u in urteile if u.get("gewinn") is None]
     if schwache:
-        zeilen.append(f"{len(schwache)} von {len(urteile)} Kandidaten ohne verwertbares Urteil.")
+        zeilen.append(language.t("measure.rating.weak",
+                                 values={"anzahl": len(schwache), "gesamt": len(urteile)}))
     wirksam = schwelle_wirksam(schwelle, rauschen_prozent)
     if wirksam > float(schwelle or 0.0):
-        zeilen.append(f"Verglichen wird gegen {deutsch(wirksam)} %: das gemessene Rauschen der Basis "
-                      f"({deutsch(rauschen_prozent)} %) liegt über dem eingetragenen Ausschlag "
-                      f"({deutsch(schwelle)} %). Was darunter liegt, ist kein Gewinn.")
+        zeilen.append(language.t("measure.rating.threshold_noise",
+                                 values={"wirksam": zahl_text(wirksam), "rauschen": zahl_text(rauschen_prozent),
+                                         "schwelle": zahl_text(schwelle)}))
     else:
-        zeilen.append(f"Verglichen wird gegen den Ausschlag von {deutsch(schwelle)} %; die Basis "
-                      f"schwankte dabei um {deutsch(rauschen_prozent)} %.")
+        zeilen.append(language.t("measure.rating.threshold_margin",
+                                 values={"schwelle": zahl_text(schwelle), "rauschen": zahl_text(rauschen_prozent)}))
     ergebnis["schwelle"] = round(wirksam, 2)
 
     ergebnis["punkte"] = zeilen
-    ergebnis["kurz"] = (f"{len(gemessen)} Kandidat{'en' if len(gemessen) != 1 else ''} gemessen" +
-                        (f", bester Gewinn {ergebnis.get('gewinn')} %" if ergebnis.get("gewinn") is not None else ""))
+    if ergebnis.get("gewinn") is not None:
+        ergebnis["kurz"] = language.t("measure.rating.short",
+                                      values={"anzahl": len(gemessen), "gewinn": ergebnis.get("gewinn")})
+    else:
+        ergebnis["kurz"] = language.t("measure.rating.short_without", values={"anzahl": len(gemessen)})
     return ergebnis
 
 
@@ -694,7 +703,7 @@ def _gewinn(basis: dict[str, Any], kandidat: dict[str, Any], mesgroesse: dict[st
             if grund and grund not in gruende:
                 gruende.append(grund)
         urteil["felder"][anzeige] = {"gewinn_prozent": None, "gewinn_best": None,
-                                     "grund": "; ".join(gruende) or "Messung unvollstaendig oder fehlgeschlagen"}
+                                     "grund": "; ".join(gruende) or language.t("measure.incomplete")}
         return None, None
     gewinn = ((a - b) if mesgroesse["niedriger_besser"] else (b - a)) / a * 100.0
     gewinn_best = None

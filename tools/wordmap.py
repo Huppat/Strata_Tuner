@@ -247,6 +247,15 @@ WÖRTER.update({
     "von_hand": "by_hand", "im": "in",
 })
 
+# Die kurzen Funktionswörter und die Gruppen, die der erste Durchlauf ließ.
+WÖRTER.update({
+    "ab": "from", "als": "as", "am": "at_the", "dass": "that", "dem": "the", "den": "the",
+    "des": "of_the", "etwas": "some", "für": "for", "ins": "into", "man": "one",
+    "sich": "self", "um": "around", "vom": "from_the", "wenn": "when", "alles": "all", "alsso": "as",
+    "kontext": "context", "entwickler": "developer", "entwurf": "draft",
+    "anfrage": "request",
+})
+
 # Was trotz deutscher Schreibweise nicht übersetzt wird (Fachwörter und Eigennamen).
 FOLGE = {
     "strata", "engine", "reasoning", "prompt", "token", "sweep", "cache", "thread",

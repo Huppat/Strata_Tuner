@@ -24,10 +24,10 @@ import language
 
 #: Die Antwortklassen der Optionstabelle in kurzen Worten.
 ANTWORT_TXT = {
-    "exact": "identische Antworten",
-    "placement": "andere Aufteilung; kann knappe Antworten verschieben",
-    "nonrepeatable": "nicht wiederholbar; die Antwort wechselt von Lauf zu Lauf",
-    "quality": " Qualitätseinstellung, wird nie automatisch gesetzt",
+    "exact": language.t("ui.answer.exact"),
+    "placement": language.t("ui.answer.placement"),
+    "nonrepeatable": language.t("ui.answer.nonrepeatable"),
+    "quality": language.t("ui.answer.quality"),
 }
 
 #: Bedingungen, die der Tuner aus der Config selbst liest; der Rest heißt „nicht geprüft“.
@@ -333,6 +333,7 @@ class AutoLauf(sweep.Lauf):
         self.optionen = optionen
         self.kandidaten_gesamt = sum(len(v.kandidaten()) for v in optionen) + 1
         self.gewinner: list[sweep.Aenderung] = []
+        self.kombination: list[sweep.Aenderung] = []
         self.auto_gewinner: list[str] = []
         self._aktuelle_option: Optionsvorschlag | None = None
         self._gruppe_nachgemessen = False
@@ -348,14 +349,30 @@ class AutoLauf(sweep.Lauf):
         return False
 
     def _kandidaten(self):
-        """Erst jede Option allein, danach die Gruppe aller gewonnenen Optionen."""
+        """Erst jede Option allein, danach die Combination der Kandidaten mit Gewinn."""
         for vorschlag in self.optionen:
             self._aktuelle_option = vorschlag
             for varianten in vorschlag.kandidaten():
                 yield list(varianten)
-        if self.gewinner:
+        if self.kombination:
             self._gruppe_nachgemessen = True
-            yield list(self.gewinner)
+            yield list(self.kombination)
+
+    def _kandidat_bewertet(self, varianten: list[sweep.Aenderung], urteil: dict) -> None:
+        """Für die Combination zählt der eingetragene Ausschlag, nicht die wirksame Schwelle.
+
+        Die wirksame Schwelle ist das größere aus Ausschlag und Basisrauschen: bei dem Rauschen
+        des Laufes vom 22.12.2026, 01:57 Uhr (38,5 %) galt kein Kandidat als „genommen", und die
+        Combination fiel ganz aus — der Nutzer bekam nie gemessen, was zusammen wirkt."""
+        if self._gruppe_nachgemessen or self._aktuelle_option is None:
+            return
+        gewinn = urteil.get("gewinn")
+        if gewinn is None or gewinn < self.ausschlag:
+            return
+        for aenderung in varianten:
+            if not any(a.name == aenderung.name and a.klasse == aenderung.klasse
+                       for a in self.kombination):
+                self.kombination.append(aenderung)
 
     def _aendern_am_gewinn(self, varianten: list[sweep.Aenderung]) -> None:
         """Ein Kandidat, der genommen wird, ist ein Gewinner der Gruppe.
