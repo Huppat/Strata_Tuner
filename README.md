@@ -364,30 +364,37 @@ Dazu die Messtechnik, die sich dabei als nötig erwiesen hat:
   der Tuner vor jedem Start den Port, hält seinen eigenen Arbeiter auf diesem Port an (und danach
   eine hängende Engine), und bricht mit einer Meldung ab, wenn ein **fremder** Server den Port hält.
 
-## Der deutsche Stand bleibt erhalten
+## Die drei Stände: rein deutsch, internationalisiert, rein englisch
 
-Die englische Umbenennung (Zweig `f-english-code`) überschreibt die deutsche Fassung nicht. Zwei
-Marken und ein Zweig halten sie fest:
+Es gibt **drei Stände**, hintereinander auf einer Linie — keine drei Nebenbäume:
 
-| Marke | Stand | Was dort steht |
-| --- | --- | --- |
-| `deutsch-vor-i18n` | `c37188c` | Der letzte Stand ganz ohne Sprachschicht: alle Texte stehen hart im Quelltext |
-| `deutsch-mit-sprachdateien` | `f99a19d` | Der Stand mit voller deutscher Datei: `sprache.py`, `sprachen/de-DE.json` (1027 Schlüssel), Deutsch als Grundfassung und Rückfall |
+| Marke | Stand | Was dort steht | Prüfskripte |
+| --- | --- | --- | --- |
+| `stand1-deutsch` (`deutsch-vor-i18n`) | `c37188c` | Stand 1, rein deutsch: alle Texte hart im Quelltext, keine Sprachschicht | grün |
+| `stand2-i18n` (`deutsch-mit-sprachdateien`, Zweig `archiv/deutsch`, `main`) | `f99a19d` | Stand 2, internationalisiert: `sprache.py` mit `sprachen/de-DE.json` **und** `en-US.json` (je 1027 Schlüssel), Deutsch als Rückfall | grün |
+| (noch keine Marke) | HEAD von `f-english-code` | Stand 3, rein englisch: nur `language.py` und `locales/en-US.json` | angebrochen |
 
-Dazu derselbe Stand als Zweig `archiv/deutsch`. Herausholen und nebenher weiterarbeiten:
+**Gearbeitet wird nur auf Stand 3** (`f-english-code`). Stand 1 und Stand 2 sind eingefrorene
+Haltepunkte; Fehler werden nicht dorthin zurückgeholt. Ein Fix, der trotzdem in den i18n-Stand soll,
+wird von Hand zurückgeholt: `git cherry-pick`. Die englische Marke `stand3-englisch` kommt auf den
+ersten Stand, an dem alle Prüfskripte wieder geschlossen laufen.
+
+Herausholen und nebenher ansehen:
 
 ```sh
-git worktree add ../strata-tuner-deutsch archiv/deutsch
+git worktree add ../strata-tuner-i18n archiv/deutsch    # Stand 2, zweisprachig
+git worktree add ../strata-tuner-deutsch stand1-deutsch # Stand 1, rein deutsch
 ```
 
-Geprüft am 22.12.2026: in dieser Ausfassung läuft `python3 messpruefung.py` fehlerfrei (`Funde: 0`).
-Auf dem englischen Zweig bricht dasselbe Prüfstück mit `KeyError: 'Reaktion'` ab — dort stehen die
-Anzeigenamen schon in der Sprachdatei, das Prüfstück nennt sie aber weiter deutsch. Der deutsche Stand
-ist damit die letzte Fassung, in der alle Prüfskripte geschlossen laufen.
+Geprüft am 22.12.2026 im ausgecheckten Stand 2: `python3 messpruefung.py` läuft dort fehlerfrei
+(`Funde: 0`), Stand 1 ebenso. Auf dem englischen Zweig bricht dasselbe Prüfstück mit
+`KeyError: 'Reaktion'` ab — dort stehen die Anzeigenamen schon in der Sprachdatei, das Prüfstück nennt
+sie aber weiter deutsch. Stand 1 und Stand 2 sind damit die letzten Fassungen, in denen alle
+Prüfskripte geschlossen laufen.
 
 Dieses Projekt hat keinen `origin`. Die zweite Kopie auf derselben Platte ist das Bündel
-`../sicherungen/strata-tuner-deutsch-20261222.bundle` (304 kB, alle Zweige und beide Marken,
-`git bundle verify` bestanden).
+`../sicherungen/strata-tuner-alle-stande-20261222.bundle` (alle Zweige und alle Marken von Stand 1
+und Stand 2, `git bundle verify` bestanden).
 
 ## Grenzen, die ich kenne
 
