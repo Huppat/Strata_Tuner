@@ -114,7 +114,7 @@ class Opt:
     legacy: bool = False            # alte generische Reasoning-Option für unbekannte Qwen-Configs
 
     @property
-    def adoptable(self) -> bool:
+    def can_apply(self) -> bool:
         """Ob diese Option einen Platz in der Config-Datei hat.
 
         Nur die Klasse „pro Anfrage" hat keinen: sie steht allein in der Anfrage (penalties,
@@ -141,7 +141,7 @@ class Opt:
              "legacy": self.legacy,
              # Der Katalog ist unveränderlich, die Tempo-Einordnung steht deshalb in TEMPO (unten).
              "tempo": self.name in SPEED or self.name.startswith(SPEED_BEGINNING),
-             "uebernehmbar": self.adoptable}
+             "uebernehmbar": self.can_apply}
         # Die Textfelder enthalten Schlüssel in die Sprachdatei; Werte wie `auto` gehen leer aus.
         for field in TEXT_FELDER:
             if d.get(field):

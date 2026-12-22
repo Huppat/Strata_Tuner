@@ -745,8 +745,8 @@ function planLineTest(entry) {
   values.textContent = "= " + entry.werte.join(", ");
   series.append(values, routeButton(entry, state.measurePlan));
   const hit = state.options.find((z) => z.opt.name === entry.name && z.urteil.anwendbar);
-  const adoptable = hit ? hit.opt.uebernehmbar !== false : true;
-  if (!adoptable) {
+  const canApply = hit ? hit.opt.uebernehmbar !== false : true;
+  if (!canApply) {
     // Diese Option steht nicht in der Config: sie kommt vom laufenden Server oder aus der Anfrage.
     // Zum Messen taugt sie, zum Hinschreiben nicht.
     const merk = document.createElement("small");

@@ -268,7 +268,7 @@ def catalog_options(data: dict[str, Any]) -> list[Optionsvorschlag]:
     args = strata_io.argumente(data)
     tips: list[Optionsvorschlag] = []
     for opt in catalog.ALLE_OPTS:
-        if opt.class_name == "anfrage" or not opt.adoptable:
+        if opt.class_name == "anfrage" or not opt.can_apply:
             continue
         if not catalog.family_fits(opt.families, info["familie"], info.get("modellfamilie", "")):
             continue

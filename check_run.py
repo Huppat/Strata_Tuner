@@ -67,12 +67,12 @@ def auraumen_gibt_die_Config_zurueck() -> None:
     old = getattr(strata_io, "Worker", None)
     strata_io.Worker = KeinStart
     try:
-        laeufer = sweep.Run(config_pfad=str(tries), group=[], vary=[], modus=sweep.Run.MODUS_LIVE,
+        laeufer = sweep.Run(config_pfad=str(tries), group=[], vary=[], modus=sweep.Run.MODE_LIVE_SERVER,
                              rounds=3, threshold=3.0)
         laeufer.config_base = base
         laeufer._port_uebernommen = int(base.get("port") or 8080)
         laeufer._config_geschrieben = True
-        laeufer._adopted_chosen = True
+        laeufer._worker_taken_over = True
         # Ein Kandidatenwert, der in der Datei stehen geblieben ist.
         data = copy.deepcopy(base)
         strata_io.set_value(data, "--kv-grow", True)
@@ -104,7 +104,7 @@ def gewinner_stehen_in_der_Gruppe() -> None:
     if not offers:
         raise AssertionError("diese Config bietet keine Option an")
     run = auto_tune.AutoLauf(options=offers[:1], config_pfad=str(ECHTE_CONFIG), group=[],
-                              vary=[], modus=sweep.Run.MODUS_UEBERNEHMEN, rounds=3, threshold=3.0)
+                              vary=[], modus=sweep.Run.MODE_APPLY_CHANGES, rounds=3, threshold=3.0)
     tip = offers[0]
     run._aktuelle_option = tip
     run._change_at_the_gain(list(tip.candidates()[0]))
@@ -207,7 +207,7 @@ def rounds_default_value_and_noise_warn() -> list[str]:
     if tuner.beginning().get("runden_vorgabe") != sweep.ROUNDS_DEFAULT_VALUE:
         findings.append(f"der Helfer meldet der Seite keine Runden-Vorgabe: {tuner.beginning().get('runden_vorgabe')!r}")
 
-    run = sweep.Run(config_pfad=str(ECHTE_CONFIG), group=[], vary=[], modus=sweep.Run.MODUS_UEBERNEHMEN)
+    run = sweep.Run(config_pfad=str(ECHTE_CONFIG), group=[], vary=[], modus=sweep.Run.MODE_APPLY_CHANGES)
     run.noise_percent = 36.5
     state = run.state()
     if state.get("rauschen_warnt") is not True:

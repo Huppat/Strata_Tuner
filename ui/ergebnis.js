@@ -21,7 +21,7 @@ const STATUS_SHORT = {
   done: "ui.result.status.done",
 };
 const MODE_SHORT = {
-  takeover: "ui.result.modus.takeover",
+  apply_changes: "ui.result.modus.apply_changes",
   live_server: "ui.result.modus.live_server",
   recheck: "ui.result.modus.remeasure",
 };
@@ -166,7 +166,7 @@ function scoringBlock(snap) {
   }).join("");
   const schnellster = fastestCandidate(snap);
   const knopf = schnellster === null ? "" :
-    `<p class="takeover"><button class="primary" data-save="${schnellster}"
+    `<p class="apply-line"><button class="primary" data-save="${schnellster}"
         title="${t("ui.result.save_title", { neustart: needsRestart(snap.ergebnisse[schnellster]) ? t("ui.result.save_restart") : "" })}">
         ${t("ui.result.group_save", { knopf: text((snap.ergebnisse[schnellster] || {}).knopf) })}</button>
        <span class="small" data-message></span></p>`;

@@ -12,7 +12,7 @@ Drei Tests, alle am 20.12.2026 falsch:
 
 Ein Modellstart geschieht dabei nicht. Geschrieben wird nur in eine Abschrift der Config.
 
-Aufruf:  python3 check_takeover.py [mit_ordner]    (Vorgabe: der eigene Ordner)
+Aufruf:  python3 check_apply_changes.py [mit_ordner]    (Vorgabe: der eigene Ordner)
 """
 from __future__ import annotations
 

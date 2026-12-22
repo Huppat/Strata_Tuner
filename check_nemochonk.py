@@ -89,7 +89,7 @@ def prüfsampling() -> list[str]:
         hits = [o for o in catalog.ALLE_OPTS if o.name == name and FAMILY in o.families]
         if not hits:
             finding.append(f"{name}: nicht fuer {FAMILY} eingetragen")
-        elif not hits[0].adoptable:
+        elif not hits[0].can_apply:
             finding.append(f"{name}: nicht uebernehmbar")
     return finding
 

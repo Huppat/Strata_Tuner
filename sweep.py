@@ -146,15 +146,15 @@ class Run:
     GRUND_START = "engine_start"
     GRUND_FEHLER = "errors"
     # Die Betriebsarten des Laufes als Datenwert.
-    MODUS_UEBERNEHMEN = "takeover"
-    MODUS_LIVE = "live_server"
-    MODUS_NACHMESSUNG = "recheck"
+    MODE_APPLY_CHANGES = "apply_changes"
+    MODE_LIVE_SERVER = "live_server"
+    MODE_RECHECK = "recheck"
     # Die Werte der gespeicherten Läufe vor der englischen Stufe: beim Lesen gestellt, damit
     # alte Dateien erhalten bleiben, wie sie sind (22.12.2026, Nutzerentscheid).
     ALT_STAND = {"wartet": STATUS_WARTET, "läuft": STATUS_LAEUFT,
                  "abgebrochen": STATUS_ABBRUCH, "fertig": STATUS_FERTIG}
-    ALT_MODUS = {"übernehmen": MODUS_UEBERNEHMEN, "laufender Server": MODUS_LIVE,
-                 "Nachmessung": MODUS_NACHMESSUNG}
+    ALT_MODUS = {"übernehmen": MODE_APPLY_CHANGES, "laufender Server": MODE_LIVE_SERVER,
+                 "Nachmessung": MODE_RECHECK}
     ALT_GRUND = {"port_belegt": GRUND_PORT, "kein_server": GRUND_NO_SERVER,
                  "basis_feht": GRUND_BASIS, "fehler": GRUND_FEHLER}
 
@@ -169,7 +169,7 @@ class Run:
         return data
 
     def __init__(self, *, config_pfad: str, group: list[Change], vary: list[Knopf] | None = None,
-                 modus: str = MODUS_UEBERNEHMEN,
+                 modus: str = MODE_APPLY_CHANGES,
                  rounds: int = ROUNDS_DEFAULT_VALUE, threshold: float = 3.0, keys: str | None = None,
                  zeit_budget_s: float | None = None,
                  profil: str | None = None, pausen_s: float = 1.5) -> None:
@@ -201,7 +201,7 @@ class Run:
         # hat: beides entscheidet am Ende über Zurücksetzen und Wiederhochfahren (und nicht die
         # Betriebsart, die ein Automatiklauf nie bekommt — Lauf vom 20.12.2026, 19:17).
         self._config_geschrieben = False
-        self._adopted_chosen = False
+        self._worker_taken_over = False
         self._port_uebernommen = 0
         self.config_base = strata_io.lies_config(self.config_pfad)
         self.start_time = time.time()
@@ -444,7 +444,7 @@ class Run:
         self._changes_on(data, engine)
         strata_io.schreibe_config(data, backup=False)     # die echte Datei; am Ende wird zurückgesetzt
         self._config_geschrieben = True
-        self._adopted_chosen = True
+        self._worker_taken_over = True
         worker = strata_io.Worker(self.config_pfad, port)
         worker.profil = self.profil
         self._worker = worker
@@ -491,7 +491,7 @@ class Run:
         die Kandidaten sie später vorfinden."""
         all_items = list(self.group) + [Change(k.name, k.class_name, None, k.action) for k in self.vary]
         if not any(a.class_name in ("engine", "server") for a in all_items) and not self._own_restart():
-            self.modus = Run.MODUS_LIVE
+            self.modus = Run.MODE_LIVE_SERVER
             pending = strata_io.lauf_info()
             port = int(pending[0]["port"]) if pending else int(self.config_base.get("port") or 8080)
             if not strata_io.warte_auf_bereit(port, 30.0):
@@ -513,7 +513,7 @@ class Run:
             return port
         self._sage(language.t("sweep.log.baseline_mismatch", values={"grund": reason}))
         self._port_uebernommen = port
-        self._adopted_chosen = True          # auch ein fehlender Start wird zurückgeholt
+        self._worker_taken_over = True          # auch ein fehlender Start wird zurückgeholt
         self.keys = self.keys or _schluessel_aus_config(self.config_base)
         self._sage(language.t("sweep.log.stop_and_start", values={"port": port}))
         self._sage(language.t("sweep.log.stop_frees_vram"))
@@ -554,7 +554,7 @@ class Run:
         if self._worker:
             self._worker.stop()
             self._worker = None
-        if not (self._config_geschrieben or self._adopted_chosen):
+        if not (self._config_geschrieben or self._worker_taken_over):
             return
         if self._config_geschrieben:
             strata_io.schreibe_config(copy.deepcopy(self.config_base), backup=False)
@@ -682,7 +682,7 @@ def lauf_wiederherstellen(lauf_id: str, *, run_class: type = Run) -> Run:
     if not saved:
         raise ValueError(f"kein Lauf mit der Kennung {lauf_id}")
     run = run_class(config_pfad=str(saved.get("pfad") or ""), group=[], vary=[],
-                       modus=Run.MODUS_NACHMESSUNG,
+                       modus=Run.MODE_RECHECK,
                        rounds=int((saved.get("basis") or {}).get("runden") or ROUNDS_DEFAULT_VALUE),
                        threshold=float(saved.get("ausschlag") or 3.0))
     run.lauf_id = str(saved.get("lauf_id") or lauf_id)

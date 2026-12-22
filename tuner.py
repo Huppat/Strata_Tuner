@@ -353,7 +353,7 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
             protokol.append({"name": name, "erg": language.t("apply.rejected",
                                          values={"grund": language.t("apply.option_unknown")})})
             continue
-        if not opt.adoptable:
+        if not opt.can_apply:
             protokol.append({"name": name,
                              "erg": language.t("apply.not_in_config", values={"name": name})})
             continue
@@ -693,7 +693,7 @@ class Treatment(BaseHTTPRequestHandler):
             return {"fehler": language.t("helper.candidates_to_many",
                                         values={"anzahl": count, "grenze": sweep.CANDIDATES_LIMIT})}
         run = sweep.starte(config_pfad=k["pfad"], group=group, vary=vary,
-                            modus=sweep.Run.MODUS_UEBERNEHMEN, rounds=int(k.get("runden", sweep.ROUNDS_DEFAULT_VALUE)),
+                            modus=sweep.Run.MODE_APPLY_CHANGES, rounds=int(k.get("runden", sweep.ROUNDS_DEFAULT_VALUE)),
                             threshold=float(k.get("schwelle", 3.0)), keys=k.get("schluessel"),
                             profil=k.get("profil") or _profil_fuer(k["pfad"]))
         return {"ok": True, "kandidaten": count, "gruppe": [a.description() for a in group],
@@ -747,7 +747,7 @@ class Treatment(BaseHTTPRequestHandler):
             return {"fehler": language.t("helper.chosen_options_none")}
         run = auto_tune.AutoLauf(
             options=chosen, config_pfad=path, group=[], vary=[],
-            modus=sweep.Run.MODUS_UEBERNEHMEN, rounds=int(k.get("runden", sweep.ROUNDS_DEFAULT_VALUE)),
+            modus=sweep.Run.MODE_APPLY_CHANGES, rounds=int(k.get("runden", sweep.ROUNDS_DEFAULT_VALUE)),
             threshold=float(k.get("schwelle", 3.0)), keys=k.get("schluessel"),
             zeit_budget_s=time, profil=k.get("profil") or _profil_fuer(path))
         sweep.RUNS[run.config_pfad] = run

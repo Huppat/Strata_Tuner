@@ -1455,10 +1455,10 @@ class Worker:
 
     def start(self, timeout: float = 900.0, reporter=None) -> tuple[bool, str]:
         argv = self._argv()
-        adopted, reason = self._port_freimachen(reporter)
+        taken_over, reason = self._port_freimachen(reporter)
         if reason:
             return False, reason
-        if not warte_auf_leere_engine(reporter=reporter) and adopted:
+        if not warte_auf_leere_engine(reporter=reporter) and taken_over:
             # Der übernommene Arbeiter hat seine Engine nicht mitgenommen: ohne das hier bliebe der
             # Speicher belegt und der nächste Start scheitert beim ersten cudaMalloc.
             reason = engine_beenden(reporter=reporter)
