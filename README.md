@@ -20,15 +20,15 @@ Nur Python 3 (Standardbibliothek). Der Helfer sitzt ausschließlich auf `127.0.0
 | --- | --- |
 | `extract_flags.py` | Holt die Options-Inventur: `--help` der installierten Engines **plus** der Parse-Block im Strata-Quelltext. Schreibt `data/inventur.json`. |
 | `katalog.py` | Die Wissensbasis: 163 Optionen mit deutschem Text, Typ, harter Grenze (`regel`), Messvorschlag (`vorschlag`), Vorgabe, eigenem Satz für die Ergebnis-Spalte und den Bedingungen, unter denen sie gelten. |
-| `anwendung.py` | Entscheidet pro Option, ob sie hier überhaupt gilt, und nennt den Grund für eine Ausgrauung. |
+| `usage.py` | Entscheidet pro Option, ob sie hier überhaupt gilt, und nennt den Grund für eine Ausgrauung. |
 | `strata_io.py` | Konfigurationen finden (eine pro gespeicherter Startvorgang, siehe unten), lesen, schreiben (Engine-Flags in `user_args`, Config-Schlüssel oben in der Config, mit Sicherung `.vor-tuner`), Engine anhalten und neu starten, dem laufenden Server Befehle schicken, und vor dem Start auf den freien Grafikspeicher warten. |
-| `messung.py` / `sweep.py` | Messung über `/v1/chat/completions` mit Strom: der dreistufige Messblock (kurz, mittel, lang, jede Runde mit frischem Promptanfang) und die drei Testanfragen mit Denk-Platz; der Messlauf stellt die geänderten Werte als Gruppe zusammen und wendet Engine-Flags wie Config-Schlüssel an. |
+| `measure.py` / `sweep.py` | Messung über `/v1/chat/completions` mit Strom: der dreistufige Messblock (kurz, mittel, lang, jede Runde mit frischem Promptanfang) und die drei Testanfragen mit Denk-Platz; der Messlauf stellt die geänderten Werte als Gruppe zusammen und wendet Engine-Flags wie Config-Schlüssel an. |
 | `tuner.py` + `ui/` | Der Helfer auf `127.0.0.1` und zwei Seiten: `index.html` (Optionen, Messlauf) und `ergebnis.html` (Ergebnis, lädt für sich neu). |
 | `sinnpruefung.py` | Liest nur und meldet Lücken im Katalog: fehlender Satz, unpassender Typ, kein Bereich, keine Vorgabe. |
 | `messpruefung.py` | Liest nur und prüft die Messung: bestehen die Testanfragen gegen Musterantworten, sind die Stufen gestaffelt, stimmt die Kandidatenzahl, vergleicht sie Median und beste Runde, verbietet die Reaktion nicht mehr das Urteil, schreibt die
    Gruppe beide Arten von Änderungen, und trennt die Vergleichsregel „nicht gemessen“ von „falsch“? |
 | `optionen_extract.py` | Holt die **gemessenen Tempo-Optionen** des mitgelieferten Tuners (`ARMS` in `strata_control/tune_knobs.py` der installierten Fassung) und legt sie als `data/optionen-<Fassung>.json` ab. 16 Einträge, 12 für flash-next, 4 für qwen36, keiner für DeepSeek V4.1 (Stand 21.12.2026, Fassung 0.1.87). Für eine neue Fassung ohne eigene Tabelle nimmt der Tuner die neueste vorhandene und sagt das — die meisten Optionen sind durchgängig gültig. |
-| `vergleich_fassungen.py` | Liest nur und vergleicht zwei Tabellen desselben Ordners: welche Optionen weggefallen, dazugekommen oder in einem Feld unterschiedlich sind. Ohne Argumente die beiden neuesten. |
+| `compare_versions.py` | Liest nur und vergleicht zwei Tabellen desselben Ordners: welche Optionen weggefallen, dazugekommen oder in einem Feld unterschiedlich sind. Ohne Argumente die beiden neuesten. |
 | `auto_tune.py` | Der automatische Tuning-Lauf: entscheidet, welche Optionen zu diesem Modell und dieser Karte passen, übersetzt sie in Änderungen und misst sie über den vorhandenen Messlauf einzeln; am Ende wird die Gewinnergruppe nachgemessen. Dazu zwei eigene Optionen, die in Strata-Tabelle fehlen: Kontextgröße und Spekulation (`zusatz_option`). |
 | `auto_check.py` | Liest nur und zeigt genau diese Entscheidung für eine echte Config: welche Optionen angeboten werden, welche nicht und warum, und wie viele Kandidaten daraus werden. |
 | `idvergleich.py` | Liest nur und vergleicht die Bildschirm-IDs beider Seiten: `ui/app.js` gegen `ui/index.html` und `ui/ergebnis.js` gegen `ui/ergebnis.html`. |
@@ -68,7 +68,7 @@ dazu, Startvorgaben ohne Lauf-Config werden angezeigt, aber nicht anwählbar gem
 | Aktuelle Einstellung | was diese Konfiguration und der laufende Server gerade setzen; nennt die Config nichts, steht dort der **Grundwert** | Laufzeit-Konfiguration, `GET /config`, sonst die Quelle in `katalog.py` |
 | Vorgabe | der Wert ohne Angabe; bei Schaltern „aus“, bei nichts Belegtem „nicht belegt“ | `serve/runconfig.py`, die Initialisierungen der Engine, `data/inventur.json` |
 | Testwert | das Feld für einen Kandidaten des Messlaufs, **vorbelegt mit der aktuellen Einstellung** (sonst der Vorgabe); in den Messplan kommt nur, was geändert wurde | Bereich und Prüfgrenze stehen in `katalog.py` |
-| Änderung | was dafür neu gestartet werden muss: sofort, pro Anfrage, Arbeiter-Neustart, Engine-Neustart | `anwendung.py` |
+| Änderung | was dafür neu gestartet werden muss: sofort, pro Anfrage, Arbeiter-Neustart, Engine-Neustart | `usage.py` |
 | Ergebnis | **ein Satz je Option**, was diese Option mit den Antworten macht | aus Hilfetext und Quelltext gelesen, nicht gemessen |
 
 Die Ergebnis-Spalte nennt für jede Option selbst, was passiert — „Antworten bleiben Bit für Bit
@@ -217,9 +217,10 @@ kein Limit). Damit ist auch die Denkgrenze gemessen, ohne die Chat-Vorgaben anzu
    stark streute. Sie steht oben auf der Ergebnisseite und in der Liste der Läufe.
 8. Jeder Messlauf bleibt erhalten: `laeufe/lauf-<Kennung>.json` kommt unter die früheren Läufe dazu
    und lässt sich auf der Ergebnisseite einzeln mit dem X wieder löschen (zweites Klicken fragt nach).
-   Die Stände eines Laufes (`wartet`, `läuft`, `fertig`, `abgebrochen`) und der Störungsgrund
+   Die Stände eines Laufes (`waiting`, `running`, `aborted`, `done`) und der Störungsgrund
    (`status_code`) sind Datenwerte in dieser Datei — übersetzt wird nur, was auf dem Bildschirm steht.
-   Gespeicherte Läufe vor diesem Stand werden über ihre alten Satzformen weiter richtig eingeordnet.
+   Läufe, die noch mit den deutschen Werten (`fertig`, `übernehmen`) eingespeichert sind, stellt der
+   Helfer beim Lesen um; die Dateien auf der Platte bleiben, wie sie gemessen wurden.
 9. Angewendet wird erst auf Knopfdruck: Der Sieger-Knopf heißt **„Gruppe speichern“** und schreibt
    alle Änderungen zusammen in die Config. Engine-Flags laufen in `user_args`, die Schlüssel der
    Laufzeit-Konfiguration (`effort_position`, `mtp`, `idle_unload_s` und die übrigen aus
@@ -270,7 +271,7 @@ diese Fassung zunächst keine Tabelle. Der Tuner bleibt nicht ohne Angebot: `opt
 nimmt die neueste vorhandene Tabelle und meldet `tabelle_unpassend`. Die Karte sagt dann, aus welcher
 Fassung die Liste stammt und auf welcher Fassung Strata läuft, und nennt den Befehl zum Neuauslesen.
 Der Vergleich zweier Tabellen zeigt, was sich an den Optionen tatsächlich geändert hat:
-`python3 vergleich_fassungen.py` — für 0.1.85 gegen 0.1.87 waren es **keine** Unterschiede.
+`python3 compare_versions.py` — für 0.1.85 gegen 0.1.87 waren es **keine** Unterschiede.
 
 - **Eine Option, eine Messung.** Gewinnt die Option, müssen **beide** Zahlen über dem eingetragenen
   Ausschlag liegen (Median der Runden und beste Runde) **und** alle drei Testanfragen weiter bestehen.
@@ -375,14 +376,15 @@ Es gibt **drei Stände**, hintereinander auf einer Linie — keine drei Nebenbä
 | --- | --- | --- | --- |
 | `stand1-deutsch` (`deutsch-vor-i18n`) | `c37188c` | Stand 1, rein deutsch: alle Texte hart im Quelltext, keine Sprachschicht | grün |
 | `stand2-i18n` (`deutsch-mit-sprachdateien`, Zweig `archiv/deutsch`, `main`) | `f99a19d` | Stand 2, internationalisiert: `sprache.py` mit `sprachen/de-DE.json` **und** `en-US.json` (je 1027 Schlüssel), Deutsch als Rückfall | grün |
-| `stand3-englisch` | `f-english-code` | Stand 3, rein englisch: nur `language.py` und `locales/en-US.json` | neun von zehn ohne Fund |
+| `stand3-englisch` | `f-english-code` | Stand 3, rein englisch: `language.py` mit `locales/en-US.json`; Quelltext, Bezeichner und API-Felder englisch (22.12.2026) | neun von zehn ohne Fund; `sinnpruefung` meldet die Kataloglücken |
 
 **Gearbeitet wird nur auf Stand 3** (`f-english-code`). Stand 1 und Stand 2 sind eingefrorene
 Haltepunkte; Fehler werden nicht dorthin zurückgeholt. Ein Fix, der trotzdem in den i18n-Stand soll,
 wird von Hand zurückgeholt: `git cherry-pick`. Die englische Marke `stand3-englisch` steht auf dem
-Stand, an dem die Prüfskripte wieder geschlossen durchlaufen: neun von zehn ohne Fund, `sinnpruefung`
+Stand nach der englischen Umstellung: Prüfskripte geschlossen (neun von zehn ohne Fund, `sinnpruefung`
 meldet weiterhin die Kataloglücken (39 Optionen ohne Vorgabe, zwei Bereiche ohne Bereich — wie vor
-der Umbenennung).
+der Umbenennung)), der Prüfer `tools/english_names.py` meldet null deutsche Stellen bei
+Python-Bezeichnern, Sprachschlüsseln und API-Feldern; Kommentare und Doku bleiben deutsch.
 
 Herausholen und nebenher ansehen:
 
