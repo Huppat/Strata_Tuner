@@ -34,7 +34,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-import sprache
+import language
 
 # Der Satz, aus dem die Prompte zusammengesetzt werden. Die Wortzahlen hängen an ihm; gemessen wurde
 # in der letzten Stufe 2 413 Prompt-Wörter (20.12.2026, derselbe Rechner, den der Tuner bedient).
@@ -306,9 +306,9 @@ def _stufe_auswerten(stufe: dict[str, Any], runden: list[Runde]) -> dict[str, An
     nebenbei = ziel <= 0 or abs(prompt_woerter - ziel) <= 0.2 * ziel
     gruende = []
     if len(ok) < 2:
-        gruende.append(sprache.t("helfer.runden_brauchbar", werte={"anzahl": len(ok), "gesamt": len(runden)}))
+        gruende.append(language.t("helper.rounds_usable", values={"anzahl": len(ok), "gesamt": len(runden)}))
     if not nebenbei:
-        gruende.append(sprache.t("helfer.prompt_abweichung", werte={"wert": f"{prompt_woerter:.0f}", "ziel": ziel}))
+        gruende.append(language.t("helper.prompt_deviation", values={"wert": f"{prompt_woerter:.0f}", "ziel": ziel}))
     haupt = stufe["hauptfeld"]
     # Die Streuung wird nur noch berichtet, nicht mehr bewertet: auf einem ausgelasteten Rechner
      # schwanken die Runden einer Konfiguration von Haus aus (der Nutzer am 20.12.2026: „Tests werden
@@ -360,9 +360,9 @@ def _zaehlt(antwort: str) -> tuple[bool, str]:
     Modell oft 0 bis 39 (gemessen am 20. Dezember 2026), und das wäre keine Aufgabe mehr."""
     zahlen = [int(w) for w in re.findall(r"\d+", antwort)]
     if len(zahlen) < 40:
-        return False, sprache.t("helfer.zahlen_in_antwort", werte={"anzahl": len(zahlen)})
+        return False, language.t("helper.numbers_in_answer", values={"anzahl": len(zahlen)})
     if zahlen[:40] != list(range(40, 0, -1)):
-        return False, sprache.t("helfer.zahlen_falsch", werte={"erste": zahlen[0]})
+        return False, language.t("helper.numbers_wrong", values={"erste": zahlen[0]})
     return True, ""
 
 
@@ -373,9 +373,9 @@ def _rechnet(antwort: str) -> tuple[bool, str]:
     Die Antwort darf die Zwischenzahlen nennen; gesucht ist das Ergebnis 327."""
     zahlen = [w for w in re.findall(r"\d+", antwort)]
     if not zahlen:
-        return False, sprache.t("helfer.keine_zahl")
+        return False, language.t("helper.no_number")
     if "327" not in zahlen:
-        return False, sprache.t("helfer.zahl_gefunden", werte={"gefunde": ", ".join(zahlen[:8])})
+        return False, language.t("helper.number_found", values={"gefunde": ", ".join(zahlen[:8])})
     return True, ""
 
 
@@ -386,14 +386,14 @@ def _erzählt(antwort: str) -> tuple[bool, str]:
     zeigt hier auch, dass ihm bei langen Antworten die Puste ausgeht."""
     woerter = len(antwort.split())
     if woerter < GESCHICHT_MIN_WÖRTER:
-        return False, sprache.t("helfer.worte_statt", werte={"woerter": woerter})
+        return False, language.t("helper.word_instead", values={"woerter": woerter})
     fehlen = [name for name, varianten in NAMEN
               if not any(re.search(rf"\b{re.escape(w)}\b", antwort) for w in varianten)]
     if fehlen:
-        return False, sprache.t("helfer.namen_fehlen", werte={"fehlende": ", ".join(fehlen)})
+        return False, language.t("helper.names_missing", values={"fehlende": ", ".join(fehlen)})
     saetze = [s.strip() for s in re.split(r"[.!?]+\s", antwort.strip()) if s.strip()]
     if len(saetze) >= 8 and len(set(saetze)) < 0.6 * len(saetze):
-        return False, sprache.t("helfer.antwort_wiederholt",
+        return False, language.t("helper.answer_repeated",
                           werte={"verschieden": len(set(saetze)), "saetze": len(saetze)})
     return True, ""
 
@@ -473,10 +473,10 @@ def _qualität_vergleichen(basis: dict[str, Any], kandidat: dict[str, Any], urte
             continue
         basis_hat, kandidat_hat = grundlage.get("bestanden"), test.get("bestanden")
         if kandidat_hat is None and basis_hat is None:
-            urteil["gruende"].append(sprache.t("helfer.beide_ohne_antwort", werte={"name": name}))
+            urteil["gruende"].append(language.t("helper.both_without_answer", values={"name": name}))
             continue
         if basis_hat is None and kandidat_hat is False:
-            urteil["gruende"].append(sprache.t("helfer.basis_ohne_antwort", werte={"name": name}))
+            urteil["gruende"].append(language.t("helper.base_without_answer", values={"name": name}))
             continue
         if basis_hat and kandidat_hat is False:
             urteil["gruende"].append(f"{name} nicht bestanden: {test.get('grund') or 'Antwort weicht ab'}")

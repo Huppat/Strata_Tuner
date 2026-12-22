@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 import katalog
-import sprache
+import language
 
 HOME = Path.home()
 
@@ -486,24 +486,24 @@ def normalisiere_wert(opt: Any, wert: Any) -> tuple[Any, str]:
 
     if typ in ("int", "zahl"):
         if isinstance(wert, bool):
-            return wert, sprache.t("helfer.abgelehnt_zahl", werte={"name": opt.name})
+            return wert, language.t("helper.rejected_number", values={"name": opt.name})
         nummer = zahl_wert(wert)
         if isinstance(nummer, str):
-            return wert, sprache.t("helfer.abgelehnt_zahl", werte={"name": opt.name})
+            return wert, language.t("helper.rejected_number", values={"name": opt.name})
         try:
             zahl = float(nummer)
         except (TypeError, ValueError):
-            return wert, sprache.t("helfer.abgelehnt_zahl", werte={"name": opt.name})
+            return wert, language.t("helper.rejected_number", values={"name": opt.name})
         if not math.isfinite(zahl):
-            return wert, sprache.t("helfer.abgelehnt_endliche_zahl", werte={"name": opt.name})
+            return wert, language.t("helper.rejected_finite_number", values={"name": opt.name})
         if typ == "int":
             if not zahl.is_integer():
-                return wert, sprache.t("helfer.abgelehnt_ganze_zahl", werte={"name": opt.name, "wert": wert})
+                return wert, language.t("helper.rejected_whole_number", values={"name": opt.name, "wert": wert})
             nummer = int(zahl)
         if opt.min is not None and nummer < opt.min:
-            return wert, sprache.t("helfer.abgelehnt_unten", werte={"name": opt.name, "min": f"{opt.min:g}"})
+            return wert, language.t("helper.rejected_below", values={"name": opt.name, "min": f"{opt.min:g}"})
         if opt.max is not None and nummer > opt.max:
-            return wert, sprache.t("helfer.abgelehnt_ueber", werte={"name": opt.name, "max": f"{opt.max:g}"})
+            return wert, language.t("helper.rejected_over", values={"name": opt.name, "max": f"{opt.max:g}"})
         return nummer, ""
 
     if typ == "reasoning":
@@ -522,12 +522,12 @@ def normalisiere_wert(opt: Any, wert: Any) -> tuple[Any, str]:
                     zahl = -1.0
                 if math.isfinite(zahl) and 0.0 <= zahl <= 0.99:
                     return (int(zahl) if zahl.is_integer() else zahl), ""
-        return wert, sprache.t("helfer.abgelehnt_inkling", werte={"name": opt.name})
+        return wert, language.t("helper.rejected_inkling", values={"name": opt.name})
 
     if typ in ("enum", "enums"):
         if str(wert) in [str(v) for v in opt.werte]:
             return str(wert), ""
-        return wert, sprache.t("helfer.abgelehnt_werte", werte={"name": opt.name, "werte": ", ".join(map(str, opt.werte))})
+        return wert, language.t("helper.rejected_values", values={"name": opt.name, "werte": ", ".join(map(str, opt.werte))})
 
     if typ == "pfadliste":
         if isinstance(wert, (list, tuple)):
@@ -536,12 +536,12 @@ def normalisiere_wert(opt: Any, wert: Any) -> tuple[Any, str]:
             # Die pfadliste-Optionen sind Kartenlisten; Komma, Semikolon und neue Zeile trennen.
             teile = [t.strip() for t in re.split(r"[;,\n]+", wert) if t.strip()]
         else:
-            return wert, sprache.t("helfer.abgelehnt_pfadliste", werte={"name": opt.name})
+            return wert, language.t("helper.rejected_path_list", values={"name": opt.name})
         return teile, ""
 
     if typ in ("text", "pfad"):
         if isinstance(wert, (list, tuple, dict)):
-            return wert, sprache.t("helfer.abgelehnt_text", werte={"name": opt.name})
+            return wert, language.t("helper.rejected_text", values={"name": opt.name})
         return str(wert), ""
     return wert, ""
 
@@ -901,12 +901,12 @@ def engine_zeile(engine: dict[str, Any]) -> str:
     installiert = engine.get("installiert") or "?"
     karte = " ".join(x for x in (engine.get("plattform"), engine.get("karte")) if x)
     if engine.get("status") == "available":
-        return (sprache.t("helfer.engine_neu", werte={"installiert": installiert,
+        return (language.t("helper.engine_new", values={"installiert": installiert,
                         "angeboten": engine.get("angeboten"), "karte": karte})
                 if installiert and engine.get("angeboten")
-                else sprache.t("helfer.engine_stand", werte={"installiert": installiert, "karte": karte}))
+                else language.t("helper.engine_state", values={"installiert": installiert, "karte": karte}))
     karte_text = f" für {karte}" if karte else ""
-    return sprache.t("helfer.engine_kein_neues", werte={"installiert": installiert, "karte": karte_text})
+    return language.t("helper.engine_no_new", values={"installiert": installiert, "karte": karte_text})
 
 
 def update_auswerten(antwort: str) -> dict[str, Any]:
@@ -990,7 +990,7 @@ def update_erfolg(ausgabe: str) -> dict[str, Any]:
 
 def stop(profil: str | None = None) -> dict[str, Any]:
     if pruefung_sichert():
-        raise PortBelegtError(sprache.t("helfer.pruefstueck_stop"))
+        raise PortBelegtError(language.t("helper.test_piece_stop"))
     cmd = strata_befehl() + ["launch", "--stop"]
     if profil:
         cmd += ["--preset", profil]
@@ -1043,23 +1043,23 @@ def port_freimachen(port: int, melder=None, profil: str | None = None) -> tuple[
         return False, ""
     pid = arbeiter_auf_port(port)
     if pid is None:
-        return False, sprache.t("helfer.fremder_server", werte={"port": port})
+        return False, language.t("helper.other_server", values={"port": port})
     t0 = time.monotonic()
     if profil:
         if stop(profil).get("ok") and port_wird_frei(int(port)):
             if melder:
-                melder(sprache.t("helfer.ueber_terminal_angehalten",
+                melder(language.t("helper.over_terminal_stopped",
                                  werte={"profil": profil, "port": port,
                                         "zeit": f"{time.monotonic() - t0:.1f}"}))
             return True, ""
         if melder:
-            melder(sprache.t("helfer.ueber_terminal_nichts",
+            melder(language.t("helper.over_terminal_nothing",
                              werte={"port": port, "pid": pid,
                                     "zeit": f"{time.monotonic() - t0:.1f}"}))
     if not arbeiter_beenden(port, melder=melder):
-        return False, sprache.t("helfer.port_bleibt_belegt", werte={"port": port, "pid": pid})
+        return False, language.t("helper.port_keeps_busy", values={"port": port, "pid": pid})
     if melder:
-        melder(sprache.t("helfer.arbeiter_angehalten",
+        melder(language.t("helper.worker_stopped",
                     werte={"port": port, "zeit": f"{time.monotonic() - t0:.1f}"}))
     return True, ""
 
@@ -1327,7 +1327,7 @@ def engine_beenden(timeout: float = 20.0, melder=None) -> str:
         if not engine_prozesse():
             return ""
         time.sleep(0.5)
-    return sprache.t("helfer.engine_bleibt",
+    return language.t("helper.engine_keeps",
                       werte={"prozesse": ", ".join(map(str, engine_prozesse()))})
 
 
@@ -1382,7 +1382,7 @@ class Arbeiter:
         ist; ein anderer Server ist ein Grund abzubrechen. Gibt (übernommen, grund) zurück."""
         angehalten, grund = port_freimachen(int(self.port), melder=melder, profil=self.profil)
         if grund:
-            raise PortBelegtError(sprache.t("helfer.port_aendern", werte={"grund": grund}))
+            raise PortBelegtError(language.t("helper.port_change", values={"grund": grund}))
         return angehalten, ""
 
 

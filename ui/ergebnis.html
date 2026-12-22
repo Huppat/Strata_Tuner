@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,25 +10,19 @@
 <div class="leiste" id="leiste">
 <header class="kopf">
   <div class="marke">
-    <h1 data-schluessel="oberflaeche.ergebnis.titel">Ergebnis des Messlaufs</h1>
-    <p class="kurz" data-schluessel="oberflaeche.ergebnis.kurz">Die drei Stufen des Messblockes und die Antworten der Testanfragen — je Kandidat eine Karte.</p>
+    <h1 data-schluessel="ui.result.title">Ergebnis des Messlaufs</h1>
+    <p class="kurz" data-schluessel="ui.result.short">Die drei Stufen des Messblockes und die Antworten der Testanfragen — je Kandidat eine Karte.</p>
   </div>
-  <div class="lauf" id="status" data-schluessel="oberflaeche.ergebnis.wartet">wartet</div>
+  <div class="lauf" id="status" data-schluessel="ui.result.waits">wartet</div>
 </header>
 
 <section class="werkzeug">
-  <a class="link" href="/" data-schluessel="oberflaeche.ergebnis.zurueck">zurück zu den Optionen</a>
+  <a class="link" href="/" data-schluessel="ui.result.back">zurück zu den Optionen</a>
   <label class="feld schalterfeld">
     <input type="checkbox" id="auto" checked>
-    <span data-schluessel="oberflaeche.ergebnis.alle_zehn">alle zehn Sekunden neu laden</span>
+    <span data-schluessel="ui.result.all_ten">alle zehn Sekunden neu laden</span>
   </label>
-  <button id="neu" class="sekundaer" data-schluessel="oberflaeche.ergebnis.jetzt_neu">jetzt neu laden</button>
-  <label class="feld sprachwaehler">
-    <select id="sprache" data-title-schluessel="oberflaeche.sprache_titel" title="die Sprache der Seite umstellen">
-      <option value="de-DE">Deutsch</option>
-      <option value="en-US">English</option>
-    </select>
-  </label>
+  <button id="neu" class="sekundaer" data-schluessel="ui.result.now_new">jetzt neu laden</button>
   <span class="hinweis" id="standzeit"></span>
 </section>
 </div>

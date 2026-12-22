@@ -6,7 +6,7 @@ nachdem der Vorrat gezeigt wurde.
 
 1. `funde(quelltext, datei)` sammelt jede Textstelle samt Zeile und Schlüssel.
 2. `vorrat_write()` schreibt `daten/textvorrat.json` — der Beleg, was gefunden wurde.
-3. `sprachdateien_write()` füllt `sprachen/de-DE.json` und legt `sprachen/en-US.json` leer vor.
+3. `sprachdateien_write()` füllt `locales/en-US.json`.
 4. `einbauen()` ersetzt die Texte im Quelltext durch die Schlüssel.
 
 Reine Werte (`standard="auto"`, `regel="num>=0"`, die Schalternamen der App) bleiben im
@@ -26,19 +26,19 @@ from collections import defaultdict
 from pathlib import Path
 
 PROJEKT = Path(__file__).resolve().parent
-SPRACHEN = PROJEKT / "sprachen"
+SPRACHEN = PROJEKT / "locales"
 VORRAT = PROJEKT / "daten" / "textvorrat.json"
 
 #: Die Textfelder einer Option und der Schlüssel, den sie in der Sprachdatei bekommt.
 FELDER = {
     "deutsch": "text",
-    "ergebnis": "ergebnis",
-    "ergebnis_lang": "ergebnis_lang",
-    "standard": "standard",
-    "ausserhalb": "ausserhalb",
-    "herkunft": "herkunft",
-    "grundwert": "grundwert",
-    "regel": "regel",
+    "ergebnis": "result",
+    "ergebnis_lang": "result_long",
+    "standard": "default",
+    "ausserhalb": "outside",
+    "herkunft": "origin",
+    "grundwert": "base_value",
+    "regel": "rule",
 }
 
 #: Die Familienkonstanten des Katalogs, wie sie im Schlüssel stehen.
@@ -57,7 +57,7 @@ FAMILIEN = {
 STD_FAMILIE = "qwen"
 
 #: Felder, deren Inhalt auch ein reiner Wert sein kann (dann bleibt er im Quelltext).
-WERT_FELDER = frozenset({"standard", "regel"})
+WERT_FELDER = frozenset({"default", "rule"})   # die Schlüsselenden der Wertfelder
 
 #: Deutsche Funktionswörter; jedes davon weist einen Text als Sprache aus, nicht als Wert.
 DEUTSCH = frozenset({
@@ -264,18 +264,15 @@ def _gelesen(datei: Path) -> dict[str, str]:
 
 
 def sprachdateien_write(funden: list[dict], *, verzeichnis: Path | str = SPRACHEN) -> dict[str, int]:
-    """Schreibt die deutsche Datei gefüllt und die englische mit leeren Werten vor.
+    """Schreibt die Sprachdatei mit den gefundenen Texten.
 
-    Vorhandene Texte beider Dateien bleiben stehen: ein zweiter Lauf ergänzt nur Neues.
+    Vorhandene Texte bleiben stehen: ein zweiter Lauf ergänzt nur Neues.
     """
     ordner = Path(verzeichnis)
     ordner.mkdir(parents=True, exist_ok=True)
     grund = {fund["schluessel"]: fund["text"] for fund in funden if fund.get("schluessel")}
     zahlen: dict[str, int] = {}
-    for sprache_name, gewollt in (
-        ("de-DE", grund),
-        ("en-US", {schluessel: "" for schluessel in grund}),
-    ):
+    for sprache_name, gewollt in (("en-US", grund),):
         datei = ordner / f"{sprache_name}.json"
         gemischt = _gelesen(datei)
         for schluessel, text in gewollt.items():

@@ -20,7 +20,7 @@ import optionen_extract
 import katalog
 import strata_io
 import sweep
-import sprache
+import language
 
 #: Die Antwortklassen der Optionstabelle in kurzen Worten.
 ANTWORT_TXT = {
@@ -133,9 +133,9 @@ def aenderungen_aus(eintrag: dict[str, Any], args: dict[str, str]) -> tuple[list
     aenderungen: list[sweep.Aenderung] = []
     for flag, wert in (eintrag.get("flags") or {}).items():
         aenderungen.append(sweep.Aenderung(name=flag, klasse="engine", wert=wert, aktion=""))
-    for name, wert in (eintrag.get("umgebung") or {}).items():
+    for name, wert in (eintrag.get("environment") or {}).items():
         aenderungen.append(sweep.Aenderung(name=name, klasse="engine",
-                                            wert=wert, aktion="umgebung"))
+                                            wert=wert, aktion="environment"))
 
     for flag, rechnung in (eintrag.get("dynamic") or {}).items():
         quelle = _wert(args, flag)
@@ -145,12 +145,12 @@ def aenderungen_aus(eintrag: dict[str, Any], args: dict[str, str]) -> tuple[list
                     quelle = _wert(args, hilfs)
                     break
         if quelle is None:
-            return [], sprache.t("helfer.rechnung_unlesbar",
+            return [], language.t("helper.count_unreadable",
                                   werte={"rechnung": rechnung, "flag": flag})
         try:
             zahl = int(float(str(quelle).split()[0]))
         except (ValueError, IndexError):
-            return [], sprache.t("helfer.wert_keine_zahl", werte={"flag": flag, "quelle": repr(quelle)})
+            return [], language.t("helper.value_no_number", values={"flag": flag, "quelle": repr(quelle)})
         if str(rechnung).endswith("-1"):
             zahl -= 1
         aenderungen.append(sweep.Aenderung(name=flag, klasse="engine", wert=zahl, aktion=""))
@@ -177,21 +177,21 @@ def vorschlaege(konfiguration: dict[str, Any], *, erlaubt_platzierung: bool = Tr
         if familie not in tuple(eintrag.get("familien") or ()):
             continue
         if backend and backend not in tuple(eintrag.get("backends") or ()):
-            ausgelassen.append((kennung, sprache.t("helfer.backend_setting", werte={"backend": backend})))
+            ausgelassen.append((kennung, language.t("helper.backend_setting", values={"backend": backend})))
             continue
         antwort = str(eintrag.get("antwort") or "")
         if antwort == "quality":
-            ausgelassen.append((kennung, sprache.t("auto.ausnahme.quality")))
+            ausgelassen.append((kennung, language.t("auto.exception.quality")))
             continue
         if antwort == "placement" and not erlaubt_platzierung:
-            ausgelassen.append((kennung, sprache.t("auto.ausnahme.placement")))
+            ausgelassen.append((kennung, language.t("auto.exception.placement")))
             continue
         if antwort == "nonrepeatable" and not erlaubt_nicht_wiederholbar:
-            ausgelassen.append((kennung, sprache.t("auto.ausnahme.nonrepeatable")))
+            ausgelassen.append((kennung, language.t("auto.exception.nonrepeatable")))
             continue
         aenderungen, grund = aenderungen_aus(eintrag, args)
         if not aenderungen:
-            ausgelassen.append((kennung, grund or sprache.t("helfer.option_ohne_aenderung")))
+            ausgelassen.append((kennung, grund or language.t("helper.option_without_change")))
             continue
         _, ungeprueft = bedingungen_pruefen(tuple(eintrag.get("bedingungen") or ()), args)
         gewaehlte.append(Optionsvorschlag(

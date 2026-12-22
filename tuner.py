@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 
 import katalog
 import messung
-import sprache
+import language
 import strata_io
 import auto_tune
 import optionen_extract
@@ -54,12 +54,12 @@ def plan_lesen(pfad: str) -> dict:
     try:
         return {"ok": True, "pfad": pfad, "plan": json.loads(datei.read_text(encoding="utf-8"))}
     except (OSError, ValueError):
-        return {"ok": True, "pfad": pfad, "plan": {}, "fehler": sprache.t("helfer.plan_unlesbar")}
+        return {"ok": True, "pfad": pfad, "plan": {}, "fehler": language.t("helper.plan_unreadable")}
 
 
 def plan_schreiben(pfad: str, plan: dict) -> dict:
     if not pfad:
-        return {"fehler": sprache.t("helfer.keine_config")}
+        return {"fehler": language.t("helper.no_config")}
     MERKE_ORDNER.mkdir(parents=True, exist_ok=True)
     sauber = {"messplan": plan.get("messplan") or {}, "bereiche": plan.get("bereiche") or {},
              "korb": plan.get("korb") or {}}
@@ -111,7 +111,7 @@ def update_starten(*, modell_stopp: bool, port: int | None = None) -> dict:
     startet danach dieselbe Config-Datei wieder an.
     """
     if UPDATE["laufend"]:
-        return {"fehler": sprache.t("helfer.update_laeuft_schon")}
+        return {"fehler": language.t("helper.update_running_already")}
     UPDATE["laufend"] = True
     UPDATE["protokoll"] = ""
     UPDATE["meldung"] = ""
@@ -318,12 +318,12 @@ def settings_werte(pfad: str, daten: dict) -> tuple[dict, list[dict]]:
         feld = name.split(".", 1)[1] if name.startswith("sampling.") else name
         if feld not in SETTINGS_FELDER:
             funde.append({"name": name,
-                          "grund": sprache.t("helfer.live_feld", werte={"feld": feld})})
+                          "grund": language.t("helper.live_field", values={"feld": feld})})
             continue
         opt = (katalog.option_fuer(name, "live", familie=familie, modellfamilie=modellfamilie)
                or katalog.option_fuer(feld, "live", familie=familie, modellfamilie=modellfamilie))
         if opt is None:
-            funde.append({"name": name, "grund": sprache.t("anwendung.option_unbekannt")})
+            funde.append({"name": name, "grund": language.t("apply.option_unknown")})
             continue
         wert, fehler = strata_io.normalisiere_wert(opt, wert)
         if fehler:
@@ -352,16 +352,16 @@ def anwenden(pfad: str, änderungen: list[dict], *, neu_starten: bool) -> dict:
                                   modellfamilie=umgebung.modellfamilie)
         wert = aenderung.get("wert")
         if opt is None:
-            protokol.append({"name": name, "erg": sprache.t("anwendung.abgelehnt",
-                                         werte={"grund": sprache.t("anwendung.option_unbekannt")})})
+            protokol.append({"name": name, "erg": language.t("apply.rejected",
+                                         values={"grund": language.t("apply.option_unknown")})})
             continue
         if not opt.uebernehmbar:
             protokol.append({"name": name,
-                             "erg": sprache.t("anwendung.nicht_in_config", werte={"name": name})})
+                             "erg": language.t("apply.not_in_config", values={"name": name})})
             continue
         urteil = pruefe(opt, umgebung)
         if not urteil.anwendbar:
-            protokol.append({"name": name, "erg": sprache.t("anwendung.abgelehnt", werte={"grund": urteil.text()})})
+            protokol.append({"name": name, "erg": language.t("apply.rejected", values={"grund": urteil.text()})})
             continue
         wert, fehler = strata_io.normalisiere_wert(opt, wert)
         if fehler:
@@ -369,7 +369,7 @@ def anwenden(pfad: str, änderungen: list[dict], *, neu_starten: bool) -> dict:
             continue
         if opt.klasse == "engine" and name in ("--draft", "drafting") and strata_io.setze_entwurf(daten, wert):
             protokol.append({"name": name, "wert": wert,
-                             "erg": sprache.t("helfer.gesetzt_drafting"),
+                             "erg": language.t("helper.set_drafting"),
                              "warnung": urteil.warnungs_text()})
             continue
         if opt.klasse == "engine" and name.startswith("--"):
@@ -383,7 +383,7 @@ def anwenden(pfad: str, änderungen: list[dict], *, neu_starten: bool) -> dict:
             daten["env"] = env
         else:
             _setze_schluessel(daten, name, wert)
-        protokol.append({"name": name, "wert": wert, "erg": sprache.t("anwendung.gesetzt"),
+        protokol.append({"name": name, "wert": wert, "erg": language.t("apply.set"),
                              "warnung": urteil.warnungs_text()})
     geschriebene = strata_io.schreibe_config(daten)
     ergebnis = {"pfad": geschriebene, "protokoll": protokol}
@@ -458,15 +458,9 @@ class Behandlung(BaseHTTPRequestHandler):
         return
 
     # ------------------------------------------------------------------ einfach
-    def _sprache(self, frage: dict[str, list[str]]) -> str:
-        """Die Sprache dieser Anfrage: erst die Wahl aus der Seite, dann der Browser, dann Deutsch."""
-        gewaehlt = (frage.get("sprache") or [""])[0] or self.headers.get("X-Strata-Sprache") or None
-        return sprache.sprache_der_anfrage(gewaehlt=gewaehlt, akzeptiert=self.headers.get("Accept-Language"))
-
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         pfad, frage = parsed.path, parse_qs(parsed.query)
-        self._sprache(frage)
         if pfad in ("/", "/index.html"):
             self._datei(UI / "index.html", "text/html; charset=utf-8")
         elif pfad in ("/ergebnis", "/ergebnis.html"):
@@ -481,7 +475,7 @@ class Behandlung(BaseHTTPRequestHandler):
             try:
                 self._json(optionen_fuer(selbst))
             except FileNotFoundError:
-                self._json({"fehler": sprache.t("helfer.keine_datei", werte={"datei": selbst})}, 404)
+                self._json({"fehler": language.t("helper.no_file", values={"datei": selbst})}, 404)
             except Exception as exc:                                   # noqa: BLE001
                 self._json({"fehler": f"{selbst}: {type(exc).__name__}: {exc}"}, 400)
         elif pfad == "/api/lauf":
@@ -494,27 +488,26 @@ class Behandlung(BaseHTTPRequestHandler):
             except ValueError as exc:
                 self._json({"fehler": str(exc)}, 400)
                 return
-            self._json(inhalt or {"fehler": sprache.t("helfer.kein_gespeicherter_lauf")}, 200 if inhalt else 404)
+            self._json(inhalt or {"fehler": language.t("helper.no_saved_run")}, 200 if inhalt else 404)
         elif pfad == "/api/plan":
             selbst = frage.get("pfad", [""])[0]
-            self._json(plan_lesen(selbst) if selbst else {"fehler": sprache.t("helfer.keine_config")},
+            self._json(plan_lesen(selbst) if selbst else {"fehler": language.t("helper.no_config")},
                        200 if selbst else 400)
         elif pfad == "/api/sweep":
             self._json(letzter_sweep())
         elif pfad == "/api/wortschatz":
-            # Die Seite holt sich die Texte ihrer Sprache; fehlende Schlüssel bleiben sichtbar.
-            sprache_name = sprache.aktuelle_sprache()
-            self._json({"sprache": sprache_name,
-                        "woerter": sprache.wortschatz(sprache_name),
-                        "fehlend": sprache.feblendende_schluessel(sprache_name)})
+            # Die Seite holt sich ihre Texte; fehlende Schlüssel bleiben sichtbar.
+            self._json({"sprache": language.LANGUAGE,
+                        "woerter": language.lexicon(),
+                        "fehlend": language.missing_keys(language.LANGUAGE)})
         elif pfad == "/api/update":
             self._json(update_stand())
         elif pfad == "/api/optionen":
             selbst = frage.get("pfad", [""])[0]
-            self._json(self._optionen_vorlegen(selbst) if selbst else {"fehler": sprache.t("helfer.keine_config")},
+            self._json(self._optionen_vorlegen(selbst) if selbst else {"fehler": language.t("helper.no_config")},
                        200 if selbst else 400)
         else:
-            self._json({"fehler": sprache.t("helfer.adresse_unbekannt")}, 404)
+            self._json({"fehler": language.t("helper.address_unknown")}, 404)
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
@@ -543,7 +536,7 @@ class Behandlung(BaseHTTPRequestHandler):
                     self._json(update_starten(modell_stopp=bool(koerper.get("modell_stopp")),
                                               port=int(port) if port else None))
                 else:
-                    self._json({"fehler": sprache.t("helfer.update_aktion", werte={"aktion": aktion})}, 400)
+                    self._json({"fehler": language.t("helper.update_action", values={"aktion": aktion})}, 400)
             elif pfad == "/api/auto":
                 self._json(self._auto_start(koerper))
             elif pfad == "/api/lauf/loeschen":
@@ -565,7 +558,7 @@ class Behandlung(BaseHTTPRequestHandler):
                 ZUSATZ_ORDNER.extend([p for p in koerper.get("pfade", []) if p])
                 self._json({"configs": strata_io.konfigurationen(ZUSATZ_ORDNER)})
             else:
-                self._json({"fehler": sprache.t("helfer.adresse_unbekannt")}, 404)
+                self._json({"fehler": language.t("helper.address_unknown")}, 404)
         except Exception as exc:                                       # noqa: BLE001 - der Grund gehört in den Bildschirm
             self._json({"fehler": f"{type(exc).__name__}: {exc}"}, 400)
 
@@ -577,7 +570,7 @@ class Behandlung(BaseHTTPRequestHandler):
             pfad = k.get("pfad") or strata_io.config_auf_port(port)
             werte, funde = settings_werte(pfad, k.get("daten", {}))
             if funde:
-                return {"fehler": sprache.t("helfer.live_passt_nicht"), "fund": funde}
+                return {"fehler": language.t("helper.live_fits_not"), "fund": funde}
             if not werte:
                 return {"code": 200, "antwort": {"ok": True}, "uebersprungen": True}
             code, antwort = strata_io.frage(port, "/settings", methode="POST",
@@ -593,7 +586,7 @@ class Behandlung(BaseHTTPRequestHandler):
         if aktion == "config":
             code, antwort = strata_io.frage(port, "/config", schluessel=k.get("schluessel"))
             return {"code": code, "antwort": antwort}
-        return {"fehler": sprache.t("helfer.live_aktion", werte={"aktion": aktion})}
+        return {"fehler": language.t("helper.live_action", values={"aktion": aktion})}
 
     def _sweep_start(self, k: dict) -> dict:
         """Die Gruppe fester Änderungen und die Wertebereiche, die darin durchlaufen werden.
@@ -605,7 +598,7 @@ class Behandlung(BaseHTTPRequestHandler):
         try:
             daten = strata_io.lies_config(k["pfad"])
         except (KeyError, OSError, ValueError) as exc:
-            return {"fehler": sprache.t("helfer.config_lesbar", werte={"fehler": str(exc)})}
+            return {"fehler": language.t("helper.config_readable", values={"fehler": str(exc)})}
         info = strata_io.engine_info(daten)
         umgebung = Umgebung(familie=info["familie"], modellfamilie=info.get("modellfamilie", ""),
                             backend=info["backend"], karten=_karten(daten),
@@ -621,7 +614,7 @@ class Behandlung(BaseHTTPRequestHandler):
             opt = katalog.option_fuer(name, klasse, familie=umgebung.familie,
                                       modellfamilie=umgebung.modellfamilie)
             if opt is None:
-                return {"fehler": sprache.t("helfer.familie_unbekannt", werte={"name": name})}
+                return {"fehler": language.t("helper.family_unknown", values={"name": name})}
             urteil = pruefe(opt, umgebung)
             if not urteil.anwendbar:
                 return {"fehler": f"{name}: {urteil.text()}"}
@@ -638,7 +631,7 @@ class Behandlung(BaseHTTPRequestHandler):
                     werte = sweep.werte_bereich(float(von), float(bis), int(knopf.get("schritte", 4)),
                                                 ganzzahlig=opt.typ == "int")
                 except (KeyError, TypeError, ValueError) as exc:
-                    return {"fehler": sprache.t("helfer.bereich_ungueltig", werte={"name": name, "fehler": exc})}
+                    return {"fehler": language.t("helper.range_invalid", values={"name": name, "fehler": exc})}
             normalisierte = []
             for wert in werte:
                 wert, fehler = strata_io.normalisiere_wert(opt, wert)
@@ -646,7 +639,7 @@ class Behandlung(BaseHTTPRequestHandler):
                     return {"fehler": f"{name}: {fehler}"}
                 normalisierte.append(wert)
             if not normalisierte:
-                return {"fehler": sprache.t("helfer.keine_werte", werte={"name": name})}
+                return {"fehler": language.t("helper.no_values", values={"name": name})}
             if len(normalisierte) == 1:
                 gruppe.append(sweep.Aenderung(name=name, klasse=klasse, wert=normalisierte[0],
                                               aktion=knopf.get("aktion", "")))
@@ -654,10 +647,10 @@ class Behandlung(BaseHTTPRequestHandler):
                 variiere.append(sweep.Knopf(name=name, klasse=klasse, werte=normalisierte,
                                             aktion=knopf.get("aktion", "")))
         if not gruppe and not variiere:
-            return {"fehler": sprache.t("helfer.keine_aenderung")}
+            return {"fehler": language.t("helper.no_change")}
         anzahl = sweep.kandidat_zahl(variiere)
         if anzahl > sweep.KANDIDATENGRENZE:
-            return {"fehler": sprache.t("helfer.kandidaten_zu_viel",
+            return {"fehler": language.t("helper.candidates_to_many",
                                         werte={"anzahl": anzahl, "grenze": sweep.KANDIDATENGRENZE})}
         lauf = sweep.starte(config_pfad=k["pfad"], gruppe=gruppe, variiere=variiere,
                             modus="übernehmen", runden=int(k.get("runden", sweep.RUNDEN_VORGABE)),

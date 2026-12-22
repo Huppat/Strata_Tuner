@@ -56,11 +56,11 @@ def grund_option_geht_nicht_in_die_Config() -> list[str]:
                                 neu_starten=False)
         protokoll = {e["name"]: str(e.get("erg", "")) for e in antwort["protokoll"]}
         funde: list[str] = []
-        if not protokoll.get("reasoning_effort", "").startswith("gesetzt"):
+        if not protokoll.get("reasoning_effort", "").startswith("set"):
             funde.append(f"reasoning_effort: {protokoll.get('reasoning_effort')!r}")
-        if not protokoll.get("sampling.temperature", "").startswith("gesetzt"):
+        if not protokoll.get("sampling.temperature", "").startswith("set"):
             funde.append(f"sampling.temperature: {protokoll.get('sampling.temperature')!r}")
-        if not protokoll.get("presence_penalty", "").startswith("abgelehnt"):
+        if not protokoll.get("presence_penalty", "").startswith("refused"):
             funde.append(f"presence_penalty (pro Anfrage) wird angenommen: {protokoll.get('presence_penalty')!r}")
         daten = json.loads(pfad.read_text(encoding="utf-8"))
         if daten.get("reasoning_effort") != "high":
@@ -107,7 +107,7 @@ def textwert_aus_der_Liste() -> list[str]:
         antwort = tuner.anwenden(str(pfad), [{"name": "drafting", "klasse": "server", "wert": "dflash2"}],
                                  neu_starten=False)
         erg = antwort["protokoll"][0]
-        if not str(erg.get("erg", "")).startswith("gesetzt"):
+        if not str(erg.get("erg", "")).startswith("set"):
             funde.append(f"drafting=dflash2 abgelehnt: {erg.get('erg')}")
         else:
             daten = json.loads(pfad.read_text(encoding="utf-8"))
@@ -119,7 +119,7 @@ def textwert_aus_der_Liste() -> list[str]:
         antwort = tuner.anwenden(str(pfad), [{"name": "--rope-scaling", "klasse": "engine", "wert": "linear"}],
                                  neu_starten=False)
         erg = antwort["protokoll"][0]
-        if not str(erg.get("erg", "")).startswith("gesetzt"):
+        if not str(erg.get("erg", "")).startswith("set"):
             funde.append(f"--rope-scaling=linear abgelehnt: {erg.get('erg')}")
     return funde
 

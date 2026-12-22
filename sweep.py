@@ -33,7 +33,7 @@ from typing import Any
 import messung
 import strata_io
 import katalog
-import sprache
+import language
 
 ARBEITS_ORDNER = Path(__file__).resolve().parent / "laeufe"
 KANDIDATENGRENZE = 24
@@ -407,19 +407,19 @@ class Lauf:
         drei Messläufe mit, obwohl die Datei längst Kandidaten-Werte trug; kein Neustart kam zustande,
         weil `strata launch --stop` ein Tuner-Modell nicht kennt."""
         if strata_io.port_frei(port):
-            return sprache.t("helfer.port_dient_nichts", werte={"port": port})
+            return language.t("helper.port_the_nothing", values={"port": port})
         pid = strata_io.arbeiter_auf_port(port)
         if pid is None:
-            return sprache.t("helfer.ohne_arbeiter", werte={"port": port})
+            return language.t("helper.without_worker", values={"port": port})
         start = strata_io.prozess_startzeit(pid)
         if start is None:
-            return sprache.t("helfer.startzeit_unbekannt", werte={"port": port})
+            return language.t("helper.start_time_unknown", values={"port": port})
         try:
             datei = Path(self.config_pfad).stat().st_mtime
         except OSError:
-            return sprache.t("helfer.config_nicht_lesbar", werte={"pfad": self.config_pfad})
+            return language.t("helper.config_not_readable", values={"pfad": self.config_pfad})
         if datei > start:
-            return sprache.t("helfer.config_spaeter", werte={"pid": pid})
+            return language.t("helper.config_late", values={"pid": pid})
         return ""
 
     def _start_basis(self) -> int | None:
@@ -474,7 +474,7 @@ class Lauf:
             aenderung = normalisiere_aenderung(daten, aenderung)
             if aenderung.klasse == "server":
                 strata_io.setze_config(daten, aenderung.name, aenderung.wert)
-            elif aenderung.aktion == "umgebung":
+            elif aenderung.aktion == "environment":
                 strata_io.setze_env(daten, aenderung.name, aenderung.wert)
             elif aenderung.name in ("--draft", "drafting") and strata_io.setze_entwurf(daten, aenderung.wert):
                 self._sage(f"{aenderung.name} nicht als Flag: der Config-Schlüssel drafting ist der Schalter")
@@ -554,7 +554,7 @@ def normalisiere_aenderung(daten: dict[str, Any], aenderung: Aenderung) -> Aende
                               modellfamilie=info.get("modellfamilie", ""))
     if opt is None:
         if aenderung.name == "reasoning_effort":
-            raise ValueError(sprache.t("helfer.reasoning_option_fehlt", werte={"name": aenderung.name}))
+            raise ValueError(language.t("helper.reasoning_option_missing", values={"name": aenderung.name}))
         return aenderung
     wert, fehler = strata_io.normalisiere_wert(opt, aenderung.wert)
     if fehler:
@@ -590,7 +590,7 @@ def _lauf_pfad(lauf_id: str) -> Path:
     """Der Ablagepfad eines Laufes; die Kennung ist auf Ziffern, Buchstaben, Punkt und Bindestrich
     beschränkt, damit ein Bildschirmwert niemals einen Pfad ergibt."""
     if not re.fullmatch(r"[A-Za-z0-9._-]+", str(lauf_id)):
-        raise ValueError(sprache.t("helfer.lauf_kennung", werte={"kennung": repr(lauf_id)}))
+        raise ValueError(language.t("helper.run_id", values={"kennung": repr(lauf_id)}))
     return ARBEITS_ORDNER / f"lauf-{lauf_id}.json"
 
 

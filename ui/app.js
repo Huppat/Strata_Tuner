@@ -10,27 +10,12 @@ let configLadeFolge = 0;
 const $ = (id) => document.getElementById(id);
 const text = (wert) => (wert === null || wert === undefined || wert === "" ? "—" : String(wert));
 
-// --------------------------------------------------------------------------- die Sprache
+// --------------------------------------------------------------------------- die Texte
 
-// Die Texte stehen in den Sprachdateien des Helfers; die Seite holt sie sich in der Sprache,
-// die sie dem Helfer nennt: erst die gespeicherte Wahl, sonst die Sprache des Browsers.
-const SPRACHWAHL = "strata-tuner-sprache";
-const WOERTERBUCH = { sprache: "de-DE", woerter: {}, fehlend: [] };
+// Die Texte stehen in den Sprachdateien des Helfers; die Seite holt sie sich dort ab.
+const WOERTERBUCH = { woerter: {}, fehlend: [] };
 
-function sprachwaehlerLesen() {
-  try { return localStorage.getItem(SPRACHWAHL) || ""; } catch (fehler) { return ""; }
-}
-
-function sprachepaar() {
-  return sprachwaehlerLesen();
-}
-
-function sprachKopf() {
-  const gewaehlt = sprachepaar();
-  return gewaehlt ? { "x-strata-sprache": gewaehlt } : {};
-}
-
-// t("schluessel", {name: wert}) — der Text der gewählten Sprache, Platzhalter eingesetzt.
+// t("schluessel", {name: wert}) — der Text der Sprache, Platzhalter eingesetzt.
 function t(schluessel, werte) {
   const vorlage = WOERTERBUCH.woerter[schluessel];
   if (!vorlage) return schluessel;
@@ -50,30 +35,21 @@ function seitenTexteAnpassen() {
   document.querySelectorAll("[data-placeholder-schluessel]").forEach((element) => {
     element.placeholder = t(element.dataset.placeholderSchluessel);
   });
-  document.documentElement.lang = WOERTERBUCH.sprache;
+  document.documentElement.lang = "en";
 }
 
 async function wortschatzLaden() {
   try {
-    const bericht = await fetch("/api/wortschatz", { headers: sprachKopf() }).then((antwort) => antwort.json());
-    WOERTERBUCH.sprache = bericht.sprache || "de-DE";
+    const bericht = await fetch("/api/wortschatz").then((antwort) => antwort.json());
     WOERTERBUCH.woerter = bericht.woerter || {};
     WOERTERBUCH.fehlend = bericht.fehlend || [];
-    if (!sprachepaar()) {
-      try { localStorage.setItem(SPRACHWAHL, WOERTERBUCH.sprache); } catch (fehler) { /* bleibt offen */ }
-    }
-    const feld = $("sprache");
-    if (feld) feld.value = WOERTERBUCH.sprache;
   } catch (fehler) {
     WOERTERBUCH.woerter = {};
   }
 }
 
 async function frage(pfad, option = {}) {
-  const antwort = await fetch(pfad, {
-    ...option,
-    headers: { ...(option.headers || {}), ...sprachKopf() },
-  });
+  const antwort = await fetch(pfad, option);
   const daten = await antwort.json().catch(() => ({ fehler: "keine Antwort" }));
   if (!antwort.ok || daten.fehler) throw new Error(daten.fehler || ("HTTP " + antwort.status));
   return daten;
@@ -116,18 +92,18 @@ window.addEventListener("resize", leistenhoeheAnpassen);
 
 async function anfangLaden() {
   if (location.protocol === "file:") {
-    melde(t("oberflaeche.melde.helfer_notwendig", { hilfe: "sh anlassen.sh", adresse: "http://127.0.0.1:8790" }));
+    melde(t("ui.notice.helper_needed", { hilfe: "sh anlassen.sh", adresse: "http://127.0.0.1:8790" }));
     return;
   }
   try {
     zustand.anfang = await frage("/api/anfang");
   } catch (fehler) {
-    melde(t("oberflaeche.melde.helfer_antwortet_nicht", { grund: fehler.message }));
+    melde(t("ui.notice.helper_answer_not", { grund: fehler.message }));
     return;
   }
   konfigAuswahlBauen();
   const gruppen = $("gruppe");
-  gruppen.innerHTML = `<option value="">${t("oberflaeche.gruppe.alle")}</option>`;
+  gruppen.innerHTML = `<option value="">${t("ui.group.all")}</option>`;
   for (const g of zustand.anfang.gruppen) {
     const option = document.createElement("option");
     option.value = g.id;
@@ -152,7 +128,7 @@ function konfigAuswahlBauen() {
   auswahl.innerHTML = "";
   const gruppen = new Map();
   for (const k of zustand.anfang.configs || []) {
-    const titel = k.familie || t("oberflaeche.config_ohne_familie");
+    const titel = k.familie || t("ui.config_without_family");
     if (!gruppen.has(titel)) gruppen.set(titel, []);
     gruppen.get(titel).push(k);
   }
@@ -168,15 +144,15 @@ function konfigOptionBauen(k) {
   const option = document.createElement("option");
   option.value = k.pfad;
   const zusatz = [];
-  if (k.laeuft) zusatz.push(t("oberflaeche.config.laeuft_auf", { port: k.port }));
-  if (k.art === "lauf") zusatz.push(t("oberflaeche.config.nicht_gespeichert"));
-  if (k.art === "modell") zusatz.push(t("oberflaeche.config.modell_ohne_start"));
-  if (k.art === "zusatz") zusatz.push(t("oberflaeche.config.hinzugewaehlt"));
-  if (!k.schreibbar) zusatz.push(t("oberflaeche.config.nicht_ladinbar"));
+  if (k.laeuft) zusatz.push(t("ui.config.running_on", { port: k.port }));
+  if (k.art === "lauf") zusatz.push(t("ui.config.not_saved"));
+  if (k.art === "modell") zusatz.push(t("ui.config.model_without_start"));
+  if (k.art === "zusatz") zusatz.push(t("ui.config.added"));
+  if (!k.schreibbar) zusatz.push(t("ui.config.not_loadable"));
   option.textContent = k.anzeige + (zusatz.length ? " · " + zusatz.join(" · ") : "");
   option.title = [k.hinweis,
     ...(k.tuning && k.tuning.name
-      ? [t("oberflaeche.config.tuning", { name: k.tuning.name, seit: k.tuning.seit || "" })] : []),
+      ? [t("ui.config.tuning", { name: k.tuning.name, seit: k.tuning.seit || "" })] : []),
     ...Object.entries(k.dateien || {}).map(([rolle, pfad]) => rolle + ": " + String(pfad).split("/").pop()),
   ].filter(Boolean).join("\n");
   if (!k.schreibbar) option.disabled = true;
@@ -186,7 +162,7 @@ function konfigOptionBauen(k) {
 function laufZeigen(laufende, modellName) {
   const feld = $("lauf");
   if (!laufende || !laufende.length) {
-    feld.textContent = t("oberflaeche.lauf.nichts");
+    feld.textContent = t("ui.run.nothing");
     feld.classList.remove("an");
     zustand.port = null;
     return;
@@ -200,7 +176,7 @@ function laufZeigen(laufende, modellName) {
                            : (!geoeffnet || !modellName || modellName === l.name);
   const eintrag = (zustand.anfang.configs || []).find((k) => k.pfad === l.config || k.slug === l.profile);
   const name = eintrag?.anzeige || l.profile || l.name || `Port ${l.port}`;
-  feld.textContent = `${name} · ${l.state} · Port ${l.port}` + (passend ? "" : " " + t("oberflaeche.lauf.geoeffnete_laeuft_nicht"));
+  feld.textContent = `${name} · ${l.state} · Port ${l.port}` + (passend ? "" : " " + t("ui.run.opened_running_not"));
   feld.classList.add("an");
   zustand.port = passend ? l.port : null;
 }
@@ -243,7 +219,7 @@ function planSichern() {
 }
 
 async function configOeffnen(pfad) {
-  if (!pfad) { melde(t("oberflaeche.config_erst_waehlen")); return; }
+  if (!pfad) { melde(t("ui.config_first_choose")); return; }
   const folge = ++configLadeFolge;
   const auswahl = [...$("config").options];
   if (auswahl.some((option) => option.value === pfad)) $("config").value = pfad;
@@ -251,7 +227,7 @@ async function configOeffnen(pfad) {
   try {
     daten = await frage("/api/config?pfad=" + encodeURIComponent(pfad));
   } catch (fehler) {
-    if (folge === configLadeFolge) melde(t("oberflaeche.config_laedt_nicht", { grund: fehler.message }));
+    if (folge === configLadeFolge) melde(t("ui.config_loads_not", { grund: fehler.message }));
     return;
   }
   if (folge !== configLadeFolge) return;
@@ -270,13 +246,13 @@ async function configOeffnen(pfad) {
 
   const e = daten.engine;
   $("steckbrief").innerHTML = [
-    [t("oberflaeche.steckbrief.modell"), daten.config.model_name || daten.config.model || "—"],
-    [t("oberflaeche.steckbrief.engine"), e.version || "—"],
-    [t("oberflaeche.steckbrief.familie"), e.familie === "dsv41" ? t("oberflaeche.steckbrief.familie_deepseek") : t("oberflaeche.steckbrief.familie_qwen")],
-    [t("oberflaeche.steckbrief.backend"), e.backend || t("oberflaeche.steckbrief.unbekannt")],
-    [t("oberflaeche.steckbrief.karten"), daten.karten],
-    [t("oberflaeche.steckbrief.port"), daten.config.port || "—"],
-    [t("oberflaeche.steckbrief.bilder"), e.vision_programm ? t("oberflaeche.ja") : t("oberflaeche.nein")],
+    [t("ui.profile.model"), daten.config.model_name || daten.config.model || "—"],
+    [t("ui.profile.engine"), e.version || "—"],
+    [t("ui.profile.family"), e.familie === "dsv41" ? t("ui.profile.family_deepseek") : t("ui.profile.family_qwen")],
+    [t("ui.profile.backend"), e.backend || t("ui.profile.unknown")],
+    [t("ui.profile.cards"), daten.karten],
+    [t("ui.profile.port"), daten.config.port || "—"],
+    [t("ui.profile.pictures"), e.vision_programm ? t("ui.yes") : t("ui.no")],
   ].map(([k, v]) => `<span>${k}: <b>${text(v)}</b></span>`).join("");
 
   optionenZeigen();
@@ -291,26 +267,26 @@ const KLASSEN_REIHENFOLGE = ["live", "server", "engine", "anfrage"];
 // Angabe aus“, und „nicht belegt“, wenn Strata an keiner Stelle einen Wert nennt.
 function vorgabeText(opt) {
   if (opt.standard) return opt.standard;
-  if (opt.typ === "bool") return t("oberflaeche.vorgabe.aus");
-  return t("oberflaeche.vorgabe.nicht_belegt");
+  if (opt.typ === "bool") return t("ui.default.off");
+  return t("ui.default.not_busy");
 }
 
 function werteMoeglich(opt) {
-  if (opt.typ === "bool") return t("oberflaeche.werte.an_aus");
-  if (opt.typ === "reasoning") return opt.werte.join(" · ") + " " + t("oberflaeche.werte.reasoning_zahl");
+  if (opt.typ === "bool") return t("ui.values.on_off");
+  if (opt.typ === "reasoning") return opt.werte.join(" · ") + " " + t("ui.values.reasoning_number");
   const nummerisch = opt.typ === "int" || opt.typ === "zahl";
   if (opt.werte && opt.werte.length && !nummerisch) return opt.werte.join(" · ");
   const grenze = bereichText(opt);
   if (nummerisch) {
-    const vorschlaege = opt.werte && opt.werte.length ? t("oberflaeche.werte.vorschlaege", { werte: opt.werte.join(" · ") }) : "";
+    const vorschlaege = opt.werte && opt.werte.length ? t("ui.values.tips", { werte: opt.werte.join(" · ") }) : "";
     if (vorschlaege && grenze) return `${vorschlaege} · ${grenze}`;
-    return vorschlaege || grenze || t("oberflaeche.werte.von_hand");
+    return vorschlaege || grenze || t("ui.values.from_hand");
   }
   if (grenze) return grenze;
-  if (opt.typ === "pfad") return t("oberflaeche.werte.pfad");
-  if (opt.typ === "pfadliste") return t("oberflaeche.werte.pfadliste");
-  if (opt.typ === "text") return t("oberflaeche.werte.text");
-  if (opt.typ === "int" || opt.typ === "zahl") return t("oberflaeche.werte.bereich_unbekannt");
+  if (opt.typ === "pfad") return t("ui.values.path");
+  if (opt.typ === "pfadliste") return t("ui.values.path_list");
+  if (opt.typ === "text") return t("ui.values.text");
+  if (opt.typ === "int" || opt.typ === "zahl") return t("ui.values.range_unknown");
   return "";
 }
 
@@ -318,14 +294,14 @@ function werteMoeglich(opt) {
 // Prüfung, die Strata selbst anstellt, und der Messvorschlag des Tuners.
 function bereichText(opt) {
   let grund = "";
-  if (opt.min !== null && opt.max !== null) grund = t("oberflaeche.bereich.von_bis", { von: opt.min, bis: opt.max });
-  else if (opt.min !== null) grund = t("oberflaeche.bereich.ab", { von: opt.min });
-  else if (opt.max !== null) grund = t("oberflaeche.bereich.bis", { bis: opt.max });
+  if (opt.min !== null && opt.max !== null) grund = t("ui.range.from_to", { von: opt.min, bis: opt.max });
+  else if (opt.min !== null) grund = t("ui.range.from", { von: opt.min });
+  else if (opt.max !== null) grund = t("ui.range.to", { bis: opt.max });
   if (!grund && !(opt.vorschlag && opt.vorschlag.length === 2)) return "";
-  const teile = [grund || t("oberflaeche.bereich.keiner")];
-  if (opt.regel) teile.push(t("oberflaeche.bereich.strata_prueft", { regel: opt.regel }));
+  const teile = [grund || t("ui.range.none")];
+  if (opt.regel) teile.push(t("ui.range.strata_check", { regel: opt.regel }));
   if (opt.vorschlag && opt.vorschlag.length === 2) {
-    teile.push(t("oberflaeche.bereich.messvorschlag", { von: opt.vorschlag[0], bis: opt.vorschlag[1] }));
+    teile.push(t("ui.range.measure_tip", { von: opt.vorschlag[0], bis: opt.vorschlag[1] }));
   }
   return teile.join(" · ");
 }
@@ -347,7 +323,7 @@ function optionenZeigen() {
   klassen.push(...[...vorhanden].filter((k) => !klassen.includes(k)));
 
   for (const klasse of klassen) {
-    behaelter.append(trenner(t("oberflaeche.klasse." + klasse), "klasse " + klasse, "klasse"));
+    behaelter.append(trenner(t("ui.class." + klasse), "class " + klasse, "class"));
     const inKlasse = zustand.optionen.filter((z) => z.opt.klasse === klasse);
     const gruppen = new Set(inKlasse.map((z) => z.opt.gruppe));
     const gruppenReihenfolge = zustand.anfang.gruppen.map((g) => g.id).filter((g) => gruppen.has(g));
@@ -368,7 +344,7 @@ function optionenZeigen() {
       for (const zeile of gezeigt) { behaelter.append(zeileBauen(zeile)); sichtbar += 1; }
     }
   }
-  if (!sichtbar) behaelter.innerHTML = `<p class="leer">${t("oberflaeche.keine_option")}</p>`;
+  if (!sichtbar) behaelter.innerHTML = `<p class="leer">${t("ui.no_option")}</p>`;
 }
 
 function trenner(titel, klassenName, art) {
@@ -398,13 +374,13 @@ function zeileBauen(zeile) {
   if (moeglich) {
     const werte = document.createElement("small");
     werte.className = "werte";
-    werte.textContent = t("oberflaeche.moeglich", { werte: moeglich });
+    werte.textContent = t("ui.possible", { werte: moeglich });
     tun.append(werte);
   }
   if (opt.schalter) {
     const schalter = document.createElement("small");
     schalter.className = "schalter";
-    schalter.textContent = t("oberflaeche.appschalter", { schalter: opt.schalter });
+    schalter.textContent = t("ui.app_switch", { schalter: opt.schalter });
     tun.append(schalter);
   }
   knoten.append(tun);
@@ -414,15 +390,15 @@ function zeileBauen(zeile) {
   if (zeile.aktuell === null || zeile.aktuell === undefined || zeile.aktuell === "") {
     if (opt.grundwert) {
       // Die Config nennt die Option nicht; was trotzdem zählt, nennt der Katalog mit der Quellstelle.
-      heute.innerHTML = `<span class="basis">${t("oberflaeche.grundwert")}</span><span class="bwert">${opt.grundwert}</span>`;
-      heute.title = t("oberflaeche.heute.grundwert_titel", { herkunft: opt.herkunft || t("oberflaeche.heute.grundwert_keine_quelle") });
+      heute.innerHTML = `<span class="basis">${t("ui.base_value")}</span><span class="bwert">${opt.grundwert}</span>`;
+      heute.title = t("ui.today.base_value_title", { herkunft: opt.herkunft || t("ui.today.base_value_no_source") });
     } else {
       heute.textContent = "—";
-      heute.title = t("oberflaeche.heute.nichts");
+      heute.title = t("ui.today.nothing");
     }
   } else {
     heute.textContent = text(zeile.aktuell);
-    heute.title = t("oberflaeche.heute.steht");
+    heute.title = t("ui.today.config_holds");
   }
   knoten.append(heute);
 
@@ -430,17 +406,17 @@ function zeileBauen(zeile) {
   vorgabe.className = "vorgabe";
   vorgabe.textContent = vorgabeText(opt);
   const graenden = [];
-  if (opt.regel) graenden.push(t("oberflaeche.vorgabe.prueft", { regel: opt.regel }));
+  if (opt.regel) graenden.push(t("ui.default.check", { regel: opt.regel }));
   if (opt.herkunft) graenden.push(opt.herkunft);
-  if (!opt.standard && opt.typ === "bool") graenden.push(t("oberflaeche.vorgabe.schalter_aus"));
-  if (!opt.standard && opt.typ !== "bool") graenden.push(t("oberflaeche.vorgabe.nirgends"));
-  graenden.push(t("oberflaeche.vorgabe.engine_tut"));
+  if (!opt.standard && opt.typ === "bool") graenden.push(t("ui.default.switch_off"));
+  if (!opt.standard && opt.typ !== "bool") graenden.push(t("ui.default.nowhere"));
+  graenden.push(t("ui.default.engine_does"));
   vorgabe.title = graenden.join(" — ");
   knoten.append(vorgabe);
 
   const neu = document.createElement("div");
   neu.className = "neu";
-  neu.title = t("oberflaeche.neu.titel", { regel: opt.regel ? t("oberflaeche.vorgabe.prueft", { regel: opt.regel }) : "" });
+  neu.title = t("ui.new.title", { regel: opt.regel ? t("ui.default.check", { regel: opt.regel }) : "" });
   if (urteil.anwendbar) neu.append(eingabeBauen(opt, zeile.aktuell));
   // Die Grafikspeicher-Rückgabe ist eine Einzelaktion auf den laufenden Server: sie hängt an dieser
   // Zeile, weil sie ohne jeden Neustart passiert und sonst nirgends im Weg steht.
@@ -449,14 +425,14 @@ function zeileBauen(zeile) {
 
   const klasse = document.createElement("div");
   klasse.className = "klasse " + opt.klasse;
-  klasse.textContent = t("oberflaeche.klasse.kurz." + opt.klasse);
+  klasse.textContent = t("ui.class.short." + opt.klasse);
   klasse.title = zustand.anfang.klassen[opt.klasse] || "";
   knoten.append(klasse);
 
   const urteilKnoten = document.createElement("div");
   urteilKnoten.className = "urteil";
-  if (!urteil.anwendbar) urteilKnoten.innerHTML = `<span class="grund">${t("oberflaeche.urteil.geht_nicht", { grund: urteil.grund })}</span>`;
-  else if (urteil.warnung) urteilKnoten.innerHTML = `<span class="warn">${t("oberflaeche.urteil.hinweis", { warnung: urteil.warnung })}</span>`;
+  if (!urteil.anwendbar) urteilKnoten.innerHTML = `<span class="grund">${t("ui.verdict.works_not", { grund: urteil.grund })}</span>`;
+  else if (urteil.warnung) urteilKnoten.innerHTML = `<span class="warn">${t("ui.verdict.note", { warnung: urteil.warnung })}</span>`;
   else {
     // Kein Vorwort und keine Klasse: die Spalte sagt je Option selbst, was sie mit den Antworten macht.
     urteilKnoten.innerHTML = `<span class="ok">${opt.ergebnis || antwortText(opt.antwort)}</span>`;
@@ -510,14 +486,14 @@ function vorgabeWert(opt, aktuell) {
 function eingabeBauen(opt, aktuell) {
   if (opt.typ === "bool") {
     const feld = document.createElement("select");
-    feld.innerHTML = `<option value="">${t("oberflaeche.eingabe.ohne_angabe")}</option>` +
-      `<option value="an">${t("oberflaeche.eingabe.an")}</option>` +
-      `<option value="aus">${t("oberflaeche.eingabe.aus")}</option>`;
+    feld.innerHTML = `<option value="">${t("ui.input.without_statement")}</option>` +
+      `<option value="an">${t("ui.input.on")}</option>` +
+      `<option value="aus">${t("ui.input.off")}</option>`;
     const vor = vorgabeWert(opt, aktuell) || "";
     feld.value = vor;
     feld.dataset.name = opt.name;
-    feld.title = t("oberflaeche.eingabe.vorbelegt_aktuell") +
-                 (vor ? ": " + vor : t("oberflaeche.eingabe.vorgabe_steht"));
+    feld.title = t("ui.input.before_busy_current") +
+                 (vor ? ": " + vor : t("ui.input.default_column"));
     feld.addEventListener("change", () => merke(opt, feld.value === "an" ? true : feld.value === "aus" ? null : undefined));
     return feld;
   }
@@ -526,20 +502,20 @@ function eingabeBauen(opt, aktuell) {
     // Dropdown; das zweite Feld nimmt eine Zahl von 0 bis 0,99 entgegen.
     const rahmen = document.createElement("div");
     const auswahl = document.createElement("select");
-    auswahl.innerHTML = `<option value="">${t("oberflaeche.eingabe.name_oder_zahl")}</option>` +
+    auswahl.innerHTML = `<option value="">${t("ui.input.name_or_number")}</option>` +
       opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
     const zahlFeld = document.createElement("input");
     zahlFeld.type = "number";
     zahlFeld.min = opt.min;
     zahlFeld.max = opt.max;
     zahlFeld.step = schrittweite(opt);
-    zahlFeld.placeholder = t("oberflaeche.eingabe.zahl_bis", { bis: "0,99" });
+    zahlFeld.placeholder = t("ui.input.number_to", { bis: "0,99" });
     const vor = vorgabeWert(opt, aktuell);
     if (vor !== null && opt.werte.map(String).includes(String(vor))) auswahl.value = String(vor);
     else if (vor !== null) zahlFeld.value = vor;
     auswahl.dataset.name = opt.name;
     zahlFeld.dataset.name = opt.name;
-    rahmen.title = t("oberflaeche.eingabe.reasoning_titel");
+    rahmen.title = t("ui.input.reasoning_title");
     auswahl.addEventListener("change", () => {
       if (auswahl.value) zahlFeld.value = "";
       merke(opt, auswahl.value || undefined);
@@ -554,11 +530,11 @@ function eingabeBauen(opt, aktuell) {
   const nummerisch = opt.typ === "int" || opt.typ === "zahl";
   if (opt.werte.length && !nummerisch) {
     const feld = document.createElement("select");
-    feld.innerHTML = `<option value="">${t("oberflaeche.eingabe.ohne_angabe")}</option>` + opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
+    feld.innerHTML = `<option value="">${t("ui.input.without_statement")}</option>` + opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
     const vor = vorgabeWert(opt, aktuell) || "";
     feld.value = vor;
     feld.dataset.name = opt.name;
-    feld.title = t("oberflaeche.eingabe.vorbelegt_aktuell") + (vor ? ": " + vor : t("oberflaeche.eingabe.vorgabe_steht"));
+    feld.title = t("ui.input.before_busy_current") + (vor ? ": " + vor : t("ui.input.default_column"));
     feld.addEventListener("change", () => merke(opt, feld.value || undefined));
     return feld;
   }
@@ -571,12 +547,12 @@ function eingabeBauen(opt, aktuell) {
   if (opt.typ === "zahl") feld.setAttribute("inputmode", "decimal");
   const vor = vorgabeWert(opt, aktuell);
   if (vor !== null) feld.value = vor;
-  feld.placeholder = t("oberflaeche.eingabe.testwert");
-  feld.title = (bereichText(opt) || t("oberflaeche.eingabe.nach_angabe")) +
-                (schritt && schritt !== "any" && schritt !== "1" ? t("oberflaeche.eingabe.schritte", { schritt }) : "") +
+  feld.placeholder = t("ui.input.test_value");
+  feld.title = (bereichText(opt) || t("ui.input.after_statement")) +
+                (schritt && schritt !== "any" && schritt !== "1" ? t("ui.input.steps", { schritt }) : "") +
                 (vor === null ? "" : (aktuell === null || aktuell === undefined || aktuell === ""
-                    ? t("oberflaeche.eingabe.vorbelegt_grundwert", { wert: vor })
-                    : t("oberflaeche.eingabe.vorbelegt_aktuell")));
+                    ? t("ui.input.before_busy_base_value", { wert: vor })
+                    : t("ui.input.before_busy_current")));
   feld.dataset.name = opt.name;
   feld.addEventListener("change", () => merke(opt, feld.value === "" ? undefined : feld.value));
   if (nummerisch && opt.werte.length) {
@@ -627,7 +603,7 @@ function koerbZeigen() {
   behaelter.innerHTML = "";
   planSichern();
   if (!zustand.korb.size) {
-    behaelter.innerHTML = `<p class="leer">${t("oberflaeche.korb.leer")}</p>`;
+    behaelter.innerHTML = `<p class="leer">${t("ui.basket.empty")}</p>`;
     $("anwenden").disabled = true;
     return;
   }
@@ -635,10 +611,10 @@ function koerbZeigen() {
   for (const [name, aenderung] of zustand.korb) {
     const zeile = document.createElement("div");
     zeile.className = "stueck";
-    zeile.innerHTML = `<span>${name}<br><span class="wert">→ ${aenderung.wert === true ? t("oberflaeche.eingabe.an") : aenderung.wert === null ? t("oberflaeche.eingabe.aus") : text(aenderung.wert)}</span></span>`;
+    zeile.innerHTML = `<span>${name}<br><span class="wert">→ ${aenderung.wert === true ? t("ui.input.on") : aenderung.wert === null ? t("ui.input.off") : text(aenderung.wert)}</span></span>`;
     const weg = document.createElement("button");
     weg.className = "sekundaer";
-    weg.textContent = t("oberflaeche.korb.weg");
+    weg.textContent = t("ui.basket.path");
     weg.addEventListener("click", () => { zustand.korb.delete(name); koerbZeigen(); });
     zeile.append(weg);
     behaelter.append(zeile);
@@ -660,19 +636,19 @@ async function anwenden() {
     // Ohne diesen Zweig blieb der Bildschirm leer: der Helfer meldete den Fehler nur als
     // HTTP-Fehler, und der Korb stand weiter da (21.12.2026, 00:36 Uhr).
     feld.classList.remove("verborgen");
-    feld.textContent = t("oberflaeche.anwenden.geht_nicht", { grund: fehler.message }) +
-                       "\n" + t("oberflaeche.anwenden.datei_bleibt");
+    feld.textContent = t("ui.apply.works_not", { grund: fehler.message }) +
+                       "\n" + t("ui.apply.file_keeps");
     return;
   }
   feld.classList.remove("verborgen");
-  feld.textContent = t("oberflaeche.anwenden.geschrieben", { pfad: ergebnis.pfad || zustand.config.pfad }) + "\n"
+  feld.textContent = t("ui.apply.written", { pfad: ergebnis.pfad || zustand.config.pfad }) + "\n"
     + (ergebnis.protokoll || [])
       .map((p) => p.warnung
-        ? t("oberflaeche.anwenden.zeile_mit_hinweis", { name: p.name, erg: p.erg, warnung: p.warnung })
-        : t("oberflaeche.anwenden.zeile", { name: p.name, erg: p.erg })).join("\n")
+        ? t("ui.apply.line_with_note", { name: p.name, erg: p.erg, warnung: p.warnung })
+        : t("ui.apply.line", { name: p.name, erg: p.erg })).join("\n")
     + (ergebnis.neustart
-        ? "\n\n" + t("oberflaeche.anwenden.neustart",
-              { status: ergebnis.neustart.ok ? t("oberflaeche.anwenden.neustart.angestossen") : t("oberflaeche.anwenden.neustart.fehlgeschlagen") }) +
+        ? "\n\n" + t("ui.apply.restart",
+              { status: ergebnis.neustart.ok ? t("ui.apply.restart.triggered") : t("ui.apply.restart.failed") }) +
           "\n" + (ergebnis.neustart.ausgabe || ergebnis.neustart.fehler || "")
         : "");
   zustand.korb.clear();
@@ -689,13 +665,13 @@ async function anwenden() {
 function vramZeileBauen() {
   const reihe = document.createElement("div");
   reihe.className = "vram-zeile";
-  reihe.title = t("oberflaeche.vram.titel");
+  reihe.title = t("ui.vram.title");
   const feld = document.createElement("input");
   feld.type = "number";
-  feld.placeholder = t("oberflaeche.vram.platzhalter");
+  feld.placeholder = t("ui.vram.placeholder");
   reihe.append(feld);
   const knopf = document.createElement("button");
-  knopf.textContent = t("oberflaeche.vram.jetzt");
+  knopf.textContent = t("ui.vram.now");
   knopf.addEventListener("click", async () => {
     const antwort = await senden("/api/leben", {
       port: zustand.port, aktion: "vram",
@@ -703,7 +679,7 @@ function vramZeileBauen() {
     });
     const r = $("ergebnis");
     r.classList.remove("verborgen");
-    r.textContent = t("oberflaeche.vram.meldung", { code: antwort.code, antwort: JSON.stringify(antwort.antwort).slice(0, 300) });
+    r.textContent = t("ui.vram.message", { code: antwort.code, antwort: JSON.stringify(antwort.antwort).slice(0, 300) });
   });
   reihe.append(knopf);
   return reihe;
@@ -722,7 +698,7 @@ function planZeigen() {
   planSichern();
   const hinweis = document.createElement("p");
   hinweis.className = "hinweis";
-  hinweis.textContent = t("oberflaeche.plan.hinweis");
+  hinweis.textContent = t("ui.plan.note");
   behaelter.append(hinweis);
 
   for (const eintrag of zustand.messplan.values()) behaelter.append(planZeileTest(eintrag));
@@ -730,7 +706,7 @@ function planZeigen() {
   if (!zustand.messplan.size && !zustand.bereiche.size) {
     const leer = document.createElement("p");
     leer.className = "leer";
-    leer.textContent = t("oberflaeche.plan.leer");
+    leer.textContent = t("ui.plan.empty");
     behaelter.append(leer);
   }
 
@@ -739,7 +715,7 @@ function planZeigen() {
   const auswahl = document.createElement("select");
   auswahl.id = "plan-auswahl";
   auswahl.disabled = !tauglich.length;
-  auswahl.innerHTML = `<option value="">${t("oberflaeche.plan.auswahl")}</option>` +
+  auswahl.innerHTML = `<option value="">${t("ui.plan.choice")}</option>` +
     tauglich.map((z) => `<option value="${z.opt.name}">${z.opt.name} — ${z.opt.deutsch.slice(0, 60)}</option>`).join("");
   auswahl.addEventListener("change", () => {
     if (!auswahl.value) return;
@@ -755,7 +731,7 @@ function wegKnopf(eintrag, sammlung) {
   const weg = document.createElement("button");
   weg.className = "sekundaer";
   weg.textContent = "✕";
-  weg.title = t("oberflaeche.plan.weg_titel");
+  weg.title = t("ui.plan.path_title");
   weg.addEventListener("click", () => { sammlung.delete(eintrag.name); planZeigen(); });
   return weg;
 }
@@ -775,16 +751,16 @@ function planZeileTest(eintrag) {
     // Zum Messen taugt sie, zum Hinschreiben nicht.
     const merk = document.createElement("small");
     merk.className = "werte";
-    merk.textContent = t("oberflaeche.plan.nur_messen");
-    merk.title = t("oberflaeche.plan.nur_messen_titel");
+    merk.textContent = t("ui.plan.only_measure");
+    merk.title = t("ui.plan.only_measure_title");
     reihe.append(merk);
     return reihe;
   }
   const direkt = document.createElement("button");
   direkt.className = "sekundaer";
-  direkt.textContent = t("oberflaeche.plan.uebernehmen");
-  direkt.title = t("oberflaeche.plan.uebernehmen_titel") +
-                 (eintrag.klasse === "engine" ? " " + t("oberflaeche.plan.uebernehmen_engine_neustart") : "");
+  direkt.textContent = t("ui.plan.over_take");
+  direkt.title = t("ui.plan.over_take_title") +
+                 (eintrag.klasse === "engine" ? " " + t("ui.plan.over_take_engine_restart") : "");
   direkt.addEventListener("click", () => {
     const wert = eintrag.werte[0];
     direktUebernehmen(eintrag.name, wert === "an" ? true : wert === "aus" ? null : wert);
@@ -809,8 +785,8 @@ function bereichAnlegen(name) {
     // Zeile trennen die Werte, damit ein Dezimalkomma innerhalb einer Zahl erhalten bleibt.
     const aufzaehlung = ["enum", "enums", "reasoning"].includes(opt.typ);
     eintrag.text = aufzaehlung ? (opt.werte || []).join("; ") : "";
-    eintrag.tipp = aufzaehlung ? t("oberflaeche.plan.werte_trennen")
-        : (bereichText(opt) || t("oberflaeche.plan.kein_bereich")) + " — " + t("oberflaeche.plan.werte_eintragen");
+    eintrag.tipp = aufzaehlung ? t("ui.plan.values_separate")
+        : (bereichText(opt) || t("ui.plan.no_range")) + " — " + t("ui.plan.values_entry");
   } else {
     eintrag.von = von;
     eintrag.bis = bis;
@@ -831,8 +807,8 @@ function planZeileBereich(eintrag) {
     const feld = document.createElement("input");
     feld.type = "text";
     feld.value = eintrag.text;
-    feld.title = eintrag.tipp || t("oberflaeche.plan.werte_trennen");
-    feld.placeholder = t("oberflaeche.plan.platzhalter_werte");
+    feld.title = eintrag.tipp || t("ui.plan.values_separate");
+    feld.placeholder = t("ui.plan.placeholder_values");
     feld.style.gridColumn = "2 / 5";
     feld.addEventListener("change", () => { eintrag.text = feld.value; });
     reihe.append(feld);
@@ -841,7 +817,7 @@ function planZeileBereich(eintrag) {
       const feld = document.createElement("input");
       feld.type = "number";
       feld.value = eintrag[titel];
-      feld.title = titel === "schritte" ? t("oberflaeche.plan.schritte_titel") : (eintrag.tipp || t(`oberflaeche.plan.${titel}`));
+      feld.title = titel === "schritte" ? t("ui.plan.steps_title") : (eintrag.tipp || t(`ui.plan.${titel}`));
       if (titel === "schritte") { feld.min = 2; feld.max = 24; feld.step = "1"; }
       else if (eintrag.typ === "int") feld.step = "1";
       else { feld.step = eintrag.schritt || "any"; feld.setAttribute("inputmode", "decimal"); }
@@ -873,7 +849,7 @@ async function sweepStarten() {
     }
     knopfe.push(grundlage);
   }
-  if (!knopfe.length) { $("sweep").textContent = t("oberflaeche.sweep.erst_wert"); return; }
+  if (!knopfe.length) { $("sweep").textContent = t("ui.sweep.first_value"); return; }
   if (!zustand.config) { $("sweep").textContent = "Erst eine Config laden."; return; }
   $("sweep-start").disabled = true;
   try {
@@ -884,14 +860,14 @@ async function sweepStarten() {
       schwelle: Number($("schwelle").value || 3),
       schluessel: zustand.schluessel,
     });
-    if (antwort.fehler) { $("sweep").textContent = t("oberflaeche.sweep.start_geht_nicht", { grund: antwort.fehler }); return; }
-    const gruppenText = (antwort.gruppe || []).join(", ") || t("oberflaeche.sweep.keine_aenderung");
-    $("sweep").textContent = t("oberflaeche.sweep.gestartet",
+    if (antwort.fehler) { $("sweep").textContent = t("ui.sweep.start_works_not", { grund: antwort.fehler }); return; }
+    const gruppenText = (antwort.gruppe || []).join(", ") || t("ui.sweep.no_change");
+    $("sweep").textContent = t("ui.sweep.started",
       { anzahl: antwort.kandidaten || 1, gruppe: gruppenText }) +
-      ((antwort.variiere || []).length ? ", " + t("oberflaeche.sweep.variiert", { werte: (antwort.variiere || []).join(", ") }) : "");
+      ((antwort.variiere || []).length ? ", " + t("ui.sweep.varies", { werte: (antwort.variiere || []).join(", ") }) : "");
     pollingStarten();
   } catch (fehler) {
-    $("sweep").textContent = t("oberflaeche.sweep.start_geht_nicht", { grund: fehler.message });
+    $("sweep").textContent = t("ui.sweep.start_works_not", { grund: fehler.message });
   } finally {
     $("sweep-start").disabled = false;
   }
@@ -903,7 +879,7 @@ const autoOptionen = { markiert: new Set() };
 
 function autoOptionenZeigen(vorlagen) {
   const feld = $("optionen-liste");
-  if (vorlagen.fehler) { feld.textContent = t("oberflaeche.auto.optionen_fehlen", { grund: vorlagen.fehler }); return; }
+  if (vorlagen.fehler) { feld.textContent = t("ui.auto.options_missing", { grund: vorlagen.fehler }); return; }
   const zeile = (eintrag) => {
     const kandidaten = (eintrag.kandidaten || []).join(", ");
     const klein = (text) => `<span class="klein">${text}</span>`;
@@ -911,45 +887,45 @@ function autoOptionenZeigen(vorlagen) {
       <input type="checkbox" data-optionen="${eintrag.id}" ${autoOptionen.markiert.has(eintrag.id) ? "checked" : ""}>
       <span class="optionkopf"><b>${eintrag.etikett}</b> <span class="klein">(${eintrag.antwort})</span></span>
       ${klein((eintrag.aenderungen || []).map((a) => a.name + " = " + a.wert).join(", "))}
-      ${kandidaten ? klein(t("oberflaeche.auto.messwerte", { werte: kandidaten })) : ""}
-      ${(eintrag.ungeprueft || []).length ? klein(t("oberflaeche.auto.bedingung_ungeprueft", { bedingungen: eintrag.ungeprueft.join(", ") })) : ""}
+      ${kandidaten ? klein(t("ui.auto.measurements", { werte: kandidaten })) : ""}
+      ${(eintrag.ungeprueft || []).length ? klein(t("ui.auto.condition_unchecked", { bedingungen: eintrag.ungeprueft.join(", ") })) : ""}
       ${klein(eintrag.herkunft || "")}
     </label>`;
   };
   const reihen = (vorlagen.optionen || []).map(zeile).join("");
   const ausgelassen = (vorlagen.ausgelassen || []).length
-    ? `<p class="klein">${t("oberflaeche.auto.nicht_im_angebot")}: ${vorlagen.ausgelassen
+    ? `<p class="klein">${t("ui.auto.not_in_offer")}: ${vorlagen.ausgelassen
         .map((a) => a.id + " — " + a.grund).join(", ")}</p>` : "";
   feld.innerHTML = reihen + ausgelassen;
-  $("auto-hinweis").textContent = t("oberflaeche.auto.hinweis", {
+  $("auto-hinweis").textContent = t("ui.auto.note", {
       anzahl: (vorlagen.optionen || []).length,
       familie: vorlagen.familie || "?",
       backend: vorlagen.backend ? " / " + vorlagen.backend : "",
       fassung: vorlagen.fassung || "?",
     }) +
     (vorlagen.tabelle_unpassend
-      ? " — " + t("oberflaeche.auto.tabelle_unpassend", {
+      ? " — " + t("ui.auto.table_unfit", {
           fassung: vorlagen.fassung, control_fassung: vorlagen.control_fassung || "?" })
       : "");
 }
 
 async function autoOptionenLaden(pfad = zustand.config?.pfad, folge = configLadeFolge) {
-  if (!pfad) { $("optionen-liste").textContent = t("oberflaeche.erst_config"); return; }
+  if (!pfad) { $("optionen-liste").textContent = t("ui.first_config"); return; }
   try {
     const vorlagen = await frage("/api/optionen?pfad=" + encodeURIComponent(pfad));
     if (folge !== configLadeFolge) return;
     autoOptionenZeigen(vorlagen);
   } catch (fehler) {
     if (folge === configLadeFolge)
-      $("optionen-liste").textContent = t("oberflaeche.auto.optionen_fehlen", { grund: fehler.message });
+      $("optionen-liste").textContent = t("ui.auto.options_missing", { grund: fehler.message });
   }
 }
 
 async function autoStarten() {
   const angekreuzt = [...document.querySelectorAll("#optionen-liste input[data-optionen]:checked")]
     .map((knopf) => knopf.dataset.optionen);
-  if (!angekreuzt.length) { $("auto-hinweis").textContent = t("oberflaeche.auto.erst_ankreuzen"); return; }
-  if (!zustand.config) { $("auto-hinweis").textContent = t("oberflaeche.erst_config"); return; }
+  if (!angekreuzt.length) { $("auto-hinweis").textContent = t("ui.auto.first_check"); return; }
+  if (!zustand.config) { $("auto-hinweis").textContent = t("ui.first_config"); return; }
   $("auto-start").disabled = true;
   try {
     const antwort = await senden("/api/auto", {
@@ -961,12 +937,12 @@ async function autoStarten() {
       erlaubt_nicht_wiederholbar: $("auto-nichtwiederholbar").checked,
       schluessel: zustand.schluessel,
     });
-    if (antwort.fehler) { $("auto-hinweis").textContent = t("oberflaeche.auto.lauf_geht_nicht", { grund: antwort.fehler }); return; }
-    $("auto-hinweis").textContent = t("oberflaeche.auto.laeuft", {
+    if (antwort.fehler) { $("auto-hinweis").textContent = t("ui.auto.run_works_not", { grund: antwort.fehler }); return; }
+    $("auto-hinweis").textContent = t("ui.auto.running", {
       optionen: antwort.optionen.length, kandidaten: antwort.kandidaten, zeit: antwort.zeit_min });
     pollingStarten();
   } catch (fehler) {
-    $("auto-hinweis").textContent = t("oberflaeche.auto.lauf_geht_nicht", { grund: fehler.message });
+    $("auto-hinweis").textContent = t("ui.auto.run_works_not", { grund: fehler.message });
   } finally {
     $("auto-start").disabled = false;
   }
@@ -1000,7 +976,7 @@ function pollingStarten() {
 
 function sweepZeigen(stand) {
   const behaelter = $("sweep");
-  if (!stand || !stand.status) { behaelter.innerHTML = '<p class="leer">' + t("oberflaeche.sweep.noch_kein_lauf") + '</p>'; return; }
+  if (!stand || !stand.status) { behaelter.innerHTML = '<p class="leer">' + t("ui.sweep.still_no_run") + '</p>'; return; }
   const basis = stand.basis || {};
   const zeilen = (stand.ergebnisse || []).map((e) => {
     const urteil = e.urteil || {};
@@ -1009,25 +985,25 @@ function sweepZeigen(stand) {
     const mess = e.messung || {};
     return `<tr><td>${e.knopf}</td><td>${text(mess.decode_tok_s)}</td><td>${text(mess.prompt_tok_s)}</td>` +
       `<td>${text(mess.ttft_ms)}</td><td class="gewinn ${klasse}">${gewinn === null || gewinn === undefined ? "—" : gewinn + " %"}</td>` +
-      `<td>${urteil.nimmt ? t("oberflaeche.sweep.nehmen") : ((urteil.gruende || []).join("; ") || t("oberflaeche.sweep.bleibt_aussen"))}</td></tr>`;
+      `<td>${urteil.nimmt ? t("ui.sweep.take") : ((urteil.gruende || []).join("; ") || t("ui.sweep.keeps_outer"))}</td></tr>`;
   }).join("");
   const laufende_ereignisse = (stand.ereignisse || []).slice(-4);
   behaelter.innerHTML = `
     <p><b>${stand.status}</b>${stand.schritt ? " · " + stand.schritt : ""} · ${stand.laufzeit_s || 0} s</p>
     <div class="fortschritt"><div style="width:${Math.round((stand.fortschritt || 0) * 100)}%"></div></div>
-    <p class="hinweis">${t("oberflaeche.sweep.tut_gerade")}: <b>${laufende_ereignisse.length
+    <p class="hinweis">${t("ui.sweep.does_just")}: <b>${laufende_ereignisse.length
       ? laufende_ereignisse[laufende_ereignisse.length - 1].replace(/^\d\d:\d\d:\d\d /, "")
-      : t("oberflaeche.sweep.beginnt")}</b></p>
+      : t("ui.sweep.begins")}</b></p>
     <details class="ereignisse klein"${stand.status === "läuft" ? " offen" : ""}>
-      <summary>${t("oberflaeche.sweep.bisher")}</summary>
-      ${(laufende_ereignisse.join("\n") || t("oberflaeche.sweep.noch_nichts"))}</details>
-    <p>${t("oberflaeche.sweep.basis", { antworten: text(basis.decode_tok_s), lesen: text(basis.prompt_tok_s),
+      <summary>${t("ui.sweep.so_far")}</summary>
+      ${(laufende_ereignisse.join("\n") || t("ui.sweep.still_nothing"))}</details>
+    <p>${t("ui.sweep.base", { antworten: text(basis.decode_tok_s), lesen: text(basis.prompt_tok_s),
        reaktion: text(basis.ttft_ms), rauschen: text(stand.rauschen_prozent), kandidaten: text(stand.kandidaten) })}</p>
-    ${stand.rauschen_warnt ? `<p class="warnung">${t("oberflaeche.sweep.rauschen_warnt",
+    ${stand.rauschen_warnt ? `<p class="warnung">${t("ui.sweep.noise_warns",
        { rauschen: text(stand.rauschen_prozent), schwelle: text(stand.schwelle_wirksam) })}</p>` : ""}
-    <table class="tabelle"><thead><tr><th>${t("oberflaeche.sweep.kopf.kandidat")}</th><th>${t("oberflaeche.sweep.kopf.antworten")}</th><th>${t("oberflaeche.sweep.kopf.lesen")}</th><th>${t("oberflaeche.sweep.kopf.reaktion")}</th><th>${t("oberflaeche.sweep.kopf.gewinn")}</th><th>${t("oberflaeche.sweep.kopf.ergebnis")}</th></tr></thead>
+    <table class="tabelle"><thead><tr><th>${t("ui.sweep.head.candidate")}</th><th>${t("ui.sweep.head.answers")}</th><th>${t("ui.sweep.head.read")}</th><th>${t("ui.sweep.head.reaction")}</th><th>${t("ui.sweep.head.gain")}</th><th>${t("ui.sweep.head.result")}</th></tr></thead>
     <tbody>${zeilen}</tbody></table>
-    <button class="sekundaer" id="einzelheiten">${t("oberflaeche.sweep.einzelheiten")}</button>`;
+    <button class="sekundaer" id="einzelheiten">${t("ui.sweep.details")}</button>`;
   $("einzelheiten").addEventListener("click", () => {
     window.open("/ergebnis.html", "ergebnis");
   });
@@ -1036,16 +1012,16 @@ function sweepZeigen(stand) {
   if (!beste) return;
   const knopf = document.createElement("button");
   knopf.className = "primary";
-  knopf.textContent = t("oberflaeche.sweep.gruppe_speichern", { knopf: beste.knopf });
+  knopf.textContent = t("ui.sweep.group_save", { knopf: beste.knopf });
   knopf.title = (beste.klasse === "live" || beste.klasse === "anfrage")
-    ? t("oberflaeche.sweep.gruppe_speichern_live")
-    : t("oberflaeche.sweep.gruppe_speichern_config") +
-      (beste.klasse === "engine" || beste.klasse === "server" ? " " + t("oberflaeche.sweep.gruppe_speichern_neustart") : "");
+    ? t("ui.sweep.group_save_live")
+    : t("ui.sweep.group_save_config") +
+      (beste.klasse === "engine" || beste.klasse === "server" ? " " + t("ui.sweep.group_save_restart") : "");
   knopf.addEventListener("click", () => gruppeSpeichern(beste));
   behaelter.append(knopf);
 }
 
-const anzeige = (wert) => (wert === true ? t("oberflaeche.eingabe.an") : wert === false ? t("oberflaeche.eingabe.aus") :
+const anzeige = (wert) => (wert === true ? t("ui.input.on") : wert === false ? t("ui.input.off") :
                            wert === null || wert === undefined ? "—" : String(wert));
 
 // Die breite Ergebnisseite liegt für sich in ergebnis.html + ergebnis.js: sie fragt denselben Lauf ab
@@ -1071,7 +1047,7 @@ async function gruppeSpeichern(beste) {
   try {
     await anwenden();
   } catch (fehler) {
-    $("sweep").textContent = t("oberflaeche.sweep.speichern_geht_nicht", { grund: fehler.message });
+    $("sweep").textContent = t("ui.sweep.save_works_not", { grund: fehler.message });
   }
 }
 
@@ -1086,7 +1062,7 @@ const zahlOderText = (wert) => {
 async function sofortEinstellen(aenderungen) {
   const zeile = $("sweep");
   if (!zustand.port) {
-    zeile.textContent = t("oberflaeche.sofort.ohne_modell",
+    zeile.textContent = t("ui.instant.without_model",
                         { namen: aenderungen.map((a) => a.name).join(", ") });
     return;
   }
@@ -1097,13 +1073,13 @@ async function sofortEinstellen(aenderungen) {
       daten: Object.fromEntries(aenderungen.map((a) => [a.name, zahlOderText(a.wert)])),
     });
     if (antwort.fund && antwort.fund.length) {
-      zeile.textContent = t("oberflaeche.sofort.nichts") + ": " +
+      zeile.textContent = t("ui.instant.nothing") + ": " +
         antwort.fund.map((f) => `${f.name} — ${f.grund}`).join("; ");
       return;
     }
-    zeile.textContent = t("oberflaeche.sofort.ohne_neustart", { namen: aenderungen.map((a) => a.name).join(", "), code: antwort.code });
+    zeile.textContent = t("ui.instant.without_restart", { namen: aenderungen.map((a) => a.name).join(", "), code: antwort.code });
   } catch (fehler) {
-    zeile.textContent = t("oberflaeche.sofort.geht_nicht", { grund: fehler.message });
+    zeile.textContent = t("ui.instant.works_not", { grund: fehler.message });
   }
 }
 
@@ -1118,17 +1094,17 @@ async function engineStarten() {
   if (!zustand.config) { zeile.textContent = "Erst eine Config laden."; return; }
   const pfad = zustand.config.pfad;
   knopf.disabled = true;
-  knopf.textContent = t("oberflaeche.engine.startet");
-  zeile.textContent = t("oberflaeche.engine.startet_mit", { datei: String(pfad).split("/").pop() });
+  knopf.textContent = t("ui.engine.starts");
+  zeile.textContent = t("ui.engine.starts_with", { datei: String(pfad).split("/").pop() });
   try {
     const antwort = await senden("/api/engine", { aktion: "start", pfad });
-    zeile.textContent = antwort.ok ? t("oberflaeche.engine.startet_gefordert")
-                                   : t("oberflaeche.engine.geht_nicht", { grund: antwort.fehler || t("oberflaeche.engine.unbekannter_grund") });
+    zeile.textContent = antwort.ok ? t("ui.engine.starts_asked")
+                                   : t("ui.engine.works_not", { grund: antwort.fehler || t("ui.engine.unknown_reason") });
   } catch (fehler) {
-    zeile.textContent = t("oberflaeche.engine.geht_nicht", { grund: fehler.message });
+    zeile.textContent = t("ui.engine.works_not", { grund: fehler.message });
   } finally {
     knopf.disabled = false;
-    knopf.textContent = t("oberflaeche.engine.starten");
+    knopf.textContent = t("ui.engine.start");
   }
   try {
     const daten = await frage("/api/anfang");
@@ -1149,17 +1125,17 @@ async function engineNeuStarten() {
   if (!zustand.config) { zeile.textContent = "Erst eine Config laden."; return; }
   const pfad = zustand.config.pfad;
   knopf.disabled = true;
-  knopf.textContent = t("oberflaeche.engine.startet_neu");
-  zeile.textContent = t("oberflaeche.engine.startet_mit_neu", { datei: String(pfad).split("/").pop() });
+  knopf.textContent = t("ui.engine.starts_new");
+  zeile.textContent = t("ui.engine.starts_with_new", { datei: String(pfad).split("/").pop() });
   try {
     const antwort = await senden("/api/engine", { aktion: "neu_starten", pfad });
-    zeile.textContent = antwort.ok ? t("oberflaeche.engine.startet_gefordert_neu")
-                                   : t("oberflaeche.engine.neustart_geht_nicht", { grund: antwort.fehler || t("oberflaeche.engine.unbekannter_grund") });
+    zeile.textContent = antwort.ok ? t("ui.engine.starts_asked_new")
+                                   : t("ui.engine.restart_works_not", { grund: antwort.fehler || t("ui.engine.unknown_reason") });
   } catch (fehler) {
-    zeile.textContent = t("oberflaeche.engine.neustart_geht_nicht", { grund: fehler.message });
+    zeile.textContent = t("ui.engine.restart_works_not", { grund: fehler.message });
   } finally {
     knopf.disabled = false;
-    knopf.textContent = t("oberflaeche.engine.neu_starten");
+    knopf.textContent = t("ui.engine.new_start");
   }
   try {
     const daten = await frage("/api/anfang");
@@ -1173,15 +1149,15 @@ async function engineNeuStarten() {
 // --------------------------------------------------------------------------- los geht es
 
 async function schnellMessen() {
-  if (!zustand.port) { $("ergebnis").textContent = t("oberflaeche.schnell.ohne_modell"); return; }
-  $("sweep").textContent = t("oberflaeche.schnell.laeuft");
+  if (!zustand.port) { $("ergebnis").textContent = t("ui.fast.without_model"); return; }
+  $("sweep").textContent = t("ui.fast.running");
   const messung = await senden("/api/messen", { port: zustand.port, runden: 2, schluessel: zustand.schluessel });
-  $("sweep").innerHTML = `<p>${t("oberflaeche.schnell.auf_port", { port: zustand.port })}</p>
+  $("sweep").innerHTML = `<p>${t("ui.fast.on_port", { port: zustand.port })}</p>
     <table class="tabelle"><tbody>
-    <tr><td>${t("oberflaeche.schnell.antworten")}</td><td>${t("oberflaeche.schnell.woerter_pro_sekunde", { wert: text(messung.decode_tok_s) })}</td></tr>
-    <tr><td>${t("oberflaeche.schnell.prompt_lesen")}</td><td>${t("oberflaeche.schnell.woerter_pro_sekunde", { wert: text(messung.prompt_tok_s) })}</td></tr>
-    <tr><td>${t("oberflaeche.schnell.erste_antwort")}</td><td>${t("oberflaeche.schnell.millisekunden", { wert: text(messung.ttft_ms) })}</td></tr>
-    <tr><td>${t("oberflaeche.schnell.messrauschen")}</td><td>${t("oberflaeche.schnell.woerter_pro_sekunde", { wert: text(messung.decode_streuung) })}</td></tr>
+    <tr><td>${t("ui.fast.answers")}</td><td>${t("ui.fast.words_per_second", { wert: text(messung.decode_tok_s) })}</td></tr>
+    <tr><td>${t("ui.fast.prompt_read")}</td><td>${t("ui.fast.words_per_second", { wert: text(messung.prompt_tok_s) })}</td></tr>
+    <tr><td>${t("ui.fast.first_answer")}</td><td>${t("ui.fast.milliseconds", { wert: text(messung.ttft_ms) })}</td></tr>
+    <tr><td>${t("ui.fast.measure_noise")}</td><td>${t("ui.fast.words_per_second", { wert: text(messung.decode_streuung) })}</td></tr>
     </tbody></table>`;
 }
 
@@ -1192,20 +1168,20 @@ $("nur-tempo").addEventListener("change", optionenZeigen);
 $("auch-diagnose").addEventListener("change", optionenZeigen);
 $("oeffnen").addEventListener("click", async () => {
   const pfad = $("pfad").value.trim();
-  if (!pfad) { melde(t("oberflaeche.melde.pfad_noetig")); return; }
+  if (!pfad) { melde(t("ui.notice.path_needed")); return; }
   try {
     await senden("/api/ordner", { pfade: [pfad.replace(/\/[^/]*$/, "")] });
-  } catch (fehler) { melde(t("oberflaeche.ordner.geht_nicht", { grund: fehler.message })); }
+  } catch (fehler) { melde(t("ui.folder.works_not", { grund: fehler.message })); }
   await configOeffnen(pfad);
 });
 $("waehlen").addEventListener("click", async () => {
-  $("waehlen").textContent = t("oberflaeche.waehlen.offen");
+  $("waehlen").textContent = t("ui.choose.open");
   try {
     const antwort = await senden("/api/auswaehlen", { anfang: $("pfad").value || "" });
     if (antwort.pfad) { $("pfad").value = antwort.pfad; await configOeffnen(antwort.pfad); }
     else if (antwort.fehler) $("ergebnis").textContent = antwort.fehler;
   } finally {
-    $("waehlen").textContent = t("oberflaeche.waehlen.bereit");
+    $("waehlen").textContent = t("ui.choose.ready");
   }
 });
 $("anwenden").addEventListener("click", anwenden);
@@ -1217,7 +1193,7 @@ $("plan-leeren").addEventListener("click", () => {
   zustand.messplan.clear();
   zustand.bereiche.clear();
   planZeigen();
-  $("sweep").textContent = t("oberflaeche.plan.leergeeicht");
+  $("sweep").textContent = t("ui.plan.emptied");
 });
 $("engine-start").addEventListener("click", engineStarten);
 $("engine-neu").addEventListener("click", engineNeuStarten);
@@ -1251,7 +1227,7 @@ function updateAnzeigen(stand) {
   feld.innerHTML = "";
   if (!bericht) {
     feld.hidden = false;
-    feld.textContent = t("oberflaeche.update.pruefung_laeuft");
+    feld.textContent = t("ui.update.check_running");
     return;
   }
   const neue = (bericht.komponenten || []).map(updateZeile).filter(Boolean);
@@ -1273,8 +1249,8 @@ function updateAnzeigen(stand) {
   feld.hidden = false;
 
   const ueberschrift = document.createElement("b");
-  ueberschrift.textContent = bericht.fehler ? t("oberflaeche.update.nicht_geprueft") :
-    (neue.length ? t("oberflaeche.update.verfuegbar") : t("oberflaeche.update.neuester_stand"));
+  ueberschrift.textContent = bericht.fehler ? t("ui.update.not_checked") :
+    (neue.length ? t("ui.update.available") : t("ui.update.newest_state"));
   feld.append(ueberschrift);
 
   for (const text of (bericht.fehler ? [bericht.fehler] : neue)) {
@@ -1294,7 +1270,7 @@ function updateAnzeigen(stand) {
   for (const vorlage of fehlende) {
     const zeile = document.createElement("span");
     zeile.className = "chip warn";
-    zeile.textContent = t("oberflaeche.update.ohne_vorlage",
+    zeile.textContent = t("ui.update.without_template",
                         { datei: vorlage.name, form: vorlage.form || vorlage.name });
     feld.append(zeile);
   }
@@ -1305,14 +1281,14 @@ function updateAnzeigen(stand) {
     const haertchen = document.createElement("label");
     haertchen.className = "feld schalterfeld";
     haertchen.innerHTML = '<input type="checkbox" id="update-stop">' +
-      `<span>${t("oberflaeche.update.modell_anhalten")}</span>`;
-    haertchen.title = t("oberflaeche.update.modell_anhalten_titel");
+      `<span>${t("ui.update.model_stop")}</span>`;
+    haertchen.title = t("ui.update.model_stop_title");
     if (!bericht.modell_laeuft) haertchen.style.display = "none";
     aktionen.append(haertchen);
     const knopf = document.createElement("button");
     knopf.className = "primary";
-    knopf.textContent = t("oberflaeche.update.jetzt");
-    knopf.title = t("oberflaeche.update.jetzt_titel");
+    knopf.textContent = t("ui.update.now");
+    knopf.title = t("ui.update.now_title");
     knopf.addEventListener("click", async () => {
       knopf.disabled = true;
       const antwort = await senden("/api/update", {
@@ -1326,7 +1302,7 @@ function updateAnzeigen(stand) {
   }
   const pruefen = document.createElement("button");
   pruefen.className = "sekundaer";
-  pruefen.textContent = t("oberflaeche.update.nocheinmal");
+  pruefen.textContent = t("ui.update.again");
   pruefen.addEventListener("click", async () => {
     await senden("/api/update", { aktion: "pruefen" });
     updateAbrufen();
@@ -1335,7 +1311,7 @@ function updateAnzeigen(stand) {
   if (stand.laufend) {
     const lauf = document.createElement("span");
     lauf.className = "chip";
-    lauf.textContent = t("oberflaeche.update.laeuft");
+    lauf.textContent = t("ui.update.running");
     aktionen.append(lauf);
   }
   if (stand.meldung) {
@@ -1356,28 +1332,10 @@ function updateAnzeigen(stand) {
 // Die Ergebnisseite liegt als eigene Seite in ergebnis.html: sie lädt für sich neu, und der Messlauf
 // läuft dabei im Helfer weiter. Diese Seite hier ist davon unabhängig neu ladbar.
 
-// Der Umsteller oben: die Wahl bleibt im Browser gespeichert und gilt für alle Antworten des Helfers.
-function sprachWechseln(spracheName) {
-  try { localStorage.setItem(SPRACHWAHL, spracheName); } catch (fehler) { /* bleibt offen */ }
-  wortschatzLaden().then(() => {
-    seitenTexteAnpassen();
-    optionenZeigen();
-    koerbZeigen();
-    planZeigen();
-    updateAbrufen();
-  });
-}
-
-const sprachFeld = $("sprache");
-if (sprachFeld) {
-  sprachFeld.value = sprachepaar() || "de-DE";
-  sprachFeld.addEventListener("change", () => sprachWechseln(sprachFeld.value));
-}
-
 wortschatzLaden().then(() => {
   seitenTexteAnpassen();
   anfangLaden().then(() => {
-    $("fuss-links").textContent = t("oberflaeche.fuss.helfer", { terminal: zustand.anfang.terminal || "" });
+    $("fuss-links").textContent = t("ui.footer.helper", { terminal: zustand.anfang.terminal || "" });
   });
   updateAbrufen();
 });

@@ -7,7 +7,7 @@
 const AKTUAL_INTERVALL_S = 10;
 
 const text = (wert) => (wert === null || wert === undefined || wert === "" ? "—" : String(wert));
-const anzeige = (wert) => (wert === true ? t("oberflaeche.eingabe.an") : wert === false ? t("oberflaeche.eingabe.aus") :
+const anzeige = (wert) => (wert === true ? t("ui.input.on") : wert === false ? t("ui.input.off") :
                            wert === null || wert === undefined ? "—" : String(wert));
 
 // Der Stand des Laufes kommt als Datenwert aus dem Helfer („läuft“, „fertig“, …). Verglichen wird
@@ -15,37 +15,22 @@ const anzeige = (wert) => (wert === true ? t("oberflaeche.eingabe.an") : wert ==
 // „Port belegt: …“ bleiben stehen, wie der Helfer sie gespeichert hat.
 const LAUF_STATUS = "läuft";
 const STATUS_KUERZEL = {
-  wartet: "oberflaeche.ergebnis.status.wartet",
-  "läuft": "oberflaeche.ergebnis.status.laeuft",
-  abgebrochen: "oberflaeche.ergebnis.status.abgebrochen",
-  fertig: "oberflaeche.ergebnis.status.fertig",
+  wartet: "ui.result.status.waits",
+  "läuft": "ui.result.status.running",
+  abgebrochen: "ui.result.status.aborted",
+  fertig: "ui.result.status.done",
 };
 const statusText = (wert) => {
   const schluessel = STATUS_KUERZEL[String(wert)];
   return schluessel ? t(schluessel) : text(wert);
 };
 
-// --------------------------------------------------------------------------- die Sprache
+// --------------------------------------------------------------------------- die Texte
 
-// Die Texte stehen in den Sprachdateien des Helfers; die Seite holt sie sich in der Sprache,
-// die sie dem Helfer nennt: erst die gespeicherte Wahl, sonst die Sprache des Browsers.
-const SPRACHWAHL = "strata-tuner-sprache";
-const WOERTERBUCH = { sprache: "de-DE", woerter: {}, fehlend: [] };
+// Die Texte stehen in den Sprachdateien des Helfers; die Seite holt sie sich dort ab.
+const WOERTERBUCH = { woerter: {}, fehlend: [] };
 
-function sprachwaehlerLesen() {
-  try { return localStorage.getItem(SPRACHWAHL) || ""; } catch (fehler) { return ""; }
-}
-
-function sprachepaar() {
-  return sprachwaehlerLesen();
-}
-
-function sprachKopf() {
-  const gewaehlt = sprachepaar();
-  return gewaehlt ? { "x-strata-sprache": gewaehlt } : {};
-}
-
-// t("schluessel", {name: wert}) — der Text der gewählten Sprache, Platzhalter eingesetzt.
+// t("schluessel", {name: wert}) — der Text der Sprache, Platzhalter eingesetzt.
 function t(schluessel, werte) {
   const vorlage = WOERTERBUCH.woerter[schluessel];
   if (!vorlage) return schluessel;
@@ -65,20 +50,14 @@ function seitenTexteAnpassen() {
   document.querySelectorAll("[data-placeholder-schluessel]").forEach((element) => {
     element.placeholder = t(element.dataset.placeholderSchluessel);
   });
-  document.documentElement.lang = WOERTERBUCH.sprache;
+  document.documentElement.lang = "en";
 }
 
 async function wortschatzLaden() {
   try {
-    const bericht = await fetch("/api/wortschatz", { headers: sprachKopf() }).then((antwort) => antwort.json());
-    WOERTERBUCH.sprache = bericht.sprache || "de-DE";
+    const bericht = await fetch("/api/wortschatz").then((antwort) => antwort.json());
     WOERTERBUCH.woerter = bericht.woerter || {};
     WOERTERBUCH.fehlend = bericht.fehlend || [];
-    if (!sprachepaar()) {
-      try { localStorage.setItem(SPRACHWAHL, WOERTERBUCH.sprache); } catch (fehler) { /* bleibt offen */ }
-    }
-    const feld = document.getElementById("sprache");
-    if (feld) feld.value = WOERTERBUCH.sprache;
   } catch (fehler) {
     WOERTERBUCH.woerter = {};
   }
@@ -87,14 +66,14 @@ async function wortschatzLaden() {
 // --------------------------------------------------------------------------- die Anfragen
 
 async function frage(pfad) {
-  const antwort = await fetch(pfad, { headers: sprachKopf() });
+  const antwort = await fetch(pfad);
   if (!antwort.ok) throw new Error(pfad + ": " + antwort.status);
   return antwort.json();
 }
 
 async function frageOptional(pfad) {
   try {
-    const antwort = await fetch(pfad, { headers: sprachKopf() });
+    const antwort = await fetch(pfad);
     return antwort.ok ? antwort.json() : [];
   } catch (fehler) {
     return [];
@@ -111,7 +90,7 @@ function stufenTabelle(mess) {
   // Zwei Zahlen pro Stufe: der Median der Runden und die beste Runde. Die Spanne der Runden wird
   // nur berichtet; gesperrt wird wegen ihr nichts mehr.
   const zahl = (median, best) => `${text(median)}` +
-    (best === null || best === undefined ? "" : ` <span class="best">${t("oberflaeche.ergebnis.beste_runde", { wert: best })}</span>`);
+    (best === null || best === undefined ? "" : ` <span class="best">${t("ui.result.best_round", { wert: best })}</span>`);
   const reihen = ["kurz", "mittel", "lang"].filter((name) => stufen[name]).map((name) => {
     const s = stufen[name];
     return `<tr><td>${s.anzeige || name}</td><td>${text(s.prompt_woerter)}</td><td>${text(s.generiert_woerter)}</td>` +
@@ -122,27 +101,27 @@ function stufenTabelle(mess) {
       `<td>${text(s.streuung_prozent !== undefined ? s.streuung_prozent + " %" : s.streuung)}</td>` +
       `<td>${s.grund ? `<span class="grund">${s.grund}</span>` : ""}</td></tr>`;
   }).join("");
-  return `<table class="tabelle"><thead><tr><th>${t("oberflaeche.ergebnis.kopf.stufe")}</th><th>${t("oberflaeche.ergebnis.kopf.prompt_woerter")}</th><th>${t("oberflaeche.ergebnis.kopf.erzeugt")}</th>` +
-    `<th>${t("oberflaeche.ergebnis.kopf.antwort_woerter")}</th><th>${t("oberflaeche.ergebnis.kopf.denk_woerter")}</th><th>${t("oberflaeche.ergebnis.kopf.reaktion_ms")}</th><th>${t("oberflaeche.ergebnis.kopf.antworten")}</th>` +
-    `<th>${t("oberflaeche.ergebnis.kopf.lesen")}</th><th>${t("oberflaeche.ergebnis.kopf.spanne")}</th><th>${t("oberflaeche.ergebnis.kopf.hinweis")}</th></tr></thead><tbody>${reihen}</tbody></table>`;
+  return `<table class="tabelle"><thead><tr><th>${t("ui.result.head.stage")}</th><th>${t("ui.result.head.prompt_words")}</th><th>${t("ui.result.head.produces")}</th>` +
+    `<th>${t("ui.result.head.answer_words")}</th><th>${t("ui.result.head.think_words")}</th><th>${t("ui.result.head.reaction_ms")}</th><th>${t("ui.result.head.answers")}</th>` +
+    `<th>${t("ui.result.head.read")}</th><th>${t("ui.result.head.spread")}</th><th>${t("ui.result.head.note")}</th></tr></thead><tbody>${reihen}</tbody></table>`;
 }
 
 function qualitaetsListe(mess) {
   const tests = (mess && mess.qualitaet) || [];
-  if (!tests.length) return `<p class="leer">${t("oberflaeche.ergebnis.keine_testanfragen")}</p>`;
+  if (!tests.length) return `<p class="leer">${t("ui.result.no_test_requests")}</p>`;
   return `<ul class="tests">${tests.map((pruefung) => {
     const kle = pruefung.bestanden === true ? "bestanden" : pruefung.bestanden === false ? "falsch" : "ungetestet";
-    const sprache = pruefung.bestanden === true ? t("oberflaeche.ergebnis.bestanden")
-      : pruefung.bestanden === false ? t("oberflaeche.ergebnis.nicht_bestanden")
-      : t("oberflaeche.ergebnis.nicht_gemessen");
+    const sprache = pruefung.bestanden === true ? t("ui.result.passed")
+      : pruefung.bestanden === false ? t("ui.result.not_passed")
+      : t("ui.result.not_measured");
     return `
     <li class="test ${kle}">
       <b>${pruefung.name}</b> — ${sprache} ·
-      ${t("oberflaeche.ergebnis.antwort_woerter_zahl", { wert: text(pruefung.antwort_woerter) })}, ${t("oberflaeche.ergebnis.denk_woerter_zahl", { wert: text(pruefung.denken_woerter) })}
-      ${pruefung.decode_tok_s ? `, ${t("oberflaeche.ergebnis.woerter_bei_der_laenge", { wert: text(pruefung.decode_tok_s) })}` : ""}
+      ${t("ui.result.answer_words_number", { wert: text(pruefung.antwort_woerter) })}, ${t("ui.result.think_words_number", { wert: text(pruefung.denken_woerter) })}
+      ${pruefung.decode_tok_s ? `, ${t("ui.result.words_at_the_length", { wert: text(pruefung.decode_tok_s) })}` : ""}
       ${pruefung.grund ? ` · <span class="grund">${pruefung.grund}</span>` : ""}
-      <pre class="antworttext">${pruefung.antwort || t("oberflaeche.ergebnis.keine_sichtbare_antwort")}</pre>
-      ${pruefung.antwort ? "" : `<pre class="antworttext gedacht">${t("oberflaeche.ergebnis.nur_gedacht", { wert: pruefung.gedacht || t("oberflaeche.ergebnis.nichts") })}</pre>`}
+      <pre class="antworttext">${pruefung.antwort || t("ui.result.no_visible_answer")}</pre>
+      ${pruefung.antwort ? "" : `<pre class="antworttext gedacht">${t("ui.result.only_thought", { wert: pruefung.gedacht || t("ui.result.nothing") })}</pre>`}
     </li>`;
   }).join("")}</ul>`;
 }
@@ -156,19 +135,19 @@ function bewertungsBlock(stand) {
     const best = (bw.felder || {})[daten + " best"];
     const ohne = (wert === null || wert === undefined);
     const anzeige = ohne ? "—" : (wert > 0 ? "+" : "") + wert + " %";
-    const zweite = (best === null || best === undefined) ? "" : (best > 0 ? "+" : "") + best + " %" + " " + t("oberflaeche.ergebnis.beste_runde_kurz");
+    const zweite = (best === null || best === undefined) ? "" : (best > 0 ? "+" : "") + best + " %" + " " + t("ui.result.best_round_short");
     const kelas = ohne ? "" : (wert > 0 ? "zu" : wert < 0 ? "ab" : "");
     return `<div class="zahl ${kelas}"><b>${anzeige}</b>` +
-      `${zweite ? `<i>${zweite}</i>` : ""}<span>${t("oberflaeche.ergebnis.feld." + schluessel)}</span></div>`;
+      `${zweite ? `<i>${zweite}</i>` : ""}<span>${t("ui.result.field." + schluessel)}</span></div>`;
   }).join("");
   const schnellster = schnellsterKandidat(stand);
   const knopf = schnellster === null ? "" :
     `<p class="uebernehmen"><button class="primary" data-speichern="${schnellster}"
-        title="${t("oberflaeche.ergebnis.speichern_titel", { neustart: brauchtNeustart(stand.ergebnisse[schnellster]) ? t("oberflaeche.ergebnis.speichern_neustart") : "" })}">
-        ${t("oberflaeche.ergebnis.gruppe_speichern", { knopf: text((stand.ergebnisse[schnellster] || {}).knopf) })}</button>
+        title="${t("ui.result.save_title", { neustart: brauchtNeustart(stand.ergebnisse[schnellster]) ? t("ui.result.save_restart") : "" })}">
+        ${t("ui.result.group_save", { knopf: text((stand.ergebnisse[schnellster] || {}).knopf) })}</button>
        <span class="klein" data-meldung></span></p>`;
   return `<section class="bewertung">
-    <h2>${t("oberflaeche.ergebnis.gesamtbewertung")}${bw.bester ? " — " + t("oberflaeche.ergebnis.bester_kandidat", { name: bw.bester }) : ""}</h2>
+    <h2>${t("ui.result.whole_scoring")}${bw.bester ? " — " + t("ui.result.best_candidate", { name: bw.bester }) : ""}</h2>
     <div class="zahlen">${felder}</div>
     <ul class="punkte">${bw.punkte.map((s) => "<li>" + s + "</li>").join("")}</ul>${knopf}
   </section>`;
@@ -195,24 +174,24 @@ function brauchtNeustart(e) {
 
 async function gruppeSpeichern(stelle, meldung) {
   const kandidat = (letzter_stand.ergebnisse || [])[stelle];
-  if (!kandidat || !letzter_stand.pfad) { meldung.textContent = t("oberflaeche.ergebnis.kein_lauf"); return; }
+  if (!kandidat || !letzter_stand.pfad) { meldung.textContent = t("ui.result.no_run"); return; }
   const aenderungen = (kandidat.anderungen || kandidat.aenderungen || [])
     .map((a) => ({ name: a.name, wert: a.wert, klasse: a.klasse }));
-  if (!aenderungen.length) { meldung.textContent = t("oberflaeche.ergebnis.kandidat_aendert_nichts"); return; }
-  meldung.textContent = t("oberflaeche.ergebnis.wird_geschrieben");
+  if (!aenderungen.length) { meldung.textContent = t("ui.result.candidate_changes_nothing"); return; }
+  meldung.textContent = t("ui.result.becomes_written");
   try {
     const antwort = await fetch("/api/anwenden", {
-      method: "POST", headers: { "content-type": "application/json", ...sprachKopf() },
+      method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ pfad: letzter_stand.pfad, aenderungen,
                              neu_starten: brauchtNeustart(kandidat) }),
     });
     const ergebnis = await antwort.json();
-    if (ergebnis.fehler) { meldung.textContent = t("oberflaeche.ergebnis.geht_nicht", { grund: ergebnis.fehler }); return; }
+    if (ergebnis.fehler) { meldung.textContent = t("ui.result.works_not", { grund: ergebnis.fehler }); return; }
     const protokoll = (ergebnis.protokoll || []).map((p) => `${p.name}: ${p.erg}`).join(", ");
-    meldung.textContent = t("oberflaeche.ergebnis.geschrieben", { pfad: ergebnis.pfad, protokoll }) +
-      (ergebnis.neustart ? (ergebnis.neustart.ok ? t("oberflaeche.ergebnis.neu_gestartet") : t("oberflaeche.ergebnis.neustart_geht_nicht")) : "");
+    meldung.textContent = t("ui.result.written", { pfad: ergebnis.pfad, protokoll }) +
+      (ergebnis.neustart ? (ergebnis.neustart.ok ? t("ui.result.new_started") : t("ui.result.restart_works_not")) : "");
   } catch (fehler) {
-    meldung.textContent = t("oberflaeche.ergebnis.geht_nicht", { grund: fehler });
+    meldung.textContent = t("ui.result.works_not", { grund: fehler });
   }
 }
 
@@ -220,13 +199,13 @@ function urteilsZeile(e) {
   const urteil = e.urteil || {};
   const felder = Object.entries(urteil.felder || {}).map(([name, w]) => {
     if (w.gewinn_prozent === null || w.gewinn_prozent === undefined) {
-      return t("oberflaeche.ergebnis.feld_kein_wert", { name }) + (w.grund ? ` (${w.grund})` : "");
+      return t("ui.result.field_no_value", { name }) + (w.grund ? ` (${w.grund})` : "");
     }
-    const zweite = (w.gewinn_best === null || w.gewinn_best === undefined) ? "" : t("oberflaeche.ergebnis.beste_runde_prozent", { wert: w.gewinn_best });
-    return t("oberflaeche.ergebnis.feld_median", { name, wert: w.gewinn_prozent }) + zweite;
+    const zweite = (w.gewinn_best === null || w.gewinn_best === undefined) ? "" : t("ui.result.best_round_percent", { wert: w.gewinn_best });
+    return t("ui.result.field_median", { name, wert: w.gewinn_prozent }) + zweite;
   }).join(" · ");
-  return `<p class="urteilzeile">${t("oberflaeche.ergebnis.gewinn", { wert: text(urteil.gewinn) })}` +
-    `${urteil.gewinn_best === null || urteil.gewinn_best === undefined ? "" : " (" + t("oberflaeche.ergebnis.beste_runde_kurz", { wert: urteil.gewinn_best }) + " %)"}${felder ? " — " + felder : ""}` +
+  return `<p class="urteilzeile">${t("ui.result.gain", { wert: text(urteil.gewinn) })}` +
+    `${urteil.gewinn_best === null || urteil.gewinn_best === undefined ? "" : " (" + t("ui.result.best_round_short", { wert: urteil.gewinn_best }) + " %)"}${felder ? " — " + felder : ""}` +
     `${(urteil.gruende || []).length ? " — " + urteil.gruende.join("; ") : ""}</p>`;
 }
 
@@ -235,38 +214,38 @@ function zeiger(stand) {
   const kandidaten = (stand.ergebnisse || []).map((e) => `
     <article class="karte kandidat">
       <h3>${e.knopf}</h3>
-      ${e.messung && e.messung.fehler ? `<p class="grund">${t("oberflaeche.ergebnis.fehler", { grund: e.messung.fehler })}</p>` : ""}
+      ${e.messung && e.messung.fehler ? `<p class="grund">${t("ui.result.errors", { grund: e.messung.fehler })}</p>` : ""}
       ${stufenTabelle(e.messung || {})}
       ${qualitaetsListe(e.messung)}
       ${urteilsZeile(e)}
     </article>`).join("");
   return `${bewertungsBlock(stand)}
     <article class="karte kandidat">
-      <h3>${t("oberflaeche.ergebnis.basis")}</h3>
+      <h3>${t("ui.result.base")}</h3>
       ${stufenTabelle(basis)}
       ${qualitaetsListe(basis)}
-      <p class="urteilzeile">${t("oberflaeche.ergebnis.verglichen", { schwelle: text(schwelle_von(stand)), rauschen: text(stand.rauschen_prozent) })}</p>
-      ${stand.rauschen_warnt ? `<p class="warnung">${t("oberflaeche.sweep.rauschen_warnt", { rauschen: text(stand.rauschen_prozent), schwelle: text(schwelle_von(stand)) })}</p>` : ""}
+      <p class="urteilzeile">${t("ui.result.compared", { schwelle: text(schwelle_von(stand)), rauschen: text(stand.rauschen_prozent) })}</p>
+      ${stand.rauschen_warnt ? `<p class="warnung">${t("ui.sweep.noise_warns", { rauschen: text(stand.rauschen_prozent), schwelle: text(schwelle_von(stand)) })}</p>` : ""}
     </article>
-    ${kandidaten || `<p class="leer">${t("oberflaeche.ergebnis.kein_kandidat")}</p>`}
+    ${kandidaten || `<p class="leer">${t("ui.result.no_candidate")}</p>`}
     <div class="ereignisse">${(stand.ereignisse || []).join("\n")}</div>`;
 }
 
 function laufZeile(lauf, inhalt) {
-  const gewinn = (lauf.gewinn === null || lauf.gewinn === undefined) ? "" : t("oberflaeche.ergebnis.bester_gewinn", { wert: lauf.gewinn });
+  const gewinn = (lauf.gewinn === null || lauf.gewinn === undefined) ? "" : t("ui.result.best_gain", { wert: lauf.gewinn });
   return `<summary class="laufkopf">${text(lauf.zeitpunkt)} · ${text(lauf.name)} · ${text(lauf.status)}
-      · ${t("oberflaeche.ergebnis.kandidaten_zahl", { anzahl: text(lauf.ergebnisse) })}
-      · ${(lauf.gruppe || []).join(", ") || t("oberflaeche.ergebnis.ohne_feste_aenderung")}
+      · ${t("ui.result.candidates_number", { anzahl: text(lauf.ergebnisse) })}
+      · ${(lauf.gruppe || []).join(", ") || t("ui.result.without_fixed_change")}
       ${lauf.bewertung ? ` · <span class="bewertungskurz">${lauf.bewertung}</span>` : ""}
       <button class="loeschen" data-loeschen="${lauf.lauf_id}"
-        title="${t("oberflaeche.ergebnis.loeschen_titel")}">X</button></summary>
+        title="${t("ui.result.delete_title")}">X</button></summary>
     <div class="laufkorper" data-korper="${lauf.lauf_id}"${inhalt ? ' data-geladen="1"' : ""}>` +
-    `${inhalt || t("oberflaeche.ergebnis.wird_geladen")}</div>`;
+    `${inhalt || t("ui.result.becomes_loaded")}</div>`;
 }
 
 function verlaufsListe(laeufe) {
   if (!laeufe.length) return "";
-  return `<h2 class="verlauf">${t("oberflaeche.ergebnis.fruehere")}</h2>` +
+  return `<h2 class="verlauf">${t("ui.result.earlier")}</h2>` +
     laeufe.map((lauf) => {
       // Einmal geöffnete Läufe bleiben offen und behalten ihren Inhalt: die Seite zeichnet sich beim
       // Mitlaufen alle 10 Sekunden neu, und ohne dieses Merken fielen sie dabei wieder zu.
@@ -279,10 +258,10 @@ function verlaufsListe(laeufe) {
 async function korperNachlesen(knoten) {
   try {
     const voll = await frage("/api/lauf/" + knoten.dataset.korper);
-    knoten.innerHTML = (voll && voll.status) ? zeiger(voll) : `<p class="leer">${t("oberflaeche.ergebnis.kein_inhalt")}</p>`;
+    knoten.innerHTML = (voll && voll.status) ? zeiger(voll) : `<p class="leer">${t("ui.result.no_content")}</p>`;
     korper_inhalt.set(knoten.dataset.korper, knoten.innerHTML);
   } catch (fehler) {
-    knoten.textContent = t("oberflaeche.ergebnis.laedt_nicht", { grund: fehler });
+    knoten.textContent = t("ui.result.loads_not", { grund: fehler });
   }
 }
 
@@ -297,7 +276,7 @@ async function loeschen(kennung, knopf) {
   }
   const antwort = await fetch("/api/lauf/loeschen", {
     method: "POST",
-    headers: { "content-type": "application/json", ...sprachKopf() },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({ id: kennung })
   });
   if (!antwort.ok) return;
@@ -312,10 +291,10 @@ function kopf(stand) {
   feld.textContent = stand.schritt ? `${status} · ${stand.schritt}` : status;
   feld.classList.toggle("läuft", String(stand.status).includes(LAUF_STATUS));
   document.getElementById("standzeit").textContent =
-    t("oberflaeche.ergebnis.standzeit", { zeit: text(stand.laufzeit_s), anzahl: text(stand.kandidaten), modus: stand.modus || "?" });
+    t("ui.result.elapsed", { zeit: text(stand.laufzeit_s), anzahl: text(stand.kandidaten), modus: stand.modus || "?" });
   return `
-    <p class="hinweis">${t("oberflaeche.ergebnis.gruppe", { werte: (stand.gruppe || []).join(", ") || t("oberflaeche.ergebnis.keine_feste_aenderung") })} ·
-      ${t("oberflaeche.ergebnis.variiert", { werte: (stand.variiere || []).join(", ") || t("oberflaeche.ergebnis.kein_bereich") })}</p>`;
+    <p class="hinweis">${t("ui.result.group", { werte: (stand.gruppe || []).join(", ") || t("ui.result.no_fixed_change") })} ·
+      ${t("ui.result.varies", { werte: (stand.variiere || []).join(", ") || t("ui.result.no_range") })}</p>`;
 }
 
 let letzter_stand = null;   // die Ergebnisseite speichert davon den gerade gezeigten Lauf
@@ -331,12 +310,12 @@ async function neuZeichnen() {
     stand = await frage("/api/sweep");
   } catch (fehler) {
     document.getElementById("ergebnis-seite").innerHTML =
-      `<p class="grund">${t("oberflaeche.melde.helfer_antwortet_nicht", { grund: fehler })}</p>`;
+      `<p class="grund">${t("ui.notice.helper_answer_not", { grund: fehler })}</p>`;
     return;
   }
   if (!stand || !stand.status) {
-    document.getElementById("ergebnis-seite").innerHTML = `<p class="leer">${t("oberflaeche.sweep.noch_kein_lauf")}</p>`;
-    document.getElementById("status").textContent = t("oberflaeche.ergebnis.wartet");
+    document.getElementById("ergebnis-seite").innerHTML = `<p class="leer">${t("ui.sweep.still_no_run")}</p>`;
+    document.getElementById("status").textContent = t("ui.result.waits");
     return;
   }
   const laeufe = await frageOptional("/api/laeufe");
@@ -386,21 +365,10 @@ document.getElementById("auto").addEventListener("change", () => {
 });
 window.addEventListener("pageshow", neuZeichnen);
 
-// Der Umsteller auf dieser Seite: dieselbe Wahl wie auf der Options-Seite, gespeichert im Browser.
-const sprachFeld = document.getElementById("sprache");
-if (sprachFeld) {
-  sprachFeld.addEventListener("change", async () => {
-    try { localStorage.setItem(SPRACHWAHL, sprachFeld.value); } catch (fehler) { /* bleibt offen */ }
-    await wortschatzLaden();
-    seitenTexteAnpassen();
-    neuZeichnen();
-  });
-}
-
 wortschatzLaden().then(() => {
   seitenTexteAnpassen();
   frage("/api/anfang").then((anfang) => {
-    document.getElementById("fuss-links").textContent = t("oberflaeche.fuss.helfer", { terminal: anfang.terminal || "" });
+    document.getElementById("fuss-links").textContent = t("ui.footer.helper", { terminal: anfang.terminal || "" });
   }).catch(() => {});
   neuZeichnen();
 });

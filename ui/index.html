@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,51 +11,45 @@
 <header class="kopf">
   <div class="marke">
     <h1>Strata Tuner</h1>
-    <p class="kurz" data-schluessel="oberflaeche.kurz">Alle Einstellungen, die Strata kennt — danach gefragt, was ohne Neustart geht.</p>
+    <p class="kurz" data-schluessel="ui.short">Alle Einstellungen, die Strata kennt — danach gefragt, was ohne Neustart geht.</p>
   </div>
   <div class="kopf-rechts">
-    <button id="engine-neu" class="sekundaer" data-schluessel="oberflaeche.engine_neu"
-            data-title-schluessel="oberflaeche.engine_neu.titel"
+    <button id="engine-neu" class="sekundaer" data-schluessel="ui.engine_new"
+            data-title-schluessel="ui.engine_new.title"
             title="die geöffnete Config-Datei neu starten: erst der laufende Arbeiter vom Port weg, dann startet dieselbe Datei">Engine neu starten mit aktueller Config</button>
-    <div class="lauf" id="lauf" data-schluessel="oberflaeche.laeuft_nicht">läuft nicht</div>
-    <label class="feld sprachwaehler">
-      <select id="sprache" data-title-schluessel="oberflaeche.sprache_titel" title="die Sprache der Seite umstellen">
-        <option value="de-DE">Deutsch</option>
-        <option value="en-US">English</option>
-      </select>
-    </label>
+    <div class="lauf" id="lauf" data-schluessel="ui.running_not">läuft nicht</div>
   </div>
 </header>
 
 <section class="werkzeug">
   <label class="feld">
-    <span data-schluessel="oberflaeche.konfiguration">Konfiguration</span>
+    <span data-schluessel="ui.config">Konfiguration</span>
     <select id="config"></select>
   </label>
-  <button id="waehlen" class="sekundaer" data-schluessel="oberflaeche.datei_waehlen"
-          data-title-schluessel="oberflaeche.datei_waehlen.titel"
+  <button id="waehlen" class="sekundaer" data-schluessel="ui.file_choose"
+          data-title-schluessel="ui.file_choose.title"
           title="eine Config-Datei mit dem Dateiauswahlfenster öffnen">Datei wählen …</button>
-  <input id="pfad" class="pfad" data-placeholder-schluessel="oberflaeche.pad_vorschlag"
+  <input id="pfad" class="pfad" data-placeholder-schluessel="ui.path_tip"
          placeholder="oder Pfad zu einer strata-*.json">
-  <button id="oeffnen" data-schluessel="oberflaeche.oeffnen">Öffnen</button>
-  <button id="engine-start" class="primary" data-schluessel="oberflaeche.engine_starten"
-          data-title-schluessel="oberflaeche.engine_starten.titel"
+  <button id="oeffnen" data-schluessel="ui.open">Öffnen</button>
+  <button id="engine-start" class="primary" data-schluessel="ui.engine_start"
+          data-title-schluessel="ui.engine_start.title"
           title="die Engine mit der geöffneten Config starten: läuft schon eine Engine, hält der Tuner sie über das Terminal-Profil an und startet dieselbe Datei neu">Engine starten</button>
   <label class="feld">
-    <span data-schluessel="oberflaeche.gruppe">Gruppe</span>
+    <span data-schluessel="ui.group">Gruppe</span>
     <select id="gruppe"></select>
   </label>
   <label class="feld schalterfeld">
     <input type="checkbox" id="nur-moeglich" checked>
-    <span data-schluessel="oberflaeche.nur_moeglich">nur veränderbare Optionen zeigen</span>
+    <span data-schluessel="ui.only_possible">nur veränderbare Optionen zeigen</span>
   </label>
   <label class="feld schalterfeld">
     <input type="checkbox" id="nur-tempo">
-    <span data-schluessel="oberflaeche.nur_tempo">nur Tempo-Optionen zeigen</span>
+    <span data-schluessel="ui.only_speed">nur Tempo-Optionen zeigen</span>
   </label>
   <label class="feld schalterfeld">
     <input type="checkbox" id="auch-diagnose">
-    <span data-schluessel="oberflaeche.auch_diagnose">Diagnose und Experimente zeigen</span>
+    <span data-schluessel="ui.also_diagnosis">Diagnose und Experimente zeigen</span>
   </label>
 </section>
 
@@ -64,89 +58,89 @@
 <section class="update" id="update" hidden></section>
 
 <nav class="reiter" id="reiter">
-  <a class="reiter-aktuell" href="/" data-schluessel="oberflaeche.reiter.optionen">Optionen</a>
-  <a href="/ergebnis.html" data-schluessel="oberflaeche.reiter.ergebnis">Ergebnis</a>
+  <a class="reiter-aktuell" href="/" data-schluessel="ui.tab.options">Optionen</a>
+  <a href="/ergebnis.html" data-schluessel="ui.tab.result">Ergebnis</a>
 </nav>
 </div>
 
 <main class="ansicht" id="ansicht-optionen">
   <section class="spalte haupt">
     <div class="zeilenkopf">
-      <span data-schluessel="oberflaeche.spalte.option">Option</span>
-      <span data-schluessel="oberflaeche.spalte.erklaerung">Erklärung</span>
-      <span data-schluessel="oberflaeche.spalte.aktuelle_einstellung">Aktuelle Einstellung</span>
-      <span data-schluessel="oberflaeche.spalte.vorgabe">Vorgabe</span>
-      <span data-schluessel="oberflaeche.spalte.testwert">Testwert</span>
-      <span data-schluessel="oberflaeche.spalte.aenderung">Änderung</span>
-      <span data-schluessel="oberflaeche.spalte.ergebnis">Ergebnis</span>
+      <span data-schluessel="ui.column.option">Option</span>
+      <span data-schluessel="ui.column.explanation">Erklärung</span>
+      <span data-schluessel="ui.column.current_setting">Aktuelle Einstellung</span>
+      <span data-schluessel="ui.column.default">Vorgabe</span>
+      <span data-schluessel="ui.column.test_value">Testwert</span>
+      <span data-schluessel="ui.column.change">Änderung</span>
+      <span data-schluessel="ui.column.result">Ergebnis</span>
     </div>
     <div id="optionen" class="optionen"></div>
   </section>
 
   <aside class="spalte seitlich">
     <section class="karte">
-      <h2 data-schluessel="oberflaeche.config_uebernehmen">Config übernehmen</h2>
-      <p class="hinweis" data-schluessel="oberflaeche.config_uebernehmen.hinweis">Was du hier ablegst, wird beim Anwenden in die Config geschrieben — ohne Messlauf.
+      <h2 data-schluessel="ui.config_over_take">Config übernehmen</h2>
+      <p class="hinweis" data-schluessel="ui.config_over_take.note">Was du hier ablegst, wird beim Anwenden in die Config geschrieben — ohne Messlauf.
         Gewöhnlich holst du dir den Wert aus dem Messlauf.</p>
       <div id="koerb" class="koerb"></div>
       <div class="aktionen">
-        <button id="anwenden" class="primary" data-schluessel="oberflaeche.anwenden">Anwenden</button>
+        <button id="anwenden" class="primary" data-schluessel="ui.apply">Anwenden</button>
         <label class="feld schalterfeld"><input type="checkbox" id="mit-neustart" checked>
-          <span data-schluessel="oberflaeche.engine_neu_starten">Engine neu starten</span></label>
-        <button id="leeren" class="sekundaer" data-schluessel="oberflaeche.korb_leeren">Korb leeren</button>
+          <span data-schluessel="ui.engine_new_start">Engine neu starten</span></label>
+        <button id="leeren" class="sekundaer" data-schluessel="ui.basket_empty">Korb leeren</button>
       </div>
       <pre id="ergebnis" class="ergebnis verborgen"></pre>
     </section>
 
     <section class="karte">
       <div class="karten-kopf">
-        <h2 data-schluessel="oberflaeche.messlauf">Messlauf</h2>
-        <button id="plan-leeren" class="sekundaer" data-schluessel="oberflaeche.messplan_leeren"
-                data-title-schluessel="oberflaeche.messplan_leeren.titel"
+        <h2 data-schluessel="ui.measure_run">Messlauf</h2>
+        <button id="plan-leeren" class="sekundaer" data-schluessel="ui.measure_plan_empty"
+                data-title-schluessel="ui.measure_plan_empty.title"
                 title="alle Testwerte und Wertebereiche aus dem Messplan nehmen">
           Messplan leeren</button>
       </div>
-      <p class="hinweis" data-schluessel="oberflaeche.messlauf.hinweis">Testwerte und Wertebereiche durchlaufen, messen und vergleichen.
+      <p class="hinweis" data-schluessel="ui.measure_run.note">Testwerte und Wertebereiche durchlaufen, messen und vergleichen.
         Gemessen wird gegen das laufende Modell; die Engine hält der Tuner erst für die Kandidaten an.</p>
       <div id="plan" class="plan"></div>
       <div class="plan-steuerung">
-        <label class="feld"><span data-schluessel="oberflaeche.runden_je_kandidat">Runden je Kandidat</span>
+        <label class="feld"><span data-schluessel="ui.rounds_each_candidate">Runden je Kandidat</span>
           <input id="runden" type="number" min="1" max="9" value="5"
-                 data-title-schluessel="oberflaeche.runden_je_kandidat.titel"
+                 data-title-schluessel="ui.rounds_each_candidate.title"
                  title="mehr Runden mitteln die Basis; das Rauschen der Basis ist die Vergleichsschwelle des Laufes"></label>
-        <label class="feld"><span data-schluessel="oberflaeche.ausschlag">Ausschlag in %</span>
+        <label class="feld"><span data-schluessel="ui.swing">Ausschlag in %</span>
           <input id="schwelle" type="number" min="0" max="20" step="0.5" value="3"
-                 data-title-schluessel="oberflaeche.ausschlag.titel"
+                 data-title-schluessel="ui.swing.title"
                  title="verglichen wird gegen den größeren Wert aus hier und dem Rauschen, das die Basis in diesem Lauf zeigt"></label>
       </div>
       <div class="aktionen">
-        <button id="sweep-start" class="primary" data-schluessel="oberflaeche.messlauf_starten">Messlauf starten</button>
-        <button id="sweep-abbruch" class="sekundaer" data-schluessel="oberflaeche.abbrechen">Abbrechen</button>
-        <button id="schnell" class="sekundaer" data-schluessel="oberflaeche.schnellmessung">Schnellmessung</button>
+        <button id="sweep-start" class="primary" data-schluessel="ui.measure_run_start">Messlauf starten</button>
+        <button id="sweep-abbruch" class="sekundaer" data-schluessel="ui.abort">Abbrechen</button>
+        <button id="schnell" class="sekundaer" data-schluessel="ui.fast_measure">Schnellmessung</button>
         <a class="link" href="/ergebnis.html" target="_blank" rel="noopener"
-           data-schluessel="oberflaeche.ergebnis_seite">Ergebnis-Seite öffnen</a>
+           data-schluessel="ui.result_page">Ergebnis-Seite öffnen</a>
       </div>
       <div id="sweep" class="sweep"></div>
     </section>
 
     <section class="karte">
-      <h2 data-schluessel="oberflaeche.auto_tunen">Automatisches Tunen</h2>
-      <p class="hinweis" data-schluessel="oberflaeche.auto_tunen.hinweis">Die von Strata gemessenen Tempo-Optionen werden einer nach dem anderen
+      <h2 data-schluessel="ui.auto_tune">Automatisches Tunen</h2>
+      <p class="hinweis" data-schluessel="ui.auto_tune.note">Die von Strata gemessenen Tempo-Optionen werden einer nach dem anderen
         gemessen. Gewinnt eine Option beide Zahlen (Median und beste Runde) und bestehen die
       drei Testanfragen weiter, kommt er in die Gruppe; am Ende wird die Gruppe nachgemessen.
       Geschrieben wird nichts — übernommen wird mit „Gruppe speichern“.</p>
-      <div id="optionen-liste" class="optionen-liste" data-schluessel="oberflaeche.auto_tunen.erst_laden">Erst eine Config laden.</div>
+      <div id="optionen-liste" class="optionen-liste" data-schluessel="ui.auto_tune.first_load">Erst eine Config laden.</div>
       <div class="plan-steuerung">
-        <label class="feld"><span data-schluessel="oberflaeche.auto_zeit">Zeit in Minuten</span>
+        <label class="feld"><span data-schluessel="ui.auto_time">Zeit in Minuten</span>
           <input id="auto-zeit" type="number" min="10" max="600" step="5" value="60"></label>
         <label class="feld schalterfeld"><input id="auto-platzierung" type="checkbox" checked>
-          <span data-schluessel="oberflaeche.auto_platzierung">Aufteilungs-Optionen erlauben</span></label>
+          <span data-schluessel="ui.auto_placement">Aufteilungs-Optionen erlauben</span></label>
         <label class="feld schalterfeld"><input id="auto-nichtwiederholbar" type="checkbox">
-          <span data-schluessel="oberflaeche.auto_nichtwiederholbar">nicht wiederholbare Optionen erlauben</span></label>
+          <span data-schluessel="ui.auto_non_repeatable">nicht wiederholbare Optionen erlauben</span></label>
       </div>
       <div class="aktionen">
-        <button id="auto-start" class="primary" data-schluessel="oberflaeche.auto_starten">Auto-Tuning starten</button>
-        <button id="auto-neu" class="sekundaer" data-schluessel="oberflaeche.optionen_neu_laden">Optionen neu laden</button>
+        <button id="auto-start" class="primary" data-schluessel="ui.auto_start">Auto-Tuning starten</button>
+        <button id="auto-neu" class="sekundaer" data-schluessel="ui.options_new_load">Optionen neu laden</button>
         <span class="hinweis" id="auto-hinweis"></span>
       </div>
     </section>
