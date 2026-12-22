@@ -375,12 +375,14 @@ Es gibt **drei Stände**, hintereinander auf einer Linie — keine drei Nebenbä
 | --- | --- | --- | --- |
 | `stand1-deutsch` (`deutsch-vor-i18n`) | `c37188c` | Stand 1, rein deutsch: alle Texte hart im Quelltext, keine Sprachschicht | grün |
 | `stand2-i18n` (`deutsch-mit-sprachdateien`, Zweig `archiv/deutsch`, `main`) | `f99a19d` | Stand 2, internationalisiert: `sprache.py` mit `sprachen/de-DE.json` **und** `en-US.json` (je 1027 Schlüssel), Deutsch als Rückfall | grün |
-| (noch keine Marke) | HEAD von `f-english-code` | Stand 3, rein englisch: nur `language.py` und `locales/en-US.json` | angebrochen |
+| `stand3-englisch` | `f-english-code` | Stand 3, rein englisch: nur `language.py` und `locales/en-US.json` | neun von zehn ohne Fund |
 
 **Gearbeitet wird nur auf Stand 3** (`f-english-code`). Stand 1 und Stand 2 sind eingefrorene
 Haltepunkte; Fehler werden nicht dorthin zurückgeholt. Ein Fix, der trotzdem in den i18n-Stand soll,
-wird von Hand zurückgeholt: `git cherry-pick`. Die englische Marke `stand3-englisch` kommt auf den
-ersten Stand, an dem alle Prüfskripte wieder geschlossen laufen.
+wird von Hand zurückgeholt: `git cherry-pick`. Die englische Marke `stand3-englisch` steht auf dem
+Stand, an dem die Prüfskripte wieder geschlossen durchlaufen: neun von zehn ohne Fund, `sinnpruefung`
+meldet weiterhin die Kataloglücken (39 Optionen ohne Vorgabe, zwei Bereiche ohne Bereich — wie vor
+der Umbenennung).
 
 Herausholen und nebenher ansehen:
 
