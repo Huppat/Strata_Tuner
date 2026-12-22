@@ -199,7 +199,7 @@ def eine_runde(port: int, *, prompt: str, woerter: int = 64, schluessel: str | N
         runde.fehler = str(exc)
         return runde
     if erster is None:
-        runde.fehler = "der Server hat kein einziges Wort geschickt"
+        runde.fehler = language.t("measure.server_without_words")
         return runde
     generiert = int(usage.get("completion_tokens") or 0) or max(1, gezählt)
     prompt_woerter = int(usage.get("prompt_tokens") or 0)
@@ -393,9 +393,14 @@ def _erzählt(antwort: str) -> tuple[bool, str]:
         return False, language.t("helper.names_missing", values={"fehlende": ", ".join(fehlen)})
     saetze = [s.strip() for s in re.split(r"[.!?]+\s", antwort.strip()) if s.strip()]
     if len(saetze) >= 8 and len(set(saetze)) < 0.6 * len(saetze):
-        return False, language.t("helper.answer_repeated",
-                          werte={"verschieden": len(set(saetze)), "saetze": len(saetze)})
+        return False, language.t(SCHLUESSEL_WIEDERHOLUNG,
+                          values={"verschieden": len(set(saetze)), "saetze": len(saetze)})
     return True, ""
+
+
+#: Der Schlüssel des Grundtextes bei einer Wiederholung. Ein Prüfstück vergleicht ihn über diesen
+#: Schlüssel und nicht über ein Wort: das Wort steht in der Sprachdatei und darf geändert werden.
+SCHLUESSEL_WIEDERHOLUNG = "helper.answer_repeated"
 
 
 # Die drei Personen der Geschichte. Geprüft wird jeder Name für sich; genannt werden darf er mit
@@ -512,6 +517,18 @@ FELDER = (
      "bestfeld": "ttft_best", "niedriger_besser": True, "entscheidend": False},
 )
 
+#: Der Anhang, der die beste Runde eines Feldes nennt. Die Feldnamen selbst kommen aus `FELDER`
+#: (`anzeige`), damit nirgends ein Anzeigename hart steht — die Sprachdatei darf ihn ändern.
+#: (22.12.2026: `messpruefung.py` nannte „Reaktion“ hart und brach, nachdem die Namen in der
+#: Sprachdatei standen.)
+BEST_MARK = " best"
+
+
+def feld_namen() -> tuple[str, ...]:
+    """Die Anzeigenamen der Vergleichsfelder, in der Reihenfolge von `FELDER`. Wer Felder liest oder
+    vergleicht, nimmt diese Namen und schreibt keinen Text fest."""
+    return tuple(feld["anzeige"] for feld in FELDER)
+
 
 def schwelle_wirksam(ausschlag: float, rauschen_prozent: float) -> float:
     """Die Vergleichsschwelle eines Laufes: der eingetragene Ausschlag, aber mindestens das
@@ -598,8 +615,7 @@ def gesamturteil(basis: dict[str, Any], ergebnisse: list[dict[str, Any]], *,
     def zahl_text(zahl: float, vorzeichen: str = "") -> str:
         return f"{zahl:{vorzeichen}.1f}"
 
-    feld_namen = (language.t("measure.field.answers"), language.t("measure.field.read"),
-                  language.t("measure.field.reaction"))
+    namen = feld_namen()
 
     if not gemessen:
         ergebnis["kurz"] = language.t("measure.rating.none")
@@ -611,14 +627,14 @@ def gesamturteil(basis: dict[str, Any], ergebnisse: list[dict[str, Any]], *,
         stand, urteil = beste
         ergebnis["bester"] = stand.get("knopf", "")
         ergebnis["gewinn"] = urteil.get("gewinn")
-        for anzeige in feld_namen:
+        for anzeige in namen:
             feld = (urteil.get("felder") or {}).get(anzeige) or {}
             ergebnis["felder"][anzeige] = feld.get("gewinn_prozent")
-            ergebnis["felder"][anzeige + " best"] = feld.get("gewinn_best")
+            ergebnis["felder"][anzeige + BEST_MARK] = feld.get("gewinn_best")
         werte = []
-        for anzeige in feld_namen:
+        for anzeige in namen:
             wert = ergebnis["felder"].get(anzeige)
-            best = ergebnis["felder"].get(anzeige + " best")
+            best = ergebnis["felder"].get(anzeige + BEST_MARK)
             if isinstance(wert, (int, float)):
                 werte.append(language.t("measure.rating.value",
                                         values={"name": anzeige, "wert": zahl_text(wert, "+"),

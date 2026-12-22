@@ -46,7 +46,7 @@ class Optionsvorschlag:
     backends: tuple[str, ...] = ()
     bedingungen: tuple[str, ...] = ()
     ungeprueft: tuple[str, ...] = ()
-    herkunft: str = "gemessen (Strata-eigene Optionstabelle)"
+    herkunft: str = language.t("auto.answer.measured")
 
     def kandidaten(self) -> list[list[sweep.Aenderung]]:
         """Die Messungen, die diese Option erzeugt: normalerweise eine, bei einem Wertebereich pro
@@ -133,7 +133,7 @@ def aenderungen_aus(eintrag: dict[str, Any], args: dict[str, str]) -> tuple[list
     aenderungen: list[sweep.Aenderung] = []
     for flag, wert in (eintrag.get("flags") or {}).items():
         aenderungen.append(sweep.Aenderung(name=flag, klasse="engine", wert=wert, aktion=""))
-    for name, wert in (eintrag.get("environment") or {}).items():
+    for name, wert in optionen_extract.umgebungswerte(eintrag).items():
         aenderungen.append(sweep.Aenderung(name=name, klasse="engine",
                                             wert=wert, aktion="environment"))
 
@@ -146,7 +146,7 @@ def aenderungen_aus(eintrag: dict[str, Any], args: dict[str, str]) -> tuple[list
                     break
         if quelle is None:
             return [], language.t("helper.count_unreadable",
-                                  werte={"rechnung": rechnung, "flag": flag})
+                                  values={"rechnung": rechnung, "flag": flag})
         try:
             zahl = int(float(str(quelle).split()[0]))
         except (ValueError, IndexError):
@@ -230,11 +230,10 @@ def kontext_option(daten: dict[str, Any]) -> Optionsvorschlag | None:
     mehrere = [[sweep.Aenderung(name="--max-context", klasse="engine", wert=v, aktion="")]
                for v in werte]
     return Optionsvorschlag(options_id="kontext_groesse",
-                          etikett="Kontextgröße (Speicher und Inhalt, keine Tempo-Option)",
+                          etikett=language.t("auto.option.context.label"),
                           antwort="exact", aenderungen=aenderungen, mehrere=mehrere,
                           familie=familie_der_config(daten), backends=(),
-                          herkunft="nicht gemessen: für die Kontextgröße liegt keine "
-                                 "Tempo-Messung vor; größer braucht mehr Grafikspeicher")
+                          herkunft=language.t("auto.option.context.origin"))
 
 
 def spekulation_option(daten: dict[str, Any]) -> Optionsvorschlag:
@@ -250,12 +249,10 @@ def spekulation_option(daten: dict[str, Any]) -> Optionsvorschlag:
     mehrere = [[sweep.Aenderung(name="drafting", klasse="server", wert=w, aktion="")]
                for w in worter]
     return Optionsvorschlag(options_id="spekulation",
-                            etikett="Spekulation: Entwurfs-Ebene aus, MTP oder DFlash2",
+                            etikett=language.t("auto.option.speculation.label"),
                             antwort="exact", aenderungen=aenderungen, mehrere=mehrere,
                             familie=familie_der_config(daten), backends=(),
-                            herkunft="nicht gemessen: Stratas Optionstabelle nennt die Spekulation "
-                                     "nicht; der Entwurf kostet 715 bis 1082 MiB Grafikspeicher "
-                                     "(DRAFTER_MIB in strata_control/drafting.py)")
+                            herkunft=language.t("auto.option.speculation.origin"))
 
 
 def katalog_optionen(daten: dict[str, Any]) -> list[Optionsvorschlag]:
@@ -284,7 +281,7 @@ def katalog_optionen(daten: dict[str, Any]) -> list[Optionsvorschlag]:
                 continue
         if opt.name in ("drafting", "--draft"):       # die Ziehung nennt zusatz_option selbst
             continue
-        werte = list(opt.werte) or (["on", "aus"] if opt.typ == "bool" else [])
+        werte = list(opt.werte) or (["on", "off"] if opt.typ == "bool" else [])
         mehrere = [[sweep.Aenderung(name=opt.name, klasse=opt.klasse, wert=w, aktion="")] for w in werte]
         vorschlaege.append(Optionsvorschlag(
             options_id=opt.name.lstrip("-").replace("-", "_"),
@@ -294,8 +291,7 @@ def katalog_optionen(daten: dict[str, Any]) -> list[Optionsvorschlag]:
                                          wert=args.get(opt.name) or (werte[0] if werte else "on"),
                                          aktion="")],
             mehrere=mehrere, familie=familie, backends=opt.backends, bedingungen=opt.braucht,
-            herkunft="nicht gemessen: diese Option nennt der eigene Katalog; eine "
-                     "Tempo-Messung von Strata liegt nicht vor"))
+            herkunft=language.t("auto.option.catalog.origin")))
     return vorschlaege
 
 

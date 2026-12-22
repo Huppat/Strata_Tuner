@@ -21,7 +21,10 @@ def prüfe(skript: str, seite: str, eigene: set[str]) -> int:
     html = (BASE / "ui" / seite).read_text(encoding="utf-8")
     abgefragt = {gruppe for paare in re.findall(MUSTER, text) for gruppe in paare if gruppe}
     vorhandene = set(re.findall(r'id="([a-zA-Z0-9_-]+)"', html))
-    fehlend = sorted((abgefragt - vorhandene) - eigene)
+    # Felder, die das Skript selbst in einen Behälter schreibt, stehen nicht in der Seite:
+    # `update-stop` entsteht erst beim Aufklappen der Update-Karte (app.js, Zeile 1288).
+    vorhanden_im_skript = set(re.findall(r'id="([a-zA-Z0-9_-]+)"', text))
+    fehlend = sorted((abgefragt - vorhandene - vorhanden_im_skript) - eigene)
     print(f"{skript}: abgefragte IDs {len(abgefragt)}, vorhandene IDs {len(vorhandene)} in {seite}")
     print(f"  fehlt in {seite}:", fehlend or "keine")
     return len(fehlend)

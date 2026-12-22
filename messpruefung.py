@@ -14,6 +14,7 @@ from __future__ import annotations
 import sys
 
 import messung
+import language
 import strata_io
 import sweep
 
@@ -27,13 +28,17 @@ def _muster_geschichte(wörter: int = 900) -> str:
 
 
 # Musterantworten: die richtige Antwort muss durchkommen, eine absichtlich falsche nicht.
+# Gefunden wird die Testanfrage über ihre Prüffunktion, nicht über ihren Namen: der Name steht in der
+# Sprachdatei und darf geändert werden, ohne dass dieses Prüfstück still einen Test auslässt.
 ERWARTET = (
-    {"name": "Zähltest",
+    {"muster": "Zähl-Muster", "prueft": messung._zaehlt,
      "richtig": ", ".join(str(zahl) for zahl in range(40, 0, -1)),
      "falsch": ", ".join(str(zahl) for zahl in range(1, 41)),
      "erklaerung": "zählt 40 bis 1 rückwärts durch"},
-    {"name": "Rechentest", "richtig": "327", "falsch": "337", "erklaerung": "nennt 327"},
-    {"name": "Geschichttest", "richtig": _muster_geschichte(), "falsch": "Kivandel, Tobrelle und Marenthal.",
+    {"muster": "Rechen-Muster", "prueft": messung._rechnet,
+     "richtig": "327", "falsch": "337", "erklaerung": "nennt 327"},
+    {"muster": "Geschichts-Muster", "prueft": messung._erzählt,
+     "richtig": _muster_geschichte(), "falsch": "Kivandel, Tobrelle und Marenthal.",
      "erklaerung": "erzählt lang und ohne Aussetzer"},
 )
 
@@ -79,52 +84,58 @@ def prüfschritte() -> list[str]:
 
 def prüfqualitaet() -> list[str]:
     befund = []
-    tests = {test["name"]: test for test in messung.QUALITAET}
+    tests = {test["prueft"]: test for test in messung.QUALITAET}
     if len(tests) != 3:
         befund.append(f"{len(tests)} Testanfragen statt drei")
     for erwartet in ERWARTET:
-        test = tests.get(erwartet["name"])
+        test = tests.get(erwartet["prueft"])
         if test is None:
-            befund.append(f"Testanfrage {erwartet['name']} fehlt")
+            befund.append(f"Testanfrage {erwartet['muster']} fehlt")
             continue
-        if test["prompt"] == messung.KURZER_PROMPT and erwartet["name"] != "Zähltest":
-            befund.append(f"{erwartet['name']}: dieselbe Anfrage wie die Messstufe kurz")
+        name = test["name"]
+        if test["prompt"] == messung.KURZER_PROMPT and erwartet["prueft"] is not messung._zaehlt:
+            befund.append(f"{name}: dieselbe Anfrage wie die Messstufe kurz")
         bestanden, grund = test["prueft"](erwartet["richtig"])
         if not bestanden:
-            befund.append(f"{erwartet['name']}: die richtige Musterantwort fällt durch ({grund})")
+            befund.append(f"{name}: die richtige Musterantwort fällt durch ({grund})")
         bestanden, _ = test["prueft"](erwartet["falsch"])
         if bestanden:
-            befund.append(f"{erwartet['name']}: die falsche Musterantwort besteht")
+            befund.append(f"{name}: die falsche Musterantwort besteht")
     # Der Zähltest zählt rückwärts: eine Lücke darf nicht durchkommen, vorwärts auch nicht.
-    zaehl = next((t for t in messung.QUALITAET if t["name"] == "Zähltest"), None)
+    zaehl = tests.get(messung._zaehlt)
     if zaehl is not None:
+        zaehl_name = zaehl["name"]
         luecke = ", ".join(str(z) for z in list(range(40, 20, -1)) + list(range(19, 0, -2)))
         bestanden, _ = zaehl["prueft"](luecke)
         if bestanden:
-            befund.append("Zähltest: eine Lücke in der rückwärtsen Zahlenreihe besteht")
+            befund.append(f"{zaehl_name}: eine Lücke in der rückwärtsen Zahlenreihe besteht")
         bestanden, _ = zaehl["prueft"](", ".join(str(z) for z in range(1, 41)))
         if bestanden:
-            befund.append("Zähltest: vorwärts gezählte Zahlen bestehen")
+            befund.append(f"{zaehl_name}: vorwärts gezählte Zahlen bestehen")
 
     # Der Geschichttest: lang, mit den drei Namen, und ohne Endlosschleife.
-    erzaehl = next((t for t in messung.QUALITAET if t["name"] == "Geschichttest"), None)
+    erzaehl = tests.get(messung._erzählt)
     if erzaehl is not None:
+        erzaehl_name = erzaehl["name"]
         namen = [paar[0] for paar in messung.NAMEN]
         # Lang genug und mit allen drei Namen, aber ein Satz 160 Mal hintereinander.
         endlos = " ".join([f"{name} ging los." for name in namen] +
                           [f"{namen[0]} ging wieder los." for _ in range(160)])
         bestanden, grund = erzaehl["prueft"](endlos)
         if bestanden:
-            befund.append(f"Geschichttest: eine endlose Wiederholung besteht ({grund})")
-        if "wiederholt" not in grund:
-            befund.append(f"Geschichttest: die Wiederholung wird nicht so erkannt: {grund}")
+            befund.append(f"{erzaehl_name}: eine endlose Wiederholung besteht ({grund})")
+        wiederholung = language.t(messung.SCHLUESSEL_WIEDERHOLUNG,
+                                  values={"verschieden": 0, "saetze": 0})
+        vorn = wiederholung.split("(")[0].strip()
+        if not vorn or not grund.startswith(vorn):
+            befund.append(f"{erzaehl_name}: die Wiederholung wird nicht so erkannt: {grund}")
         ohne_namen = _muster_geschichte()
         for _, varianten in messung.NAMEN:
             for variante in varianten:
                 ohne_namen = ohne_namen.replace(variante, "wer")
         bestanden, grund = erzaehl["prueft"](ohne_namen)
         if bestanden:
-            befund.append("Geschichttest: eine Geschichte ohne die drei Namen besteht")
+            befund.append(f"{erzaehl_name}: eine Geschichte ohne die drei Namen besteht")
     return befund
 
 
@@ -224,11 +235,13 @@ def prüfumrechnung() -> list[str]:
     kandidat = {"decode_tok_s": 118.0, "decode_best": 142.0, "ttft_ms": 700.0, "ttft_best": 650.0,
                 "prompt_tok_s": 1250.0, "prompt_best": 1310.0, "gueltig": {}, "stufen": {}}
     urteil = messung.vergleiche(basis, kandidat, schwelle=3.0)
+    if set(urteil["felder"]) != {feld["anzeige"] for feld in messung.FELDER}:
+        befund.append(f"die Vergleichsfelder heißen anders als die Tabelle: {sorted(urteil['felder'])}")
     if urteil["gewinn_best"] is None or urteil["gewinn"] is None:
         befund.append(f"es fehlt eine der beiden Gewinnzahlen: {urteil['gewinn']} / {urteil['gewinn_best']}")
     if not urteil["beide"]:
         befund.append("Median und beste Runde über dem Ausschlag melden nicht beide")
-    if urteil["felder"]["Reaktion"].get("gewinn_best") is None:
+    if urteil["felder"][felder["reaktion"]["anzeige"]].get("gewinn_best") is None:
         befund.append("die Reaktion hat keine zweite Zahl")
     nur_reaktion = {"decode_tok_s": 100.0, "decode_best": 100.0, "ttft_ms": 900.0, "ttft_best": 800.0,
                     "prompt_tok_s": 1200.0, "prompt_best": 1200.0, "gueltig": {}, "stufen": {}}

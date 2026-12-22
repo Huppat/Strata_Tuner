@@ -127,6 +127,23 @@ RUNDEN_VORGABE = 5
 class Lauf:
     """Ein Sweep. Liefert Fortschritt als Wörterbuch, damit die Oberfläche ihn abfragen kann."""
 
+    # Die Stände eines Laufes sind Daten, keine Texte: sie stehen in `laeufe/lauf-*.json` und werden
+    # auf der Bildschirmseite verglichen (`ui/ergebnis.js`, `LAUF_STATUS`). Verglichen wird hier nur
+    # über diese Namen, damit kein Prüfstück und keine Seite einen Satz festschreibt. Ein Grund für
+    # eine Störung kommt zusätzlich als `status_code` in die Datei — der Text daneben ist Anzeige.
+    STATUS_WARTET = "wartet"
+    STATUS_LAEUFT = "läuft"
+    STATUS_ABBRUCH = "abgebrochen"
+    STATUS_FERTIG = "fertig"
+    # Der Grund, warum ein Lauf nicht gemessen hat — stable Wörter, damit die Ergebnisseite nicht
+    # in einem Satz liest. (22.12.2026: die Seite prüfte `startswith("Port belegt")`, seit der
+    # englischen Sprachdatei lautete der Satz „port occupied …“ und der Grund blieb leer.)
+    GRUND_PORT = "port_belegt"
+    GRUND_NO_SERVER = "kein_server"
+    GRUND_BASIS = "basis_feht"
+    GRUND_START = "engine_start"
+    GRUND_FEHLER = "fehler"
+
     def __init__(self, *, config_pfad: str, gruppe: list[Aenderung], variiere: list[Knopf] | None = None,
                  modus: str = "übernehmen",
                  runden: int = RUNDEN_VORGABE, schwelle: float = 3.0, schluessel: str | None = None,
@@ -141,7 +158,8 @@ class Lauf:
         self.schluessel = schluessel
         self.profil = profil
         self.pausen_s = float(pausen_s)
-        self.status = "wartet"
+        self.status = self.STATUS_WARTET
+        self.status_code = ""
         self.schritt = ""
         self.fortschritt = 0.0
         self.ergebnisse: list[dict[str, Any]] = []
@@ -173,7 +191,8 @@ class Lauf:
     def stand(self) -> dict[str, Any]:
         return {"lauf_id": self.lauf_id, "name": self.name, "pfad": self.config_pfad,
                 "zeitpunkt": time.strftime("%Y-%m-%d %H:%M", time.localtime(self.startzeit)),
-                "status": self.status, "schritt": self.schritt, "fortschritt": round(self.fortschritt, 3),
+                "status": self.status, "status_code": self.status_code,
+                "schritt": self.schritt, "fortschritt": round(self.fortschritt, 3),
                 "laufzeit_s": round(time.time() - self.startzeit, 1), "basis": self.basis,
                 "rauschen_warnt": messung.rauschen_warnt(self.rauschen_prozent),
                 "rauschen_prozent": round(self.rauschen_prozent, 2),
@@ -199,17 +218,19 @@ class Lauf:
     # ------------------------------------------------------------------ der Kern
 
     def durchlauf(self) -> None:
-        self.status = "läuft"
+        self.status = self.STATUS_LAEUFT
         try:
             self._ausfuehren()
             if self._abbruch.is_set():
-                self.status = "abgebrochen"
-            elif self.status == "läuft":
-                self.status = "fertig"
+                self.status = self.STATUS_ABBRUCH
+            elif self.status == self.STATUS_LAEUFT:
+                self.status = self.STATUS_FERTIG
         except strata_io.PortBelegtError as exc:
+            self.status_code = self.GRUND_PORT
             self.status = language.t("sweep.log.port_busy", values={"grund": exc})
             self._sage(self.status)
         except Exception as exc:                                     # noqa: BLE001 - der Grund gehört in den Bildschirm
+            self.status_code = self.GRUND_FEHLER
             self.status = language.t("sweep.log.error", values={"grund": exc})
             self._sage(self.status)
         finally:
@@ -223,6 +244,7 @@ class Lauf:
         self._sage(language.t("sweep.log.baseline_start"))
         self.basis = self._messen(port, "Basis", None)
         if self.basis.get("fehler"):
+            self.status_code = self.GRUND_BASIS
             self.status = language.t("sweep.log.baseline_failed", values={"grund": self.basis["fehler"]})
             return
         streuung = float(self.basis.get("decode_streuung") or 0.0)
@@ -375,8 +397,9 @@ class Lauf:
             code, antwort = strata_io.frage(port, "/v1/vram", methode="POST",
                                             daten={"reserve_mib": int(aenderung.wert)}, schluessel=self.schluessel)
             if code not in (200, 201):
-                fehlgeschlagen["fehler"] = (f"Grafikspeicher-Rückgabe mit {aenderung.wert} MiB fehlgeschlagen: "
-                                            f"{json.dumps(antwort)[:300]}")
+                fehlgeschlagen["fehler"] = language.t("sweep.log.vram_return_failed",
+                                                      values={"wert": aenderung.wert,
+                                                              "antwort": json.dumps(antwort)[:300]})
                 return fehlgeschlagen, port
 
         zusatz = anfrage_zusatz(varianten, self.konfiguration_basis) or None
@@ -448,6 +471,7 @@ class Lauf:
             laufende = strata_io.lauf_info()
             port = int(laufende[0]["port"]) if laufende else int(self.konfiguration_basis.get("port") or 8080)
             if not strata_io.warte_auf_bereit(port, 30.0):
+                self.status_code = self.GRUND_NO_SERVER
                 self.status = language.t("sweep.log.no_server", values={"port": port})
                 return None
             self.schluessel = self.schluessel or _schluessel_aus_config(self.konfiguration_basis)
@@ -474,7 +498,8 @@ class Lauf:
         self._arbeiter = arbeiter
         bereit, grund = arbeiter.starten(melder=self._sage)
         if not bereit:
-            self.status = f"Basis-Engine startete nicht: {grund[:400]}"
+            self.status_code = self.GRUND_START
+            self.status = language.t("sweep.log.engine_start_failed", values={"grund": grund[:400]})
             return None
         return port
 
@@ -531,7 +556,7 @@ class Lauf:
         Eine frei gewählte Zusammenmessung entsteht aus Kandidaten eines abgeschlossenen Laufes — sie wird
         deshalb in dessen Tabelle gehängt und nicht als eigener Lauf abgelegt (Nutzer am 22.12.2026:
         „der muss aber unten zu den anderen vorher ausgeführten hinzugefügt werden")."""
-        self.status = "läuft"
+        self.status = self.STATUS_LAEUFT
         beschreibung = ", ".join(a.beschreibung() for a in varianten)
         self.schritt = language.t("sweep.log.remeasure_step", values={"beschreibung": beschreibung})
         self._sage(language.t("sweep.log.remeasure", values={"beschreibung": beschreibung}))
@@ -553,7 +578,7 @@ class Lauf:
                 ergebnis["speicher"].update(strata_io.speicher_aus_protokoll(self._arbeiter.protokoll))
         self.ergebnisse.append(ergebnis)
         self.kandidaten_gesamt = len(self.ergebnisse)
-        self.status = "fertig"
+        self.status = self.STATUS_FERTIG
         self._aufraeumen()
         self._schreibe_stand()
         return ergebnis
@@ -689,11 +714,17 @@ def _lauf_kurz(daten: dict[str, Any]) -> dict[str, Any]:
     """Das Nötigste aus einem Lauf für die Liste: Kopfzeile, kein Messblock."""
     gewinne = [e.get("urteil", {}).get("gewinn") for e in daten.get("ergebnisse", [])
                if e.get("urteil", {}).get("gewinn") is not None]
+    status = str(daten.get("status", ""))
+    # Der Grund eines Port-Streffers kommt aus `status_code`; der Satz daneben ist Anzeige. Läufe vor
+    # diesem Stand kannten nur den Satz und seine deutsche Vorgabe.
+    grund = status if (daten.get("status_code") == Lauf.GRUND_PORT
+                       or status.startswith("Port belegt")) else ""
     return {"lauf_id": daten.get("lauf_id"), "name": daten.get("name", ""),
-            "zeitpunkt": daten.get("zeitpunkt", ""), "status": daten.get("status", ""),
+            "zeitpunkt": daten.get("zeitpunkt", ""), "status": status,
+            "status_code": daten.get("status_code", ""),
             "modus": daten.get("modus", ""), "kandidaten": daten.get("kandidaten"),
             "gruppe": daten.get("gruppe", []), "ergebnisse": len(daten.get("ergebnisse", [])),
-            "grund": (daten.get("status", "") if str(daten.get("status", "")).startswith("Port belegt") else ""),
+            "grund": grund,
             "gewinn": max([g for g in gewinne if isinstance(g, (int, float))], default=None),
             "bewertung": (daten.get("bewertung") or {}).get("kurz", "")}
 

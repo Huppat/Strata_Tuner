@@ -20,6 +20,8 @@ import os
 import sys
 from pathlib import Path
 
+import language
+
 # Kein Prüfstück darf ein laufendes Modell anhalten: es fährt es nicht wieder hoch. `strata_io`
 # prüft diese Variable bei jedem Anhalten (`pruefung_sichert`).
 os.environ["STRATA_TUNER_PRUEFUNG"] = "1"
@@ -312,7 +314,9 @@ def anwenden_meldet_einen_fehlenden_Neustart() -> list[str]:
         strata_io.neu_starten = neu_starten_ursprung
 
     funde: list[str] = []
-    if not any(e.get("erg") == "gesetzt" for e in ergebnis.get("protokoll") or []):
+    # Das Protokoll trägt den Erfolg als Text der eingestellten Sprache, nicht als eigenes Wort.
+    # Verglichen wird deshalb über denselben Sprachschlüssel, den der Helfer schreibt.
+    if not any(e.get("erg") == language.t("apply.set") for e in ergebnis.get("protokoll") or []):
         funde.append(f"das Schreiben der Config geht verloren: {ergebnis.get('protokoll')}")
     neustart = ergebnis.get("neustart") or {}
     if neustart.get("ok"):

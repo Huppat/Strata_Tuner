@@ -60,7 +60,7 @@ def optionen_aus_fassung(pfad: Path) -> tuple[list[dict[str, Any]], list[str]]:
             "id": arm.id,
             "etikett": arm.label,
             "flags": {k: v for k, v in (arm.set_args or {}).items()},
-            "umgebung": {k: v for k, v in (arm.env or {}).items()},
+            "environment": {k: v for k, v in (arm.env or {}).items()},
             "familien": list(arm.families),
             "backends": list(arm.backends),
             "antwort": arm.answer,
@@ -75,6 +75,18 @@ def optionen_aus_fassung(pfad: Path) -> tuple[list[dict[str, Any]], list[str]]:
     bedingungen = [n for n in dir(knobs) if n.startswith("COND")]
     names = sorted({str(getattr(knobs, n, "")) for n in bedingungen if getattr(knobs, n)})
     return eintraege, names
+
+
+def umgebungswerte(eintrag: dict[str, Any]) -> dict[str, Any]:
+    """Die Umgebungs-Variablen einer Option aus der Hebeltabelle.
+
+    Neu ausgelesene Tabellen schreiben das Feld `environment`, Tabellen vor der englischen
+    Umbenennung schrieben `umgebung`. Gelesen werden beide Namen, damit eine gespeicherte Tabelle
+    einer älteren Fassung weiter funktioniert. (22.12.2026: `auto_tune` las nur `environment`, die
+    Tabelle auf der Platte schrieb `umgebung` — die Umgebungs-Änderung einer Option ging still
+    verloren und der Kandidat lief ohne seine Änderung mit.)
+    """
+    return eintrag.get("environment") or eintrag.get("umgebung") or {}
 
 
 def schreiben(fassung: str, eintraege: list[dict[str, Any]], bedingungen: list[str]) -> Path:
@@ -144,7 +156,7 @@ def main() -> int:
     print(f"Fassung {fassung}: {len(eintraege)} Optionen nach {ziel.relative_to(WURZEL)}")
     for eintrag in eintraege:
         flags = " ".join(f"{k} {v}".strip() for k, v in eintrag["flags"].items()) or \
-            " ".join(f"{k}={v}" for k, v in eintrag["umgebung"].items())
+            " ".join(f"{k}={v}" for k, v in umgebungswerte(eintrag).items())
         print(f" {eintrag['id']:22s} {eintrag['antwort']:12s} {','.join(eintrag['familien']):11s} "
               f"{flags}")
     return 0

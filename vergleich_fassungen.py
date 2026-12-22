@@ -10,8 +10,18 @@ import sys
 from pathlib import Path
 
 WURZEL = Path(__file__).parent
-FELDER = ("familien", "backends", "antwort", "flags", "umgebung", "bedingungen",
+FELDER = ("familien", "backends", "antwort", "flags", "environment", "bedingungen",
           "speicher_mib", "messgroesse", "etikett", "vorgaben", "dynamic", "nur_grundlich", "klassen")
+
+
+def angleichen(daten: dict) -> dict:
+    """Tabellen vor der englischen Umbenennung schreiben das Feld `umgebung`. Auf den Namen der
+    jetzigen Fassung umstellen, damit ein Vergleich zweier Tabellen nicht denselbe Inhalt als
+    Unterschied meldet."""
+    for eintrag in daten.get("optionen") or []:
+        if "environment" not in eintrag:
+            eintrag["environment"] = eintrag.get("umgebung") or {}
+    return daten
 
 
 def tabellen() -> list[Path]:
@@ -25,7 +35,8 @@ def main() -> int:
         print("zwei Tabellen nötig")
         return 1
     alt, neu = dateien[0], dateien[1]
-    a, b = json.loads(alt.read_text(encoding="utf-8")), json.loads(neu.read_text(encoding="utf-8"))
+    a, b = angleichen(json.loads(alt.read_text(encoding="utf-8"))), angleichen(
+        json.loads(neu.read_text(encoding="utf-8")))
     print(f"alt: {alt.name} (Fassung {a.get('fassung')})   neu: {neu.name} (Fassung {b.get('fassung')})")
     ai = {str(o.get("id")): o for o in a.get("optionen") or []}
     bi = {str(o.get("id")): o for o in b.get("optionen") or []}

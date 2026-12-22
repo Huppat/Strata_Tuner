@@ -853,7 +853,7 @@ def eigene_laeufe() -> list[dict[str, Any]]:
                     "profile": Path(pfad).stem if pfad else slug,
                     "state": "ready", "port": port,
                     "url": url(port), "config": pfad or None,
-                    "von": "nicht von strata launch gestartet"})
+                    "von": language.t("helper.not_started_by_launch")})
     return out
 
 
@@ -1049,18 +1049,18 @@ def port_freimachen(port: int, melder=None, profil: str | None = None) -> tuple[
         if stop(profil).get("ok") and port_wird_frei(int(port)):
             if melder:
                 melder(language.t("helper.over_terminal_stopped",
-                                 werte={"profil": profil, "port": port,
+                                 values={"profil": profil, "port": port,
                                         "zeit": f"{time.monotonic() - t0:.1f}"}))
             return True, ""
         if melder:
             melder(language.t("helper.over_terminal_nothing",
-                             werte={"port": port, "pid": pid,
+                             values={"port": port, "pid": pid,
                                     "zeit": f"{time.monotonic() - t0:.1f}"}))
     if not arbeiter_beenden(port, melder=melder):
         return False, language.t("helper.port_keeps_busy", values={"port": port, "pid": pid})
     if melder:
         melder(language.t("helper.worker_stopped",
-                    werte={"port": port, "zeit": f"{time.monotonic() - t0:.1f}"}))
+                    values={"port": port, "zeit": f"{time.monotonic() - t0:.1f}"}))
     return True, ""
 
 
@@ -1395,7 +1395,7 @@ def engine_beenden(timeout: float = 20.0, melder=None) -> str:
             return ""
         time.sleep(0.5)
     return language.t("helper.engine_keeps",
-                      werte={"prozesse": ", ".join(map(str, engine_prozesse()))})
+                      values={"prozesse": ", ".join(map(str, engine_prozesse()))})
 
 
 def warte_auf_leere_engine(timeout: float = 45.0, melder=None) -> bool:

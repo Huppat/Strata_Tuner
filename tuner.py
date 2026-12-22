@@ -183,8 +183,8 @@ def letzter_sweep() -> dict:
     if sweep.LAEUFE:
         return list(sweep.LAEUFE.values())[-1].stand()
     stand = sweep.letzter_stand()
-    if stand.get("status") == "läuft":            # eine abgebrochene Sitzung hinterlässt diesen Stand
-        stand["status"] = "beendet (Stand aus der Datei, der Helfer war neu gestartet)"
+    if stand.get("status") == sweep.Lauf.STATUS_LAEUFT:   # eine abgebrochene Sitzung hinterlässt diesen Stand
+        stand["status"] = language.t("helper.status_after_restart")
     return stand
 
 
@@ -598,7 +598,7 @@ class Behandlung(BaseHTTPRequestHandler):
         except (ValueError, OSError, json.JSONDecodeError) as exc:
             return {"fehler": language.t("helper.run_not_found", values={"id": lauf_id,
                                                             "fehler": str(exc)})}
-        if lauf_id in [l.lauf_id for l in sweep.LAEUFE.values()] and lauf.status == "läuft":
+        if lauf_id in [l.lauf_id for l in sweep.LAEUFE.values()] and lauf.status == sweep.Lauf.STATUS_LAEUFT:
             return {"fehler": language.t("helper.run_still_running", values={"id": lauf_id})}
         knoten: list[sweep.Aenderung] = []
         gesetzes: dict[str, Any] = {}
@@ -691,7 +691,7 @@ class Behandlung(BaseHTTPRequestHandler):
         anzahl = sweep.kandidat_zahl(variiere)
         if anzahl > sweep.KANDIDATENGRENZE:
             return {"fehler": language.t("helper.candidates_to_many",
-                                        werte={"anzahl": anzahl, "grenze": sweep.KANDIDATENGRENZE})}
+                                        values={"anzahl": anzahl, "grenze": sweep.KANDIDATENGRENZE})}
         lauf = sweep.starte(config_pfad=k["pfad"], gruppe=gruppe, variiere=variiere,
                             modus="übernehmen", runden=int(k.get("runden", sweep.RUNDEN_VORGABE)),
                             schwelle=float(k.get("schwelle", 3.0)), schluessel=k.get("schluessel"),
@@ -732,7 +732,7 @@ class Behandlung(BaseHTTPRequestHandler):
         pfad = k.get("pfad") or ""
         angekreuzt = [str(x) for x in (k.get("optionen") or [])]
         if not pfad or not angekreuzt:
-            return {"fehler": "keine Config oder keine Option angekreuzt"}
+            return {"fehler": language.t("helper.no_config_no_option")}
         try:
             daten = strata_io.lies_config(pfad)
         except (OSError, ValueError) as exc:
@@ -744,7 +744,7 @@ class Behandlung(BaseHTTPRequestHandler):
             zusaetze=auto_tune.zusatz_option(daten))
         chosen = [v for v in alle if v.options_id in angekreuzt]
         if not chosen:
-            return {"fehler": "keiner der angekreuzten Optionen kommt für diese Config in Frage"}
+            return {"fehler": language.t("helper.chosen_options_none")}
         lauf = auto_tune.AutoLauf(
             optionen=chosen, config_pfad=pfad, gruppe=[], variiere=[],
             modus="übernehmen", runden=int(k.get("runden", sweep.RUNDEN_VORGABE)),
@@ -798,7 +798,7 @@ class Behandlung(BaseHTTPRequestHandler):
                 return {"pfad": pfad}
             if proc.returncode != 0 and programm[0] in {"zenity", "kdialog", "qarma"} and not pfad:
                 continue
-        return {"fehler": "kein Dateiauswahlfenster gefunden; den Pfad von Hand eingeben"}
+        return {"fehler": language.t("helper.no_file_dialog")}
 
     # ------------------------------------------------------------------kleinzeug
     def _koerper(self) -> dict:
@@ -836,9 +836,9 @@ class Behandlung(BaseHTTPRequestHandler):
 
 
 def hauptlauf() -> int:
-    parser = argparse.ArgumentParser(description="Das Strata-Tuning-Werkzeug im Browser")
-    parser.add_argument("--port", type=int, default=8790, help="der Port des Tuners (nur 127.0.0.1)")
-    parser.add_argument("--config", default="", help="eine Laufzeit-Konfiguration, die gleich geöffnet wird")
+    parser = argparse.ArgumentParser(description=language.t("helper.cli_description"))
+    parser.add_argument("--port", type=int, default=8790, help=language.t("helper.cli_port"))
+    parser.add_argument("--config", default="", help=language.t("helper.cli_config"))
     args = parser.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Behandlung)
     print(f"Strata-Tuner: http://127.0.0.1:{args.port}")

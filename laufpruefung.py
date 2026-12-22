@@ -13,11 +13,16 @@ Zwei Tests. Beide gehen auf einen Fehler im Lauf vom 20.12.2026, 19:17 Uhr zurü
 Der Engine-Start wird in diesem Prüfstück nur aufgezeichnet: es startet nichts. Geschrieben wird in
 eine wegwerfbare Abschrift der Config, die echte Datei bleibt unberührt.
 
+Dazu die Kopplungen, die bei der englischen Umbenennung (Stand 3) leicht zerbrechen: die Stände eines
+Laufes müssen in Helfer und Ergebnisseite gleich heißen, und die Hebeltabelle muss in denselben Feldern
+lesen wie der Übersetzer.
+
 Aufruf:  python3 laufpruefung.py [mit_ordner]      (Vorgabe: der eigene Ordner)
 """
 from __future__ import annotations
 
 import copy
+import json
 import os
 import shutil
 import sys
@@ -213,6 +218,73 @@ def runden_vorgabe_und_Rauschwarnung() -> list[str]:
     return funde
 
 
+def lauf_stand_und_bildschirm_gleich_namig() -> list[str]:
+    """Die Stände eines Laufes sind Daten: Python vergleicht sie, die Ergebnisseite vergleicht sie
+    nach. Stimmt beides nicht überein, hält die Seite einen laufenden Lauf für beendet. Geprüft wird
+    deshalb der Wortvorrat aus `sweep.Lauf` gegen das, was `ui/ergebnis.js` festschreibt — und dass
+    ein alter Lauf mit dem deutschen Satz seinen Grund weiterhin nennt."""
+    import re
+
+    import sweep
+
+    text = (WURZEL / "ui" / "ergebnis.js").read_text(encoding="utf-8")
+    funde: list[str] = []
+    laufend = re.search(r'const LAUF_STATUS = "([^"]+)"', text)
+    kurzel = re.search(r"const STATUS_KUERZEL = \{(.*?)\};", text, re.S)
+    if not laufend or not kurzel:
+        return ["die Ergebnisseite nennt keinen klaren Lauf-Stand (LAUF_STATUS, STATUS_KUERZEL)"]
+    namen = set(re.findall(r'"?([a-zäöüß]+)"?:', kurzel.group(1)))
+    vorgaben = {sweep.Lauf.STATUS_WARTET, sweep.Lauf.STATUS_LAEUFT,
+                sweep.Lauf.STATUS_ABBRUCH, sweep.Lauf.STATUS_FERTIG}
+    if laufend.group(1) != sweep.Lauf.STATUS_LAEUFT:
+        funde.append(f"die Seite hält {laufend.group(1)!r} für den laufenden Stand, "
+                      f"der Helfer schreibt {sweep.Lauf.STATUS_LAEUFT!r}")
+    if namen != vorgaben:
+        funde.append(f"die Seite kennt diese Stände nicht: {sorted(namen)}")
+
+    neu = sweep._lauf_kurz({"lauf_id": "1", "status": "port belegt: fremd",
+                            "status_code": sweep.Lauf.GRUND_PORT})
+    alt = sweep._lauf_kurz({"lauf_id": "2", "status": "Port belegt: ein fremder Server"})
+    if not neu["grund"]:
+        funde.append("ein Lauf mit dem Grund-Wort nennt der Ergebnisseite keinen Grund")
+    if not alt["grund"]:
+        funde.append("ein gespeicherter Lauf vor dem Grund-Wort nennt keine Ursache")
+    return funde
+
+
+def hebeltabelle_und_uebersetzer_gleich_feld() -> list[str]:
+    """Die Hebeltabelle des mitgelieferten Tuners wird ausgelesen (`optionen_extract`) und in
+    Änderungen übersetzt (`auto_tune`). Heißt ein Feld dort anders als hier, fällt eine Änderung still
+    aus. Geprüft wird das Feld für Umgebungs-Variablen in beiden Schreibweisen — Tabellen vor der
+    englischen Umbenennung schreiben `umgebung`, neue schreiben `environment`. (22.12.2026: gelesen
+    wurde nur `environment`, die Tabelle auf der Platte schrieb `umgebung`.)"""
+    import auto_tune
+    import optionen_extract
+
+    funde: list[str] = []
+    grund = {"id": "probe", "flags": {}, "familien": ["flash-next"], "backends": ["cuda"],
+             "antwort": "exact", "bedingungen": [], "klassen": ["B"], "dynamic": {}, "messgroesse": ""}
+    for feld in ("environment", "umgebung"):
+        eintrag = dict(grund, **{feld: {"STRATA_PIN_BY_NEED": "1"}})
+        aenderungen, sag = auto_tune.aenderungen_aus(eintrag, {})
+        if not any(a.aktion == "environment" for a in aenderungen):
+            funde.append(f"eine Änderung aus dem Feld {feld!r} wird nicht gesetzt: {sag!r}")
+        if optionen_extract.umgebungswerte(eintrag) != {"STRATA_PIN_BY_NEED": "1"}:
+            funde.append(f"das Feld {feld!r} wird beim Auslesen nicht gefunden")
+
+    import vergleich_fassungen
+    if "environment" not in vergleich_fassungen.FELDER:
+        funde.append("der Fassungs-Vergleich übersieht das Feld environment")
+    for datei in (WURZEL / "data").glob("optionen-*.json"):
+        daten = json.loads(datei.read_text(encoding="utf-8"))
+        for eintrag in daten.get("optionen") or []:
+            if optionen_extract.umgebungswerte(eintrag) and \
+                    not any(a.aktion == "environment"
+                            for a in auto_tune.aenderungen_aus(eintrag, {})[0]):
+                funde.append(f"{datei.name}: die Umgebungs-Änderung von {eintrag.get('id')} kommt nicht an")
+    return funde
+
+
 def main() -> int:
     _Import_vorlegen(sys.argv[1] if len(sys.argv) > 1 else None)
     funde = 0
@@ -220,6 +292,8 @@ def main() -> int:
                        ("Tabelle einer anderen Fassung", optionstabelle_einer_Anderen_Fassung),
                        ("Lauf ohne Pfad nennt die Config", lauf_ohne_Pfad_nennt_die_Config),
                        ("Runden-Vorgabe und Rauschwarnung", runden_vorgabe_und_Rauschwarnung),
+                       ("Lauf-Stände wie auf der Ergebnisseite", lauf_stand_und_bildschirm_gleich_namig),
+                       ("Hebeltabelle und Übersetzer gleich Feld", hebeltabelle_und_uebersetzer_gleich_feld),
                        ("Aufräumen: Config zurück, Modell hoch", auraumen_gibt_die_Config_zurueck),
                        ("Gewinner werden Gruppe", gewinner_stehen_in_der_Gruppe)):
         try:
