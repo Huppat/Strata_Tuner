@@ -1,477 +1,477 @@
 "use strict";
 
-const zustand = { anfang: {}, config: null, optionen: [], korb: new Map(), messplan: new Map(),
-                  bereiche: new Map(), port: null, schluessel: null };
+const state = { beginning: {}, config: null, options: [], basket: new Map(), measurePlan: new Map(),
+                  ranges: new Map(), port: null, key: null };
 
 // Jede Config-Aktion bekommt eine eigene Folge: geht eine ältere Anfrage zu spät ein, darf sie die
 // gerade geöffnete Config nicht mehr überschreiben (21.12.2026: die erste Config der Liste gewann).
-let configLadeFolge = 0;
+let configLoadSequence = 0;
 
 const $ = (id) => document.getElementById(id);
-const text = (wert) => (wert === null || wert === undefined || wert === "" ? "—" : String(wert));
+const text = (value) => (value === null || value === undefined || value === "" ? "—" : String(value));
 
 // --------------------------------------------------------------------------- die Texte
 
 // Die Texte stehen in den Sprachdateien des Helfers; die Seite holt sie sich dort ab.
-const WOERTERBUCH = { woerter: {}, fehlend: [] };
+const LEXICON = { words: {}, missing: [] };
 
 // t("schluessel", {name: wert}) — der Text der Sprache, Platzhalter eingesetzt.
-function t(schluessel, werte) {
-  const vorlage = WOERTERBUCH.woerter[schluessel];
-  if (!vorlage) return schluessel;
-  if (!werte) return vorlage;
-  return vorlage.replace(/\{(\w+)\}/g,
-    (kasten, name) => (Object.prototype.hasOwnProperty.call(werte, name) ? String(werte[name]) : kasten));
+function t(key, values) {
+  const template = LEXICON.words[key];
+  if (!template) return key;
+  if (!values) return template;
+  return template.replace(/\{(\w+)\}/g,
+    (box, name) => (Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : box));
 }
 
 // Setzt alle Beschriftungen der Seite, die einen Schlüssel im Attribut tragen.
-function seitenTexteAnpassen() {
-  document.querySelectorAll("[data-schluessel]").forEach((element) => {
-    element.textContent = t(element.dataset.schluessel);
+function pageTextsAdjust() {
+  document.querySelectorAll("[data-key]").forEach((element) => {
+    element.textContent = t(element.dataset.key);
   });
-  document.querySelectorAll("[data-title-schluessel]").forEach((element) => {
-    element.title = t(element.dataset.titleSchluessel);
+  document.querySelectorAll("[data-title-key]").forEach((element) => {
+    element.title = t(element.dataset.titleKey);
   });
-  document.querySelectorAll("[data-placeholder-schluessel]").forEach((element) => {
-    element.placeholder = t(element.dataset.placeholderSchluessel);
+  document.querySelectorAll("[data-placeholder-key]").forEach((element) => {
+    element.placeholder = t(element.dataset.placeholderKey);
   });
   document.documentElement.lang = "en";
 }
 
-async function wortschatzLaden() {
+async function lexiconLoad() {
   try {
-    const bericht = await fetch("/api/lexicon").then((antwort) => antwort.json());
-    WOERTERBUCH.woerter = bericht.woerter || {};
-    WOERTERBUCH.fehlend = bericht.fehlend || [];
-  } catch (fehler) {
-    WOERTERBUCH.woerter = {};
+    const report = await fetch("/api/lexicon").then((answer) => answer.json());
+    LEXICON.words = report.woerter || {};
+    LEXICON.missing = report.fehlend || [];
+  } catch (errors) {
+    LEXICON.words = {};
   }
 }
 
-async function frage(pfad, option = {}) {
-  const antwort = await fetch(pfad, option);
-  const daten = await antwort.json().catch(() => ({ fehler: "keine Antwort" }));
-  if (!antwort.ok || daten.fehler) throw new Error(daten.fehler || ("HTTP " + antwort.status));
-  return daten;
+async function frage(path, option = {}) {
+  const answer = await fetch(path, option);
+  const payload = await answer.json().catch(() => ({ fehler: "keine Antwort" }));
+  if (!answer.ok || payload.fehler) throw new Error(payload.fehler || ("HTTP " + answer.status));
+  return payload;
 }
 
-function melde(nachricht) {
-  const feld = $("ergebnis");
-  if (feld) { feld.classList.remove("verborgen"); feld.textContent = nachricht; }
-  const steck = $("steckbrief");
-  if (steck) steck.innerHTML = `<span style="color:var(--zu)">${nachricht}</span>`;
-  const optionen = $("optionen");
-  if (optionen) optionen.innerHTML = "";
+function notice(message) {
+  const field = $("result");
+  if (field) { field.classList.remove("hidden"); field.textContent = message; }
+  const steck = $("profile");
+  if (steck) steck.innerHTML = `<span style="color:var(--up)">${message}</span>`;
+  const options = $("options");
+  if (options) options.innerHTML = "";
 }
 
-async function senden(pfad, daten) {
-  return frage(pfad, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(daten) });
+async function send(path, payload) {
+  return frage(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
 }
 
 // --------------------------------------------------------------------------- die feste Leiste
 
 // Die Leiste oben (Konfiguration, Modell-Anzeige, Spaltenköpfe) bleibt stehen. Der Spaltenkopf
 // klebt direkt unter ihr, deshalb wird ihre Höhe gemessen und als Variable gesetzt.
-function leistenhoeheAnpassen() {
-  const leiste = $("leiste");
-  if (!leiste) return;
-  document.documentElement.style.setProperty("--leistenhoehe", leiste.offsetHeight + "px");
+function barHeightAdjust() {
+  const bar = $("bar");
+  if (!bar) return;
+  document.documentElement.style.setProperty("--bar-height", bar.offsetHeight + "px");
 }
 
 if (typeof ResizeObserver === "function") {
-  const beobachten = () => {
-    const leiste = $("leiste");
-    if (leiste) new ResizeObserver(leistenhoeheAnpassen).observe(leiste);
+  const watch = () => {
+    const bar = $("bar");
+    if (bar) new ResizeObserver(barHeightAdjust).observe(bar);
   };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", beobachten);
-  else beobachten();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
+  else watch();
 }
-window.addEventListener("resize", leistenhoeheAnpassen);
+window.addEventListener("resize", barHeightAdjust);
 
 // --------------------------------------------------------------------------- Anfang
 
-async function anfangLaden() {
+async function beginningLoad() {
   if (location.protocol === "file:") {
-    melde(t("ui.notice.helper_needed", { hilfe: "sh anlassen.sh", adresse: "http://127.0.0.1:8790" }));
+    notice(t("ui.notice.helper_needed", { hilfe: "sh anlassen.sh", adresse: "http://127.0.0.1:8790" }));
     return;
   }
   try {
-    zustand.anfang = await frage("/api/beginning");
-  } catch (fehler) {
-    melde(t("ui.notice.helper_answer_not", { grund: fehler.message }));
+    state.beginning = await frage("/api/beginning");
+  } catch (errors) {
+    notice(t("ui.notice.helper_answer_not", { reason: errors.message }));
     return;
   }
-  konfigAuswahlBauen();
-  const gruppen = $("gruppe");
-  gruppen.innerHTML = `<option value="">${t("ui.group.all")}</option>`;
-  for (const g of zustand.anfang.gruppen) {
+  configChoiceBuild();
+  const groups = $("group");
+  groups.innerHTML = `<option value="">${t("ui.group.all")}</option>`;
+  for (const g of state.beginning.gruppen) {
     const option = document.createElement("option");
     option.value = g.id;
     option.textContent = g.titel;
-    gruppen.append(option);
+    groups.append(option);
   }
-  $("runden").value = zustand.anfang.runden_vorgabe || 5;
-  laufZeigen(zustand.anfang.laufende);
-  sweepZeigen(zustand.anfang.sweep);
-  const configs = zustand.anfang.configs || [];
-  const laufendePfad = (zustand.anfang.laufende || []).find((l) => l.config)?.config;
-  const erste = configs.find((k) => k.pfad === laufendePfad) ||
+  $("rounds").value = state.beginning.runden_vorgabe || 5;
+  runShow(state.beginning.laufende);
+  sweepShow(state.beginning.sweep);
+  const configs = state.beginning.configs || [];
+  const pendingPath = (state.beginning.laufende || []).find((l) => l.config)?.config;
+  const first = configs.find((k) => k.pfad === pendingPath) ||
                 configs.find((k) => k.laeuft) || configs[0];
-  if (erste) await configOeffnen(erste.pfad);
+  if (first) await configOpen(first.pfad);
 }
 
 // Eine Zeile pro Konfiguration im Dropdown: der Anzeiname aus Strata, die Familie als Gruppenkopf,
 // im Tooltip die Dateien, die zu dieser einen Konfiguration gehören. Was keine Lauf-Config hat,
 // ist nicht anwählbar — ohne sie kann der Tuner nichts schreiben.
-function konfigAuswahlBauen() {
-  const auswahl = $("config");
-  auswahl.innerHTML = "";
-  const gruppen = new Map();
-  for (const k of zustand.anfang.configs || []) {
-    const titel = k.familie || t("ui.config_without_family");
-    if (!gruppen.has(titel)) gruppen.set(titel, []);
-    gruppen.get(titel).push(k);
+function configChoiceBuild() {
+  const choice = $("config");
+  choice.innerHTML = "";
+  const groups = new Map();
+  for (const k of state.beginning.configs || []) {
+    const caption = k.familie || t("ui.config_without_family");
+    if (!groups.has(caption)) groups.set(caption, []);
+    groups.get(caption).push(k);
   }
-  for (const [titel, konfigurationen] of gruppen) {
+  for (const [caption, configs] of groups) {
     const block = document.createElement("optgroup");
-    block.label = titel;
-    for (const k of konfigurationen) block.append(konfigOptionBauen(k));
-    auswahl.append(block);
+    block.label = caption;
+    for (const k of configs) block.append(configOptionBuild(k));
+    choice.append(block);
   }
 }
 
-function konfigOptionBauen(k) {
+function configOptionBuild(k) {
   const option = document.createElement("option");
   option.value = k.pfad;
-  const zusatz = [];
-  if (k.laeuft) zusatz.push(t("ui.config.running_on", { port: k.port }));
-  if (k.art === "lauf") zusatz.push(t("ui.config.not_saved"));
-  if (k.art === "modell") zusatz.push(t("ui.config.model_without_start"));
-  if (k.art === "zusatz") zusatz.push(t("ui.config.added"));
-  if (!k.schreibbar) zusatz.push(t("ui.config.not_loadable"));
-  option.textContent = k.anzeige + (zusatz.length ? " · " + zusatz.join(" · ") : "");
+  const extra = [];
+  if (k.laeuft) extra.push(t("ui.config.running_on", { port: k.port }));
+  if (k.art === "run") extra.push(t("ui.config.not_saved"));
+  if (k.art === "modell") extra.push(t("ui.config.model_without_start"));
+  if (k.art === "zusatz") extra.push(t("ui.config.added"));
+  if (!k.schreibbar) extra.push(t("ui.config.not_loadable"));
+  option.textContent = k.anzeige + (extra.length ? " · " + extra.join(" · ") : "");
   option.title = [k.hinweis,
     ...(k.tuning && k.tuning.name
       ? [t("ui.config.tuning", { name: k.tuning.name, seit: k.tuning.seit || "" })] : []),
-    ...Object.entries(k.dateien || {}).map(([rolle, pfad]) => rolle + ": " + String(pfad).split("/").pop()),
+    ...Object.entries(k.dateien || {}).map(([rolle, path]) => rolle + ": " + String(path).split("/").pop()),
   ].filter(Boolean).join("\n");
   if (!k.schreibbar) option.disabled = true;
   return option;
 }
 
-function laufZeigen(laufende, modellName) {
-  const feld = $("lauf");
-  if (!laufende || !laufende.length) {
-    feld.textContent = t("ui.run.nothing");
-    feld.classList.remove("an");
-    zustand.port = null;
+function runShow(pending, modelLabel) {
+  const field = $("run");
+  if (!pending || !pending.length) {
+    field.textContent = t("ui.run.nothing");
+    field.classList.remove("active");
+    state.port = null;
     return;
   }
-  const l = laufende[0];
+  const l = pending[0];
   // Der laufende Server nennt seine Config-Datei. Die geöffnete Config darf hier nicht als laufende
   // Config ausgegeben werden: mehrere Configs teilen sich denselben Port, und die geöffnete muss nicht
   // diejenige sein, die gerade lädt.
-  const geoeffnet = zustand.config?.pfad || "";
-  const passend = l.config ? (!geoeffnet || l.config === geoeffnet)
-                           : (!geoeffnet || !modellName || modellName === l.name);
-  const eintrag = (zustand.anfang.configs || []).find((k) => k.pfad === l.config || k.slug === l.profile);
-  const name = eintrag?.anzeige || l.profile || l.name || `Port ${l.port}`;
-  feld.textContent = `${name} · ${l.state} · Port ${l.port}` + (passend ? "" : " " + t("ui.run.opened_running_not"));
-  feld.classList.add("an");
-  zustand.port = passend ? l.port : null;
+  const opened = state.config?.pfad || "";
+  const passend = l.config ? (!opened || l.config === opened)
+                           : (!opened || !modelLabel || modelLabel === l.name);
+  const entry = (state.beginning.configs || []).find((k) => k.pfad === l.config || k.slug === l.profile);
+  const name = entry?.anzeige || l.profile || l.name || `Port ${l.port}`;
+  field.textContent = `${name} · ${l.state} · Port ${l.port}` + (passend ? "" : " " + t("ui.run.opened_running_not"));
+  field.classList.add("active");
+  state.port = passend ? l.port : null;
 }
 
 // --------------------------------------------------------------------------- Config öffnen
 
 // Der Messplan gehört zur Config und liegt beim Helfer (daten/merke/): ohne das wäre nach einem
 // Neuladen der Seite alles weg, was eingetragen ist — und niemand kann sich 90 Werte merken.
-async function planLaden(pfad) {
+async function planLoad(path) {
   try {
-    const antwort = await frage("/api/plan?pfad=" + encodeURIComponent(pfad));
-    const plan = antwort.plan || {};
+    const answer = await frage("/api/plan?path=" + encodeURIComponent(path));
+    const plan = answer.plan || {};
     // Ein gespeicherter Plan darf nicht entscheiden, was übernommen werden kann: die Option
     // sagt das heute. Sonst bleibt ein alter Stand (20.12.2026: uebernehmbar false für die
     // „sofort"-Optionen) für immer in den Einträgen stehen.
-    const eintraege = (eintrag) => { delete eintrag.uebernehmbar; return eintrag; };
-    zustand.messplan = new Map(Object.entries(plan.messplan || {}).map(([k, v]) => [k, eintraege(v)]));
-    zustand.bereiche = new Map(Object.entries(plan.bereiche || {}).map(([k, v]) => [k, eintraege(v)]));
-    if (!zustand.korb.size) zustand.korb = new Map(Object.entries(plan.korb || {}));
-  } catch (fehler) {
+    const entries = (entry) => { delete entry.uebernehmbar; return entry; };
+    state.measurePlan = new Map(Object.entries(plan.messplan || {}).map(([k, v]) => [k, entries(v)]));
+    state.ranges = new Map(Object.entries(plan.bereiche || {}).map(([k, v]) => [k, entries(v)]));
+    if (!state.basket.size) state.basket = new Map(Object.entries(plan.korb || {}));
+  } catch (errors) {
     // Ein leerer Plan ist der Normalfall; die Fehlermeldung bringt sonst nur durcheinander.
   }
 }
 
-let sicherer = null;
-function planSichern() {
-  if (!zustand.config || !zustand.config.pfad) return;
-  if (sicherer) clearTimeout(sicherer);
-  sicherer = setTimeout(async () => {
+let safe = null;
+function planSecure() {
+  if (!state.config || !state.config.pfad) return;
+  if (safe) clearTimeout(safe);
+  safe = setTimeout(async () => {
     try {
-      await senden("/api/plan", { pfad: zustand.config.pfad, plan: {
-        messplan: Object.fromEntries(zustand.messplan),
-        bereiche: Object.fromEntries(zustand.bereiche),
-        korb: Object.fromEntries(zustand.korb),
+      await send("/api/plan", { path: state.config.pfad, plan: {
+        messplan: Object.fromEntries(state.measurePlan),
+        bereiche: Object.fromEntries(state.ranges),
+        korb: Object.fromEntries(state.basket),
       } });
-    } catch (fehler) {
+    } catch (errors) {
       // Beim nächsten Öffnen der Seite steht der Plan wieder; hier nicht stören.
     }
   }, 400);
 }
 
-async function configOeffnen(pfad) {
-  if (!pfad) { melde(t("ui.config_first_choose")); return; }
-  const folge = ++configLadeFolge;
-  const auswahl = [...$("config").options];
-  if (auswahl.some((option) => option.value === pfad)) $("config").value = pfad;
-  let daten;
+async function configOpen(path) {
+  if (!path) { notice(t("ui.config_first_choose")); return; }
+  const sequence = ++configLoadSequence;
+  const choice = [...$("config").options];
+  if (choice.some((option) => option.value === path)) $("config").value = path;
+  let payload;
   try {
-    daten = await frage("/api/config?pfad=" + encodeURIComponent(pfad));
-  } catch (fehler) {
-    if (folge === configLadeFolge) melde(t("ui.config_loads_not", { grund: fehler.message }));
+    payload = await frage("/api/config?path=" + encodeURIComponent(path));
+  } catch (errors) {
+    if (sequence === configLoadSequence) notice(t("ui.config_loads_not", { reason: errors.message }));
     return;
   }
-  if (folge !== configLadeFolge) return;
-  if (zustand.config && zustand.config.pfad !== pfad) {
+  if (sequence !== configLoadSequence) return;
+  if (state.config && state.config.pfad !== path) {
     // Andere Config = andere Optionen: der Messplan passt dann nicht mehr.
-    zustand.messplan.clear();
-    zustand.bereiche.clear();
+    state.measurePlan.clear();
+    state.ranges.clear();
   }
-  zustand.config = daten;
-  autoOptionenLaden(pfad, folge);
-  zustand.optionen = daten.optionen;
-  zustand.korb.clear();
-  laufZeigen(daten.laufende, (daten.config || {}).model_name);
-  await planLaden(pfad);
-  if (folge !== configLadeFolge) return;
+  state.config = payload;
+  autoOptionsLoad(path, sequence);
+  state.options = payload.options;
+  state.basket.clear();
+  runShow(payload.laufende, (payload.config || {}).model_name);
+  await planLoad(path);
+  if (sequence !== configLoadSequence) return;
 
-  const e = daten.engine;
-  $("steckbrief").innerHTML = [
-    [t("ui.profile.model"), daten.config.model_name || daten.config.model || "—"],
+  const e = payload.engine;
+  $("profile").innerHTML = [
+    [t("ui.profile.model"), payload.config.model_name || payload.config.model || "—"],
     [t("ui.profile.engine"), e.version || "—"],
     [t("ui.profile.family"), e.familie === "dsv41" ? t("ui.profile.family_deepseek") : t("ui.profile.family_qwen")],
     [t("ui.profile.backend"), e.backend || t("ui.profile.unknown")],
-    [t("ui.profile.cards"), daten.karten],
-    [t("ui.profile.port"), daten.config.port || "—"],
+    [t("ui.profile.cards"), payload.karten],
+    [t("ui.profile.port"), payload.config.port || "—"],
     [t("ui.profile.pictures"), e.vision_programm ? t("ui.yes") : t("ui.no")],
   ].map(([k, v]) => `<span>${k}: <b>${text(v)}</b></span>`).join("");
 
-  optionenZeigen();
-  planZeigen();
-  koerbZeigen();
-  $("pfad").value = daten.pfad;
+  optionsShow();
+  planShow();
+  bodyShow();
+  $("path").value = payload.pfad;
 }
 
-const KLASSEN_REIHENFOLGE = ["live", "server", "engine", "anfrage"];
+const CLASSES_ORDER = ["live", "server", "engine", "request"];
 
 // Was in der Spalte „Vorgabe" steht: der Wert aus dem Katalog, bei Schaltern die Regel „ohne
 // Angabe aus“, und „nicht belegt“, wenn Strata an keiner Stelle einen Wert nennt.
-function vorgabeText(opt) {
+function defaultText(opt) {
   if (opt.standard) return opt.standard;
   if (opt.typ === "bool") return t("ui.default.off");
   return t("ui.default.not_busy");
 }
 
-function werteMoeglich(opt) {
+function valuesPossible(opt) {
   if (opt.typ === "bool") return t("ui.values.on_off");
   if (opt.typ === "reasoning") return opt.werte.join(" · ") + " " + t("ui.values.reasoning_number");
-  const nummerisch = opt.typ === "int" || opt.typ === "zahl";
+  const nummerisch = opt.typ === "int" || opt.typ === "number";
   if (opt.werte && opt.werte.length && !nummerisch) return opt.werte.join(" · ");
-  const grenze = bereichText(opt);
+  const limit = rangeText(opt);
   if (nummerisch) {
-    const vorschlaege = opt.werte && opt.werte.length ? t("ui.values.tips", { werte: opt.werte.join(" · ") }) : "";
-    if (vorschlaege && grenze) return `${vorschlaege} · ${grenze}`;
-    return vorschlaege || grenze || t("ui.values.from_hand");
+    const tips = opt.werte && opt.werte.length ? t("ui.values.tips", { values: opt.werte.join(" · ") }) : "";
+    if (tips && limit) return `${tips} · ${limit}`;
+    return tips || limit || t("ui.values.from_hand");
   }
-  if (grenze) return grenze;
-  if (opt.typ === "pfad") return t("ui.values.path");
+  if (limit) return limit;
+  if (opt.typ === "path") return t("ui.values.path");
   if (opt.typ === "pfadliste") return t("ui.values.path_list");
   if (opt.typ === "text") return t("ui.values.text");
-  if (opt.typ === "int" || opt.typ === "zahl") return t("ui.values.range_unknown");
+  if (opt.typ === "int" || opt.typ === "number") return t("ui.values.range_unknown");
   return "";
 }
 
 // Was die Spalte „möglich" über den Zahlenbereich sagt: die harte Grenze der Engine, dazu die
 // Prüfung, die Strata selbst anstellt, und der Messvorschlag des Tuners.
-function bereichText(opt) {
-  let grund = "";
-  if (opt.min !== null && opt.max !== null) grund = t("ui.range.from_to", { von: opt.min, bis: opt.max });
-  else if (opt.min !== null) grund = t("ui.range.from", { von: opt.min });
-  else if (opt.max !== null) grund = t("ui.range.to", { bis: opt.max });
-  if (!grund && !(opt.vorschlag && opt.vorschlag.length === 2)) return "";
-  const teile = [grund || t("ui.range.none")];
-  if (opt.regel) teile.push(t("ui.range.strata_check", { regel: opt.regel }));
+function rangeText(opt) {
+  let reason = "";
+  if (opt.min !== null && opt.max !== null) reason = t("ui.range.from_to", { von: opt.min, bis: opt.max });
+  else if (opt.min !== null) reason = t("ui.range.from", { von: opt.min });
+  else if (opt.max !== null) reason = t("ui.range.to", { bis: opt.max });
+  if (!reason && !(opt.vorschlag && opt.vorschlag.length === 2)) return "";
+  const parts = [reason || t("ui.range.none")];
+  if (opt.regel) parts.push(t("ui.range.strata_check", { regel: opt.regel }));
   if (opt.vorschlag && opt.vorschlag.length === 2) {
-    teile.push(t("ui.range.measure_tip", { von: opt.vorschlag[0], bis: opt.vorschlag[1] }));
+    parts.push(t("ui.range.measure_tip", { von: opt.vorschlag[0], bis: opt.vorschlag[1] }));
   }
-  return teile.join(" · ");
+  return parts.join(" · ");
 }
 
-function optionenZeigen() {
-  const gruppenFilter = $("gruppe").value;
-  const nurMoeglich = $("nur-moeglich").checked;
-  const auchDiagnose = $("auch-diagnose").checked;
-  const nurTempo = $("nur-tempo").checked;
-  const behaelter = $("optionen");
-  behaelter.innerHTML = "";
-  let sichtbar = 0;
+function optionsShow() {
+  const groupFilter = $("group").value;
+  const onlyPossible = $("only-possible").checked;
+  const alsoDiagnosis = $("also-diagnosis").checked;
+  const onlySpeed = $("only-speed").checked;
+  const container = $("options");
+  container.innerHTML = "";
+  let visible = 0;
 
-  const gruppenTitel = {};
-  for (const g of zustand.anfang.gruppen) gruppenTitel[g.id] = g.titel;
+  const groupsTitle = {};
+  for (const g of state.beginning.gruppen) groupsTitle[g.id] = g.titel;
 
-  const vorhanden = new Set(zustand.optionen.map((z) => z.opt.klasse));
-  const klassen = KLASSEN_REIHENFOLGE.filter((k) => vorhanden.has(k));
-  klassen.push(...[...vorhanden].filter((k) => !klassen.includes(k)));
+  const present = new Set(state.options.map((z) => z.opt.klasse));
+  const cssClasses = CLASSES_ORDER.filter((k) => present.has(k));
+  cssClasses.push(...[...vorhanden].filter((k) => !cssClasses.includes(k)));
 
-  for (const klasse of klassen) {
-    behaelter.append(trenner(t("ui.class." + klasse), "class " + klasse, "class"));
-    const inKlasse = zustand.optionen.filter((z) => z.opt.klasse === klasse);
-    const gruppen = new Set(inKlasse.map((z) => z.opt.gruppe));
-    const gruppenReihenfolge = zustand.anfang.gruppen.map((g) => g.id).filter((g) => gruppen.has(g));
-    gruppenReihenfolge.push(...[...gruppen].filter((g) => !gruppenReihenfolge.includes(g)));
+  for (const cssClass of cssClasses) {
+    container.append(trenner(t("ui.class." + cssClass), "class " + cssClass, "class-name"));
+    const inClass = state.options.filter((z) => z.opt.klasse === cssClass);
+    const groups = new Set(inClass.map((z) => z.opt.gruppe));
+    const groupsOrder = state.beginning.gruppen.map((g) => g.id).filter((g) => groups.has(g));
+    groupsOrder.push(...[...gruppen].filter((g) => !groupsOrder.includes(g)));
 
-    for (const gruppeId of gruppenReihenfolge) {
-      if (gruppenFilter && gruppeId !== gruppenFilter) continue;
-      if (!auchDiagnose && gruppeId === "developer") continue;
-      const zeilen = inKlasse.filter((z) => z.opt.gruppe === gruppeId)
-        .filter((z) => !nurTempo || z.opt.tempo);
-      const gangbar = zeilen.filter((z) => z.urteil.anwendbar)
+    for (const groupId of groupsOrder) {
+      if (groupFilter && groupId !== groupFilter) continue;
+      if (!alsoDiagnosis && groupId === "developer") continue;
+      const lines = inClass.filter((z) => z.opt.gruppe === groupId)
+        .filter((z) => !onlySpeed || z.opt.tempo);
+      const viable = lines.filter((z) => z.urteil.anwendbar)
         .sort((a, b) => a.opt.name.localeCompare(b.opt.name));
-      const nichtGangbar = zeilen.filter((z) => !z.urteil.anwendbar)
+      const notViable = lines.filter((z) => !z.urteil.anwendbar)
         .sort((a, b) => a.opt.name.localeCompare(b.opt.name));
-      const gezeigt = nurMoeglich ? gangbar : [...gangbar, ...nichtGangbar];
-      if (!gezeigt.length) continue;
-      behaelter.append(trenner(gruppenTitel[gruppeId] || gruppeId, "gruppe", "gruppe"));
-      for (const zeile of gezeigt) { behaelter.append(zeileBauen(zeile)); sichtbar += 1; }
+      const shown = onlyPossible ? gangbar : [...gangbar, ...nichtGangbar];
+      if (!shown.length) continue;
+      container.append(trenner(groupsTitle[groupId] || groupId, "group", "group"));
+      for (const line of shown) { container.append(lineBuild(line)); visible += 1; }
     }
   }
-  if (!sichtbar) behaelter.innerHTML = `<p class="leer">${t("ui.no_option")}</p>`;
+  if (!visible) container.innerHTML = `<p class="empty">${t("ui.no_option")}</p>`;
 }
 
-function trenner(titel, klassenName, art) {
-  const knoten = document.createElement("div");
-  knoten.className = "trenner " + art;
-  knoten.textContent = titel;
-  return knoten;
+function trenner(caption, classNames, art) {
+  const nodes = document.createElement("div");
+  nodes.className = "separator " + art;
+  nodes.textContent = caption;
+  return nodes;
 }
 
-function zeileBauen(zeile) {
-  const opt = zeile.opt, urteil = zeile.urteil;
-  const knoten = document.createElement("div");
-  knoten.className = "zeile" + (urteil.anwendbar ? "" : " nicht");
+function lineBuild(line) {
+  const opt = line.opt, verdict = line.urteil;
+  const nodes = document.createElement("div");
+  nodes.className = "line" + (verdict.anwendbar ? "" : " not");
 
   const name = document.createElement("div");
   name.className = "name";
   name.textContent = opt.name;
-  knoten.append(name);
+  nodes.append(name);
 
   const tun = document.createElement("div");
   tun.className = "tun";
-  const textKnoten = document.createElement("span");
-  textKnoten.className = "erklaerung";
-  textKnoten.textContent = opt.deutsch;
-  tun.append(textKnoten);
-  const moeglich = werteMoeglich(opt);
-  if (moeglich) {
-    const werte = document.createElement("small");
-    werte.className = "werte";
-    werte.textContent = t("ui.possible", { werte: moeglich });
-    tun.append(werte);
+  const textNode = document.createElement("span");
+  textNode.className = "explanation";
+  textNode.textContent = opt.deutsch;
+  tun.append(textNode);
+  const possible = valuesPossible(opt);
+  if (possible) {
+    const values = document.createElement("small");
+    values.className = "values";
+    values.textContent = t("ui.possible", { values: possible });
+    tun.append(values);
   }
   if (opt.schalter) {
-    const schalter = document.createElement("small");
-    schalter.className = "schalter";
-    schalter.textContent = t("ui.app_switch", { schalter: opt.schalter });
-    tun.append(schalter);
+    const switchTag = document.createElement("small");
+    switchTag.className = "switch";
+    switchTag.textContent = t("ui.app_switch", { schalter: opt.schalter });
+    tun.append(switchTag);
   }
-  knoten.append(tun);
+  nodes.append(tun);
 
-  const heute = document.createElement("div");
-  heute.className = "heute";
-  if (zeile.aktuell === null || zeile.aktuell === undefined || zeile.aktuell === "") {
+  const today = document.createElement("div");
+  today.className = "today";
+  if (line.aktuell === null || line.aktuell === undefined || line.aktuell === "") {
     if (opt.grundwert) {
       // Die Config nennt die Option nicht; was trotzdem zählt, nennt der Katalog mit der Quellstelle.
-      heute.innerHTML = `<span class="basis">${t("ui.base_value")}</span><span class="bwert">${opt.grundwert}</span>`;
-      heute.title = t("ui.today.base_value_title", { herkunft: opt.herkunft || t("ui.today.base_value_no_source") });
+      today.innerHTML = `<span class="base">${t("ui.base_value")}</span><span class="score">${opt.grundwert}</span>`;
+      today.title = t("ui.today.base_value_title", { herkunft: opt.herkunft || t("ui.today.base_value_no_source") });
     } else {
-      heute.textContent = "—";
-      heute.title = t("ui.today.nothing");
+      today.textContent = "—";
+      today.title = t("ui.today.nothing");
     }
   } else {
-    heute.textContent = anzeige(zeile.aktuell);
-    heute.title = t("ui.today.config_holds");
+    today.textContent = display(line.aktuell);
+    today.title = t("ui.today.config_holds");
   }
-  knoten.append(heute);
+  nodes.append(today);
 
-  const vorgabe = document.createElement("div");
-  vorgabe.className = "vorgabe";
-  vorgabe.textContent = vorgabeText(opt);
+  const defaultValue = document.createElement("div");
+  defaultValue.className = "default-value";
+  defaultValue.textContent = defaultText(opt);
   const graenden = [];
   if (opt.regel) graenden.push(t("ui.default.check", { regel: opt.regel }));
   if (opt.herkunft) graenden.push(opt.herkunft);
   if (!opt.standard && opt.typ === "bool") graenden.push(t("ui.default.switch_off"));
   if (!opt.standard && opt.typ !== "bool") graenden.push(t("ui.default.nowhere"));
   graenden.push(t("ui.default.engine_does"));
-  vorgabe.title = graenden.join(" — ");
-  knoten.append(vorgabe);
+  defaultValue.title = graenden.join(" — ");
+  nodes.append(defaultValue);
 
-  const neu = document.createElement("div");
-  neu.className = "neu";
-  neu.title = t("ui.new.title", { regel: opt.regel ? t("ui.default.check", { regel: opt.regel }) : "" });
-  if (urteil.anwendbar) neu.append(eingabeBauen(opt, zeile.aktuell));
+  const newCell = document.createElement("div");
+  newCell.className = "new-value";
+  newCell.title = t("ui.new.title", { regel: opt.regel ? t("ui.default.check", { regel: opt.regel }) : "" });
+  if (verdict.anwendbar) newCell.append(inputBuild(opt, line.aktuell));
   // Die Grafikspeicher-Rückgabe ist eine Einzelaktion auf den laufenden Server: sie hängt an dieser
   // Zeile, weil sie ohne jeden Neustart passiert und sonst nirgends im Weg steht.
-  if (opt.name === "--vram-elastic" && urteil.anwendbar && zustand.port) neu.append(vramZeileBauen());
-  knoten.append(neu);
+  if (opt.name === "--vram-elastic" && verdict.anwendbar && state.port) newCell.append(vramLineBuild());
+  nodes.append(newCell);
 
-  const klasse = document.createElement("div");
-  klasse.className = "klasse " + opt.klasse;
-  klasse.textContent = t("ui.class.short." + opt.klasse);
-  klasse.title = zustand.anfang.klassen[opt.klasse] || "";
-  knoten.append(klasse);
+  const cssClass = document.createElement("div");
+  cssClass.className = "class-name " + opt.klasse;
+  cssClass.textContent = t("ui.class.short." + opt.klasse);
+  cssClass.title = state.beginning.klassen[opt.klasse] || "";
+  nodes.append(cssClass);
 
-  const urteilKnoten = document.createElement("div");
-  urteilKnoten.className = "urteil";
-  if (!urteil.anwendbar) urteilKnoten.innerHTML = `<span class="grund">${t("ui.verdict.works_not", { grund: urteil.grund })}</span>`;
-  else if (urteil.warnung) urteilKnoten.innerHTML = `<span class="warn">${t("ui.verdict.note", { warnung: urteil.warnung })}</span>`;
+  const verdictNode = document.createElement("div");
+  verdictNode.className = "verdict";
+  if (!verdict.anwendbar) verdictNode.innerHTML = `<span class="reason">${t("ui.verdict.works_not", { reason: verdict.grund })}</span>`;
+  else if (verdict.warnung) verdictNode.innerHTML = `<span class="warn">${t("ui.verdict.note", { warning: verdict.warnung })}</span>`;
   else {
     // Kein Vorwort und keine Klasse: die Spalte sagt je Option selbst, was sie mit den Antworten macht.
-    urteilKnoten.innerHTML = `<span class="ok">${opt.ergebnis || antwortText(opt.antwort)}</span>`;
-    urteilKnoten.title = opt.ergebnis_lang || ((zustand.anfang.antwortklassen || {})[opt.antwort] || {}).text || "";
+    verdictNode.innerHTML = `<span class="ok">${opt.ergebnis || answerText(opt.antwort)}</span>`;
+    verdictNode.title = opt.ergebnis_lang || ((state.beginning.antwortklassen || {})[opt.antwort] || {}).text || "";
   }
-  knoten.append(urteilKnoten);
-  return knoten;
+  nodes.append(verdictNode);
+  return nodes;
 }
 
-function antwortText(antwort) {
-  const klasse = zustand.anfang.antwortklassen[antwort];
-  return klasse ? klasse.titel : antwort;
+function answerText(answer) {
+  const cssClass = state.beginning.antwortklassen[answer];
+  return cssClass ? cssClass.titel : answer;
 }
 
 // Die Schrittweite kommt aus dem Katalog, nicht aus einer Heuristik über min und max.
 // Integer nutzt Schritt 1; jede Kommazahl hat ihre eigene, im Katalog eingetragene Schrittweite.
-function schrittweite(opt) {
+function stepSize(opt) {
   if (opt.schritt) return String(opt.schritt);
   if (opt.typ === "int") return "1";
   if (opt.typ === "reasoning") return "0.1";
-  return opt.typ === "zahl" ? "any" : undefined;
+  return opt.typ === "number" ? "any" : undefined;
 }
 
 // Die Felder der Spalte „Testwert“ sind mit der aktuellen Einstellung vorbelegt: man sieht, was
 // gerade gilt, und in den Messplan kommt erst dann etwas, wenn der Wert tatsächlich geändert wird.
 // nennt die Config nichts, gilt die Vorgabe der Engine — übernommen wird sie nur, wenn der Katalog
 // sie als Zahl, als „an“/„aus“ oder als Wert der Liste angeben kann.
-function vorgabeWert(opt, aktuell) {
-  if (aktuell !== null && aktuell !== undefined && aktuell !== "") return aktuell;
-  const texte = [opt.grundwert, opt.standard].map((t) => String(t || "").trim()).filter((t) => t !== "");
+function defaultValueValue(opt, current) {
+  if (current !== null && current !== undefined && current !== "") return current;
+  const texts = [opt.grundwert, opt.standard].map((t) => String(t || "").trim()).filter((t) => t !== "");
   if (opt.typ === "bool") {
-    for (const t of texte) if (t === "an" || t === "aus") return t;
-    return "aus";              // wie die Spalte Vorgabe: ein Schalter, den die Engine nicht nennt, steht aus
+    for (const t of texts) if (t === "an" || t === "aus") return t;
+    return "aus";              // wie die Spalte Vorgabe: ein Schalter, den die Engine not nennt, steht aus
   }
-  for (const t of texte) {
-    if (opt.typ === "int" || opt.typ === "zahl") {
-      const zahl = t.match(/^(-?\d+(?:[.,]\d+)?)/);
-      if (zahl) {
-        const n = Number(zahl[1].replace(",", "."));
+  for (const t of texts) {
+    if (opt.typ === "int" || opt.typ === "number") {
+      const number = t.match(/^(-?\d+(?:[.,]\d+)?)/);
+      if (number) {
+        const n = Number(number[1].replace(",", "."));
         if (!Number.isFinite(n)) continue;
         if (opt.min !== null && opt.min !== undefined && n < Number(opt.min)) continue;
         if (opt.max !== null && opt.max !== undefined && n > Number(opt.max)) continue;
@@ -483,177 +483,177 @@ function vorgabeWert(opt, aktuell) {
   return null;
 }
 
-function eingabeBauen(opt, aktuell) {
+function inputBuild(opt, current) {
   if (opt.typ === "bool") {
-    const feld = document.createElement("select");
-    feld.innerHTML = `<option value="">${t("ui.input.without_statement")}</option>` +
+    const field = document.createElement("select");
+    field.innerHTML = `<option value="">${t("ui.input.without_statement")}</option>` +
       `<option value="an">${t("ui.input.on")}</option>` +
       `<option value="aus">${t("ui.input.off")}</option>`;
-    const vor = vorgabeWert(opt, aktuell) || "";
-    feld.value = vor;
-    feld.dataset.name = opt.name;
-    feld.title = t("ui.input.before_busy_current") +
-                 (vor ? ": " + anzeige(vor) : t("ui.input.default_column"));
-    feld.addEventListener("change", () => merke(opt, feld.value === "an" ? true : feld.value === "aus" ? null : undefined));
-    return feld;
+    const before = defaultValueValue(opt, current) || "";
+    field.value = before;
+    field.dataset.name = opt.name;
+    field.title = t("ui.input.before_busy_current") +
+                 (before ? ": " + display(before) : t("ui.input.default_column"));
+    field.addEventListener("change", () => merke(opt, field.value === "an" ? true : field.value === "aus" ? null : undefined));
+    return field;
   }
   if (opt.typ === "reasoning") {
     // Inkling hat benannte Stufen und zusätzlich einen Zahlenbereich. Die Auswahl bleibt ein
     // Dropdown; das zweite Feld nimmt eine Zahl von 0 bis 0,99 entgegen.
-    const rahmen = document.createElement("div");
-    const auswahl = document.createElement("select");
-    auswahl.innerHTML = `<option value="">${t("ui.input.name_or_number")}</option>` +
+    const frame = document.createElement("div");
+    const choice = document.createElement("select");
+    choice.innerHTML = `<option value="">${t("ui.input.name_or_number")}</option>` +
       opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
-    const zahlFeld = document.createElement("input");
-    zahlFeld.type = "number";
-    zahlFeld.min = opt.min;
-    zahlFeld.max = opt.max;
-    zahlFeld.step = schrittweite(opt);
-    zahlFeld.placeholder = t("ui.input.number_to", { bis: "0,99" });
-    const vor = vorgabeWert(opt, aktuell);
-    if (vor !== null && opt.werte.map(String).includes(String(vor))) auswahl.value = String(vor);
-    else if (vor !== null) zahlFeld.value = vor;
-    auswahl.dataset.name = opt.name;
-    zahlFeld.dataset.name = opt.name;
-    rahmen.title = t("ui.input.reasoning_title");
-    auswahl.addEventListener("change", () => {
-      if (auswahl.value) zahlFeld.value = "";
-      merke(opt, auswahl.value || undefined);
+    const numberField = document.createElement("input");
+    numberField.type = "number";
+    numberField.min = opt.min;
+    numberField.max = opt.max;
+    numberField.step = stepSize(opt);
+    numberField.placeholder = t("ui.input.number_to", { bis: "0,99" });
+    const before = defaultValueValue(opt, current);
+    if (before !== null && opt.werte.map(String).includes(String(before))) choice.value = String(before);
+    else if (before !== null) numberField.value = before;
+    choice.dataset.name = opt.name;
+    numberField.dataset.name = opt.name;
+    frame.title = t("ui.input.reasoning_title");
+    choice.addEventListener("change", () => {
+      if (choice.value) numberField.value = "";
+      merke(opt, choice.value || undefined);
     });
-    zahlFeld.addEventListener("change", () => {
-      if (zahlFeld.value !== "") auswahl.value = "";
-      merke(opt, zahlFeld.value === "" ? undefined : zahlFeld.value);
+    numberField.addEventListener("change", () => {
+      if (numberField.value !== "") choice.value = "";
+      merke(opt, numberField.value === "" ? undefined : numberField.value);
     });
-    rahmen.append(auswahl, zahlFeld);
-    return rahmen;
+    frame.append(choice, numberField);
+    return frame;
   }
-  const nummerisch = opt.typ === "int" || opt.typ === "zahl";
+  const nummerisch = opt.typ === "int" || opt.typ === "number";
   if (opt.werte.length && !nummerisch) {
-    const feld = document.createElement("select");
-    feld.innerHTML = `<option value="">${t("ui.input.without_statement")}</option>` + opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
-    const vor = vorgabeWert(opt, aktuell) || "";
-    feld.value = vor;
-    feld.dataset.name = opt.name;
-    feld.title = t("ui.input.before_busy_current") + (vor ? ": " + anzeige(vor) : t("ui.input.default_column"));
-    feld.addEventListener("change", () => merke(opt, feld.value || undefined));
-    return feld;
+    const field = document.createElement("select");
+    field.innerHTML = `<option value="">${t("ui.input.without_statement")}</option>` + opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
+    const before = defaultValueValue(opt, current) || "";
+    field.value = before;
+    field.dataset.name = opt.name;
+    field.title = t("ui.input.before_busy_current") + (before ? ": " + display(before) : t("ui.input.default_column"));
+    field.addEventListener("change", () => merke(opt, field.value || undefined));
+    return field;
   }
-  const feld = document.createElement("input");
-  feld.type = opt.typ === "zahl" ? "number" : opt.typ === "int" ? "number" : "text";
-  if (opt.min !== null) feld.min = opt.min;
-  if (opt.max !== null) feld.max = opt.max;
-  const schritt = schrittweite(opt);
-  if (schritt) feld.step = schritt;
-  if (opt.typ === "zahl") feld.setAttribute("inputmode", "decimal");
-  const vor = vorgabeWert(opt, aktuell);
-  if (vor !== null) feld.value = vor;
-  feld.placeholder = t("ui.input.test_value");
-  feld.title = (bereichText(opt) || t("ui.input.after_statement")) +
-                (schritt && schritt !== "any" && schritt !== "1" ? t("ui.input.steps", { schritt }) : "") +
-                (vor === null ? "" : (aktuell === null || aktuell === undefined || aktuell === ""
-                    ? t("ui.input.before_busy_base_value", { wert: vor })
+  const field = document.createElement("input");
+  field.type = opt.typ === "number" ? "number" : opt.typ === "int" ? "number" : "text";
+  if (opt.min !== null) field.min = opt.min;
+  if (opt.max !== null) field.max = opt.max;
+  const step = stepSize(opt);
+  if (step) field.step = step;
+  if (opt.typ === "number") field.setAttribute("inputmode", "decimal");
+  const before = defaultValueValue(opt, current);
+  if (before !== null) field.value = before;
+  field.placeholder = t("ui.input.test_value");
+  field.title = (rangeText(opt) || t("ui.input.after_statement")) +
+                (step && step !== "any" && step !== "1" ? t("ui.input.steps", { step }) : "") +
+                (before === null ? "" : (current === null || current === undefined || current === ""
+                    ? t("ui.input.before_busy_base_value", { value: before })
                     : t("ui.input.before_busy_current")));
-  feld.dataset.name = opt.name;
-  feld.addEventListener("change", () => merke(opt, feld.value === "" ? undefined : feld.value));
+  field.dataset.name = opt.name;
+  field.addEventListener("change", () => merke(opt, field.value === "" ? undefined : field.value));
   if (nummerisch && opt.werte.length) {
     // Die bekannten Werte bleiben als Auswahlhilfe da; das Zahlenfeld akzeptiert aber auch
     // jeden anderen ganzzahligen Wert innerhalb der Grenzen.
-    const liste = document.createElement("datalist");
-    liste.id = `vorschlaege-${opt.name.replace(/[^a-z0-9_-]/gi, "-")}`;
+    const listing = document.createElement("datalist");
+    listing.id = `vorschlaege-${opt.name.replace(/[^a-z0-9_-]/gi, "-")}`;
     for (const w of opt.werte) {
       const option = document.createElement("option");
       option.value = w;
-      liste.append(option);
+      listing.append(option);
     }
-    feld.setAttribute("list", liste.id);
+    field.setAttribute("list", listing.id);
     const fragment = document.createDocumentFragment();
-    fragment.append(feld, liste);
+    fragment.append(field, listing);
     return fragment;
   }
-  return feld;
+  return field;
 }
 
 // --------------------------------------------------------------------------- Sammelkorb
 
-function merke(opt, wert) {
+function merke(opt, value) {
   // Ein eingetragener Wert ist ein Kandidat für den Messlauf, noch keine Änderung an der Config.
-  if (wert === undefined) { zustand.messplan.delete(opt.name); planZeigen(); return; }
-  const einheit = wert === true ? "an" : (wert === null || wert === "aus") ? "aus" : String(wert);
-  zustand.bereiche.delete(opt.name);   // dieselbe Option: entweder Testwert oder Bereich
-  zustand.messplan.set(opt.name, {
-    name: opt.name, klasse: opt.klasse, typ: opt.typ, aktion: liveAktion(opt), werte: [einheit],
+  if (value === undefined) { state.measurePlan.delete(opt.name); planShow(); return; }
+  const shown = value === true ? "an" : (value === null || value === "aus") ? "aus" : String(value);
+  state.ranges.delete(opt.name);   // dieselbe Option: entweder Testwert oder Bereich
+  state.measurePlan.set(opt.name, {
+    name: opt.name, klasse: opt.klasse, typ: opt.typ, aktion: liveAction(opt), values: [shown],
   });
-  planZeigen();
+  planShow();
 }
 
-function liveAktion(opt) {
+function liveAction(opt) {
   if (opt.klasse === "live") return "settings";
   return "";
 }
 
-function direktUebernehmen(name, wert) {
-  const fund = zustand.optionen.find((z) => z.opt.name === name && z.urteil.anwendbar);
-  const klasse = fund ? fund.opt.klasse : "engine";
-  zustand.korb.set(name, { name, wert, klasse, aktion: fund ? liveAktion(fund.opt) : "" });
-  koerbZeigen();
+function direktUebernehmen(name, value) {
+  const hit = state.options.find((z) => z.opt.name === name && z.urteil.anwendbar);
+  const cssClass = hit ? hit.opt.klasse : "engine";
+  state.basket.set(name, { name, value, cssClass, aktion: hit ? liveAction(hit.opt) : "" });
+  bodyShow();
 }
 
-function koerbZeigen() {
-  const behaelter = $("koerb");
-  behaelter.innerHTML = "";
-  planSichern();
-  if (!zustand.korb.size) {
-    behaelter.innerHTML = `<p class="leer">${t("ui.basket.empty")}</p>`;
-    $("anwenden").disabled = true;
+function bodyShow() {
+  const container = $("body");
+  container.innerHTML = "";
+  planSecure();
+  if (!state.basket.size) {
+    container.innerHTML = `<p class="empty">${t("ui.basket.empty")}</p>`;
+    $("apply").disabled = true;
     return;
   }
-  $("anwenden").disabled = false;
-  for (const [name, aenderung] of zustand.korb) {
-    const zeile = document.createElement("div");
-    zeile.className = "stueck";
-    zeile.innerHTML = `<span>${name}<br><span class="wert">→ ${aenderung.wert === true ? t("ui.input.on") : aenderung.wert === null ? t("ui.input.off") : text(aenderung.wert)}</span></span>`;
-    const weg = document.createElement("button");
-    weg.className = "sekundaer";
-    weg.textContent = t("ui.basket.path");
-    weg.addEventListener("click", () => { zustand.korb.delete(name); koerbZeigen(); });
-    zeile.append(weg);
-    behaelter.append(zeile);
+  $("apply").disabled = false;
+  for (const [name, change] of state.basket) {
+    const line = document.createElement("div");
+    line.className = "piece";
+    line.innerHTML = `<span>${name}<br><span class="value">→ ${change.wert === true ? t("ui.input.on") : change.wert === null ? t("ui.input.off") : text(change.wert)}</span></span>`;
+    const route = document.createElement("button");
+    route.className = "secondary";
+    route.textContent = t("ui.basket.path");
+    route.addEventListener("click", () => { state.basket.delete(name); bodyShow(); });
+    line.append(route);
+    container.append(line);
   }
 }
 
-async function anwenden() {
-  const aenderungen = [...zustand.korb.values()];
-  if (!aenderungen.length) return;
-  const feld = $("ergebnis");
-  let ergebnis;
+async function apply() {
+  const changes = [...zustand.korb.values()];
+  if (!changes.length) return;
+  const field = $("result");
+  let result;
   try {
-    ergebnis = await senden("/api/apply", {
-      pfad: zustand.config.pfad,
-      aenderungen,
-      neu_starten: $("mit-neustart").checked,
+    result = await send("/api/apply", {
+      path: state.config.pfad,
+      changes,
+      neu_starten: $("with-restart").checked,
     });
-  } catch (fehler) {
+  } catch (errors) {
     // Ohne diesen Zweig blieb der Bildschirm leer: der Helfer meldete den Fehler nur als
     // HTTP-Fehler, und der Korb stand weiter da (21.12.2026, 00:36 Uhr).
-    feld.classList.remove("verborgen");
-    feld.textContent = t("ui.apply.works_not", { grund: fehler.message }) +
+    field.classList.remove("hidden");
+    field.textContent = t("ui.apply.works_not", { reason: errors.message }) +
                        "\n" + t("ui.apply.file_keeps");
     return;
   }
-  feld.classList.remove("verborgen");
-  feld.textContent = t("ui.apply.written", { pfad: ergebnis.pfad || zustand.config.pfad }) + "\n"
-    + (ergebnis.protokoll || [])
+  field.classList.remove("hidden");
+  field.textContent = t("ui.apply.written", { path: result.pfad || state.config.pfad }) + "\n"
+    + (result.protokoll || [])
       .map((p) => p.warnung
-        ? t("ui.apply.line_with_note", { name: p.name, erg: p.erg, warnung: p.warnung })
+        ? t("ui.apply.line_with_note", { name: p.name, erg: p.erg, warning: p.warnung })
         : t("ui.apply.line", { name: p.name, erg: p.erg })).join("\n")
-    + (ergebnis.neustart
+    + (result.neustart
         ? "\n\n" + t("ui.apply.restart",
-              { status: ergebnis.neustart.ok ? t("ui.apply.restart.triggered") : t("ui.apply.restart.failed") }) +
-          "\n" + (ergebnis.neustart.ausgabe || ergebnis.neustart.fehler || "")
+              { status: result.neustart.ok ? t("ui.apply.restart.triggered") : t("ui.apply.restart.failed") }) +
+          "\n" + (result.neustart.ausgabe || result.neustart.fehler || "")
         : "");
-  zustand.korb.clear();
-  koerbZeigen();
-  await configOeffnen(zustand.config.pfad);
+  state.basket.clear();
+  bodyShow();
+  await configOpen(state.config.pfad);
 }
 
 // --------------------------------------------------------------------------- sofort ohne Neustart
@@ -662,27 +662,27 @@ async function anwenden() {
 // von dort in den Messplan. Nur die Grafikspeicher-Rückgabe ist eine Einzelaktion: sie hängt an der
 // Zeile von --vram-elastic.
 
-function vramZeileBauen() {
-  const reihe = document.createElement("div");
-  reihe.className = "vram-zeile";
-  reihe.title = t("ui.vram.title");
-  const feld = document.createElement("input");
-  feld.type = "number";
-  feld.placeholder = t("ui.vram.placeholder");
-  reihe.append(feld);
+function vramLineBuild() {
+  const series = document.createElement("div");
+  series.className = "vram-line";
+  series.title = t("ui.vram.title");
+  const field = document.createElement("input");
+  field.type = "number";
+  field.placeholder = t("ui.vram.placeholder");
+  series.append(field);
   const knopf = document.createElement("button");
   knopf.textContent = t("ui.vram.now");
   knopf.addEventListener("click", async () => {
-    const antwort = await senden("/api/live", {
-      port: zustand.port, aktion: "vram",
-      reserve_mib: feld.value === "" ? null : Number(feld.value), schluessel: zustand.schluessel,
+    const answer = await send("/api/live", {
+      port: state.port, aktion: "vram",
+      reserve_mib: field.value === "" ? null : Number(field.value), key: state.key,
     });
-    const r = $("ergebnis");
-    r.classList.remove("verborgen");
-    r.textContent = t("ui.vram.message", { code: antwort.code, antwort: JSON.stringify(antwort.antwort).slice(0, 300) });
+    const r = $("result");
+    r.classList.remove("hidden");
+    r.textContent = t("ui.vram.message", { code: answer.code, antwort: JSON.stringify(answer.antwort).slice(0, 300) });
   });
-  reihe.append(knopf);
-  return reihe;
+  series.append(knopf);
+  return series;
 }
 
 // --------------------------------------------------------------------------- Messlauf
@@ -692,182 +692,182 @@ function vramZeileBauen() {
 //   zustand.messplan  Name -> {name, klasse, typ, aktion, werte: […]}
 //   zustand.bereiche  Name -> {name, klasse, typ, aktion, text} oder {von, bis, schritte}
 
-function planZeigen() {
-  const behaelter = $("plan");
-  behaelter.innerHTML = "";
-  planSichern();
-  const hinweis = document.createElement("p");
-  hinweis.className = "hinweis";
-  hinweis.textContent = t("ui.plan.note");
-  behaelter.append(hinweis);
+function planShow() {
+  const container = $("plan");
+  container.innerHTML = "";
+  planSecure();
+  const note = document.createElement("p");
+  note.className = "note";
+  note.textContent = t("ui.plan.note");
+  container.append(note);
 
-  for (const eintrag of zustand.messplan.values()) behaelter.append(planZeileTest(eintrag));
-  for (const eintrag of zustand.bereiche.values()) behaelter.append(planZeileBereich(eintrag));
-  if (!zustand.messplan.size && !zustand.bereiche.size) {
-    const leer = document.createElement("p");
-    leer.className = "leer";
-    leer.textContent = t("ui.plan.empty");
-    behaelter.append(leer);
+  for (const entry of state.measurePlan.values()) container.append(planLineTest(entry));
+  for (const entry of state.ranges.values()) container.append(planLineRange(entry));
+  if (!state.measurePlan.size && !state.ranges.size) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = t("ui.plan.empty");
+    container.append(empty);
   }
 
-  const tauglich = zustand.optionen.filter((z) =>
-    z.urteil.anwendbar && ["int", "zahl", "enum", "enums", "reasoning"].includes(z.opt.typ));
-  const auswahl = document.createElement("select");
-  auswahl.id = "plan-auswahl";
-  auswahl.disabled = !tauglich.length;
-  auswahl.innerHTML = `<option value="">${t("ui.plan.choice")}</option>` +
-    tauglich.map((z) => `<option value="${z.opt.name}">${z.opt.name} — ${z.opt.deutsch.slice(0, 60)}</option>`).join("");
-  auswahl.addEventListener("change", () => {
-    if (!auswahl.value) return;
-    bereichAnlegen(auswahl.value);
-    auswahl.value = "";
+  const fit = state.options.filter((z) =>
+    z.urteil.anwendbar && ["int", "number", "enum", "enums", "reasoning"].includes(z.opt.typ));
+  const choice = document.createElement("select");
+  choice.id = "plan-auswahl";
+  choice.disabled = !fit.length;
+  choice.innerHTML = `<option value="">${t("ui.plan.choice")}</option>` +
+    fit.map((z) => `<option value="${z.opt.name}">${z.opt.name} — ${z.opt.deutsch.slice(0, 60)}</option>`).join("");
+  choice.addEventListener("change", () => {
+    if (!choice.value) return;
+    rangeBuild(choice.value);
+    choice.value = "";
   });
-  behaelter.append(auswahl);
+  container.append(choice);
 }
 
 const nameSpan = (name) => `<span class="name">${name}</span>`;
 
-function wegKnopf(eintrag, sammlung) {
-  const weg = document.createElement("button");
-  weg.className = "sekundaer";
-  weg.textContent = "✕";
-  weg.title = t("ui.plan.path_title");
-  weg.addEventListener("click", () => { sammlung.delete(eintrag.name); planZeigen(); });
-  return weg;
+function routeButton(entry, collection) {
+  const route = document.createElement("button");
+  route.className = "secondary";
+  route.textContent = "✕";
+  route.title = t("ui.plan.path_title");
+  route.addEventListener("click", () => { collection.delete(entry.name); planShow(); });
+  return route;
 }
 
-function planZeileTest(eintrag) {
-  const reihe = document.createElement("div");
-  reihe.className = "plan-zeile test";
-  reihe.innerHTML = nameSpan(eintrag.name);
-  const werte = document.createElement("span");
-  werte.className = "werte";
-  werte.textContent = "= " + eintrag.werte.join(", ");
-  reihe.append(werte, wegKnopf(eintrag, zustand.messplan));
-  const fund = zustand.optionen.find((z) => z.opt.name === eintrag.name && z.urteil.anwendbar);
-  const uebernehmbar = fund ? fund.opt.uebernehmbar !== false : true;
-  if (!uebernehmbar) {
+function planLineTest(entry) {
+  const series = document.createElement("div");
+  series.className = "plan-line test";
+  series.innerHTML = nameSpan(entry.name);
+  const values = document.createElement("span");
+  values.className = "values";
+  values.textContent = "= " + entry.werte.join(", ");
+  series.append(values, routeButton(entry, state.measurePlan));
+  const hit = state.options.find((z) => z.opt.name === entry.name && z.urteil.anwendbar);
+  const adoptable = hit ? hit.opt.uebernehmbar !== false : true;
+  if (!adoptable) {
     // Diese Option steht nicht in der Config: sie kommt vom laufenden Server oder aus der Anfrage.
     // Zum Messen taugt sie, zum Hinschreiben nicht.
     const merk = document.createElement("small");
-    merk.className = "werte";
+    merk.className = "values";
     merk.textContent = t("ui.plan.only_measure");
     merk.title = t("ui.plan.only_measure_title");
-    reihe.append(merk);
-    return reihe;
+    series.append(merk);
+    return series;
   }
   const direkt = document.createElement("button");
-  direkt.className = "sekundaer";
+  direkt.className = "secondary";
   direkt.textContent = t("ui.plan.over_take");
   direkt.title = t("ui.plan.over_take_title") +
-                 (eintrag.klasse === "engine" ? " " + t("ui.plan.over_take_engine_restart") : "");
+                 (entry.klasse === "engine" ? " " + t("ui.plan.over_take_engine_restart") : "");
   direkt.addEventListener("click", () => {
-    const wert = eintrag.werte[0];
-    direktUebernehmen(eintrag.name, wert === "an" ? true : wert === "aus" ? null : wert);
+    const value = entry.werte[0];
+    direktUebernehmen(entry.name, value === "an" ? true : value === "aus" ? null : value);
   });
-  reihe.append(direkt);
-  return reihe;
+  series.append(direkt);
+  return series;
 }
 
-function bereichAnlegen(name) {
-  if (zustand.bereiche.has(name)) { planZeigen(); return; }
-  const fund = zustand.optionen.find((z) => z.opt.name === name && z.urteil.anwendbar);
-  if (!fund) return;
-  const opt = fund.opt;
-  const eintrag = { name, klasse: opt.klasse, typ: opt.typ, aktion: liveAktion(opt) };
+function rangeBuild(name) {
+  if (state.ranges.has(name)) { planShow(); return; }
+  const hit = state.options.find((z) => z.opt.name === name && z.urteil.anwendbar);
+  if (!hit) return;
+  const opt = hit.opt;
+  const entry = { name, klasse: opt.klasse, typ: opt.typ, aktion: liveAction(opt) };
   // Der Tuner nimmt den Messvorschlag des Katalogs, sonst die harte Grenze der Engine.
-  const spanne = (opt.vorschlag && opt.vorschlag.length === 2) ? opt.vorschlag : null;
-  const von = spanne ? spanne[0] : opt.min;
-  const bis = spanne ? spanne[1] : opt.max;
-  const ohneBereich = von === null || von === undefined || bis === null || bis === undefined;
-  if (["enum", "enums", "reasoning"].includes(opt.typ) || ohneBereich) {
+  const spread = (opt.vorschlag && opt.vorschlag.length === 2) ? opt.vorschlag : null;
+  const von = spread ? spread[0] : opt.min;
+  const to = spread ? spread[1] : opt.max;
+  const withoutRange = von === null || von === undefined || to === null || to === undefined;
+  if (["enum", "enums", "reasoning"].includes(opt.typ) || withoutRange) {
     // Aufzählung oder kein bekannter Bereich: die Werte stehen als Liste da. Semikolon und neue
     // Zeile trennen die Werte, damit ein Dezimalkomma innerhalb einer Zahl erhalten bleibt.
-    const aufzaehlung = ["enum", "enums", "reasoning"].includes(opt.typ);
-    eintrag.text = aufzaehlung ? (opt.werte || []).join("; ") : "";
-    eintrag.tipp = aufzaehlung ? t("ui.plan.values_separate")
-        : (bereichText(opt) || t("ui.plan.no_range")) + " — " + t("ui.plan.values_entry");
+    const listUp = ["enum", "enums", "reasoning"].includes(opt.typ);
+    entry.text = listUp ? (opt.werte || []).join("; ") : "";
+    entry.tipp = listUp ? t("ui.plan.values_separate")
+        : (rangeText(opt) || t("ui.plan.no_range")) + " — " + t("ui.plan.values_entry");
   } else {
-    eintrag.von = von;
-    eintrag.bis = bis;
-    eintrag.schritte = 4;
-    eintrag.schritt = schrittweite(opt) || "any";
-    eintrag.tipp = bereichText(opt) || "";
+    entry.von = von;
+    entry.bis = to;
+    entry.schritte = 4;
+    entry.schritt = stepSize(opt) || "any";
+    entry.tipp = rangeText(opt) || "";
   }
-  zustand.messplan.delete(name);   // dieselbe Option: entweder Testwert oder Bereich
-  zustand.bereiche.set(name, eintrag);
-  planZeigen();
+  state.measurePlan.delete(name);   // dieselbe Option: entweder Testwert oder Bereich
+  state.ranges.set(name, entry);
+  planShow();
 }
 
-function planZeileBereich(eintrag) {
-  const reihe = document.createElement("div");
-  reihe.className = "plan-zeile bereich";
-  reihe.innerHTML = nameSpan(eintrag.name);
-  if (eintrag.text !== undefined) {
-    const feld = document.createElement("input");
-    feld.type = "text";
-    feld.value = eintrag.text;
-    feld.title = eintrag.tipp || t("ui.plan.values_separate");
-    feld.placeholder = t("ui.plan.placeholder_values");
-    feld.style.gridColumn = "2 / 5";
-    feld.addEventListener("change", () => { eintrag.text = feld.value; });
-    reihe.append(feld);
+function planLineRange(entry) {
+  const series = document.createElement("div");
+  series.className = "plan-line area";
+  series.innerHTML = nameSpan(entry.name);
+  if (entry.text !== undefined) {
+    const field = document.createElement("input");
+    field.type = "text";
+    field.value = entry.text;
+    field.title = entry.tipp || t("ui.plan.values_separate");
+    field.placeholder = t("ui.plan.placeholder_values");
+    field.style.gridColumn = "2 / 5";
+    field.addEventListener("change", () => { entry.text = field.value; });
+    series.append(field);
   } else {
-    for (const titel of ["von", "bis", "schritte"]) {
-      const feld = document.createElement("input");
-      feld.type = "number";
-      feld.value = eintrag[titel];
-      feld.title = titel === "schritte" ? t("ui.plan.steps_title") : (eintrag.tipp || t(`ui.plan.${titel}`));
-      if (titel === "schritte") { feld.min = 2; feld.max = 24; feld.step = "1"; }
-      else if (eintrag.typ === "int") feld.step = "1";
-      else { feld.step = eintrag.schritt || "any"; feld.setAttribute("inputmode", "decimal"); }
-      feld.addEventListener("change", () => { eintrag[titel] = feld.value; });
-      reihe.append(feld);
+    for (const caption of ["von", "bis", "schritte"]) {
+      const field = document.createElement("input");
+      field.type = "number";
+      field.value = entry[caption];
+      field.title = caption === "schritte" ? t("ui.plan.steps_title") : (entry.tipp || t(`ui.plan.${caption}`));
+      if (caption === "schritte") { field.min = 2; field.max = 24; field.step = "1"; }
+      else if (entry.typ === "int") field.step = "1";
+      else { field.step = entry.schritt || "any"; field.setAttribute("inputmode", "decimal"); }
+      field.addEventListener("change", () => { entry[caption] = field.value; });
+      series.append(field);
     }
   }
-  reihe.append(wegKnopf(eintrag, zustand.bereiche));
-  return reihe;
+  series.append(routeButton(entry, state.ranges));
+  return series;
 }
 
-async function sweepStarten() {
+async function sweepStart() {
   const knopfe = [];
-  for (const eintrag of zustand.messplan.values()) {
-    if ((eintrag.werte || []).length) {
-      knopfe.push({ name: eintrag.name, klasse: eintrag.klasse, typ: eintrag.typ,
-                    aktion: eintrag.aktion || "", werte: eintrag.werte });
+  for (const entry of state.measurePlan.values()) {
+    if ((entry.werte || []).length) {
+      knopfe.push({ name: entry.name, klasse: entry.klasse, typ: entry.typ,
+                    aktion: entry.aktion || "", values: entry.werte });
     }
   }
-  for (const eintrag of zustand.bereiche.values()) {
-    const grundlage = { name: eintrag.name, klasse: eintrag.klasse, typ: eintrag.typ, aktion: eintrag.aktion || "" };
-    if (eintrag.text !== undefined) {
+  for (const entry of state.ranges.values()) {
+    const grundlage = { name: entry.name, klasse: entry.klasse, typ: entry.typ, aktion: entry.aktion || "" };
+    if (entry.text !== undefined) {
       // Der Server parse den Text anhand des Katalogtyps; Dezimalkommas bleiben dabei erhalten.
-      grundlage.werte = String(eintrag.text || "");
+      grundlage.werte = String(entry.text || "");
     } else {
-      grundlage.von = eintrag.von;
-      grundlage.bis = eintrag.bis;
-      grundlage.schritte = eintrag.schritte;
+      grundlage.von = entry.von;
+      grundlage.bis = entry.bis;
+      grundlage.schritte = entry.schritte;
     }
     knopfe.push(grundlage);
   }
   if (!knopfe.length) { $("sweep").textContent = t("ui.sweep.first_value"); return; }
-  if (!zustand.config) { $("sweep").textContent = "Erst eine Config laden."; return; }
+  if (!state.config) { $("sweep").textContent = "Erst eine Config laden."; return; }
   $("sweep-start").disabled = true;
   try {
-    const antwort = await senden("/api/sweep", {
-      pfad: zustand.config.pfad,
+    const answer = await send("/api/sweep", {
+      path: state.config.pfad,
       knopfe,
-      runden: Number($("runden").value || zustand.anfang.runden_vorgabe || 5),
-      schwelle: Number($("schwelle").value || 3),
-      schluessel: zustand.schluessel,
+      rounds: Number($("rounds").value || state.beginning.runden_vorgabe || 5),
+      threshold: Number($("threshold").value || 3),
+      key: state.key,
     });
-    if (antwort.fehler) { $("sweep").textContent = t("ui.sweep.start_works_not", { grund: antwort.fehler }); return; }
-    const gruppenText = (antwort.gruppe || []).join(", ") || t("ui.sweep.no_change");
+    if (answer.fehler) { $("sweep").textContent = t("ui.sweep.start_works_not", { reason: answer.fehler }); return; }
+    const groupText = (answer.gruppe || []).join(", ") || t("ui.sweep.no_change");
     $("sweep").textContent = t("ui.sweep.started",
-      { anzahl: antwort.kandidaten || 1, gruppe: gruppenText }) +
-      ((antwort.variiere || []).length ? ", " + t("ui.sweep.varies", { werte: (antwort.variiere || []).join(", ") }) : "");
-    pollingStarten();
-  } catch (fehler) {
-    $("sweep").textContent = t("ui.sweep.start_works_not", { grund: fehler.message });
+      { anzahl: answer.kandidaten || 1, group: groupText }) +
+      ((answer.variiere || []).length ? ", " + t("ui.sweep.varies", { values: (answer.variiere || []).join(", ") }) : "");
+    pollingStart();
+  } catch (errors) {
+    $("sweep").textContent = t("ui.sweep.start_works_not", { reason: errors.message });
   } finally {
     $("sweep-start").disabled = false;
   }
@@ -875,158 +875,158 @@ async function sweepStarten() {
 
 // --------------------------------------------------------------- das automatische Tunen
 
-const autoOptionen = { markiert: new Set() };
+const autoOptions = { markiert: new Set() };
 
-function autoOptionenZeigen(vorlagen) {
-  const feld = $("optionen-liste");
-  if (vorlagen.fehler) { feld.textContent = t("ui.auto.options_missing", { grund: vorlagen.fehler }); return; }
-  const zeile = (eintrag) => {
-    const kandidaten = (eintrag.kandidaten || []).join(", ");
-    const klein = (text) => `<span class="klein">${text}</span>`;
+function autoOptionsShow(templates) {
+  const field = $("options-listing");
+  if (templates.fehler) { field.textContent = t("ui.auto.options_missing", { reason: templates.fehler }); return; }
+  const line = (entry) => {
+    const candidates = (entry.kandidaten || []).join(", ");
+    const small = (text) => `<span class="small">${text}</span>`;
     return `<label class="option">
-      <input type="checkbox" data-optionen="${eintrag.id}" ${autoOptionen.markiert.has(eintrag.id) ? "checked" : ""}>
-      <span class="optionkopf"><b>${eintrag.etikett}</b> <span class="klein">(${eintrag.antwort})</span></span>
-      ${klein((eintrag.aenderungen || []).map((a) => a.name + " = " + a.wert).join(", "))}
-      ${kandidaten ? klein(t("ui.auto.measurements", { werte: kandidaten })) : ""}
-      ${(eintrag.ungeprueft || []).length ? klein(t("ui.auto.condition_unchecked", { bedingungen: eintrag.ungeprueft.join(", ") })) : ""}
-      ${klein(eintrag.herkunft || "")}
+      <input type="checkbox" data-options="${entry.id}" ${autoOptions.markiert.has(entry.id) ? "checked" : ""}>
+      <span class="option-head"><b>${entry.etikett}</b> <span class="small">(${entry.antwort})</span></span>
+      ${small((entry.aenderungen || []).map((a) => a.name + " = " + a.wert).join(", "))}
+      ${candidates ? small(t("ui.auto.measurements", { values: candidates })) : ""}
+      ${(entry.ungeprueft || []).length ? small(t("ui.auto.condition_unchecked", { bedingungen: entry.ungeprueft.join(", ") })) : ""}
+      ${small(entry.herkunft || "")}
     </label>`;
   };
-  const reihen = (vorlagen.optionen || []).map(zeile).join("");
-  const ausgelassen = (vorlagen.ausgelassen || []).length
-    ? `<p class="klein">${t("ui.auto.not_in_offer")}: ${vorlagen.ausgelassen
+  const series = (templates.options || []).map(line).join("");
+  const leftOut = (templates.ausgelassen || []).length
+    ? `<p class="small">${t("ui.auto.not_in_offer")}: ${templates.ausgelassen
         .map((a) => a.id + " — " + a.grund).join(", ")}</p>` : "";
-  feld.innerHTML = reihen + ausgelassen;
-  $("auto-hinweis").textContent = t("ui.auto.note", {
-      anzahl: (vorlagen.optionen || []).length,
-      familie: vorlagen.familie || "?",
-      backend: vorlagen.backend ? " / " + vorlagen.backend : "",
-      fassung: vorlagen.fassung || "?",
+  field.innerHTML = series + leftOut;
+  $("auto-note").textContent = t("ui.auto.note", {
+      anzahl: (templates.options || []).length,
+      familie: templates.familie || "?",
+      backend: templates.backend ? " / " + templates.backend : "",
+      fassung: templates.fassung || "?",
     }) +
-    (vorlagen.tabelle_unpassend
+    (templates.tabelle_unpassend
       ? " — " + t("ui.auto.table_unfit", {
-          fassung: vorlagen.fassung, control_fassung: vorlagen.control_fassung || "?" })
+          fassung: templates.fassung, control_fassung: templates.control_fassung || "?" })
       : "");
 }
 
-async function autoOptionenLaden(pfad = zustand.config?.pfad, folge = configLadeFolge) {
-  if (!pfad) { $("optionen-liste").textContent = t("ui.first_config"); return; }
+async function autoOptionsLoad(path = state.config?.pfad, sequence = configLoadSequence) {
+  if (!path) { $("options-listing").textContent = t("ui.first_config"); return; }
   try {
-    const vorlagen = await frage("/api/options?pfad=" + encodeURIComponent(pfad));
-    if (folge !== configLadeFolge) return;
-    autoOptionenZeigen(vorlagen);
-  } catch (fehler) {
-    if (folge === configLadeFolge)
-      $("optionen-liste").textContent = t("ui.auto.options_missing", { grund: fehler.message });
+    const templates = await frage("/api/options?path=" + encodeURIComponent(path));
+    if (sequence !== configLoadSequence) return;
+    autoOptionsShow(templates);
+  } catch (errors) {
+    if (sequence === configLoadSequence)
+      $("options-listing").textContent = t("ui.auto.options_missing", { reason: errors.message });
   }
 }
 
-async function autoStarten() {
-  const angekreuzt = [...document.querySelectorAll("#optionen-liste input[data-optionen]:checked")]
-    .map((knopf) => knopf.dataset.optionen);
-  if (!angekreuzt.length) { $("auto-hinweis").textContent = t("ui.auto.first_check"); return; }
-  if (!zustand.config) { $("auto-hinweis").textContent = t("ui.first_config"); return; }
+async function autoStart() {
+  const checked = [...document.querySelectorAll("#options-listing input[data-options]:checked")]
+    .map((knopf) => knopf.dataset.options);
+  if (!checked.length) { $("auto-note").textContent = t("ui.auto.first_check"); return; }
+  if (!state.config) { $("auto-note").textContent = t("ui.first_config"); return; }
   $("auto-start").disabled = true;
   try {
-    const antwort = await senden("/api/auto", {
-      pfad: zustand.config.pfad, optionen: angekreuzt,
-      zeit_min: Number($("auto-zeit").value || 60),
-      runden: Number($("runden").value || zustand.anfang.runden_vorgabe || 5),
-      schwelle: Number($("schwelle").value || 3),
-      erlaubt_platzierung: $("auto-platzierung").checked,
-      erlaubt_nicht_wiederholbar: $("auto-nichtwiederholbar").checked,
-      schluessel: zustand.schluessel,
+    const answer = await send("/api/auto", {
+      path: state.config.pfad, options: checked,
+      zeit_min: Number($("auto-time").value || 60),
+      rounds: Number($("rounds").value || state.beginning.runden_vorgabe || 5),
+      threshold: Number($("threshold").value || 3),
+      erlaubt_platzierung: $("auto-placement").checked,
+      erlaubt_nicht_wiederholbar: $("auto-non-repeatable").checked,
+      key: state.key,
     });
-    if (antwort.fehler) { $("auto-hinweis").textContent = t("ui.auto.run_works_not", { grund: antwort.fehler }); return; }
-    $("auto-hinweis").textContent = t("ui.auto.running", {
-      optionen: antwort.optionen.length, kandidaten: antwort.kandidaten, zeit: antwort.zeit_min });
-    pollingStarten();
-  } catch (fehler) {
-    $("auto-hinweis").textContent = t("ui.auto.run_works_not", { grund: fehler.message });
+    if (answer.fehler) { $("auto-note").textContent = t("ui.auto.run_works_not", { reason: answer.fehler }); return; }
+    $("auto-note").textContent = t("ui.auto.running", {
+      options: answer.options.length, kandidaten: answer.kandidaten, zeit: answer.zeit_min });
+    pollingStart();
+  } catch (errors) {
+    $("auto-note").textContent = t("ui.auto.run_works_not", { reason: errors.message });
   } finally {
     $("auto-start").disabled = false;
   }
 }
 
-document.getElementById("optionen-liste").addEventListener("change", (ereignis) => {
-  const knopf = ereignis.target.closest("input[data-optionen]");
+document.getElementById("options-listing").addEventListener("change", (event) => {
+  const knopf = event.target.closest("input[data-options]");
   if (!knopf) return;
-  if (knopf.checked) autoOptionen.markiert.add(knopf.dataset.optionen);
-  else autoOptionen.markiert.delete(knopf.dataset.optionen);
+  if (knopf.checked) autoOptions.markiert.add(knopf.dataset.options);
+  else autoOptions.markiert.delete(knopf.dataset.options);
 });
-document.getElementById("auto-neu").addEventListener("click", () => autoOptionenLaden());
-document.getElementById("auto-start").addEventListener("click", autoStarten);
+document.getElementById("auto-new").addEventListener("click", () => autoOptionsLoad());
+document.getElementById("auto-start").addEventListener("click", autoStart);
 
 
 let poller = null;
 // Wie oft die Options-Seite den Stand des Messlaufes holt — derselbe Wert wie auf der
 // Ergebnisseite (10 Sekunden).
 const AKTUAL_INTERVALL_S = 10;
-function pollingStarten() {
+function pollingStart() {
   if (poller) clearInterval(poller);
   poller = setInterval(async () => {
-    const stand = await frage("/api/sweep");
-    sweepZeigen(stand);
-    if (stand.status_code || ["done", "aborted"].includes(String(stand.status))) {
+    const snap = await frage("/api/sweep");
+    sweepShow(snap);
+    if (snap.status_code || ["done", "aborted"].includes(String(snap.status))) {
       clearInterval(poller);
       poller = null;
     }
   }, AKTUAL_INTERVALL_S * 1000);
 }
 
-function sweepZeigen(stand) {
-  const behaelter = $("sweep");
-  if (!stand || !stand.status) { behaelter.innerHTML = '<p class="leer">' + t("ui.sweep.still_no_run") + '</p>'; return; }
-  const basis = stand.basis || {};
-  const zeilen = (stand.ergebnisse || []).map((e) => {
-    const urteil = e.urteil || {};
-    const gewinn = urteil.gewinn;
-    const klasse = gewinn === null || gewinn === undefined ? "" : gewinn >= 0 ? "plus" : "minus";
+function sweepShow(snap) {
+  const container = $("sweep");
+  if (!snap || !snap.status) { container.innerHTML = '<p class="empty">' + t("ui.sweep.still_no_run") + '</p>'; return; }
+  const base = snap.basis || {};
+  const lines = (snap.ergebnisse || []).map((e) => {
+    const verdict = e.urteil || {};
+    const gain = verdict.gewinn;
+    const cssClass = gain === null || gain === undefined ? "" : gain >= 0 ? "plus" : "minus";
     const mess = e.messung || {};
     return `<tr><td>${e.knopf}</td><td>${text(mess.decode_tok_s)}</td><td>${text(mess.prompt_tok_s)}</td>` +
-      `<td>${text(mess.ttft_ms)}</td><td class="gewinn ${klasse}">${gewinn === null || gewinn === undefined ? "—" : gewinn + " %"}</td>` +
-      `<td>${urteil.nimmt ? t("ui.sweep.take") : ((urteil.gruende || []).join("; ") || t("ui.sweep.keeps_outer"))}</td></tr>`;
+      `<td>${text(mess.ttft_ms)}</td><td class="gain ${cssClass}">${gain === null || gain === undefined ? "—" : gain + " %"}</td>` +
+      `<td>${verdict.nimmt ? t("ui.sweep.take") : ((verdict.gruende || []).join("; ") || t("ui.sweep.keeps_outer"))}</td></tr>`;
   }).join("");
-  const laufende_ereignisse = (stand.ereignisse || []).slice(-4);
-  behaelter.innerHTML = `
-    <p><b>${stand.status}</b>${stand.schritt ? " · " + stand.schritt : ""} · ${stand.laufzeit_s || 0} s</p>
-    <div class="fortschritt"><div style="width:${Math.round((stand.fortschritt || 0) * 100)}%"></div></div>
-    <p class="hinweis">${t("ui.sweep.does_just")}: <b>${laufende_ereignisse.length
-      ? laufende_ereignisse[laufende_ereignisse.length - 1].replace(/^\d\d:\d\d:\d\d /, "")
+  const pending_events = (snap.ereignisse || []).slice(-4);
+  container.innerHTML = `
+    <p><b>${snap.status}</b>${snap.schritt ? " · " + snap.schritt : ""} · ${snap.laufzeit_s || 0} s</p>
+    <div class="progress"><div style="width:${Math.round((snap.fortschritt || 0) * 100)}%"></div></div>
+    <p class="note">${t("ui.sweep.does_just")}: <b>${pending_events.length
+      ? pending_events[pending_events.length - 1].replace(/^\d\d:\d\d:\d\d /, "")
       : t("ui.sweep.begins")}</b></p>
-    <details class="ereignisse klein"${stand.status === "running" ? " offen" : ""}>
+    <details class="events small"${snap.status === "running" ? " offen" : ""}>
       <summary>${t("ui.sweep.so_far")}</summary>
-      ${(laufende_ereignisse.join("\n") || t("ui.sweep.still_nothing"))}</details>
-    <p>${t("ui.sweep.base", { antworten: text(basis.decode_tok_s), lesen: text(basis.prompt_tok_s),
-       reaktion: text(basis.ttft_ms), rauschen: text(stand.rauschen_prozent), kandidaten: text(stand.kandidaten) })}</p>
-    ${stand.rauschen_warnt ? `<p class="warnung">${t("ui.sweep.noise_warns",
-       { rauschen: text(stand.rauschen_prozent), schwelle: text(stand.schwelle_wirksam) })}</p>` : ""}
-    <table class="tabelle"><thead><tr><th>${t("ui.sweep.head.candidate")}</th><th>${t("ui.sweep.head.answers")}</th><th>${t("ui.sweep.head.read")}</th><th>${t("ui.sweep.head.reaction")}</th><th>${t("ui.sweep.head.gain")}</th><th>${t("ui.sweep.head.result")}</th></tr></thead>
-    <tbody>${zeilen}</tbody></table>
-    <button class="sekundaer" id="einzelheiten">${t("ui.sweep.details")}</button>`;
-  $("einzelheiten").addEventListener("click", () => {
-    window.open("/ergebnis.html", "ergebnis");
+      ${(pending_events.join("\n") || t("ui.sweep.still_nothing"))}</details>
+    <p>${t("ui.sweep.base", { antworten: text(base.decode_tok_s), lesen: text(base.prompt_tok_s),
+       reaktion: text(base.ttft_ms), rauschen: text(snap.rauschen_prozent), kandidaten: text(snap.kandidaten) })}</p>
+    ${snap.rauschen_warnt ? `<p class="warning">${t("ui.sweep.noise_warns",
+       { rauschen: text(snap.rauschen_prozent), threshold: text(snap.schwelle_wirksam) })}</p>` : ""}
+    <table class="table"><thead><tr><th>${t("ui.sweep.head.candidate")}</th><th>${t("ui.sweep.head.answers")}</th><th>${t("ui.sweep.head.read")}</th><th>${t("ui.sweep.head.reaction")}</th><th>${t("ui.sweep.head.gain")}</th><th>${t("ui.sweep.head.result")}</th></tr></thead>
+    <tbody>${lines}</tbody></table>
+    <button class="secondary" id="details">${t("ui.sweep.details")}</button>`;
+  $("details").addEventListener("click", () => {
+    window.open("/result.html", "result");
   });
-  const beste = (stand.ergebnisse || []).filter((e) => e.urteil && e.urteil.nimmt)
+  const top = (snap.ergebnisse || []).filter((e) => e.urteil && e.urteil.nimmt)
     .sort((a, b) => (b.urteil.gewinn || 0) - (a.urteil.gewinn || 0))[0];
-  if (!beste) return;
+  if (!top) return;
   const knopf = document.createElement("button");
   knopf.className = "primary";
-  knopf.textContent = t("ui.sweep.group_save", { knopf: beste.knopf });
-  knopf.title = (beste.klasse === "live" || beste.klasse === "anfrage")
+  knopf.textContent = t("ui.sweep.group_save", { knopf: top.knopf });
+  knopf.title = (top.klasse === "live" || top.klasse === "request")
     ? t("ui.sweep.group_save_live")
     : t("ui.sweep.group_save_config") +
-      (beste.klasse === "engine" || beste.klasse === "server" ? " " + t("ui.sweep.group_save_restart") : "");
-  knopf.addEventListener("click", () => gruppeSpeichern(beste));
-  behaelter.append(knopf);
+      (top.klasse === "engine" || top.klasse === "server" ? " " + t("ui.sweep.group_save_restart") : "");
+  knopf.addEventListener("click", () => groupSave(top));
+  container.append(knopf);
 }
 
 // Der Helfer nennt Schalter als Datenwert „an“/„aus“ (tuner.py::_aktueller_wert); gezeigt wird der
 // Text der Sprache. true/false bleiben daneben möglich, weil andere Stellen sie so schicken.
-const anzeige = (wert) => {
-  if (wert === true || wert === "an") return t("ui.input.on");
-  if (wert === false || wert === "aus") return t("ui.input.off");
-  return (wert === null || wert === undefined) ? "—" : String(wert);
+const display = (value) => {
+  if (value === true || value === "an") return t("ui.input.on");
+  if (value === false || value === "aus") return t("ui.input.off");
+  return (value === null || value === undefined) ? "—" : String(value);
 };
 
 // Die breite Ergebnisseite liegt für sich in ergebnis.html + ergebnis.js: sie fragt denselben Lauf ab
@@ -1035,56 +1035,56 @@ const anzeige = (wert) => {
 // Die beste Gruppe aus dem Messlauf kommt in die Config: alle Änderungen zusammen, geschrieben
 // wie über den Button "anwenden". Optionen, die nicht in der Config stehen (der laufende Server
 // oder die einzelne Anfrage entscheiden), gehen stattdessen ohne Neustart an den Server.
-async function gruppeSpeichern(beste) {
-  const aenderungen = (beste.anderungen || []).length ? beste.anderungen
-      : [{ name: beste.knopf, wert: beste.wert, klasse: beste.klasse, aktion: "" }];
-  const sofort = [];
-  for (const aenderung of aenderungen) {
-    const fund = zustand.optionen.find((z) => z.opt.name === aenderung.name);
-    const opt = fund ? fund.opt : { name: aenderung.name, klasse: aenderung.klasse, typ: "text" };
-    merke(opt, aenderung.wert);
-    if (opt.uebernehmbar === false) { sofort.push({ name: aenderung.name, wert: aenderung.wert }); continue; }
-    direktUebernehmen(aenderung.name, aenderung.wert);
+async function groupSave(top) {
+  const changes = (top.anderungen || []).length ? top.anderungen
+      : [{ name: top.knopf, value: top.wert, klasse: top.klasse, aktion: "" }];
+  const instant = [];
+  for (const change of changes) {
+    const hit = state.options.find((z) => z.opt.name === change.name);
+    const opt = hit ? hit.opt : { name: change.name, klasse: change.klasse, typ: "text" };
+    merke(opt, change.wert);
+    if (opt.uebernehmbar === false) { instant.push({ name: change.name, value: change.wert }); continue; }
+    direktUebernehmen(change.name, change.wert);
   }
-  if (sofort.length) await sofortEinstellen(sofort);
-  if (!zustand.korb.size) return;
-  $("mit-neustart").checked = beste.klasse === "engine" || beste.klasse === "server";
+  if (instant.length) await instantTune(instant);
+  if (!state.basket.size) return;
+  $("with-restart").checked = top.klasse === "engine" || top.klasse === "server";
   try {
-    await anwenden();
-  } catch (fehler) {
-    $("sweep").textContent = t("ui.sweep.save_works_not", { grund: fehler.message });
+    await apply();
+  } catch (errors) {
+    $("sweep").textContent = t("ui.sweep.save_works_not", { reason: errors.message });
   }
 }
 
 // Eine Einstellung, die nicht in der Config steht, wird über /settings am laufenden Server gesetzt.
-const zahlOderText = (wert) => {
-  if (wert === "an") return true;
-  if (wert === "aus") return false;
-  if (typeof wert === "string" && wert !== "" && !Number.isNaN(Number(wert))) return Number(wert);
-  return wert;
+const numberOrText = (value) => {
+  if (value === "an") return true;
+  if (value === "aus") return false;
+  if (typeof value === "string" && value !== "" && !Number.isNaN(Number(value))) return Number(value);
+  return value;
 };
 
-async function sofortEinstellen(aenderungen) {
-  const zeile = $("sweep");
-  if (!zustand.port) {
-    zeile.textContent = t("ui.instant.without_model",
-                        { namen: aenderungen.map((a) => a.name).join(", ") });
+async function instantTune(changes) {
+  const line = $("sweep");
+  if (!state.port) {
+    line.textContent = t("ui.instant.without_model",
+                        { namen: changes.map((a) => a.name).join(", ") });
     return;
   }
   try {
-    const antwort = await senden("/api/live", {
-      port: zustand.port, aktion: "settings", schluessel: zustand.schluessel,
-      pfad: zustand.config?.pfad || "",
-      daten: Object.fromEntries(aenderungen.map((a) => [a.name, zahlOderText(a.wert)])),
+    const answer = await send("/api/live", {
+      port: state.port, aktion: "settings", key: state.key,
+      path: state.config?.pfad || "",
+      daten: Object.fromEntries(changes.map((a) => [a.name, numberOrText(a.wert)])),
     });
-    if (antwort.fund && antwort.fund.length) {
-      zeile.textContent = t("ui.instant.nothing") + ": " +
-        antwort.fund.map((f) => `${f.name} — ${f.grund}`).join("; ");
+    if (answer.fund && answer.fund.length) {
+      line.textContent = t("ui.instant.nothing") + ": " +
+        answer.fund.map((f) => `${f.name} — ${f.grund}`).join("; ");
       return;
     }
-    zeile.textContent = t("ui.instant.without_restart", { namen: aenderungen.map((a) => a.name).join(", "), code: antwort.code });
-  } catch (fehler) {
-    zeile.textContent = t("ui.instant.works_not", { grund: fehler.message });
+    line.textContent = t("ui.instant.without_restart", { namen: changes.map((a) => a.name).join(", "), code: answer.code });
+  } catch (errors) {
+    line.textContent = t("ui.instant.works_not", { reason: errors.message });
   }
 }
 
@@ -1094,30 +1094,30 @@ async function sofortEinstellen(aenderungen) {
 // geöffneten Config, ohne dass man die Konsole bemühen muss. Läuft schon eine Engine, hält der
 // Helfer sie über das Terminal-Profil an und startet dieselbe Datei neu — derselbe Weg wie beim
 // Anwenden, nur ohne Korb.
-async function engineStarten() {
-  const zeile = $("sweep"), knopf = $("engine-start");
-  if (!zustand.config) { zeile.textContent = "Erst eine Config laden."; return; }
-  const pfad = zustand.config.pfad;
+async function engineStart() {
+  const line = $("sweep"), knopf = $("engine-start");
+  if (!state.config) { line.textContent = "Erst eine Config laden."; return; }
+  const path = state.config.pfad;
   knopf.disabled = true;
   knopf.textContent = t("ui.engine.starts");
-  zeile.textContent = t("ui.engine.starts_with", { datei: String(pfad).split("/").pop() });
+  line.textContent = t("ui.engine.starts_with", { datei: String(path).split("/").pop() });
   try {
-    const antwort = await senden("/api/engine", { aktion: "start", pfad });
-    zeile.textContent = antwort.ok ? t("ui.engine.starts_asked")
-                                   : t("ui.engine.works_not", { grund: antwort.fehler || t("ui.engine.unknown_reason") });
-  } catch (fehler) {
-    zeile.textContent = t("ui.engine.works_not", { grund: fehler.message });
+    const answer = await send("/api/engine", { aktion: "start", path });
+    line.textContent = answer.ok ? t("ui.engine.starts_asked")
+                                   : t("ui.engine.works_not", { reason: answer.fehler || t("ui.engine.unknown_reason") });
+  } catch (errors) {
+    line.textContent = t("ui.engine.works_not", { reason: errors.message });
   } finally {
     knopf.disabled = false;
     knopf.textContent = t("ui.engine.start");
   }
   try {
-    const daten = await frage("/api/beginning");
-    zustand.anfang = daten;
-    konfigAuswahlBauen();
-    if (zustand.config?.pfad === pfad)
-      laufZeigen(daten.laufende, (zustand.config.config || {}).model_name);
-  } catch (fehler) { /* die Anzeige bleibt stehen, bis die Seite neu lädt */ }
+    const payload = await frage("/api/beginning");
+    state.beginning = payload;
+    configChoiceBuild();
+    if (state.config?.pfad === path)
+      runShow(payload.laufende, (state.config.config || {}).model_name);
+  } catch (errors) { /* die Anzeige bleibt stehen, bis die Seite neu lädt */ }
 }
 
 // --------------------------------------------------------------------------- Engine neu starten
@@ -1125,83 +1125,83 @@ async function engineStarten() {
 // Der Knopf in der Leiste oben: derselbe Neustart, den das Anwenden macht — nur von Hand. Der Helfer
 // startet dabei die geöffnete Config-Datei selbst, nicht die Startvorgabe: in der stehen die
 // abgestimmten Flags nicht, und sie würde die Datei beim Start neu schreiben.
-async function engineNeuStarten() {
-  const zeile = $("sweep"), knopf = $("engine-neu");
-  if (!zustand.config) { zeile.textContent = "Erst eine Config laden."; return; }
-  const pfad = zustand.config.pfad;
+async function engineNewStart() {
+  const line = $("sweep"), knopf = $("engine-new");
+  if (!state.config) { line.textContent = "Erst eine Config laden."; return; }
+  const path = state.config.pfad;
   knopf.disabled = true;
   knopf.textContent = t("ui.engine.starts_new");
-  zeile.textContent = t("ui.engine.starts_with_new", { datei: String(pfad).split("/").pop() });
+  line.textContent = t("ui.engine.starts_with_new", { datei: String(path).split("/").pop() });
   try {
-    const antwort = await senden("/api/engine", { aktion: "neu_starten", pfad });
-    zeile.textContent = antwort.ok ? t("ui.engine.starts_asked_new")
-                                   : t("ui.engine.restart_works_not", { grund: antwort.fehler || t("ui.engine.unknown_reason") });
-  } catch (fehler) {
-    zeile.textContent = t("ui.engine.restart_works_not", { grund: fehler.message });
+    const answer = await send("/api/engine", { aktion: "neu_starten", path });
+    line.textContent = answer.ok ? t("ui.engine.starts_asked_new")
+                                   : t("ui.engine.restart_works_not", { reason: answer.fehler || t("ui.engine.unknown_reason") });
+  } catch (errors) {
+    line.textContent = t("ui.engine.restart_works_not", { reason: errors.message });
   } finally {
     knopf.disabled = false;
     knopf.textContent = t("ui.engine.new_start");
   }
   try {
-    const daten = await frage("/api/beginning");
-    zustand.anfang = daten;
-    konfigAuswahlBauen();
-    if (zustand.config?.pfad === pfad)
-      laufZeigen(daten.laufende, (zustand.config.config || {}).model_name);
-  } catch (fehler) { /* die Anzeige bleibt stehen, bis die Seite neu lädt */ }
+    const payload = await frage("/api/beginning");
+    state.beginning = payload;
+    configChoiceBuild();
+    if (state.config?.pfad === path)
+      runShow(payload.laufende, (state.config.config || {}).model_name);
+  } catch (errors) { /* die Anzeige bleibt stehen, bis die Seite neu lädt */ }
 }
 
 // --------------------------------------------------------------------------- los geht es
 
-async function schnellMessen() {
-  if (!zustand.port) { $("ergebnis").textContent = t("ui.fast.without_model"); return; }
+async function fastMeasure() {
+  if (!state.port) { $("result").textContent = t("ui.fast.without_model"); return; }
   $("sweep").textContent = t("ui.fast.running");
-  const messung = await senden("/api/measure", { port: zustand.port, runden: 2, schluessel: zustand.schluessel });
-  $("sweep").innerHTML = `<p>${t("ui.fast.on_port", { port: zustand.port })}</p>
-    <table class="tabelle"><tbody>
-    <tr><td>${t("ui.fast.answers")}</td><td>${t("ui.fast.words_per_second", { wert: text(messung.decode_tok_s) })}</td></tr>
-    <tr><td>${t("ui.fast.prompt_read")}</td><td>${t("ui.fast.words_per_second", { wert: text(messung.prompt_tok_s) })}</td></tr>
-    <tr><td>${t("ui.fast.first_answer")}</td><td>${t("ui.fast.milliseconds", { wert: text(messung.ttft_ms) })}</td></tr>
-    <tr><td>${t("ui.fast.measure_noise")}</td><td>${t("ui.fast.words_per_second", { wert: text(messung.decode_streuung) })}</td></tr>
+  const measure = await send("/api/measure", { port: state.port, rounds: 2, key: state.key });
+  $("sweep").innerHTML = `<p>${t("ui.fast.on_port", { port: state.port })}</p>
+    <table class="table"><tbody>
+    <tr><td>${t("ui.fast.answers")}</td><td>${t("ui.fast.words_per_second", { value: text(measure.decode_tok_s) })}</td></tr>
+    <tr><td>${t("ui.fast.prompt_read")}</td><td>${t("ui.fast.words_per_second", { value: text(measure.prompt_tok_s) })}</td></tr>
+    <tr><td>${t("ui.fast.first_answer")}</td><td>${t("ui.fast.milliseconds", { value: text(measure.ttft_ms) })}</td></tr>
+    <tr><td>${t("ui.fast.measure_noise")}</td><td>${t("ui.fast.words_per_second", { value: text(measure.decode_streuung) })}</td></tr>
     </tbody></table>`;
 }
 
-$("config").addEventListener("change", (e) => configOeffnen(e.target.value));
-$("gruppe").addEventListener("change", optionenZeigen);
-$("nur-moeglich").addEventListener("change", optionenZeigen);
-$("nur-tempo").addEventListener("change", optionenZeigen);
-$("auch-diagnose").addEventListener("change", optionenZeigen);
-$("oeffnen").addEventListener("click", async () => {
-  const pfad = $("pfad").value.trim();
-  if (!pfad) { melde(t("ui.notice.path_needed")); return; }
+$("config").addEventListener("change", (e) => configOpen(e.target.value));
+$("group").addEventListener("change", optionsShow);
+$("only-possible").addEventListener("change", optionsShow);
+$("only-speed").addEventListener("change", optionsShow);
+$("also-diagnosis").addEventListener("change", optionsShow);
+$("open").addEventListener("click", async () => {
+  const path = $("path").value.trim();
+  if (!path) { notice(t("ui.notice.path_needed")); return; }
   try {
-    await senden("/api/folder", { pfade: [pfad.replace(/\/[^/]*$/, "")] });
-  } catch (fehler) { melde(t("ui.folder.works_not", { grund: fehler.message })); }
-  await configOeffnen(pfad);
+    await send("/api/folder", { pfade: [path.replace(/\/[^/]*$/, "")] });
+  } catch (errors) { notice(t("ui.folder.works_not", { reason: errors.message })); }
+  await configOpen(path);
 });
-$("waehlen").addEventListener("click", async () => {
-  $("waehlen").textContent = t("ui.choose.open");
+$("choose").addEventListener("click", async () => {
+  $("choose").textContent = t("ui.choose.open");
   try {
-    const antwort = await senden("/api/pick", { anfang: $("pfad").value || "" });
-    if (antwort.pfad) { $("pfad").value = antwort.pfad; await configOeffnen(antwort.pfad); }
-    else if (antwort.fehler) $("ergebnis").textContent = antwort.fehler;
+    const answer = await send("/api/pick", { anfang: $("path").value || "" });
+    if (answer.pfad) { $("path").value = answer.pfad; await configOpen(answer.pfad); }
+    else if (answer.fehler) $("result").textContent = answer.fehler;
   } finally {
-    $("waehlen").textContent = t("ui.choose.ready");
+    $("choose").textContent = t("ui.choose.ready");
   }
 });
-$("anwenden").addEventListener("click", anwenden);
-$("leeren").addEventListener("click", () => { zustand.korb.clear(); koerbZeigen(); });
-$("sweep-start").addEventListener("click", sweepStarten);
-$("sweep-abbruch").addEventListener("click", async () => { await senden("/api/sweep/abort", {}); });
-$("schnell").addEventListener("click", schnellMessen);
-$("plan-leeren").addEventListener("click", () => {
-  zustand.messplan.clear();
-  zustand.bereiche.clear();
-  planZeigen();
+$("apply").addEventListener("click", apply);
+$("clear").addEventListener("click", () => { state.basket.clear(); bodyShow(); });
+$("sweep-start").addEventListener("click", sweepStart);
+$("sweep-abort").addEventListener("click", async () => { await send("/api/sweep/abort", {}); });
+$("fast").addEventListener("click", fastMeasure);
+$("plan-clear").addEventListener("click", () => {
+  state.measurePlan.clear();
+  state.ranges.clear();
+  planShow();
   $("sweep").textContent = t("ui.plan.emptied");
 });
-$("engine-start").addEventListener("click", engineStarten);
-$("engine-neu").addEventListener("click", engineNeuStarten);
+$("engine-start").addEventListener("click", engineStart);
+$("engine-new").addEventListener("click", engineNewStart);
 
 // --------------------------------------------------------------------------- Strata-Update
 
@@ -1210,137 +1210,137 @@ $("engine-neu").addEventListener("click", engineNeuStarten);
 // darunter, weil die Frage nach einem Update am Anfang steht.
 const megBen = (bytes) => bytes > 0 ? " (" + Math.round(bytes / 1000 / 1000) + " MB" + ")" : "";
 
-async function updateAbrufen() {
-  let stand = null;
+async function updateFetch() {
+  let snap = null;
   try {
-    stand = await frage("/api/update");
-  } catch (fehler) {
+    snap = await frage("/api/update");
+  } catch (errors) {
     return;
   }
-  updateAnzeigen(stand);
-  if (stand.laufend || stand.pruefung_laeuft) setTimeout(updateAbrufen, 4000);
+  updateShow(snap);
+  if (snap.laufend || snap.pruefung_laeuft) setTimeout(updateFetch, 4000);
 }
 
-function updateZeile(k) {
+function updateLine(k) {
   if (k.status === "available") return `${k.name}: ${k.installiert} → ${k.angeboten}${megBen(k.download_bytes)}`;
   return null;
 }
 
-function updateAnzeigen(stand) {
-  const feld = $("update");
-  const bericht = stand.bericht;
-  feld.innerHTML = "";
-  if (!bericht) {
-    feld.hidden = false;
-    feld.textContent = t("ui.update.check_running");
+function updateShow(snap) {
+  const field = $("update");
+  const report = snap.bericht;
+  field.innerHTML = "";
+  if (!report) {
+    field.hidden = false;
+    field.textContent = t("ui.update.check_running");
     return;
   }
-  const neue = (bericht.komponenten || []).map(updateZeile).filter(Boolean);
-  if (bericht.control && bericht.control.status === "available") {
-    neue.push(`Control: ${bericht.control.installiert} → ${bericht.control.offered}` +
-              megBen(bericht.control.download_bytes || 0));
+  const newRows = (report.komponenten || []).map(updateLine).filter(Boolean);
+  if (report.control && report.control.status === "available") {
+    newRows.push(`Control: ${report.control.installiert} → ${report.control.offered}` +
+              megBen(report.control.download_bytes || 0));
   }
-  if (bericht.engine && bericht.engine.status === "available") {
-    neue.push(`Engine: ${bericht.engine.installiert} → ${bericht.engine.angeboten}` +
-              megBen(bericht.engine.download_bytes || 0));
+  if (report.engine && report.engine.status === "available") {
+    newRows.push(`Engine: ${report.engine.installiert} → ${report.engine.angeboten}` +
+              megBen(report.engine.download_bytes || 0));
   }
-  const fehlende = bericht.fehlende_vorlagen || [];
-  const engineHinweis = (bericht.engine && bericht.engine.status !== "available")
-    ? (bericht.engine_zeile || "") : "";
-  if (!bericht.fehler && !neue.length && !fehlende.length && !stand.laufend && !engineHinweis) {
-    feld.hidden = true;                       // nichts zu melden: die Leiste bleibt weg
+  const missing = report.fehlende_vorlagen || [];
+  const engineNote = (report.engine && report.engine.status !== "available")
+    ? (report.engine_zeile || "") : "";
+  if (!report.fehler && !newRows.length && !missing.length && !snap.laufend && !engineNote) {
+    field.hidden = true;                       // nichts zu melden: die Leiste bleibt weg
     return;
   }
-  feld.hidden = false;
+  field.hidden = false;
 
-  const ueberschrift = document.createElement("b");
-  ueberschrift.textContent = bericht.fehler ? t("ui.update.not_checked") :
-    (neue.length ? t("ui.update.available") : t("ui.update.newest_state"));
-  feld.append(ueberschrift);
+  const heading = document.createElement("b");
+  heading.textContent = report.fehler ? t("ui.update.not_checked") :
+    (newRows.length ? t("ui.update.available") : t("ui.update.newest_state"));
+  field.append(heading);
 
-  for (const text of (bericht.fehler ? [bericht.fehler] : neue)) {
-    const zeile = document.createElement("span");
-    zeile.className = "chip";
-    zeile.textContent = text;
-    feld.append(zeile);
+  for (const text of (report.fehler ? [report.fehler] : newRows)) {
+    const line = document.createElement("span");
+    line.className = "chip";
+    line.textContent = text;
+    field.append(line);
   }
-  if (engineHinweis) {
+  if (engineNote) {
     // Die Engine-Fassung gilt je Karte: der Hinweis nennt cuda13 und dergleichen, damit klar ist,
     // dass eine neuere Engine anderswo liegen kann, aber nicht für diese Karte.
-    const zeile = document.createElement("span");
-    zeile.className = "chip";
-    zeile.textContent = engineHinweis;
-    feld.append(zeile);
+    const line = document.createElement("span");
+    line.className = "chip";
+    line.textContent = engineNote;
+    field.append(line);
   }
-  for (const vorlage of fehlende) {
-    const zeile = document.createElement("span");
-    zeile.className = "chip warn";
-    zeile.textContent = t("ui.update.without_template",
-                        { datei: vorlage.name, form: vorlage.form || vorlage.name });
-    feld.append(zeile);
+  for (const template of missing) {
+    const line = document.createElement("span");
+    line.className = "chip warn";
+    line.textContent = t("ui.update.without_template",
+                        { datei: template.name, form: template.form || template.name });
+    field.append(line);
   }
 
-  const aktionen = document.createElement("div");
-  aktionen.className = "aktionen";
-  if (neue.length && !stand.laufend) {
-    const haertchen = document.createElement("label");
-    haertchen.className = "feld schalterfeld";
-    haertchen.innerHTML = '<input type="checkbox" id="update-stop">' +
+  const action = document.createElement("div");
+  action.className = "action";
+  if (newRows.length && !snap.laufend) {
+    const bracket = document.createElement("label");
+    bracket.className = "field switch-field";
+    bracket.innerHTML = '<input type="checkbox" id="update-stop">' +
       `<span>${t("ui.update.model_stop")}</span>`;
-    haertchen.title = t("ui.update.model_stop_title");
-    if (!bericht.modell_laeuft) haertchen.style.display = "none";
-    aktionen.append(haertchen);
+    bracket.title = t("ui.update.model_stop_title");
+    if (!report.modell_laeuft) bracket.style.display = "none";
+    action.append(bracket);
     const knopf = document.createElement("button");
     knopf.className = "primary";
     knopf.textContent = t("ui.update.now");
     knopf.title = t("ui.update.now_title");
     knopf.addEventListener("click", async () => {
       knopf.disabled = true;
-      const antwort = await senden("/api/update", {
-        aktion: "update", port: zustand.port || 0,
+      const answer = await send("/api/update", {
+        aktion: "update", port: state.port || 0,
         modell_stopp: $("update-stop") ? $("update-stop").checked : false,
       });
-      if (antwort.fehler) melde(antwort.fehler);
-      updateAbrufen();
+      if (answer.fehler) notice(answer.fehler);
+      updateFetch();
     });
-    aktionen.append(knopf);
+    action.append(knopf);
   }
-  const pruefen = document.createElement("button");
-  pruefen.className = "sekundaer";
-  pruefen.textContent = t("ui.update.again");
-  pruefen.addEventListener("click", async () => {
-    await senden("/api/update", { aktion: "pruefen" });
-    updateAbrufen();
+  const check = document.createElement("button");
+  check.className = "secondary";
+  check.textContent = t("ui.update.again");
+  check.addEventListener("click", async () => {
+    await send("/api/update", { aktion: "pruefen" });
+    updateFetch();
   });
-  aktionen.append(pruefen);
-  if (stand.laufend) {
-    const lauf = document.createElement("span");
-    lauf.className = "chip";
-    lauf.textContent = t("ui.update.running");
-    aktionen.append(lauf);
+  action.append(check);
+  if (snap.laufend) {
+    const run = document.createElement("span");
+    run.className = "chip";
+    run.textContent = t("ui.update.running");
+    action.append(run);
   }
-  if (stand.meldung) {
-    const grund = document.createElement("span");
-    grund.className = "chip warn";
-    grund.textContent = stand.meldung;
-    aktionen.append(grund);
+  if (snap.message) {
+    const reason = document.createElement("span");
+    reason.className = "chip warn";
+    reason.textContent = snap.message;
+    action.append(reason);
   }
-  feld.append(aktionen);
+  field.append(action);
 
-  if (stand.protokoll) {
+  if (snap.protokoll) {
     const protokoll = document.createElement("pre");
-    protokoll.textContent = stand.protokoll;
-    feld.append(protokoll);
+    protokoll.textContent = snap.protokoll;
+    field.append(protokoll);
   }
 }
 
 // Die Ergebnisseite liegt als eigene Seite in ergebnis.html: sie lädt für sich neu, und der Messlauf
 // läuft dabei im Helfer weiter. Diese Seite hier ist davon unabhängig neu ladbar.
 
-wortschatzLaden().then(() => {
-  seitenTexteAnpassen();
-  anfangLaden().then(() => {
-    $("fuss-links").textContent = t("ui.footer.helper", { terminal: zustand.anfang.terminal || "" });
+lexiconLoad().then(() => {
+  pageTextsAdjust();
+  beginningLoad().then(() => {
+    $("footer-links").textContent = t("ui.footer.helper", { terminal: state.beginning.terminal || "" });
   });
-  updateAbrufen();
+  updateFetch();
 });

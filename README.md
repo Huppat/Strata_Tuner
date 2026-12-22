@@ -376,7 +376,7 @@ Es gibt **drei Stände**, hintereinander auf einer Linie — keine drei Nebenbä
 | --- | --- | --- | --- |
 | `stand1-deutsch` (`deutsch-vor-i18n`) | `c37188c` | Stand 1, rein deutsch: alle Texte hart im Quelltext, keine Sprachschicht | grün |
 | `stand2-i18n` (`deutsch-mit-sprachdateien`, Zweig `archiv/deutsch`, `main`) | `f99a19d` | Stand 2, internationalisiert: `sprache.py` mit `sprachen/de-DE.json` **und** `en-US.json` (je 1027 Schlüssel), Deutsch als Rückfall | grün |
-| `stand3-englisch` | `f-english-code` | Stand 3, rein englisch: `language.py` mit `locales/en-US.json`; Quelltext, Bezeichner und API-Felder englisch (22.12.2026) | neun von zehn ohne Fund; `sinnpruefung` meldet die Kataloglücken |
+| `stand3-englisch` | `f-english-code` | Stand 3, rein englisch: `language.py` mit `locales/en-US.json`; Quelltext, Bezeichner, API-Felder und Schirm-Namen (CSS-Klassen, HTML-IDs, `data-`-Attribute, JS-Namen) englisch (22.12.2026) | neun von zehn ohne Fund; `sinnpruefung` meldet die Kataloglücken |
 
 **Gearbeitet wird nur auf Stand 3** (`f-english-code`). Stand 1 und Stand 2 sind eingefrorene
 Haltepunkte; Fehler werden nicht dorthin zurückgeholt. Ein Fix, der trotzdem in den i18n-Stand soll,
@@ -384,7 +384,12 @@ wird von Hand zurückgeholt: `git cherry-pick`. Die englische Marke `stand3-engl
 Stand nach der englischen Umstellung: Prüfskripte geschlossen (neun von zehn ohne Fund, `sinnpruefung`
 meldet weiterhin die Kataloglücken (39 Optionen ohne Vorgabe, zwei Bereiche ohne Bereich — wie vor
 der Umbenennung)), der Prüfer `tools/english_names.py` meldet null deutsche Stellen bei
-Python-Bezeichnern, Sprachschlüsseln und API-Feldern; Kommentare und Doku bleiben deutsch.
+Python-Bezeichnern, Sprachschlüsseln, API-Feldern und Schirm-Namen; Kommentare und Doku bleiben
+deutsch. Die Schirm-Namen sind die letzte Stufe: Klassen, IDs, `data-`-Attribute, CSS-Variable und
+die JS-Namen heißen englisch, die Felder in den JSON-Vorlagen (`opt.klasse`, `g.titel`) nicht — die
+schickt der Helfer so. Die Rückfalltexte in `ui/index.html` und `ui/ergebnis.html` stehen jetzt schon
+englisch in der Datei; die Sprachdatei `locales/en-US.json` setzt sie nur noch nach der ersten
+Ansicht um.
 
 Herausholen und nebenher ansehen:
 

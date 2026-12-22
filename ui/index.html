@@ -7,148 +7,142 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="leiste" id="leiste">
-<header class="kopf">
-  <div class="marke">
+<div class="bar" id="bar">
+<header class="head">
+  <div class="brand">
     <h1>Strata Tuner</h1>
-    <p class="kurz" data-schluessel="ui.short">Alle Einstellungen, die Strata kennt — danach gefragt, was ohne Neustart geht.</p>
+    <p class="short" data-key="ui.short">All the settings Strata knows — asked which of them work without a restart.</p>
   </div>
-  <div class="kopf-rechts">
-    <button id="engine-neu" class="sekundaer" data-schluessel="ui.engine_new"
-            data-title-schluessel="ui.engine_new.title"
-            title="die geöffnete Config-Datei neu starten: erst der laufende Arbeiter vom Port weg, dann startet dieselbe Datei">Engine neu starten mit aktueller Config</button>
-    <div class="lauf" id="lauf" data-schluessel="ui.running_not">läuft nicht</div>
+  <div class="head-right">
+    <button id="engine-new" class="secondary" data-key="ui.engine_new"
+            data-title-key="ui.engine_new.title"
+            title="restart the config file you have open: first the running worker off the port, then the same file starts again">Restart the engine with the current config</button>
+    <div class="run" id="run" data-key="ui.running_not">not running</div>
   </div>
 </header>
 
-<section class="werkzeug">
-  <label class="feld">
-    <span data-schluessel="ui.config">Konfiguration</span>
+<section class="tool">
+  <label class="field">
+    <span data-key="ui.config">Configuration</span>
     <select id="config"></select>
   </label>
-  <button id="waehlen" class="sekundaer" data-schluessel="ui.file_choose"
-          data-title-schluessel="ui.file_choose.title"
-          title="eine Config-Datei mit dem Dateiauswahlfenster öffnen">Datei wählen …</button>
-  <input id="pfad" class="pfad" data-placeholder-schluessel="ui.path_tip"
-         placeholder="oder Pfad zu einer strata-*.json">
-  <button id="oeffnen" data-schluessel="ui.open">Öffnen</button>
-  <button id="engine-start" class="primary" data-schluessel="ui.engine_start"
-          data-title-schluessel="ui.engine_start.title"
-          title="die Engine mit der geöffneten Config starten: läuft schon eine Engine, hält der Tuner sie über das Terminal-Profil an und startet dieselbe Datei neu">Engine starten</button>
-  <label class="feld">
-    <span data-schluessel="ui.group">Gruppe</span>
-    <select id="gruppe"></select>
+  <button id="choose" class="secondary" data-key="ui.file_choose"
+          data-title-key="ui.file_choose.title"
+          title="open a config file with the file chooser">Choose file …</button>
+  <input id="path" class="path" data-placeholder-key="ui.path_tip"
+         placeholder="or the path to a strata-*.json">
+  <button id="open" data-key="ui.open">Open</button>
+  <button id="engine-start" class="primary" data-key="ui.engine_start"
+          data-title-key="ui.engine_start.title"
+          title="start the engine with the config you have open: if an engine is already running the tuner stops it through the terminal profile and restarts the same file">Start engine</button>
+  <label class="field">
+    <span data-key="ui.group">Group</span>
+    <select id="group"></select>
   </label>
-  <label class="feld schalterfeld">
-    <input type="checkbox" id="nur-moeglich" checked>
-    <span data-schluessel="ui.only_possible">nur veränderbare Optionen zeigen</span>
+  <label class="field switch-field">
+    <input type="checkbox" id="only-possible" checked>
+    <span data-key="ui.only_possible">show only changeable options</span>
   </label>
-  <label class="feld schalterfeld">
-    <input type="checkbox" id="nur-tempo">
-    <span data-schluessel="ui.only_speed">nur Tempo-Optionen zeigen</span>
+  <label class="field switch-field">
+    <input type="checkbox" id="only-speed">
+    <span data-key="ui.only_speed">show only speed options</span>
   </label>
-  <label class="feld schalterfeld">
-    <input type="checkbox" id="auch-diagnose">
-    <span data-schluessel="ui.also_diagnosis">Diagnose und Experimente zeigen</span>
+  <label class="field switch-field">
+    <input type="checkbox" id="also-diagnosis">
+    <span data-key="ui.also_diagnosis">show diagnostics and experiments</span>
   </label>
 </section>
 
-<section class="steckbrief" id="steckbrief"></section>
+<section class="profile" id="profile"></section>
 
 <section class="update" id="update" hidden></section>
 
-<nav class="reiter" id="reiter">
-  <a class="reiter-aktuell" href="/" data-schluessel="ui.tab.options">Optionen</a>
-  <a href="/ergebnis.html" data-schluessel="ui.tab.result">Ergebnis</a>
+<nav class="tab" id="tab">
+  <a class="tab-current" href="/" data-key="ui.tab.options">Options</a>
+  <a href="/ergebnis.html" data-key="ui.tab.result">Result</a>
 </nav>
 </div>
 
-<main class="ansicht" id="ansicht-optionen">
-  <section class="spalte haupt">
-    <div class="zeilenkopf">
-      <span data-schluessel="ui.column.option">Option</span>
-      <span data-schluessel="ui.column.explanation">Erklärung</span>
-      <span data-schluessel="ui.column.current_setting">Aktuelle Einstellung</span>
-      <span data-schluessel="ui.column.default">Vorgabe</span>
-      <span data-schluessel="ui.column.test_value">Testwert</span>
-      <span data-schluessel="ui.column.change">Änderung</span>
-      <span data-schluessel="ui.column.result">Ergebnis</span>
+<main class="view" id="view-options">
+  <section class="column main">
+    <div class="lines-head">
+      <span data-key="ui.column.option">Option</span>
+      <span data-key="ui.column.explanation">Explanation</span>
+      <span data-key="ui.column.current_setting">Current setting</span>
+      <span data-key="ui.column.default">Default</span>
+      <span data-key="ui.column.test_value">Test value</span>
+      <span data-key="ui.column.change">Change</span>
+      <span data-key="ui.column.result">Result</span>
     </div>
-    <div id="optionen" class="optionen"></div>
+    <div id="options" class="options"></div>
   </section>
 
-  <aside class="spalte seitlich">
-    <section class="karte">
-      <h2 data-schluessel="ui.config_over_take">Config übernehmen</h2>
-      <p class="hinweis" data-schluessel="ui.config_over_take.note">Was du hier ablegst, wird beim Anwenden in die Config geschrieben — ohne Messlauf.
-        Gewöhnlich holst du dir den Wert aus dem Messlauf.</p>
-      <div id="koerb" class="koerb"></div>
-      <div class="aktionen">
-        <button id="anwenden" class="primary" data-schluessel="ui.apply">Anwenden</button>
-        <label class="feld schalterfeld"><input type="checkbox" id="mit-neustart" checked>
-          <span data-schluessel="ui.engine_new_start">Engine neu starten</span></label>
-        <button id="leeren" class="sekundaer" data-schluessel="ui.basket_empty">Korb leeren</button>
+  <aside class="column side">
+    <section class="card">
+      <h2 data-key="ui.config_over_take">Apply to config</h2>
+      <p class="note" data-key="ui.config_over_take.note">What you put here is written into the config when you apply it — no measurement run. Usually you take the value from the measurement run.</p>
+      <div id="body" class="body"></div>
+      <div class="action">
+        <button id="apply" class="primary" data-key="ui.apply">Apply</button>
+        <label class="field switch-field"><input type="checkbox" id="with-restart" checked>
+          <span data-key="ui.engine_new_start">Restart engine</span></label>
+        <button id="clear" class="secondary" data-key="ui.basket_empty">Empty basket</button>
       </div>
-      <pre id="ergebnis" class="ergebnis verborgen"></pre>
+      <pre id="result" class="result hidden"></pre>
     </section>
 
-    <section class="karte">
-      <div class="karten-kopf">
-        <h2 data-schluessel="ui.measure_run">Messlauf</h2>
-        <button id="plan-leeren" class="sekundaer" data-schluessel="ui.measure_plan_empty"
-                data-title-schluessel="ui.measure_plan_empty.title"
-                title="alle Testwerte und Wertebereiche aus dem Messplan nehmen">
-          Messplan leeren</button>
+    <section class="card">
+      <div class="cards-head">
+        <h2 data-key="ui.measure_run">Measurement run</h2>
+        <button id="plan-clear" class="secondary" data-key="ui.measure_plan_empty"
+                data-title-key="ui.measure_plan_empty.title"
+                title="take every test value and range out of the measurement plan">Empty the plan</button>
       </div>
-      <p class="hinweis" data-schluessel="ui.measure_run.note">Testwerte und Wertebereiche durchlaufen, messen und vergleichen.
-        Gemessen wird gegen das laufende Modell; die Engine hält der Tuner erst für die Kandidaten an.</p>
+      <p class="note" data-key="ui.measure_run.note">Run test values and ranges, measure and compare. Measured against the running model; the tuner stops the engine only for the candidates.</p>
       <div id="plan" class="plan"></div>
-      <div class="plan-steuerung">
-        <label class="feld"><span data-schluessel="ui.rounds_each_candidate">Runden je Kandidat</span>
-          <input id="runden" type="number" min="1" max="9" value="5"
-                 data-title-schluessel="ui.rounds_each_candidate.title"
-                 title="mehr Runden mitteln die Basis; das Rauschen der Basis ist die Vergleichsschwelle des Laufes"></label>
-        <label class="feld"><span data-schluessel="ui.swing">Ausschlag in %</span>
-          <input id="schwelle" type="number" min="0" max="20" step="0.5" value="3"
-                 data-title-schluessel="ui.swing.title"
-                 title="verglichen wird gegen den größeren Wert aus hier und dem Rauschen, das die Basis in diesem Lauf zeigt"></label>
+      <div class="plan-control">
+        <label class="field"><span data-key="ui.rounds_each_candidate">Rounds per candidate</span>
+          <input id="rounds" type="number" min="1" max="9" value="5"
+                 data-title-key="ui.rounds_each_candidate.title"
+                 title="more rounds average the baseline; the noise of the baseline is the comparison threshold of the run"></label>
+        <label class="field"><span data-key="ui.swing">Deviation in %</span>
+          <input id="threshold" type="number" min="0" max="20" step="0.5" value="3"
+                 data-title-key="ui.swing.title"
+                 title="compared against the larger of this value and the noise the baseline shows in this run"></label>
       </div>
-      <div class="aktionen">
-        <button id="sweep-start" class="primary" data-schluessel="ui.measure_run_start">Messlauf starten</button>
-        <button id="sweep-abbruch" class="sekundaer" data-schluessel="ui.abort">Abbrechen</button>
-        <button id="schnell" class="sekundaer" data-schluessel="ui.fast_measure">Schnellmessung</button>
+      <div class="action">
+        <button id="sweep-start" class="primary" data-key="ui.measure_run_start">Start measurement run</button>
+        <button id="sweep-abort" class="secondary" data-key="ui.abort">Cancel</button>
+        <button id="fast" class="secondary" data-key="ui.fast_measure">Quick measurement</button>
         <a class="link" href="/ergebnis.html" target="_blank" rel="noopener"
-           data-schluessel="ui.result_page">Ergebnis-Seite öffnen</a>
+           data-key="ui.result_page">Open the result page</a>
       </div>
       <div id="sweep" class="sweep"></div>
     </section>
 
-    <section class="karte">
-      <h2 data-schluessel="ui.auto_tune">Automatisches Tunen</h2>
-      <p class="hinweis" data-schluessel="ui.auto_tune.note">Die von Strata gemessenen Tempo-Optionen werden einer nach dem anderen
-        gemessen. Gewinnt eine Option beide Zahlen (Median und beste Runde) und bestehen die
-      drei Testanfragen weiter, kommt er in die Gruppe; am Ende wird die Gruppe nachgemessen.
-      Geschrieben wird nichts — übernommen wird mit „Gruppe speichern“.</p>
-      <div id="optionen-liste" class="optionen-liste" data-schluessel="ui.auto_tune.first_load">Erst eine Config laden.</div>
-      <div class="plan-steuerung">
-        <label class="feld"><span data-schluessel="ui.auto_time">Zeit in Minuten</span>
-          <input id="auto-zeit" type="number" min="10" max="600" step="5" value="60"></label>
-        <label class="feld schalterfeld"><input id="auto-platzierung" type="checkbox" checked>
-          <span data-schluessel="ui.auto_placement">Aufteilungs-Optionen erlauben</span></label>
-        <label class="feld schalterfeld"><input id="auto-nichtwiederholbar" type="checkbox">
-          <span data-schluessel="ui.auto_non_repeatable">nicht wiederholbare Optionen erlauben</span></label>
+    <section class="card">
+      <h2 data-key="ui.auto_tune">Automatic tuning</h2>
+      <p class="note" data-key="ui.auto_tune.note">The speed options Strata measured are tested one after the other. When an option wins on both numbers (median and best round) and the three test requests still pass, it joins the group; at the end the group is measured again. Nothing is written — you apply it with “Save group”.</p>
+      <div id="options-listing" class="options-listing" data-key="ui.auto_tune.first_load">Load a config first.</div>
+      <div class="plan-control">
+        <label class="field"><span data-key="ui.auto_time">Time in minutes</span>
+          <input id="auto-time" type="number" min="10" max="600" step="5" value="60"></label>
+        <label class="field switch-field"><input id="auto-placement" type="checkbox" checked>
+          <span data-key="ui.auto_placement">allow placement options</span></label>
+        <label class="field switch-field"><input id="auto-non-repeatable" type="checkbox">
+          <span data-key="ui.auto_non_repeatable">allow non-repeatable options</span></label>
       </div>
-      <div class="aktionen">
-        <button id="auto-start" class="primary" data-schluessel="ui.auto_start">Auto-Tuning starten</button>
-        <button id="auto-neu" class="sekundaer" data-schluessel="ui.options_new_load">Optionen neu laden</button>
-        <span class="hinweis" id="auto-hinweis"></span>
+      <div class="action">
+        <button id="auto-start" class="primary" data-key="ui.auto_start">Start auto tuning</button>
+        <button id="auto-new" class="secondary" data-key="ui.options_new_load">Reload options</button>
+        <span class="note" id="auto-note"></span>
       </div>
     </section>
   </aside>
 </main>
 
-<footer class="fuss">
-  <span id="fuss-links"></span>
+<footer class="footer">
+  <span id="footer-links"></span>
 </footer>
 
 <script src="/app.js"></script>

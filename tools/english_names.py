@@ -45,6 +45,26 @@ def python_bezeichner():
     return sorted(namen)
 
 
+def schirm_namen():
+    """Die Namen der Schirmdateien: Klassen und IDs, data-Attribute, dataset-Zugriffe,
+    CSS-Regeln und CSS-Variable. Die Felder in den JSON-Vorlagen zählen nicht mit —
+    die bleiben deutsch, weil der Helfer sie so schickt."""
+    namen = set()
+    muster = (r'(?:class|id)="([^"]*)"', r'(?<![\w-])data-([a-z][a-z0-9-]*)',
+              r"dataset\.([A-Za-z][\w]*)", r"(?m)^\s*([.#][A-Za-z][\w-]*(?:[.#][\w-]*)*)[^{}]*\{",
+              r"(?m)([.#][A-Za-z][\w-]*(?:[.#][\w-]*)*)\s*[,{:]")
+    for weg in sorted(p for p in (PROJEKT / "ui").iterdir() if p.suffix in {".html", ".css", ".js"}):
+        text = weg.read_text(encoding="utf-8")
+        for mustergruppe in muster:
+            for match in re.finditer(mustergruppe, text):
+                wert = next((g for g in match.groups() if g), "")
+                for stueck in wert.split():
+                    namen.add(stueck)
+        for match in re.finditer(r"--([a-z][a-z0-9-]*)", text):
+            namen.add(match.group(1))
+    return sorted(namen)
+
+
 def sprachschluessel():
     """Die Schlüssel aus den Sprachdateien."""
     schluessel = set()
@@ -92,6 +112,7 @@ def main():
         "Python-Bezeichner": [(n, woerter(n)) for n in python_bezeichner()],
         "Sprachschluessel": [(s, woerter(s.replace(".", "_"))) for s in sprachschluessel()],
         "API-Felder": [(n, woerter(n.replace("/", "_"))) for n in api_felder()],
+        "Schirm-Namen": [(n, woerter(n.replace("-", "_"))) for n in schirm_namen()],
     }
     kommentar_woerter = set()
     for stueck in re.findall(r"[A-Za-zäöüßÄÖÜ_]+", kommentare()):

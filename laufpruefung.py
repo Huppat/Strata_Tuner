@@ -229,10 +229,10 @@ def lauf_stand_und_bildschirm_gleich_namig() -> list[str]:
 
     text = (WURZEL / "ui" / "ergebnis.js").read_text(encoding="utf-8")
     findings: list[str] = []
-    running = re.search(r'const LAUF_STATUS = "([^"]+)"', text)
-    kurzel = re.search(r"const STATUS_KUERZEL = \{(.*?)\};", text, re.S)
+    running = re.search(r'const RUN_STATUS = "([^"]+)"', text)
+    kurzel = re.search(r"const STATUS_SHORT = \{(.*?)\};", text, re.S)
     if not running or not kurzel:
-        return ["die Ergebnisseite nennt keinen klaren Lauf-Stand (LAUF_STATUS, STATUS_KUERZEL)"]
+        return ["die Ergebnisseite nennt keinen klaren Lauf-Stand (RUN_STATUS, STATUS_SHORT)"]
     names = set(re.findall(r'"?([a-zäöüß]+)"?:', kurzel.group(1)))
     defaults = {sweep.Run.STATUS_WARTET, sweep.Run.STATUS_LAEUFT,
                 sweep.Run.STATUS_ABBRUCH, sweep.Run.STATUS_FERTIG}
