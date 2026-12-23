@@ -36,6 +36,10 @@ from usage import Environment, check
 WURZEL = Path(__file__).resolve().parent
 UI = WURZEL / "ui"
 
+# Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
+# Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
+FASSUNG = "0.1.4"
+
 EXTRA_FOLDER: list[str] = []
 LAN_MODE = False
 LAN_SEARCH_LOCK = threading.Lock()
@@ -255,6 +259,7 @@ def beginning() -> dict:
             "configs": strata_io.configs(EXTRA_FOLDER),
             "laufende": pending,
             "terminal": " ".join(strata_io.strata_command()),
+            "fassung": FASSUNG,
             "sweep": last_sweep(),
             }
 
@@ -658,7 +663,7 @@ def _profil_for(path: str) -> str | None:
 
 def helper_state() -> dict:
     """Read-only identity used by start.sh to recognize its own helper."""
-    return {"service": "strata-tuner", "lan": LAN_MODE, "pid": os.getpid()}
+    return {"service": "strata-tuner", "lan": LAN_MODE, "pid": os.getpid(), "fassung": FASSUNG}
 
 
 # --------------------------------------------------------------------------- der Server

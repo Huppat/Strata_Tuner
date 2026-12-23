@@ -1340,7 +1340,9 @@ function updateShow(snap) {
 lexiconLoad().then(() => {
   pageTextsAdjust();
   beginningLoad().then(() => {
-    $("footer-links").textContent = t("ui.footer.helper", { terminal: state.beginning.terminal || "" });
+    $("footer-links").textContent = t("ui.footer.helper",
+                                      { terminal: state.beginning.terminal || "",
+                                        fassung: state.beginning.fassung || "" });
   });
   updateFetch();
 });

@@ -63,6 +63,11 @@ Vier Korrekturen vom 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Stra
   Geschlossen stehen Name und Tempo-Gewinn — zum Vergleichen muss man nichts öffnen; Messtabelle,
   Testantworten, Bewertungs-Geschichte und Ereignisse sind eingeklappt und bleiben es auch beim
   automatischen Neuladen.
+
+## Update-Hinweis: v0.1.4
+
+Drei Korrekturen vom 23.12.2026. [Version v0.1.4](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.4):
+
 - Neu auf der Ergebnisseite: jedes Ergebnis hat ein eigenes Lösch-Feld (das einzelne X), und oben
   steht der Knopf „delete visible runs“ — er löscht alle Läufe, die die Seite gerade zeigt. Ein
   Messlauf, der gerade läuft, bleibt stehen.
@@ -72,6 +77,8 @@ Vier Korrekturen vom 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Stra
   frühere Messläufe waren nach einer neuen Installation weg. Beides ist korrigiert; `check_install.py`
   hält beides fest. `data/`, `daten/`, `laeufe/` und `sessions/` gehen jetzt mit in die neue
   Installation.
+- Jede Seite nennt die Fassung des Helfers unten im Fuß — ohne Terminal sieht man so, welche
+  Fassung läuft.
 
 ## Starten
 

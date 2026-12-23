@@ -984,7 +984,7 @@
  "ui.file_choose.title": "open a config file with the file chooser",
  "ui.first_config": "Load a config first.",
  "ui.folder.works_not": "The folder could not be added: {grund}",
- "ui.footer.helper": "helper: {terminal} · Strata Tuner",
+ "ui.footer.helper": "helper: {terminal} · Strata Tuner {fassung}",
  "ui.group": "Group",
  "ui.group.all": "all groups",
  "ui.input.after_statement": "value as the engine states it",

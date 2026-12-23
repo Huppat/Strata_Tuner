@@ -56,15 +56,22 @@ Four fixes from 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_Tu
   shows the name and the speed gain — comparing runs needs no opening; the measurement table, test
   answers, the scoring history and the run events are folded away and stay folded over the
   automatic ten-second reload.
+
+## Update note: v0.1.4
+
+Three fixes from 23.12.2026. [Version v0.1.4](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.4):
+
+- New on the results page: every result has its own delete field (the single X), and at the top
+  there is a button “delete visible runs” — it deletes every run the page shows right now. A
+  measurement that is currently running stays where it is.
 - The installer had two defects. Its desktop starter put the path in double quotes
   (`Exec="/pfad/start.sh"`) — no desktop environment starts that, so the icon did nothing. And it
   moved the program folder to a backup and copied it back without the runtime data, so earlier test
   runs were gone after a reinstall. Both are corrected: the starter now names the path plainly, and
   `check_install.py` keeps it that way; `data/`, `daten/`, `laeufe/` and `sessions/` move into the
   new installation.
-- New on the results page: every result has its own delete field (the single X), and at the top
-  there is a button “delete visible runs” — it deletes every run the page shows right now. A
-  measurement that is currently running stays where it is.
+- Every page names the helper version in its footer, so you can see which version is running
+  without a terminal.
 
 ## Start
 

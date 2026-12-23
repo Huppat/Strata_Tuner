@@ -556,7 +556,9 @@ window.addEventListener("pageshow", redraw);
 lexiconLoad().then(() => {
   pageTextsAdjust();
   frage("/api/beginning").then((beginning) => {
-    document.getElementById("footer-links").textContent = t("ui.footer.helper", { terminal: beginning.terminal || "" });
+    document.getElementById("footer-links").textContent = t("ui.footer.helper",
+                                                            { terminal: beginning.terminal || "",
+                                                              fassung: beginning.fassung || "" });
   }).catch(() => {});
   redraw();
 });
