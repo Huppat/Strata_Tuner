@@ -31,6 +31,13 @@ That file appeared as a new icon — this was a bug. [Version v0.1.1](https://gi
 now overwrites only `strata-tuner.desktop` and does not create additional desktop launchers.
 Existing backup icons are not removed automatically.
 
+## Update note: v0.1.2
+
+The update from the page stayed at “update is running” because the update thread used a wrong
+parameter name. [Version v0.1.2](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.2)
+corrects the parameter and resets the update state after an error as well. An already running helper
+must be restarted to load the corrected version; this does not stop a model.
+
 ## Start
 
 ```sh
@@ -85,6 +92,7 @@ curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py
 | `check_test_requests.py` | Read-only; checks the measurement request: the chat defaults next to the config are read, temperature and reasoning reason are in the request, the display of the current setting comes from it, and the test requests remain at temperature 0. Starts nothing and writes nothing to the real file. |
 | `check_run.py` | Read-only; checks cleanup during a run (config restored, model loaded again, also in “running server” mode), that the winners of the automatic run fill the group, and that an options table of another version still offers levers. Also the two couplings of the English rename: the states of a run must have the same names in helper and results page, and the lever table must read the same fields as the translator (`environment` against the old `umgebung`). The engine start is only recorded. |
 | `check_restart.py` | Read-only; checks the restart: the worker and its engine are stopped immediately, the port is checked before starting, the start uses the config file instead of the launch default, and a failed restart leaves the write result on the screen. **No check may stop a running model:** `strata_io.stop` and `worker_stop` refuse this while `STRATA_TUNER_PRUEFUNG` is set (21.12.2026, 00:47: a check had stopped the running model). |
+| `check_update.py` | Read-only; checks the update thread without running a real update or stopping a model: the thread receives the correct parameter name, and an error during the update or thread start ends the “running” state with an error message. |
 
 ## One configuration, one entry in the dropdown
 

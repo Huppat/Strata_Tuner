@@ -109,7 +109,7 @@ def update_check() -> dict:
 def update_start(*, model_stop: bool, port: int | None = None) -> dict:
     """`strata update` anstoßen; die Ausgabe läuft mit und ist unter /api/update zu lesen.
 
-    `modell_stopp` ist der Haken auf der Seite. Strata hält ein Modell nur an, wenn es der eigenen
+    `model_stop` ist der Haken auf der Seite. Strata hält ein Modell nur an, wenn es der eigenen
     Aufsicht (`strata launch`) gehört — ein Server, der woher gestartet wurde, bleibt stehen und
     Strata meldet Fehler 7. Deshalb macht der Tuner den Port in diesem Fall selbst frei und
     startet danach dieselbe Config-Datei wieder an.
@@ -120,8 +120,14 @@ def update_start(*, model_stop: bool, port: int | None = None) -> dict:
     UPDATE["protokoll"] = ""
     UPDATE["meldung"] = ""
     UPDATE["status"] = None
-    threading.Thread(target=_update_run, kwargs={"modell_stopp": model_stop, "port": port},
-                     daemon=True).start()
+    try:
+        threading.Thread(target=_update_run, kwargs={"model_stop": model_stop, "port": port},
+                         daemon=True).start()
+    except Exception as exc:  # noqa: BLE001 - a failed start must not leave a permanent run state
+        UPDATE["laufend"] = False
+        UPDATE["status"] = -1
+        UPDATE["meldung"] = language.t("helper.update_aborted", values={"exc": exc})
+        return {"fehler": UPDATE["meldung"]}
     return {"ok": True, "laufend": True}
 
 
@@ -168,8 +174,17 @@ def _update_run(*, model_stop: bool, port: int | None) -> None:
         UPDATE["status"] = -1
         UPDATE["meldung"] = language.t("helper.update_aborted", values={"exc": exc})
         notify(UPDATE["meldung"])
-    UPDATE["laufend"] = False
-    update_check()                    # danach neu prüfen: neue Fassungen, neue Startdateien
+    except Exception as exc:  # noqa: BLE001 - the page must always get a terminal state
+        UPDATE["status"] = -1
+        UPDATE["meldung"] = language.t("helper.update_aborted", values={"exc": exc})
+        notify(UPDATE["meldung"])
+    finally:
+        UPDATE["laufend"] = False
+        try:
+            update_check()        # danach neu prüfen: neue Fassungen, neue Startdateien
+        except Exception as exc:  # noqa: BLE001 - a refresh error must not stick either
+            UPDATE["meldung"] = language.t("helper.update_aborted", values={"exc": exc})
+            notify(UPDATE["meldung"])
 
 
 # --------------------------------------------------------------------------- die Antworten

@@ -36,6 +36,14 @@ Diese Datei wurde als neues Icon angezeigt — das war ein Fehler. [Version v0.1
 überschreibt stattdessen nur `strata-tuner.desktop` und erzeugt keine weiteren Desktop-Starter.
 Bereits vorhandene Backup-Icons werden nicht automatisch gelöscht.
 
+## Update-Hinweis: v0.1.2
+
+Das Update über die Seite blieb wegen eines falschen Parameternamens im Update-Thread bei
+„update is running“ hängen. [Version v0.1.2](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.2)
+korrigiert den Parameter und setzt den Update-Status auch nach einem Fehler zurück. Ein bereits
+laufender Helfer muss neu gestartet werden, damit die korrigierte Fassung geladen wird; dabei wird
+kein Modell gestoppt.
+
 ## Starten
 
 ```sh
@@ -91,6 +99,7 @@ curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py
 | `check_test_requests.py` | Liest nur und prüft die Messanfrage: die Chat-Vorgaben neben der Config werden gelesen, Temperatur und Reasoning-Grund stehen in der Anfrage, die Anzeige der aktuellen Einstellung kommt daraus, und die Testanfragen bleiben bei Temperatur 0. Startet nichts, schreibt nichts in die echte Datei. |
 | `check_run.py` | Liest nur und prüft das Aufräumen am Laufende (Config zurück, Modell wieder hoch, auch in der Betriebsart „laufender Server“), dass die Gewinner des Automatiklaufes die Gruppe füllen und dass eine Options­tabelle einer anderen Fassung weiter Hebel anbietet. Dazu die zwei Kopplungen der englischen Umbenennung: die Stände eines Laufes müssen in Helfer und Ergebnisseite gleich heißen, und die Hebeltabelle muss in denselben Feldern lesen wie der Übersetzer (`environment` gegen das alte `umgebung`). Der Engine-Start ist nur aufgezeichnet. |
 | `check_restart.py` | Liest nur und prüft den Neustart: Worker und Engine werden sofort beendet, danach wird der Port vor dem Start geprüft, der Start nimmt die Config-Datei statt der Startvorgabe, und ein fehlgeschlagener Neustart lässt das Schreibergebnis auf dem Bildschirm. **Kein Prüfstück darf ein laufendes Modell anhalten:** `strata_io.stop` und `worker_stop` verweigern das, solange `STRATA_TUNER_PRUEFUNG` gesetzt ist (21.12.2026, 00:47 Uhr: ein Prüfstück hatte das laufende Modell beendet). |
+| `check_update.py` | Liest nur und prüft den Update-Thread ohne ein echtes Update oder einen Modellstopp: der Thread erhält den richtigen Parameternamen, und auch ein Fehler im Update-Lauf oder beim Threadstart beendet den „laufend“-Status mit einer Fehlermeldung. |
 
 ## Eine Konfiguration, ein Eintrag im Dropdown
 
