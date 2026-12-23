@@ -24,7 +24,7 @@ Alternatively, after extracting the ZIP package:
 python3 install.py
 ```
 
-A dialog-free installation is possible with `--directory /gewuenschter/ordner` (replace the path with your desired folder); `--no-desktop` omits the desktop launcher.
+A dialog-free installation is possible with `--directory /install/folder/` (replace the path with your desired folder); `--no-desktop` omits the desktop launcher.
 
 ## Start
 
@@ -277,7 +277,7 @@ Three fixes from 23.12.2026. [Version v0.1.4](https://github.com/Huppat/Strata_T
   there is a button “delete visible runs” — it deletes every run the page shows right now. A
   measurement that is currently running stays where it is.
 - The installer had two defects. Its desktop starter put the path in double quotes
-  (`Exec="/pfad/start.sh"`) — no desktop environment starts that, so the icon did nothing. And it
+  (`Exec="/path/start.sh"`) — no desktop environment starts that, so the icon did nothing. And it
   moved the program folder to a backup and copied it back without the runtime data, so earlier test
   runs were gone after a reinstall. Both are corrected: the starter now names the path plainly, and
   `check_install.py` keeps it that way; `data/`, `daten/`, `laeufe/` and `sessions/` move into the
