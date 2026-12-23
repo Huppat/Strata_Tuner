@@ -805,11 +805,39 @@ def run_read(run_id: str) -> dict[str, Any]:
 
 def run_delete(run_id: str) -> bool:
     """Einen gespeicherten Lauf von der Ergebnisseite nehmen."""
-    path = _run_path(run_id)
-    if not path.is_file():
+    if not _run_path(run_id).is_file():
         return False
-    path.unlink()
-    return True
+    return runs_delete([run_id])["geloescht"] == 1
+
+
+def runs_delete(ids: list[str]) -> dict[str, Any]:
+    """Mehrere gespeicherte Läufe von der Ergebnisseite nehmen — der Knopf für alle, die gerade zu
+    sehen sind. Ein Messlauf, der gerade läuft, bleibt stehen: er schreibt seinen Stand alle paar
+    Sekunden neu, ein Löschen wäre wirkungslos. Mit der Datei fällt auch der zuletzt gezeigte Stand
+    weg, sonst holte die Seite den Lauf beim nächsten Neuladen wieder aus der Ablage."""
+    wanted = [str(item) for item in ids if str(item)]
+    removed = 0
+    running = 0
+    for run_id in wanted:
+        path = _run_path(run_id)                    # die Kennung prüft auf erlaubte Zeichen
+        if any(run.run_id == run_id and run.status == Run.STATUS_RUNNING for run in RUNS.values()):
+            running += 1
+            continue
+        if path.is_file():
+            path.unlink()
+            removed += 1
+    for key, run in list(RUNS.items()):             # ein fertiger Lauf darf nicht aus dem Kopf zurückkommen
+        if run.run_id in wanted and run.status != Run.STATUS_RUNNING:
+            del RUNS[key]
+    marker = WORK_FOLDER / "letzter-lauf.json"
+    if marker.is_file():
+        try:
+            shown = str(json.loads(marker.read_text(encoding="utf-8")).get("lauf_id", ""))
+        except (OSError, ValueError):
+            shown = ""
+        if shown in wanted:
+            marker.unlink()
+    return {"geloescht": removed, "laufend_uebersprungen": running}
 
 
 def last_state() -> dict[str, Any]:

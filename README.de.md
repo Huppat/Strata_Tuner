@@ -63,6 +63,9 @@ Vier Korrekturen vom 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Stra
   Geschlossen stehen Name und Tempo-Gewinn — zum Vergleichen muss man nichts öffnen; Messtabelle,
   Testantworten, Bewertungs-Geschichte und Ereignisse sind eingeklappt und bleiben es auch beim
   automatischen Neuladen.
+- Neu auf der Ergebnisseite: jedes Ergebnis hat ein eigenes Lösch-Feld (das einzelne X), und oben
+  steht der Knopf „delete visible runs“ — er löscht alle Läufe, die die Seite gerade zeigt. Ein
+  Messlauf, der gerade läuft, bleibt stehen.
 
 ## Starten
 
@@ -87,7 +90,8 @@ Ein Skript genügt: `start.sh` startet den Helfer im Hintergrund, wartet, bis er
 | `tuner.py` + `ui/` | Der Helfer auf `127.0.0.1` und zwei Seiten: `index.html` (Optionen, Messlauf) und `ergebnis.html` (Ergebnis, lädt für sich neu). |
 | `start.sh` / `start_helper.py` | Startet den Helfer im Hintergrund und beendet vor einem Neustart nur den verifizierten eigenen Helfer auf dem gewählten Port. Fremde Server und der Strata-Modellserver bleiben unangetastet. |
 | `check_auto_options.py` | Prüft die Beschriftungen im Automatis-Tuning: Sprachschlüssel werden vor der Anzeige aufgelöst und bleiben nie als roher Schlüssel sichtbar. |
-| `check_ergebnis_flow.py` | Führt die Ergebnisseite mit Node und Bildschirm-Attrat aus: „in die Config schreiben“ und „zusammen messen“ müssen dem Helfer name/wert/klasse/aktion in pfad/aenderungen schicken. Ohne Node wird der Prüfauftrag übersprungen. |
+| `check_ergebnis_flow.py` | Führt die Ergebnisseite mit Node und Bildschirm-Attrat aus: „in die Config schreiben“, „zusammen messen“ und „delete visible runs“ müssen name/wert/klasse/aktion in pfad/aenderungen schicken, fürs Löschen die ids. Ohne Node wird der Prüfauftrag übersprungen. |
+| `check_run_delete.py` | Löscht Läufe in einem eigenen Tempordner der Ablage: ein Lauf allein, mehrere auf einmal, der zuletzt gezeigte Stand fällt mit weg, ein laufender Messlauf bleibt. Es wird kein echter Lauf und kein Modell angefasst. |
 | `check_start.py` | Prüft den kontrollierten Helfer-Neustart mit Mock-Prozessen: eigener Helfer, fremder Server und freier Port. Es wird kein echter Prozess beendet. |
 | `check_catalog_gaps.py` | Liest nur und meldet Lücken im Katalog: fehlender Satz, unpassender Typ, kein Bereich, keine Vorgabe. |
 | `check_measurement.py` | Liest nur und prüft die Messung: bestehen die Testanfragen gegen Musterantworten, sind die Stufen gestaffelt, stimmt die Kandidatenzahl, vergleicht sie Median und beste Runde, verbietet die Reaktion nicht mehr das Urteil, schreibt die

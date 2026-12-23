@@ -56,6 +56,9 @@ Four fixes from 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_Tu
   shows the name and the speed gain — comparing runs needs no opening; the measurement table, test
   answers, the scoring history and the run events are folded away and stay folded over the
   automatic ten-second reload.
+- New on the results page: every result has its own delete field (the single X), and at the top
+  there is a button “delete visible runs” — it deletes every run the page shows right now. A
+  measurement that is currently running stays where it is.
 
 ## Start
 
@@ -80,7 +83,8 @@ One script does the job: `start.sh` starts the helper in the background, waits u
 | `tuner.py` + `ui/` | The helper on `127.0.0.1` and two pages: `index.html` (options, measurement run) and `ergebnis.html` (results, reloads itself). |
 | `start.sh` / `start_helper.py` | Starts the helper in the background and, before a restart, stops only the verified own helper on the selected port. Foreign servers and the Strata model server remain untouched. |
 | `check_auto_options.py` | Checks the automatic-tuning labels: language keys are resolved before display and never remain visible as raw keys. |
-| `check_ergebnis_flow.py` | Runs the results page in Node with a screen stub: “write into config” and “measure together” must send name/wert/klasse/aktion in pfad/aenderungen to the helper. Skipped when Node is missing. |
+| `check_ergebnis_flow.py` | Runs the results page in Node with a screen stub: “write into config”, “measure together” and “delete visible runs” must send name/wert/klasse/aktion in pfad/aenderungen, and ids for the deletion. Skipped when Node is missing. |
+| `check_run_delete.py` | Deletes runs in a temporary run folder: one run by itself, several at once, the last shown state falls away with them, and a running measurement is skipped. No real run and no model is touched. |
 | `check_start.py` | Checks the controlled helper restart with mock processes: own helper, foreign server and free port. No real process is stopped. |
 | `check_catalog_gaps.py` | Read-only; reports gaps in the catalog: missing sentence, inappropriate type, no range, no default. |
 | `check_measurement.py` | Read-only; checks the measurement: whether the test requests pass against pattern answers, whether the stages are graduated, whether the candidate count is correct, whether median and best round are compared, whether response time no longer determines the verdict, whether the group writes both kinds of changes, and whether the comparison rule separates “not measured” from “incorrect”. |

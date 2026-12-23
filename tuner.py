@@ -816,6 +816,12 @@ class Treatment(BaseHTTPRequestHandler):
                     self._json({"geloescht": sweep.run_delete(str(body.get("id", "")))})
                 except ValueError as exc:
                     self._json({"fehler": str(exc)}, 400)
+            elif path == "/api/runs/delete":
+                # Alle Läufe, die die Ergebnisseite gerade zeigt; ein laufender Messlauf bleibt.
+                try:
+                    self._json(sweep.runs_delete(list(body.get("ids") or [])))
+                except ValueError as exc:
+                    self._json({"fehler": str(exc)}, 400)
             elif path == "/api/sweep/abort":
                 for run in sweep.RUNS.values():
                     run.cancel()

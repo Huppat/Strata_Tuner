@@ -399,9 +399,12 @@ function head(snap) {
   field.classList.toggle("running-line", String(snap.status).includes(RUN_STATUS));
   document.getElementById("elapsed").textContent =
     t("ui.result.elapsed", { zeit: text(snap.laufzeit_s), anzahl: text(snap.kandidaten), modus: modusText(snap.modus) });
+  const laeuft = String(snap.status).includes(RUN_STATUS);
   return `
     <p class="note">${t("ui.result.group", { werte: (snap.gruppe || []).join(", ") || t("ui.result.no_fixed_change") })} ·
-      ${t("ui.result.varies", { werte: (snap.variiere || []).join(", ") || t("ui.result.no_range") })}</p>`;
+      ${t("ui.result.varies", { werte: (snap.variiere || []).join(", ") || t("ui.result.no_range") })}
+      ${laeuft ? "" : `<button class="remove" data-remove="${text(snap.lauf_id)}"
+        title="${t("ui.result.delete_title")}">X</button>`}</p>`;
 }
 
 let last_state = null;   // die Ergebnisseite speichert davon den gerade gezeigten Lauf
@@ -417,6 +420,9 @@ const comboMark = new Set();
 // Bewertungs-Geschichte und Ereignisse sind zuerst zu; er klappt auf, was er vergleichen will.
 const foldMark = new Map();
 const body_content = new Map();
+// Die Läufe, die gerade auf der Seite stehen: der obere Lauf und die früheren Läufe dahinter.
+// Der Knopf „delete visible runs“ löscht genau diese Liste, nicht alles, was der Helfer kennt.
+let visible_runs = [];
 async function redraw() {
   let snap;
   try {
@@ -429,13 +435,60 @@ async function redraw() {
   if (!snap || !snap.status) {
     document.getElementById("result-page").innerHTML = `<p class="empty">${t("ui.sweep.still_no_run")}</p>`;
     document.getElementById("status").textContent = t("ui.result.waits");
+    visible_runs = [];
     return;
   }
   const runs = await frageOptional("/api/runs");
+  const earlier = (runs || []).filter((run) => run.lauf_id !== snap.lauf_id);
   last_state = snap;
+  visible_runs = [snap.lauf_id, ...earlier.map((run) => run.lauf_id)].filter(Boolean);
   document.getElementById("result-page").innerHTML =
-    head(snap) + zeiger(snap) + historyListing((runs || []).filter((run) => run.lauf_id !== snap.lauf_id));
+    head(snap) + zeiger(snap) + historyListing(earlier);
   pollingAdjust(snap);
+}
+
+// Alle Läufe löschen, die gerade zu sehen sind. Wie beim einzelnen X fragt der erste Klick,
+// der zweite löscht; nach sechs Sekunden gibt sich der Knopf zurück.
+async function visibleDelete(knopf) {
+  const note = document.getElementById("delete-note");
+  if (knopf.dataset.safe !== "1") {
+    knopf.dataset.safe = "1";
+    knopf.textContent = t("ui.result.delete_visible_again", { anzahl: visible_runs.length });
+    setTimeout(() => {
+      if (knopf.isConnected && knopf.dataset.safe === "1") {
+        knopf.dataset.safe = "";
+        knopf.textContent = t("ui.result.delete_visible");
+      }
+    }, 6000);
+    return;
+  }
+  knopf.dataset.safe = "";
+  knopf.textContent = t("ui.result.delete_visible");
+  if (!visible_runs.length) {
+    note.textContent = t("ui.result.delete_visible_none");
+    return;
+  }
+  let report;
+  try {
+    report = await send("/api/runs/delete", { ids: visible_runs });
+  } catch (errors) {
+    note.textContent = t("ui.result.delete_visible_failed", { grund: String(errors) });
+    return;
+  }
+  if (report && report.fehler) {
+    note.textContent = report.fehler;
+  } else {
+    const geloescht = (report && report.geloescht) || 0;
+    note.textContent = t("ui.result.delete_visible_done", { anzahl: geloescht });
+    if (report && report.laufend_uebersprungen)
+      note.textContent += " " + t("ui.result.delete_visible_running",
+                                  { anzahl: report.laufend_uebersprungen });
+  }
+  opened.clear();
+  body_content.clear();
+  foldMark.clear();
+  comboMark.clear();
+  await redraw();
 }
 
 function pollingAdjust(snap) {
@@ -457,7 +510,10 @@ document.getElementById("result-page").addEventListener("click", (event) => {
     return;
   }
   const knopf = event.target.closest("button[data-remove]");
-  if (knopf) remove(knopf.dataset.remove, knopf);
+  if (knopf) {
+    event.preventDefault();          // das X darf den Lauf dahinter nicht auf- oder zuklappen
+    remove(knopf.dataset.remove, knopf);
+  }
   if (event.target.closest && event.target.closest("#combo-start")) {
     const tool = event.target.closest(".combo-tool");
     combinationStart(last_state,
@@ -488,6 +544,9 @@ document.getElementById("result-page").addEventListener("toggle", (event) => {
   }
 }, true);
 document.getElementById("load-now").addEventListener("click", redraw);
+document.getElementById("delete-visible").addEventListener("click", (event) => {
+  visibleDelete(event.currentTarget);
+});
 document.getElementById("auto").addEventListener("change", () => {
   if (poller) { clearInterval(poller); poller = null; }
   redraw();

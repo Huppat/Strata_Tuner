@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Prüft die Ergebnisseite im echten Ablauf: Node führt ergebnis.js mit einem Bildschirm-Attrat
-aus, und die Knöpfe „in die Config schreiben" und „zusammen messen" müssen dem Helfer die Schlüssel
-schicken, die er liest (pfad/aenderungen mit name/wert/klasse/aktion).
+aus, und die Knöpfe „in die Config schreiben“, „zusammen messen“ und „delete visible runs“ müssen
+dem Helfer die Schlüssel schicken, die er liest (pfad/aenderungen mit name/wert/klasse/aktion,
+ids für das Löschen).
 
 Der Fehler vom 23.12.2026: in combinationStart lief eine Variable über demselben Namen mit — die
 gemeinsame Liste blieb leer und der Anhängeschritt wiederholte sich selbst ins Unendliche. Dazu
@@ -116,6 +117,40 @@ const lauf = {
         funde.push("/api/recheck: Eintrag ohne name/wert/klasse: " + JSON.stringify(a));
     }
   }
+  // 3. Jedes Ergebnis einzeln löschbar: der einzelne Lauf und der gerade angezeigte Lauf tragen
+  //    ein eigenest Lösch-Feld; der Sammel-Knopf schickt die sichtbaren Kennungen an /api/runs/delete.
+  const earlier = { lauf_id: "alt-1", zeitpunkt: "2026-12-23 10:00", name: "test", status: "done",
+                    ergebnisse: 2 };
+  const liste = vm.runInContext("historyListing(" + JSON.stringify([earlier]) + ")", bereich);
+  if (!liste.includes('data-remove="alt-1"'))
+    funde.push("ein früherer Lauf hat kein eigenes Lösch-Feld");
+  const kopf = vm.runInContext("head(" + JSON.stringify(
+    { lauf_id: "aktuell-1", status: "done", gruppe: [], variere: [] }) + ")", bereich);
+  if (!kopf.includes('data-remove="aktuell-1"'))
+    funde.push("der angezeigte Lauf hat kein eigenes Lösch-Feld");
+
+  await vm.runInContext("visible_runs = [\"aktuell-1\", \"alt-1\"]", bereich);
+  const vorher = posted.filter((p) => p.pfad === "/api/runs/delete").length;
+  try {
+    await vm.runInContext("visibleDelete({ dataset: {}, textContent: \"\", isConnected: true })",
+                         bereich);
+  } catch (fehler) {
+    funde.push("beim Löschen aller sichtbaren Läufe: " + String(fehler));
+  }
+  if (posted.filter((p) => p.pfad === "/api/runs/delete").length !== vorher)
+    funde.push("der erste Klick auf „delete visible runs“ löscht schon — er soll erst fragen");
+  try {
+    await vm.runInContext("visibleDelete({ dataset: { safe: \"1\" }, textContent: \"\"," +
+                          " isConnected: true })", bereich);
+  } catch (fehler) {
+    funde.push("der zweite Klick läuft nicht durch: " + String(fehler));
+  }
+  const loesch = posted.find((p) => p.pfad === "/api/runs/delete");
+  if (!loesch) {
+    funde.push("„delete visible runs“ schickt keine Anfrage an /api/runs/delete");
+  } else if (!Array.isArray(loesch.body.ids) || loesch.body.ids.length !== 2) {
+    funde.push("/api/runs/delete: ids fehlen oder falsch: " + JSON.stringify(loesch.body).slice(0, 120));
+  }
   console.log(JSON.stringify(funde));
 })();
 """
@@ -146,7 +181,7 @@ def main() -> int:
         for grund in funde:
             print(f"  Fund: {grund}")
         return 1
-    print("  Ergebnisseite: schreiben und zusammen messen schicken die richtigen Schlüssel")
+    print("  Ergebnisseite: schreiben, zusammen messen und Löschen schicken die richtigen Schlüssel")
     return 0
 
 

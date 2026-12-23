@@ -371,6 +371,9 @@ button.remove { margin-left: 10px; border: 1px solid var(--edge); background: tr
   border-radius: 6px; width: 26px; height: 26px; cursor: pointer; }
 button.remove:hover { border-color: var(--warn, #b42318); color: var(--warn, #b42318); }
 button.remove[data-safe="1"] { border-color: var(--warn, #b42318); color: var(--warn, #b42318); }
+button.danger { border: 1px solid var(--edge); background: transparent; color: inherit; }
+button.danger:hover, button.danger[data-safe="1"] {
+  border-color: var(--warn, #b42318); color: var(--warn, #b42318); }
 
 /* Die zweite Zahl an jeder Stufe: die beste Runde. */
 span.best { font-size: .85em; opacity: .75; white-space: nowrap; }
