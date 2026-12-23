@@ -82,6 +82,7 @@ curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py
 | `lan_discovery.py` | Finds verified Strata `/health` answers on port 8080 in the local neighbour table and small local subnets; no manual IP input. |
 | `check_lan.py` | Read-only LAN regression test with a temporary config and recorded restart; it starts and stops no model. |
 | `check_auto_options.py` | Checks the automatic-tuning labels: language keys are resolved before display and never remain visible as raw keys. |
+| `check_ergebnis_flow.py` | Runs the results page in Node with a screen stub: “write into config” and “measure together” must send name/wert/klasse/aktion in pfad/aenderungen to the helper. Skipped when Node is missing. |
 | `check_start.py` | Checks the controlled helper restart with mock processes: own helper, foreign server, mode change and free port. No real process is stopped. |
 | `check_catalog_gaps.py` | Read-only; reports gaps in the catalog: missing sentence, inappropriate type, no range, no default. |
 | `check_measurement.py` | Read-only; checks the measurement: whether the test requests pass against pattern answers, whether the stages are graduated, whether the candidate count is correct, whether median and best round are compared, whether response time no longer determines the verdict, whether the group writes both kinds of changes, and whether the comparison rule separates “not measured” from “incorrect”. |

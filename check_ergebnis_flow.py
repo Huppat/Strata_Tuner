@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Prüft die Ergebnisseite im echten Ablauf: Node führt ergebnis.js mit einem Bildschirm-Attrat
+aus, und die Knöpfe „in die Config schreiben" und „zusammen messen" müssen dem Helfer die Schlüssel
+schicken, die er liest (pfad/aenderungen mit name/wert/klasse/aktion).
+
+Der Fehler vom 23.12.2026: in combinationStart lief eine Variable über demselben Namen mit — die
+gemeinsame Liste blieb leer und der Anhängeschritt wiederholte sich selbst ins Unendliche. Dazu
+schickte die Seite „value" statt „wert" und „path" statt „pfad". Kein Prüfer merkte das, weil die
+Seite die Anfragen mit eigenem fetch (nicht send() ) schickt.
+
+Ohne Node auf dem Rechner gilt der Prüfauftrag als nicht gelaufen (er zählt nicht als Fehler).
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+PROJEKT = Path(__file__).resolve().parent
+
+KNOTEN = r"""
+const fs = require("fs");
+const vm = require("vm");
+
+const quelle = fs.readFileSync(process.argv[1], "utf8");
+const posted = [];
+
+function element(id) {
+  return { id, textContent: "", innerHTML: "", checked: false,
+           dataset: {}, classList: { toggle() {} },
+           addEventListener() {}, querySelector() { return null; } };
+}
+const feldter = {};
+const atrat = {
+  getElementById(id) { if (!feldter[id]) feldter[id] = element(id); return feldter[id]; },
+  querySelectorAll() { return atrat._boxes || []; },
+  querySelector() { return null; },
+  documentElement: { lang: "" },
+};
+const netz = async (pfad, anfrage) => {
+  if (anfrage && anfrage.body) posted.push({ pfad, body: JSON.parse(anfrage.body) });
+  const antworten = {
+    "/api/lexicon": { woerter: {}, fehlend: [] },
+    "/api/sweep": {},                       // kein Stand: die Seite bleibt beim frühen Rückweg
+    "/api/runs": {},
+  };
+  return { ok: true, status: 200, json: async () => antworten[pfad] || {} };
+};
+const bereich = vm.createContext({ console, setTimeout, setInterval, clearInterval,
+                                   fetch: netz, document: atrat,
+                                   window: { addEventListener() {} } });
+vm.runInContext(quelle, bereich);
+
+const lauf = {
+  pfad: "/home/test/.config/strata/launch/test.json",
+  lauf_id: "lauf-1",
+  ergebnisse: [
+    { knopf: "--prefill auto:32768",
+      anderungen: [{ name: "--prefill", wert: "auto:32768", klasse: "engine", aktion: "" }],
+      aenderungen: ["--prefill auto:32768"] },
+    { knopf: "--expert-cache 4096",
+      anderungen: [{ name: "--expert-cache", wert: "4096", klasse: "engine", aktion: "" }],
+      aenderungen: ["--expert-cache 4096"] },
+  ],
+};
+
+(async () => {
+  const funde = [];
+
+  // 1. „in die Config schreiben": der Helfer liest pfad und aenderungen mit wert/klasse.
+  try {
+    await vm.runInContext("last_state = " + JSON.stringify(lauf), bereich);
+    await vm.runInContext("groupSave(0, { textContent: \"\" })", bereich);
+  } catch (fehler) {
+    funde.push("beim Schreiben laufenlassen: " + String(fehler));
+  }
+  const anwendPfad = posted.find((p) => p.pfad === "/api/apply");
+  if (!anwendPfad) {
+    funde.push("„in die Config schreiben“ schickt keine Anfrage an /api/apply");
+  } else {
+    const leib = anwendPfad.body;
+    if (leib.pfad !== lauf.pfad)
+      funde.push("/api/apply: pfad fehlt oder falsch: " + JSON.stringify(leib).slice(0, 120));
+    if (!Array.isArray(leib.aenderungen) || !leib.aenderungen.length)
+      funde.push("/api/apply: aenderungen fehlt oder leer");
+    else for (const a of leib.aenderungen) {
+      if (a.wert === undefined || !a.name || !a.klasse)
+        funde.push("/api/apply: Eintrag ohne name/wert/klasse: " + JSON.stringify(a));
+    }
+  }
+
+  // 2. „zusammen messen": beide Kandidaten müssen zusammen in einer Anfrage stehen.
+  atrat._boxes = [0, 1].map((i) => ({ checked: true, dataset: { combo: String(i) } }));
+  try {
+    await Promise.race([
+      vm.runInContext("combinationStart(" + JSON.stringify(lauf) + ", { textContent: \"\" })",
+                      bereich),
+      new Promise((done) => setTimeout(done, 1500)),
+    ]);
+  } catch (fehler) {
+    funde.push("beim Zusammenmessen laufenlassen: " + String(fehler));
+  }
+  const neu = posted.find((p) => p.pfad === "/api/recheck");
+  if (!neu) {
+    funde.push("„zusammen messen“ schickt keine Anfrage an /api/recheck");
+  } else {
+    const leib = neu.body;
+    if (leib.id !== lauf.lauf_id) funde.push("/api/recheck: lauf_id fehlt");
+    if (!Array.isArray(leib.aenderungen) || leib.aenderungen.length !== 2)
+      funde.push("/api/recheck: es fehlen die Änderungen beider Kandidaten: " +
+                 JSON.stringify(leib).slice(0, 160));
+    else for (const a of leib.aenderungen) {
+      if (a.wert === undefined || !a.name || !a.klasse)
+        funde.push("/api/recheck: Eintrag ohne name/wert/klasse: " + JSON.stringify(a));
+    }
+  }
+  console.log(JSON.stringify(funde));
+})();
+"""
+
+
+def main() -> int:
+    node = shutil.which("node")
+    if not node:
+        print("  Prüfauftrag ohne Node: übersprungen (Node wird zum Ausführen der Seite gebraucht)")
+        return 0
+    script = PROJEKT / "ui" / "ergebnis.js"
+    try:
+        probe = subprocess.run([node, "-e", KNOTEN, str(script)],
+                               capture_output=True, text=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        print("  Fund: Die Seite hängt — ein Klickpfad läuft ins Unendliche "
+              "(verdächtig: zusammengesetzte Änderungen)")
+        return 1
+    if probe.returncode != 0:
+        print(f"  Node-Ablauf fehlgeschlagen: {probe.stderr.strip()[:400]}")
+        return 1
+    try:
+        funde = json.loads(probe.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        print(f"  kein Bericht vom Node-Ablauf: {probe.stdout[:200]}")
+        return 1
+    if funde:
+        for grund in funde:
+            print(f"  Fund: {grund}")
+        return 1
+    print("  Ergebnisseite: schreiben und zusammen messen schicken die richtigen Schlüssel")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

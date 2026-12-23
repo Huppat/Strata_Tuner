@@ -1037,13 +1037,13 @@ const display = (value) => {
 // oder die einzelne Anfrage entscheiden), gehen stattdessen ohne Neustart an den Server.
 async function groupSave(top) {
   const changes = (top.anderungen || []).length ? top.anderungen
-      : [{ name: top.knopf, value: top.wert, klasse: top.klasse, aktion: "" }];
+      : [{ name: top.knopf, wert: top.wert, klasse: top.klasse, aktion: "" }];
   const instant = [];
   for (const change of changes) {
     const hit = state.options.find((z) => z.opt.name === change.name);
     const opt = hit ? hit.opt : { name: change.name, klasse: change.klasse, typ: "text" };
     merke(opt, change.wert);
-    if (opt.uebernehmbar === false) { instant.push({ name: change.name, value: change.wert }); continue; }
+    if (opt.uebernehmbar === false) { instant.push({ name: change.name, wert: change.wert }); continue; }
     direktUebernehmen(change.name, change.wert);
   }
   if (instant.length) await instantTune(instant);

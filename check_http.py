@@ -96,6 +96,14 @@ def check_traffic(files: dict[str, str], stroeme: dict[str, set[str]]) -> None:
         for m in re.finditer(r'send\("(/api/[\w/]+)",\s*\{', text):
             a, e = klammer(text, m.end() - 1)
             by_route.setdefault(m.group(1), set()).update(top_level_keys(text[a:e + 1]))
+        # Eigener fetch mit JSON.stringify: die Seite schickt so auch Anfragen —
+        # ohne diese Zeile bliebe ein Schlüsselwechsel auf der Seite unbemerkt (23.12.2026).
+        for m in re.finditer(r'fetch\("(/api/[\w/]+)",\s*\{', text):
+            a, e = klammer(text, m.end() - 1)
+            block = text[a:e + 1]
+            for k in re.finditer(r'JSON\.stringify\(\s*\{', block):
+                b, c = klammer(block, k.end() - 1)
+                by_route.setdefault(m.group(1), set()).update(top_level_keys(block[b:c + 1]))
         for m in re.finditer(r'frage\("(/api/[\w/]+)\?([^"]*)', text):
             names = re.findall(r"[?&](\w+)=", m.group(2))
             if names:

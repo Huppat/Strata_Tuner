@@ -192,21 +192,38 @@ function fastestCandidate(snap) {
 }
 
 function needsRestart(e) {
-  return ((e || {}).anderungen || (e || {}).aenderungen || [])
+  return ((e || {}).anderungen || [])
     .some((a) => a.klasse === "engine" || a.klasse === "server");
+}
+
+// Die Änderungen eines Kandidaten so, wie der Helfer sie beim Anwenden und Nachmessen liest:
+// name/wert/klasse/aktion. Die Beschreibungsliste „aenderungen" ist nur für den Bildschirm.
+function candidateChanges(candidate) {
+  return ((candidate && candidate.anderungen) || [])
+    .map((a) => ({ name: a.name, wert: a.wert, klasse: a.klasse, aktion: a.aktion || "" }));
+}
+
+// Die angekreuzten Kandidaten zu einer Liste zusammenfassen: alle Änderungen hintereinander.
+// (Früher lief hier eine Variable über demselben Namen mit: die Liste blieb leer und der
+// Anhängeschritt wiederholte sich selbst ins Unendliche.)
+function combinedChanges(snap, indices) {
+  const changes = [];
+  for (const index of indices) {
+    changes.push(...candidateChanges((snap.ergebnisse || [])[index]));
+  }
+  return changes;
 }
 
 async function groupSave(index, message) {
   const candidate = (last_state.ergebnisse || [])[index];
   if (!candidate || !last_state.pfad) { message.textContent = t("ui.result.no_run"); return; }
-  const changes = (candidate.anderungen || candidate.aenderungen || [])
-    .map((a) => ({ name: a.name, value: a.wert, klasse: a.klasse }));
+  const changes = candidateChanges(candidate);
   if (!changes.length) { message.textContent = t("ui.result.candidate_changes_nothing"); return; }
   message.textContent = t("ui.result.becomes_written");
   try {
     const answer = await fetch("/api/apply", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ path: last_state.pfad, changes,
+      body: JSON.stringify({ pfad: last_state.pfad, aenderungen: changes,
                              neu_starten: needsRestart(candidate) }),
     });
     const result = await answer.json();
@@ -229,14 +246,8 @@ async function combinationStart(snap, message) {
     .filter((box) => box.checked)
     .map((box) => Number(box.dataset.combo));
   if (indices.length < 2) { message.textContent = t("ui.result.combinate_two"); return; }
-  const changes = [];
-  for (const index of indices) {
-    const candidate = (snap.ergebnisse || [])[index];
-    const changes = (candidate && (candidate.anderungen || candidate.aenderungen)) || [];
-    for (const a of changes) {
-      changes.push({ name: a.name, value: a.wert, klasse: a.klasse, aktion: a.aktion || "" });
-    }
-  }
+  const changes = combinedChanges(snap, indices);
+  if (!changes.length) { message.textContent = t("ui.result.candidate_changes_nothing"); return; }
   message.textContent = t("ui.result.combinate_running");
   try {
     const answer = await send("/api/recheck", { id: snap.lauf_id, aenderungen: changes });
@@ -429,8 +440,9 @@ document.getElementById("result-page").addEventListener("click", (event) => {
   const knopf = event.target.closest("button[data-remove]");
   if (knopf) remove(knopf.dataset.remove, knopf);
   if (event.target.closest && event.target.closest("#combo-start")) {
-    const tool = event.target.closest(".kombiWerkzeug");
-    combinationStart(last_state, tool.querySelector("[data-combo-message]"));
+    const tool = event.target.closest(".combo-tool");
+    combinationStart(last_state,
+      (tool ? tool.querySelector("[data-combo-message]") : document.querySelector("[data-combo-message]")));
   }
 });
 document.getElementById("result-page").addEventListener("change", (event) => {
