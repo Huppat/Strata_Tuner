@@ -561,6 +561,19 @@ Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.co
   gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
   Fassungen“).
 
+### v0.1.10
+
+Startdateien, die keinem Update mehr davonlaufen: [Version v0.1.10](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.10)
+
+- Nach einem Update schreibt der Helfer jetzt alle bekannten Startdateien um: Jeder Verweis auf
+  `components/control`, `components/engine` oder eine Formen-Engine, der auf ein gelöschtes Paket
+  zeigt, bekommt das installierte (bei control den Ordner aus dessen active.json, bei Bauten den
+  neuesten mit derselben Bau-Endung). Vor jedem Start — Messlauf wie Knopf — ebenso; die alte
+  Datei bleibt als `.vor-tuner` erhalten. (23.12.2026: eine Nemochonk-Datei mit gelöschtem
+  `control/0.1.90` endete im FileNotFoundError.)
+- Neues Prüfstück `check_paths.py` (liest nur): tote Verweisungen müssen umgeschrieben werden,
+  lebendige bleiben, die Bau-Endung muß erhalten bleiben.
+
 ### v0.1.9
 
 Wieder übersetzte Überschriften: [Version v0.1.9](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.9)

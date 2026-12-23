@@ -793,6 +793,89 @@ def write_config(data: dict[str, Any], *, backup: bool = True) -> str:
     return str(path)
 
 
+#: Der Komponentenordner: hier richtet ein Update Pakete ein und aus. Zeigt ein Pfad in einer
+#: Startdatei auf ein gelöschtes Paket, stirbt der Arbeiter mit „FileNotFoundError“ in diesem
+#: Ordner (23.12.2026: das cwd der Nemochonk-Datei zeigte auf control/0.1.90, der Helfer von
+#: 0.1.93 fand es nicht mehr). heal_paths schreibt solche Verweise vor dem Start um.
+KOMPONENTEN = HOME / ".local/share/strata/components"
+_PFADART = re.compile(r"components/(control|engine|shapes/[^/]+/engine)/([^/\"']+)")
+
+
+def _neuster_ordner(order: Path, bisher: str) -> str | None:
+    """Der installierte Paketordner, der zu einem gelöschten paßt: gleiche Bau-Endung, sonst
+    die höchste Zahl. Für control entscheidet die active.json der Steuerung."""
+    if not order.is_dir():
+        return None
+    if order == KOMPONENTEN / "control":
+        chosen = str(_load(order / "active.json").get("folder") or "")
+        return chosen if chosen and (order / chosen).is_dir() else None
+    ende = bisher.split("-", 1)[1] if "-" in bisher else ""
+    moeglich = [p.name for p in order.iterdir() if p.is_dir() and re.match(r"\d+\.", p.name)]
+    gleich = [n for n in moeglich if (n.split("-", 1)[1] if "-" in n else "") == ende] if ende else moeglich
+    pool = gleich or moeglich
+    if not pool:
+        return None
+    return max(pool, key=lambda n: [int(z) for z in re.findall(r"\d+", n.split("-")[0])])
+
+
+def update_fix_configs() -> list[str]:
+    """Nach dem Update: alle bekannten Startdateien auf die jetzigen Paketordner stellen.
+    Meldet einen Satz pro geändertem Pfad; eine Config, die keine toten Verweise hat, bleibt
+    unberührt. Die alte Datei bleibt je Config als .vor-tuner erhalten."""
+    meldungen: list[str] = []
+    for eintrag in configs():
+        pfad = str(eintrag.get("pfad") or "")
+        if not pfad:
+            continue
+        try:
+            daten = read_config(pfad)
+        except (OSError, ValueError):
+            continue
+        geändert = heal_paths(daten)
+        if not geändert:
+            continue
+        try:
+            write_config(daten)
+        except OSError:
+            continue
+        meldungen.extend(f"{Path(pfad).name}: {f} für die Datei gesetzt" for f in geändert)
+    return meldungen
+
+
+def heal_paths(data: dict[str, Any]) -> list[str]:
+    """Komponentenpfade der Config auf installierte Pakete stellen; meldet die geänderten Felder.
+
+    Nur Pfade, deren Ordner nicht mehr da sind, werden umgeschrieben — ein Pfad auf ein
+    vorhandenes Paket bleibt, wie er ist. Die Werte bleiben variabel: wer später ein anderes
+    Paket installiert, dessen Update zieht die Verweisung beim nächsten Start nach."""
+    änderungen: list[str] = []
+
+    def ausweg(match: re.Match) -> str:
+        artalt, name = match.group(1), match.group(2)
+        ordner = KOMPONENTEN / artalt
+        if (ordner / name).is_dir():
+            return match.group(0)
+        neu = _neuster_ordner(ordner, name)
+        if not neu or neu == name:
+            return match.group(0)
+        änderungen.append(f"{artalt}/{name} → {artalt}/{neu}")
+        return match.group(0).replace(f"/{artalt}/{name}", f"/{artalt}/{neu}")
+
+    def besuch(feld: Any) -> Any:
+        if isinstance(feld, str) and "components/" in feld:
+            return _PFADART.sub(ausweg, feld)
+        if isinstance(feld, dict):
+            for schluessel in list(feld):
+                feld[schluessel] = besuch(feld[schluessel])
+            return feld
+        if isinstance(feld, list):
+            return [besuch(wert) for wert in feld]
+        return feld
+
+    besuch(data)
+    return änderungen
+
+
 # --------------------------------------------------------------------------- Engine und Lauf
 
 def _version_key(path: Path) -> tuple[int, ...]:
@@ -1411,6 +1494,18 @@ def new_start(profil: str | None = None, config: str | None = None, port: int | 
         if stopped and reporter:
             reporter(f"der Arbeiter auf Port {port} wurde angehalten")
     if config:
+        # Vor dem Start: tote Paketverweisungen auf die jetzigen Ordner stellen (heal_paths —
+        # derselbe Grund wie im Update-Lauf; ein directer Start nach einem Update erwischt
+        # sonst wieder den gelöschten Ordner).
+        try:
+            daten = read_config(config)
+            if heal_paths(daten):
+                write_config(daten)
+                if reporter:
+                    reporter(f"die Pfade der Datei {Path(config).name} wurden auf die "
+                             f"jetzigen Pakete gesetzt")
+        except (OSError, ValueError):
+            pass                                   # Startversuch läuft mit der alten Datei weiter
         # Die Datei ist die Stelle, in der die abgestimmten Werte stehen: das Preset kennt sie nicht
         # (es hält die Aufbaustreit fest, nicht die Flags), und `strata launch --preset` schreibt die
         # Lauf-Config neu. Also direkt den Arbeiter mit dieser Datei starten.

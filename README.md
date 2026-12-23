@@ -328,6 +328,19 @@ One new button and one tidy-up: [Version v0.1.5](https://github.com/Huppat/Strat
 - The readmes no longer list every older version on top: the notes now sit together in one area near
   the end (“Changes in past versions” and “Änderungen früherer Fassungen”).
 
+### v0.1.10
+
+Start scripts that no longer lose the component folders: [Version v0.1.10](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.10)
+
+- After an update, the helper now rewrites all known run files: every reference to
+  `components/control`, `components/engine`, or a shapes-engine that points at a deleted
+  package gets set to the installed one (for control: the folder from its active.json, for
+  builds: the newest one with the same suffix). Before any start — a measurement run or the
+  button — dead references are repaired in the same way; the old file stays as `.vor-tuner`.
+  (23.12.2026: a NemoChonk file with a deleted `control/0.1.90` ended in FileNotFoundError.)
+- New read-only check `check_paths.py`: dead references must be rewritten, live ones must stay,
+  and the build suffix must survive.
+
 ### v0.1.9
 
 Translated headings again: [Version v0.1.9](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.9)

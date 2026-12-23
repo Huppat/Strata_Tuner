@@ -38,7 +38,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.9"
+FASSUNG = "0.1.10"
 
 EXTRA_FOLDER: list[str] = []
 LAN_MODE = False
@@ -178,6 +178,13 @@ def _update_run(*, model_stop: bool, port: int | None) -> None:
                 notify(language.t("helper.update_reason_7"))
         if result.stderr:
             notify((result.stderr or "").strip()[-2000:])
+        if state["ok"]:
+            # Ein Update richtet neue Paketordner ein und räumt alte weg. Vor jedem Neustart
+            # stehen deshalb die Startdateien auf Pakten, die es wirklich gibt (23.12.2026:
+            # das cwd einer Nemochonk-Datei zeigte auf control/0.1.90 — der Helfer von 0.1.93
+            # fand den Ordner nicht und begann nicht).
+            for pfad in strata_io.update_fix_configs():
+                notify(pfad)
         if stopped and path:
             # Strata kann den Server beim Update selbst wieder starten. Dann darf der Tuner ihn
             # nicht noch einmal über Worker.start() beenden: genau das erzeugt einen doppelten
