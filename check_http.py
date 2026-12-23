@@ -119,6 +119,35 @@ def check_traffic(files: dict[str, str], stroeme: dict[str, set[str]]) -> None:
                                f"der Helfer liest nur {sorted(read)}")
 
 
+def check_sweep_knopfe(files: dict[str, str], tuner: str) -> None:
+    """Die Schlüssel in den knopfe-Einträgen von /api/sweep: die Oberfläche schickt sie als
+    Objekt, der Helfer liest sie einzeln — auf dieser Ebene sieht die Ebene-Prüfung oben
+    nichts, weil der Rechner nur die erste Ebene der send()-Körper vergleicht (23.12.2026:
+    sweepStart schickte `values`, der Helfer las `werte`; jeder Testwert meldete dann
+    „reasoning_effort: ungültiger Bereich ('von')“"""
+    body = next((m.group(0) for m in re.finditer(r'def _sweep_start\(.*?(?=\n    def )', tuner, re.S)), None)
+    if body is None:
+        hit_place.append("/api/sweep: keine Lese-Stelle für die Einträge gefunden")
+        return
+    gelesen = {a or b for a, b in re.findall(r'knopf\.get\("(\w+)"|knopf\["(\w+)"\]', body)}
+    gesendet: set[str] = set()
+    for text in files.values():
+        for m in re.finditer(r'knopfe\.push\(\s*\{', text):
+            a, e = klammer(text, m.end() - 1)
+            gesendet |= top_level_keys(text[a:e + 1])
+        gesendet |= set(re.findall(r'\bgrundlage\.(\w+)\s*=', text))
+    if not gesendet:
+        hit_place.append("/api/sweep: die Oberfläche schickt keine knopfe-Einträge")
+        return
+    # „typ“ mitschicken darf der Schirm, der Helfer braucht ihn nicht: er prüft gegen den Katalog.
+    zuviel = sorted(gesendet - gelesen - {"typ"})
+    zuwenig = sorted(gelesen - gesendet)
+    if zuviel:
+        hit_place.append(f"/api/sweep: Bildschirm sendet {zuviel} im Eintrag, der Helfer liest das nicht")
+    if zuwenig:
+        hit_place.append(f"/api/sweep: Helfer liest {zuwenig} im Eintrag, das schickt der Bildschirm nie")
+
+
 def check_language(files: dict[str, str]) -> None:
     """t()-Werte gegen Platzhalter; alle gerufenen Schluessel im Wortschatz."""
     for name, text in files.items():
@@ -265,6 +294,7 @@ def main() -> int:
     tuner = (PROJEKT / "tuner.py").read_text(encoding="utf-8")
     check_traffic({k: v for k, v in files.items() if k.endswith(".js")},
                    read_streams(tuner))
+    check_sweep_knopfe({k: v for k, v in files.items() if k.endswith(".js")}, tuner)
     check_language({k: v for k, v in files.items() if k.endswith((".js", ".html"))})
     check_undefined_names({k: v for k, v in files.items() if k.endswith(".js")})
     check_helper_page()

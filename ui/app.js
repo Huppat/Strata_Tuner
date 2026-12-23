@@ -843,7 +843,7 @@ async function sweepStart() {
   for (const entry of state.measurePlan.values()) {
     if ((entry.werte || []).length) {
       knopfe.push({ name: entry.name, klasse: entry.klasse, typ: entry.typ,
-                    aktion: entry.aktion || "", values: entry.werte });
+                    aktion: entry.aktion || "", werte: entry.werte });
     }
   }
   for (const entry of state.ranges.values()) {
