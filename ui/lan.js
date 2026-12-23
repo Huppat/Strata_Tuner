@@ -94,7 +94,8 @@ async function configOpen(path) {
     state.config = payload;
     showProfile(payload);
     $("config-data").textContent = JSON.stringify(payload.config || {}, null, 2);
-    $("restart").disabled = false;
+    const current = state.beginning?.current || "";
+    $("restart").disabled = !current || current !== payload.pfad;
   } catch (errors) {
     if (sequence === configSequence) result(t("ui.config_loads_not", { grund: errors.message }));
   }
@@ -119,7 +120,8 @@ async function beginningLoad() {
   const configs = state.beginning.configs || [];
   const running = state.beginning.laufende || [];
   const pendingPath = running.find((entry) => entry.config)?.config;
-  const first = configs.find((entry) => entry.pfad === pendingPath) ||
+  const first = configs.find((entry) => entry.pfad === state.beginning.current) ||
+                configs.find((entry) => entry.pfad === pendingPath) ||
                 configs.find((entry) => entry.laeuft) || configs[0];
   if (first) await configOpen(first.pfad);
   else $("config-data").textContent = t("ui.lan.no_config");

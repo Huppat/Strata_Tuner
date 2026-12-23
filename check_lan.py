@@ -96,9 +96,14 @@ def lan_api_is_read_and_restart_only() -> list[str]:
             calls.append({"profil": profil, "config": config, "port": port, "force": force})
             return {"ok": True}
 
-        entries = [{"pfad": str(path), "schreibbar": True}]
+        other = Path(folder) / "strata-other.json"
+        other.write_text(json.dumps({"args": [], "model_name": "other", "port": 8080}),
+                         encoding="utf-8")
+        entries = [{"pfad": str(path), "schreibbar": True},
+                   {"pfad": str(other), "schreibbar": True}]
         with patch.object(tuner, "_lan_config_entries", return_value=entries), \
                 patch.object(tuner, "_profil_for", return_value="test-profile"), \
+                patch.object(tuner.strata_io, "config_on_port", return_value=str(path)), \
                 patch.object(tuner.strata_io, "new_start", record_start), \
                 patch.object(tuner, "options_for", side_effect=AssertionError("options_for called")), \
                 patch.object(tuner, "lan_state", return_value={"lan_modus": True, "strata_lokal": False}), \
@@ -139,6 +144,10 @@ def lan_api_is_read_and_restart_only() -> list[str]:
                 if code != 200 or not calls or calls[0]["config"] != str(path) \
                         or calls[0]["port"] != 8080 or calls[0]["force"] is not True:
                     findings.append(f"the known restart did not use the config: {code} {body} {calls}")
+                code, _body = request(port, "/api/lan/restart", "POST",
+                                      {"aktion": "neu_starten", "pfad": str(other)})
+                if code != 403 or len(calls) != 1:
+                    findings.append("a known but non-running config could be started")
                 code, body = request(port, "/api/lan/suchen", "POST", {})
                 if code != 200 or not json.loads(body).get("server"):
                     findings.append(f"the LAN search route did not answer: {code} {body}")

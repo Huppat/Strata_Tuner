@@ -972,6 +972,7 @@
  "ui.lan.search_failed": "The LAN search failed: {grund}",
  "ui.lan.search_title": "Find a Strata server",
  "ui.lan.searching": "Searching the local network for Strata on port 8080 …",
+ "ui.lan.restart_title": "Only the config of the currently running Strata server can be restarted",
  "ui.lan.short": "Show a configuration and restart Strata. Nothing is written.",
  "ui.lan.title": "Strata Tuner — LAN",
  "ui.lan.tuner_not_reachable": "start the LAN tuner on this computer first",

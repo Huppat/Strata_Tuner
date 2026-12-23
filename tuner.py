@@ -258,6 +258,21 @@ def _lan_config_entry(path: str) -> dict | None:
     return None
 
 
+def _lan_same_path(first: str, second: str) -> bool:
+    try:
+        return Path(first).resolve() == Path(second).resolve()
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def _lan_current_path(port: int) -> str:
+    """The config file of the worker actually listening on this port."""
+    try:
+        return strata_io.config_on_port(int(port))
+    except Exception:  # a missing terminal/procfs must not make the page fail
+        return ""
+
+
 def _lan_public(value):
     """Do not expose credentials in the reduced LAN config view."""
     sensitive = {"api_key", "apikey", "auth", "authorization", "token", "secret",
@@ -282,6 +297,7 @@ def lan_state() -> dict:
     local = lan_discovery.strata_health("127.0.0.1", timeout=0.5)
     configs = []
     running = []
+    current = ""
     if local:
         configs = [{key: entry.get(key) for key in
                     ("slug", "pfad", "anzeige", "familie", "modell", "port", "laeuft", "schreibbar")}
@@ -290,8 +306,21 @@ def lan_state() -> dict:
             running = strata_io.run_info()
         except Exception:
             running = []
+        port = int((local or {}).get("port") or 8080)
+        for item in running:
+            try:
+                if item.get("config") and int(item.get("port") or port) == port:
+                    current = str(item["config"])
+                    break
+            except (TypeError, ValueError):
+                continue
+        if not current:
+            current = _lan_current_path(port)
+        # Use the same spelling as the config dropdown, including symlinks.
+        current = next((entry["pfad"] for entry in configs
+                        if _lan_same_path(entry["pfad"], current)), current)
     return {"lan_modus": True, "strata_lokal": bool(local), "strata": _lan_public(local),
-            "configs": configs, "laufende": running}
+            "configs": configs, "laufende": running, "current": current}
 
 
 def lan_ping() -> dict:
@@ -324,6 +353,9 @@ def lan_restart(body: dict) -> dict:
     path = entry["pfad"]
     data = strata_io.read_config(path)
     port = int(data.get("port") or 8080)
+    current = _lan_current_path(port)
+    if not current or not _lan_same_path(current, path):
+        raise PermissionError("Only the currently running config can be restarted in LAN mode")
     # Worker.start() frees the port and starts this exact file.  No config is
     # written here: the LAN mode is a read/restart view, not the tuning UI.
     return strata_io.new_start(_profil_for(path), config=path, port=port, force=True,

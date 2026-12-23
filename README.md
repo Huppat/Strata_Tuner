@@ -42,7 +42,7 @@ sh start.sh --lan
 # or, in the foreground: sh anlassen.sh --lan
 ```
 
-The LAN helper listens on `0.0.0.0:8790` and deliberately has **no API key and no authentication**. Use it only in a trusted LAN. It offers known configurations for reading/loading and a restart with a known configuration. It does not offer applying changes, live settings, file selection, updates, automatic tuning, or measurements; those routes are rejected by the server itself. Config credentials and environment values are redacted in the view.
+The LAN helper listens on `0.0.0.0:8790` and deliberately has **no API key and no authentication**. Use it only in a trusted LAN. It offers known configurations for reading/loading and a restart of the currently running configuration. Other known configurations remain readable but cannot be started. It does not offer applying changes, live settings, file selection, updates, automatic tuning, or measurements; those routes are rejected by the server itself. Config credentials and environment values are redacted in the view.
 
 If the local Strata `/health` check on `127.0.0.1:8080` fails, the page automatically searches the local neighbour table and small local subnets for Strata on port 8080. The result list shows the model name and IP address. Clicking a result opens `http://<found-IP>:8790/`; no IP address has to be typed. The computer in the list must already have its LAN tuner running, otherwise the button explains that and remains disabled. The search button can be used for a new search.
 

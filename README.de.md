@@ -47,7 +47,7 @@ sh start.sh --lan
 # oder im Vordergrund: sh anlassen.sh --lan
 ```
 
-Der LAN-Helfer lauscht auf `0.0.0.0:8790` und hat bewusst **keinen API-Schlüssel und keine Authentifizierung**. Nur in einem vertrauenswürdigen LAN verwenden. Er bietet bekannte Konfigurationen zum Lesen/Laden und einen Neustart mit einer bekannten Konfiguration. Anwenden von Änderungen, Live-Einstellungen, Dateiauswahl, Updates, Auto-Tuning und Messungen werden serverseitig abgelehnt. Zugangsdaten und Umgebungswerte werden in der Anzeige maskiert.
+Der LAN-Helfer lauscht auf `0.0.0.0:8790` und hat bewusst **keinen API-Schlüssel und keine Authentifizierung**. Nur in einem vertrauenswürdigen LAN verwenden. Er bietet bekannte Konfigurationen zum Lesen/Laden und einen Neustart der aktuell laufenden Konfiguration. Andere bekannte Konfigurationen bleiben lesbar, können aber nicht gestartet werden. Anwenden von Änderungen, Live-Einstellungen, Dateiauswahl, Updates, Auto-Tuning und Messungen werden serverseitig abgelehnt. Zugangsdaten und Umgebungswerte werden in der Anzeige maskiert.
 
 Schlägt der lokale `/health`-Check auf `127.0.0.1:8080` fehl, sucht die Seite automatisch in der Nachbar-Tabelle und in kleinen lokalen Netzen nach Strata auf Port 8080. Die Ergebnisliste zeigt Modellname und IP-Adresse. Ein Klick öffnet `http://<gefundener-IP>:8790/`; eine IP muss nicht eingegeben werden. Auf dem genannten Rechner muss der LAN-Tuner bereits laufen, sonst bleibt der Knopf deaktiviert und erklärt das. Der Suchknopf startet eine neue Suche.
 
