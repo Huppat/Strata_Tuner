@@ -13,10 +13,10 @@ the candidate table sit side by side, and the top row shows which engine, model 
 
 ![Example: the configuration dropdown grouped by families (Inkling 2 Mini, Mistral 5 NemoChonk,
 Qwen3.6 35B A3B, Qwen3.8 Flash Next, Qwen4 35B A3B), options with test value, change and result,
-the measurement run on the right with rounds, deviation and candidates.](https://github.com/Huppat/Strata_Tuner/releases/download/v0.1.11/bsp1.png)
+the measurement run on the right with rounds, deviation and candidates.](https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp1.png)
 
 ![Top part: configuration with model name and port, the engine line (model, engine, family,
-backend, cards, port, pictures) and the update line for this card and model.](https://github.com/Huppat/Strata_Tuner/releases/download/v0.1.11/bsp2.png)
+backend, cards, port, pictures) and the update line for this card and model.](https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp2.png)
 
 
 ## Install directly
