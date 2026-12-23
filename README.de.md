@@ -66,6 +66,12 @@ Vier Korrekturen vom 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Stra
 - Neu auf der Ergebnisseite: jedes Ergebnis hat ein eigenes Lösch-Feld (das einzelne X), und oben
   steht der Knopf „delete visible runs“ — er löscht alle Läufe, die die Seite gerade zeigt. Ein
   Messlauf, der gerade läuft, bleibt stehen.
+- Die Installation hatte zwei Fehler. Ihr Desktop-Starter setzte den Pfad in Anführungszeichen
+  (`Exec="/pfad/start.sh"`) — keine Desktop-Umgebung startet so etwas, das Icon tat nichts mehr.
+  Beim Austausch wanderte der Programmordner in eine Sicherung, die Laufzeitdaten blieben dort:
+  frühere Messläufe waren nach einer neuen Installation weg. Beides ist korrigiert; `check_install.py`
+  hält beides fest. `data/`, `daten/`, `laeufe/` und `sessions/` gehen jetzt mit in die neue
+  Installation.
 
 ## Starten
 
@@ -92,6 +98,7 @@ Ein Skript genügt: `start.sh` startet den Helfer im Hintergrund, wartet, bis er
 | `check_auto_options.py` | Prüft die Beschriftungen im Automatis-Tuning: Sprachschlüssel werden vor der Anzeige aufgelöst und bleiben nie als roher Schlüssel sichtbar. |
 | `check_ergebnis_flow.py` | Führt die Ergebnisseite mit Node und Bildschirm-Attrat aus: „in die Config schreiben“, „zusammen messen“ und „delete visible runs“ müssen name/wert/klasse/aktion in pfad/aenderungen schicken, fürs Löschen die ids. Ohne Node wird der Prüfauftrag übersprungen. |
 | `check_run_delete.py` | Löscht Läufe in einem eigenen Tempordner der Ablage: ein Lauf allein, mehrere auf einmal, der zuletzt gezeigte Stand fällt mit weg, ein laufender Messlauf bleibt. Es wird kein echter Lauf und kein Modell angefasst. |
+| `check_install.py` | Prüft den Desktop-Starter: der `Exec`-Wert nennt den Pfad ohne Anführungszeichen (Leerzeichen mit Rückstrich), und `data/`, `daten/`, `laeufe/` und `sessions/` wandern aus der alten Installation in die neue. Der Prüfer arbeitet in Tempordnern. |
 | `check_start.py` | Prüft den kontrollierten Helfer-Neustart mit Mock-Prozessen: eigener Helfer, fremder Server und freier Port. Es wird kein echter Prozess beendet. |
 | `check_catalog_gaps.py` | Liest nur und meldet Lücken im Katalog: fehlender Satz, unpassender Typ, kein Bereich, keine Vorgabe. |
 | `check_measurement.py` | Liest nur und prüft die Messung: bestehen die Testanfragen gegen Musterantworten, sind die Stufen gestaffelt, stimmt die Kandidatenzahl, vergleicht sie Median und beste Runde, verbietet die Reaktion nicht mehr das Urteil, schreibt die

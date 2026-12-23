@@ -26,6 +26,9 @@ ARCHIVE_URL = f"https://github.com/{REPOSITORY}/archive/refs/heads/main.zip"
 APP_FOLDER = "strata-tuner"
 DESKTOP_NAME = "strata-tuner.desktop"
 EXCLUDED_FOLDERS = {".git", "__pycache__", "tmp", "data", "daten", "laeufe", "sessions"}
+# Die Ordner mit den Laufzeitdaten des Nutzers: Messläufe, Inventur, Sitzungen. Beim Ersetzen einer
+# Installation wandern sie in die neue Installation hinüber, sonst sind die Messläufe weg.
+RUNTIME_FOLDERS = ("data", "daten", "laeufe", "sessions")
 
 
 def say(text: str) -> None:
@@ -138,8 +141,28 @@ def desktop_folder() -> Path:
 
 
 def desktop_path(path: Path) -> str:
-    """Desktop-Entry quoting, auch für Ordner mit Leerzeichen."""
-    return '"' + str(path).replace("\\", "\\\\").replace('"', '\\"') + '"'
+    """Der Wert für Exec im Desktop-Entry: der blanke Pfad, Leerzeichen mit Rückstrich.
+
+    Doppelpunkte um den Pfad sind ein Fehler: `Exec="/pfad/start.sh" fängt jede
+    Desktop-Umgebung als Programm mit Anführungszeichen im Namen und startet es nicht (15:55,
+    23.12.2026 — das Start-Icon blieb ohne Wirkung)."""
+    return str(path).replace("\\", "\\\\").replace(" ", "\\ ")
+
+
+def carry_runtime(backup: Path, target: Path) -> list[str]:
+    """Die Laufzeitdaten der gesicherten Installation in die neue hinübernehmen.
+
+    Der Programmordner wird bei einem Austausch gesichert und neu gefüllt; die Messläufe,
+    die Inventur und die Sitzungen liegen aber in eben diesem Ordner. Ohne dieses Hinüberwandern
+    wäre ein Austausch ein Verlust: die Ergebnisseite fände keine Läufe mehr."""
+    moved = []
+    for name in RUNTIME_FOLDERS:
+        old = backup / name
+        new = target / name
+        if old.is_dir() and not new.exists():
+            shutil.move(str(old), str(new))
+            moved.append(name)
+    return moved
 
 
 def install_desktop(target: Path) -> None:
@@ -181,6 +204,7 @@ def main() -> int:
         return 0
     chosen = chosen.resolve()
     target = chosen / APP_FOLDER
+    backup: Path | None = None
 
     try:
         with payload_source() as source:
@@ -197,6 +221,10 @@ def main() -> int:
             say(f"Kopiere den Tuner nach {target} …")
             shutil.copytree(source, target, ignore=ignore_files)
             (target / "start.sh").chmod(0o755)
+            if backup is not None:
+                carried = carry_runtime(backup, target)
+                if carried:
+                    say("Laufzeitdaten übernommen: " + ", ".join(carried))
             if not args.no_desktop:
                 install_desktop(target)
     except (OSError, ValueError, zipfile.BadZipFile, urllib.error.URLError) as exc:
