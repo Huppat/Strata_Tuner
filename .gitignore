@@ -7,3 +7,9 @@ __pycache__/
 
 # Der Merker der Oberfläche (current.json, eingabe.json, facts.json).
 sessions/
+
+# Lokale Browserprofile und Startdateien der Installation.
+tmp/
+*.log
+*.pid
+.DS_Store

@@ -5,6 +5,30 @@ die Strata kennt, automatisch durchlaufene Wertebereiche, Messung gegen den lauf
 eine deutliche Trennung dessen, was **ohne Neustart** geht, von dem, was einen **Engine-Neustart**
 braucht.
 
+## Direkt installieren
+
+Voraussetzung ist eine installierte [Strata](https://github.com/Niko1221/Strata)-Umgebung und Python 3.
+Der Installer kopiert nur den Tuner; Engine und Modelle werden nicht mitgeliefert.
+
+Auf Linux mit grafischer Ordnerauswahl (KDE oder Zenity):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py | python3 -
+```
+
+Das Skript lädt das Paket von GitHub, öffnet ein Ordner-Auswahlfenster und kopiert den Tuner in den
+gewählten Ordner unter `strata-tuner`. Anschließend wird ein Desktop-Starter mit Icon installiert.
+Der Starter öffnet die Weboberfläche auf `http://127.0.0.1:8790`.
+
+Alternativ nach dem Entpacken des ZIP-Pakets:
+
+```sh
+python3 install.py
+```
+
+Für eine Installation ohne Dialog ist `--directory /gewuenschter/ordner` möglich;
+`--no-desktop` lässt den Desktop-Starter weg.
+
 ## Starten
 
 ```sh
