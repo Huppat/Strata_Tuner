@@ -2,7 +2,7 @@
 """Stop only this installation's tuner before ``start.sh`` starts a new one.
 
 The helper is not the Strata model server.  A process is signalled only when its
-command line names this folder's tuner/anlassen/reconnect script and the requested
+command line names this folder's tuner or reconnect script and the requested
 port.  The HTTP identity is used as an additional hint, never as permission to
 kill an unknown process.
 """
@@ -20,7 +20,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-SCRIPTS = {"tuner.py", "anlassen.sh", "reconnect.sh"}
+SCRIPTS = {"tuner.py", "reconnect.sh"}
 
 
 def process_info(pid: int) -> dict[str, Any] | None:

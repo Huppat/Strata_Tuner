@@ -54,11 +54,12 @@ Three fixes from 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_T
 ## Start
 
 ```sh
-sh anlassen.sh            # interface at http://127.0.0.1:8790
-sh anlassen.sh 8123       # different port
+sh start.sh            # interface at http://127.0.0.1:8790
+sh start.sh 8123       # different port
+sh start.sh --lan      # reduced LAN page on 0.0.0.0:8790, see below
 ```
 
-Only Python 3 (standard library) is required. By default the helper binds exclusively to `127.0.0.1`; Strata itself defaults to `127.0.0.1:8080`.
+One script does the job: `start.sh` starts the helper in the background, waits until it is reachable and opens the interface in your browser. Installed with `install.py` it is one desktop icon — **Strata Tuner** — that does the same thing by double-click; no terminal needed. Only Python 3 (standard library) is required. By default the helper binds exclusively to `127.0.0.1`; Strata itself defaults to `127.0.0.1:8080`.
 
 `start.sh` recognizes a helper that is already running from this installation folder. Before restarting, it stops only that verified helper on the selected port and then waits for a free port. A foreign server is left untouched and produces a clear error instead of “Address already in use”. The Strata model server on port 8080 is not stopped. Switching between local and LAN mode without manual cleanup is refused.
 
@@ -68,7 +69,6 @@ On the computer where Strata serves in the LAN on port 8080, start the reduced p
 
 ```sh
 sh start.sh --lan
-# or, in the foreground: sh anlassen.sh --lan
 ```
 
 The LAN helper listens on `0.0.0.0:8790` and deliberately has **no API key and no authentication**. Use it only in a trusted LAN. It offers known configurations for reading/loading and a restart of the currently running configuration. Other known configurations remain readable but cannot be started. It does not offer applying changes, live settings, file selection, updates, automatic tuning, or measurements; those routes are rejected by the server itself. Config credentials and environment values are redacted in the view.

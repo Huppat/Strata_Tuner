@@ -79,10 +79,14 @@ if ! stop_existing; then
     exit 1
 fi
 
+# Der eigentliche Start, ohne eigenes Starter-Skript daneben:
+# ohne LAN vorher die Options-Inventur auffrischen (Engine oder Quelltext könnten neu sein).
 if [ -n "$LAN" ]; then
-    nohup sh "$HERE/anlassen.sh" --port "$PORT" --lan >>"$LOG" 2>&1 &
+    # Im LAN-Modus soll der Helfer keine Tuning-Aktionen ausführen; die Inventur bleibt aus.
+    nohup python3 "$HERE/tuner.py" --port "$PORT" --lan >>"$LOG" 2>&1 &
 else
-    nohup sh "$HERE/anlassen.sh" --port "$PORT" >>"$LOG" 2>&1 &
+    ( cd "$HERE" && python3 extract_flags.py >/dev/null 2>&1
+      exec python3 tuner.py --port "$PORT" ) >>"$LOG" 2>&1 &
 fi
 echo "$!" >"$PIDFILE"
 

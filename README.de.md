@@ -61,11 +61,12 @@ Drei Korrekturen vom 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Stra
 ## Starten
 
 ```sh
-sh anlassen.sh            # Oberfläche auf http://127.0.0.1:8790
-sh anlassen.sh 8123       # anderer Port
+sh start.sh            # Oberfläche auf http://127.0.0.1:8790
+sh start.sh 8123       # anderer Port
+sh start.sh --lan      # reduzierte LAN-Seite auf 0.0.0.0:8790, siehe unten
 ```
 
-Nur Python 3 (Standardbibliothek). Standardmäßig sitzt der Helfer ausschließlich auf `127.0.0.1`; Strata selbst verwendet standardmäßig `127.0.0.1:8080`.
+Ein Skript genügt: `start.sh` startet den Helfer im Hintergrund, wartet, bis er erreichbar ist, und öffnet die Oberfläche im Browser. Mit `install.py` installiert ist dazu ein Desktop-Icon **Strata Tuner**, das per Doppelklick dasselbe tut — ohne Terminal. Nur Python 3 (Standardbibliothek). Standardmäßig sitzt der Helfer ausschließlich auf `127.0.0.1`; Strata selbst verwendet standardmäßig `127.0.0.1:8080`.
 
 `start.sh` erkennt einen bereits laufenden Helfer dieses Installationsordners. Vor dem Neustart wird nur dieser verifizierte Helfer auf dem gewählten Port beendet; danach wartet das Skript auf einen freien Port. Ein fremder Server bleibt unverändert und führt zu einer klaren Fehlermeldung statt zu „Address already in use“. Der Strata-Modellserver auf Port 8080 wird dabei nicht beendet. Ein Wechsel zwischen lokalem und LAN-Modus wird ohne manuelle Bereinigung abgelehnt.
 
@@ -75,7 +76,6 @@ Auf dem Rechner, auf dem Strata im LAN auf Port 8080 dient, startet die reduzier
 
 ```sh
 sh start.sh --lan
-# oder im Vordergrund: sh anlassen.sh --lan
 ```
 
 Der LAN-Helfer lauscht auf `0.0.0.0:8790` und hat bewusst **keinen API-Schlüssel und keine Authentifizierung**. Nur in einem vertrauenswürdigen LAN verwenden. Er bietet bekannte Konfigurationen zum Lesen/Laden und einen Neustart der aktuell laufenden Konfiguration. Andere bekannte Konfigurationen bleiben lesbar, können aber nicht gestartet werden. Anwenden von Änderungen, Live-Einstellungen, Dateiauswahl, Updates, Auto-Tuning und Messungen werden serverseitig abgelehnt. Zugangsdaten und Umgebungswerte werden in der Anzeige maskiert.

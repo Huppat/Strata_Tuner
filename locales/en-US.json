@@ -1026,7 +1026,7 @@
  "ui.no": "no",
  "ui.no_option": "No option matches the filter.",
  "ui.notice.helper_answer_not": "The helper does not answer: {grund}",
- "ui.notice.helper_needed": "The page needs the helper. Start it (`sh anlassen.sh`) and then open http://127.0.0.1:8790 in the browser — not the file itself.",
+ "ui.notice.helper_needed": "The page needs the helper. Start it (`sh start.sh`) and then open http://127.0.0.1:8790 in the browser — not the file itself.",
  "ui.notice.path_needed": "enter the path to a strata-*.json",
  "ui.only_possible": "show only changeable options",
  "ui.only_speed": "show only speed options",
