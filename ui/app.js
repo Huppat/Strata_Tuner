@@ -192,7 +192,16 @@ async function planLoad(path) {
     // Ein gespeicherter Plan darf nicht entscheiden, was übernommen werden kann: die Option
     // sagt das heute. Sonst bleibt ein alter Stand (20.12.2026: uebernehmbar false für die
     // „sofort"-Optionen) für immer in den Einträgen stehen.
-    const entries = (entry) => { delete entry.uebernehmbar; return entry; };
+    // Der Schlüssel heißt seit der Englischen Umbenennung „werte“; ein gespeicherter Plan von
+    // 22.–23.12.2026 kann ihn noch als „values“ enthalten (Fehler in merke, repariert).
+    const entries = (entry) => {
+      delete entry.uebernehmbar;
+      if (entry.werte === undefined && Array.isArray(entry.values)) {
+        entry.werte = entry.values;
+        delete entry.values;
+      }
+      return entry;
+    };
     state.measurePlan = new Map(Object.entries(plan.messplan || {}).map(([k, v]) => [k, entries(v)]));
     state.ranges = new Map(Object.entries(plan.bereiche || {}).map(([k, v]) => [k, entries(v)]));
     if (!state.basket.size) state.basket = new Map(Object.entries(plan.korb || {}));
@@ -581,7 +590,7 @@ function merke(opt, value) {
   const shown = value === true ? "an" : (value === null || value === "aus") ? "aus" : String(value);
   state.ranges.delete(opt.name);   // dieselbe Option: entweder Testwert oder Bereich
   state.measurePlan.set(opt.name, {
-    name: opt.name, klasse: opt.klasse, typ: opt.typ, aktion: liveAction(opt), values: [shown],
+    name: opt.name, klasse: opt.klasse, typ: opt.typ, aktion: liveAction(opt), werte: [shown],
   });
   planShow();
 }
