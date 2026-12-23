@@ -55,8 +55,8 @@ Der zweite Knopf ist nötig, weil das Terminal nicht alles sieht: Ein Modell, da
 
 | Datei | Was sie tut |
 | --- | --- |
-| `extract_flags.py` | Holt die Options-Inventur: `--help` der installierten Engines **plus** der Parse-Block im Strata-Quelltext. Schreibt `data/inventur.json`. |
-| `catalog.py` | Die Wissensbasis: 202 Optionen mit deutschem Text, Typ, harter Grenze (`regel`), Messvorschlag (`vorschlag`), Vorgabe, eigenem Satz für die Ergebnis-Spalte und den Bedingungen, unter denen sie gelten. |
+| `extract_flags.py` | Holt die Options-Inventur: `--help` der installierten Engines, der Parse-Block im Strata-Quelltext und die Schalterwörter der installierten Control-Fassung. Was ein früherer Lauf schon wußte, bleibt stehen (`data/inventur.json` wird zusammengeführt, nicht neu gebaut). Schreibt `data/inventur.json`. |
+| `catalog.py` | Die Wissensbasis: 263 Optionen mit deutschem Text, Typ, harter Grenze (`regel`), Messvorschlag (`vorschlag`), Vorgabe, eigenem Satz für die Ergebnis-Spalte und den Bedingungen, unter denen sie gelten. |
 | `usage.py` | Entscheidet pro Option, ob sie hier überhaupt gilt, und nennt den Grund für eine Ausgrauung. |
 | `strata_io.py` | Konfigurationen finden (eine pro gespeicherter Startvorgang, siehe unten), lesen, schreiben (Engine-Flags in `user_args`, Config-Schlüssel oben in der Config, mit Sicherung `.vor-tuner`), Engine anhalten und neu starten, dem laufenden Server Befehle schicken, und vor dem Start auf den freien Grafikspeicher warten. |
 | `measure.py` / `sweep.py` | Messung über `/v1/chat/completions` mit Strom: der dreistufige Messblock (kurz, mittel, lang, jede Runde mit frischem Promptanfang) und die drei Testanfragen mit Denk-Platz; der Messlauf stellt die geänderten Werte als Gruppe zusammen und wendet Engine-Flags wie Config-Schlüssel an. |
@@ -68,6 +68,7 @@ Der zweite Knopf ist nötig, weil das Terminal nicht alles sieht: Ein Modell, da
 | `check_install.py` | Prüft den Desktop-Starter: der `Exec`-Wert nennt den Pfad ohne Anführungszeichen (Leerzeichen mit Rückstrich), und `data/`, `daten/`, `laeufe/` und `sessions/` wandern aus der alten Installation in die neue. Der Prüfer arbeitet in Tempordnern. |
 | `check_start.py` | Prüft den kontrollierten Helfer-Neustart mit Mock-Prozessen: eigener Helfer, fremder Server und freier Port. Es wird kein echter Prozess beendet. |
 | `check_catalog_gaps.py` | Liest nur und meldet Lücken im Katalog: fehlender Satz, unpassender Typ, kein Bereich, keine Vorgabe. |
+| `check_families.py` | Liest nur und prüft die Familien selbst: jede Startdatei, die die installierte Steuerung nennt, hat eine Vorlage; jedes Engine-Programm, das sie nennt, gehört zu einer Katalogfamilie; jede Katalogfamilie hat einen Inventur-Eintrag und eigene Optionen; und jede Reasoning-Stufe einer Vorlage steht wörtlich in einem Modul dieser Familie. Vier absichtlich falsche Proben laufen dagegen an. Startet nichts, schreibt nichts. |
 | `check_measurement.py` | Liest nur und prüft die Messung: bestehen die Testanfragen gegen Musterantworten, sind die Stufen gestaffelt, stimmt die Kandidatenzahl, vergleicht sie Median und beste Runde, verbietet die Reaktion nicht mehr das Urteil, schreibt die
    Gruppe beide Arten von Änderungen, und trennt die Vergleichsregel „nicht gemessen“ von „falsch“? |
 | `options_extract.py` | Holt die **gemessenen Tempo-Optionen** des mitgelieferten Tuners (`ARMS` in `strata_control/tune_knobs.py` der installierten Fassung) und legt sie als `data/optionen-<Fassung>.json` ab. 16 Einträge, 12 für flash-next, 4 für qwen36, keiner für DeepSeek V4.1 (Stand 21.12.2026, Fassung 0.1.87). Für eine neue Fassung ohne eigene Tabelle nimmt der Tuner die neueste vorhandene und sagt das — die meisten Optionen sind durchgängig gültig. |
@@ -83,6 +84,34 @@ Der zweite Knopf ist nötig, weil das Terminal nicht alles sieht: Ein Modell, da
 | `check_run.py` | Liest nur und prüft das Aufräumen am Laufende (Config zurück, Modell wieder hoch, auch in der Betriebsart „laufender Server“), dass die Gewinner des Automatiklaufes die Gruppe füllen und dass eine Options­tabelle einer anderen Fassung weiter Hebel anbietet. Dazu die zwei Kopplungen der englischen Umbenennung: die Stände eines Laufes müssen in Helfer und Ergebnisseite gleich heißen, und die Hebeltabelle muss in denselben Feldern lesen wie der Übersetzer (`environment` gegen das alte `umgebung`). Der Engine-Start ist nur aufgezeichnet. |
 | `check_restart.py` | Liest nur und prüft den Neustart: Worker und Engine werden sofort beendet, danach wird der Port vor dem Start geprüft, der Start nimmt die Config-Datei statt der Startvorgabe, und ein fehlgeschlagener Neustart lässt das Schreibergebnis auf dem Bildschirm. **Kein Prüfstück darf ein laufendes Modell anhalten:** `strata_io.stop` und `worker_stop` verweigern das, solange `STRATA_TUNER_PRUEFUNG` gesetzt ist (21.12.2026, 00:47 Uhr: ein Prüfstück hatte das laufende Modell beendet). |
 | `check_update.py` | Liest nur und prüft den Update-Thread ohne ein echtes Update oder einen Modellstopp: der Thread erhält den richtigen Parameternamen, Fehler im Update-Lauf oder beim Threadstart beenden den „laufend“-Status, und ein nach dem Update bereits laufender Server mit derselben Config wird nicht noch einmal beendet. Fremde Server bleiben unangetastet; bei freiem Port startet die ursprüngliche Config. Nach einem erfolgreichen Update werden alte Protokollzeilen auch im Helfer gelöscht, Fehlermeldungen bleiben sichtbar. |
+
+## Welche Familien der Tuner kennt
+
+Eine Option gehört zu der Familie, deren **Engine** das Modell startet. Welche Startdatei zu
+welcher Familie gehört, steht in `catalog.py::START_TEMPLATES`; `check_families.py` prüft das gegen
+die Control-Fassung auf der Platte (0.1.92, Stand 23.12.2026). Der Schalterstand in der Tabelle ist
+die Zahl der Einträge in `data/inventur.json`, „abgelehnt“ sind die Schalter, die die Steuerung
+einer Familie ausdrücklich nicht nennt (`not_taken`).
+
+| Familie | Startdatei | Schalterstand | Stufen der einzelnen Anfrage |
+| --- | --- | --- | --- |
+| qwen | `component:strata-engine` | 194: 150 aus `--help` (Engine 0.1.91), 180 aus Parse-Block und Steuerung | none, low, medium, high, xhigh |
+| qwen4 | `component:strata-q4-lite` | 205: 156 aus `--help` der Form-Engine 0.1.89 | none, low, high, xhigh |
+| inkling2 | `component:strata-inkling` | 39: 11 aus `--help`, 30 aus der Steuerung | Zahlen von 0 bis 0,99 |
+| nemochonk | `component:strata-nemochonk` | 55, davon 53 gelesen, 2 abgelehnt (die Engine schreibt keine Hilfe) | none, low, high, max |
+| dsv41 | `component:strata-dsv41` | 48, alle gelesen, **nicht gemessen** | none, low, medium, high, max |
+| glimmer | `component:strata-muse`, `component:strata-glimmer` | 21, davon 18 gelesen, 3 abgelehnt, **nicht gemessen** | none, low, medium, high, xhigh |
+| ling32 | `component:strata-ling32` | 37, davon 34 gelesen, 3 abgelehnt, **nicht gemessen** | jede Stufe macht Denken an, nur none und off machen aus |
+| hy4 | `component:strata-hy4` | 52, davon 48 gelesen, 4 abgelehnt, **nicht gemessen** | low und medium landen bei high, xhigh bei max |
+
+„Gelesen, nicht gemessen“ heißt: Diese Engine ist auf diesem Rechner nicht installiert, ihr
+`--help` ist also nie gelesen worden. Die Namen stehen wörtlich in den Modulen der Control-Fassung
+0.1.92 (`serve/*_kind.py`, `serve/*_dialect.py`, `strata_control/*_fit.py`, `strata_control/*_family.py`).
+Ein Satz, der bei diesen Familien eine Zahl nennt, ist eine Quellenangabe und kein Messwert — die
+Spalte „Aktuelle Einstellung“ und die Messläufe bleiben bei den Familien, die gemessen sind.
+
+Muse-Glimmer tritt unter zwei Startdateien auf (`strata-muse` und `strata-glimmer`,
+`serve/muse_kind.py::EXE_PREFIXES`). Beide gehören zur selben Familie, beide haben dieselbe Vorlage.
 
 ## Eine Konfiguration, ein Eintrag im Dropdown
 
@@ -151,7 +180,14 @@ Zwei Bereiche sind getrennt geschrieben: `regel` ist wörtlich das, was Strata p
 Wertebereich einträgt. Beides ist keine Zusicherung über die Qualität einer Antwort.
 
 Die Prüfung darüber liegt im Projekt: `python3 check_catalog_gaps.py` (liest nur) meldet, ob jede Option
-einen eigenen Satz, einen passenden Typ, einen Bereich, eine Vorgabe und eine Quelle hat.
+einen eigenen Satz, einen passenden Typ, einen Bereich, eine Vorgabe und eine Quelle hat. Der Typ wird
+gegen den Hilfetext der **eigenen** Familie verglichen, denn derselbe Name kann bei einer andern Engine
+etwas anderes sein (`--draft` ist bei Qwen eine Stufe, bei Muse-Glimmer ein Dateipfad).
+`python3 check_families.py` (liest nur) prüft die Familien selbst: jede Startdatei, die die installierte
+Steuerung nennt, hat eine Vorlage; jedes Engine-Programm, das sie nennt, gehört zu einer Katalogfamilie;
+jede Katalogfamilie hat einen Eintrag in der Inventur und eigene Optionen; und jede Reasoning-Stufe, die
+eine Vorlage zuläßt, steht wörtlich in einem Modul dieser Familie. Dagegen stehen vier absichtlich
+falsche Proben — alle vier müssen melden.
 
 
 ## Was sich wann ändern lässt
@@ -525,15 +561,46 @@ Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.co
   gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
   Fassungen“).
 
+### v0.1.6
+
+Options-Vorlagen für jede Modellfamilie, die Strata kennt: [Version v0.1.6](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.6)
+
+- Der Katalog kennt vier Familien mit eigener Vorlage, eigenen Sätzen und eigenen Optionen mehr:
+  Muse-Glimmer 1.5 30B (beide Startdateien, `component:strata-muse` und `component:strata-glimmer`),
+  DeepSeek-V4.1-Flash-1214, inclusionAI Ling-3.2-Air und Tencent Hy4-Flash. Der Katalog wächst von 202
+  auf 263 Optionen; 53 davon sind neue Engine-Reihen für diese Familien. Welche Startdatei zu welcher
+  Familie gehört, sagt die Tabelle „Welche Familien der Tuner kennt“.
+- Die Schalter dieser Engines sind **gelesen, nicht gemessen**: Keine ist auf diesem Rechner installiert,
+  `extract_flags.py` nimmt die Namen deshalb aus der installierten Control-Fassung 0.1.92, und jeder
+  Optionssatz dieser Familien sagt „read from the Control package, not measured“. Ein Schalter, den die
+  Steuerung einer Familie ausdrücklich **nicht** nennt (`--batch`, `--vram-reserve-mib`,
+  `--resident-budget-gib`, `--pool-workers`), steht in der Inventur als `not_taken` und wird nicht
+  angeboten.
+- `data/inventur.json` wird jetzt zusammengeführt statt neu gebaut: Was ein früherer Lauf schon wußte,
+  bleibt erhalten. Ohne das wären 42 der 194 Qwen-Schalter verloren gewesen — sie stammen aus einem
+  Quelltext-Checkout, der nicht mehr hier liegt.
+- Reasoning je Familie: Ling 3.2 entscheidet nur an oder aus, Hy4-Flash hält drei Zustände hinter seinen
+  fünf Namen, und Muse-Glimmer hat kein „aus“.
+- Neue Prüfstück `check_families.py` (liest nur): jede Startdatei, jedes Engine-Programm, jede Familie
+  und jede Reasoning-Stufe wird mit der Control-Fassung auf der Platte verglichen; dagegen laufen vier
+  absichtlich falsche Tabellen — alle vier müssen melden.
+- Das automatische Tunen wählt den Kontextschalter je Familie (`--ctx` bei NemoChonk und Ling 3.2,
+  `--max-context` bei den andern) und bietet bei Hy4-Flash nur `off` und `dfly2` als Entwurf an.
+
 ## Grenzen, die ich kenne
 
 - Der Hilfetext der Qwen-Engine bricht nach 203 Zeilen mit einem **Segfault** ab (Rückgabewert 139)
   und nennt 76 von 192 Flags nicht — darunter `--expert-cache`, `--adapt-*`, `--pool-*`, `--pcie-frac`,
   `--layer-split`. Deshalb wird die Inventur aus dem Quelltext-Parse-Block ergänzt. Der Hilfetext allein
   wäre eine unvollständige Grundlage.
-- Die **DeepSeek-Engine (`strata-dsv41`) ist auf diesem Rechner nicht installiert**. Ihre 40 Flags stammen
-  aus `src/dsv41/ds4_main.cpp`. Sobald sie installiert ist, kommen ihre Flags zusätzlich aus ihrem eigenen
-  Hilfetext.
+- Die **DeepSeek-Engine (`strata-dsv41`) ist auf diesem Rechner nicht installiert**. Ihre 48 Flags stammen
+  aus `src/dsv41/ds4_main.cpp` und aus der Control-Fassung 0.1.92. Sobald sie installiert ist, kommen ihre
+  Flags zusätzlich aus ihrem eigenen Hilfetext.
+- Die Engines von **Muse-Glimmer, Ling 3.2 und Hy4-Flash sind hier auch nicht installiert**: ihre Schalter
+  sind aus der Control-Fassung 0.1.92 **gelesen**, und ihre Optionstexte sagen das („read from the Control
+  package, not measured“). Ihre Vorgaben sind unbestätigt, und ein Messlauf auf einer dieser Familien steht
+  aus. Die **NemoChonk**-Engine ist installiert, schreibt aber bei `--help` nur zwei Zeilen und hört dann
+  auf; ihre 55 Schalter sind deshalb ebenfalls gelesen.
 - Der Tuner schreibt nur in die **aktive Installation** (`~/.local/share/strata/install`,
   `~/.local/state/strata/launch`) und, über das Dateiauswahlfenster, an den Pfad, den du angibst.
 - Ein Messlauf startet Engines. Das ist Arbeit am Rechner; jeder Lauf ist absichtlich knapp gehalten

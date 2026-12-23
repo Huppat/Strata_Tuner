@@ -38,7 +38,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.5"
+FASSUNG = "0.1.6"
 
 EXTRA_FOLDER: list[str] = []
 LAN_MODE = False

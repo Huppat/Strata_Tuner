@@ -50,8 +50,8 @@ That second button matters because the terminal does not see everything. A model
 
 | File | What it does |
 | --- | --- |
-| `extract_flags.py` | Collects the option inventory: `--help` from the installed engines **plus** the parse block in the Strata source text. Writes `data/inventur.json`. |
-| `catalog.py` | The knowledge base: 202 options with German text, type, hard limit (`regel`), measurement suggestion (`vorschlag`), default, its own sentence for the results column, and the conditions under which it applies. |
+| `extract_flags.py` | Collects the option inventory: `--help` from the installed engines, the parse block in the Strata source text and the words in the installed Control package. Keeps what an older run already knew (`data/inventur.json` is merged, not rebuilt). Writes `data/inventur.json`. |
+| `catalog.py` | The knowledge base: 263 options with German text, type, hard limit (`regel`), measurement suggestion (`vorschlag`), default, its own sentence for the results column, and the conditions under which it applies. |
 | `usage.py` | Decides for each option whether it applies here at all and gives the reason for greying it out. |
 | `strata_io.py` | Finds configurations (one per saved launch, see below), reads and writes them (engine flags in `user_args`, config keys at the top of the config, with a `.vor-tuner` backup), stops and restarts the engine, sends commands to the running server, and waits for free graphics memory before starting. |
 | `measure.py` / `sweep.py` | Measurement via `/v1/chat/completions` with power: the three-stage measurement block (short, medium, long, each round with a fresh prompt prefix) and the three test requests with thinking headroom; the measurement run combines the changed values as a group and applies engine flags like config keys. |
@@ -63,6 +63,7 @@ That second button matters because the terminal does not see everything. A model
 | `check_install.py` | Checks the desktop starter: the `Exec` value names the path plainly (spaces escaped), and `data/`, `daten/`, `laeufe/` and `sessions/` move from the old installation into the new one. Works in temporary folders only. |
 | `check_start.py` | Checks the controlled helper restart with mock processes: own helper, foreign server and free port. No real process is stopped. |
 | `check_catalog_gaps.py` | Read-only; reports gaps in the catalog: missing sentence, inappropriate type, no range, no default. |
+| `check_families.py` | Read-only; checks the families themselves: every launch file that the installed Control package names has a template here, every engine program it names belongs to a catalog family, every catalog family has an entry in the inventory and its own options, and every reasoning level a template admits is quoted in a module of that family. Four deliberately broken tables run against it. Starts nothing, writes nothing. |
 | `check_measurement.py` | Read-only; checks the measurement: whether the test requests pass against pattern answers, whether the stages are graduated, whether the candidate count is correct, whether median and best round are compared, whether response time no longer determines the verdict, whether the group writes both kinds of changes, and whether the comparison rule separates “not measured” from “incorrect”. |
 | `options_extract.py` | Retrieves the **measured speed options** of the bundled tuner (`ARMS` in `strata_control/tune_knobs.py` of the installed version) and stores them as `data/optionen-<Fassung>.json`. 16 entries, 12 for flash-next, 4 for qwen36, none for DeepSeek V4.1 (as of 21.12.2026, version 0.1.87). For a new version without its own table, the tuner uses the newest existing one and says so — most options remain valid across versions. |
 | `compare_versions.py` | Read-only; compares two tables from the same folder: which options were removed, added, or have a different field. Without arguments, the two newest. |
@@ -77,6 +78,34 @@ That second button matters because the terminal does not see everything. A model
 | `check_run.py` | Read-only; checks cleanup during a run (config restored, model loaded again, also in “running server” mode), that the winners of the automatic run fill the group, and that an options table of another version still offers levers. Also the two couplings of the English rename: the states of a run must have the same names in helper and results page, and the lever table must read the same fields as the translator (`environment` against the old `umgebung`). The engine start is only recorded. |
 | `check_restart.py` | Read-only; checks the restart: the worker and its engine are stopped immediately, the port is checked before starting, the start uses the config file instead of the launch default, and a failed restart leaves the write result on the screen. **No check may stop a running model:** `strata_io.stop` and `worker_stop` refuse this while `STRATA_TUNER_PRUEFUNG` is set (21.12.2026, 00:47: a check had stopped the running model). |
 | `check_update.py` | Read-only; checks the update thread without running a real update or stopping a model: the thread receives the correct parameter name, errors during the update or thread start end the “running” state, and a server already running after the update with the same config is not stopped again. Foreign servers are left untouched; a free port is started with the original config. After a successful update, old protocol lines are cleared in the helper as well; error messages remain visible. |
+
+## Which families the tuner knows
+
+An option belongs to the family whose **engine** starts the model. Which launch file belongs to which
+family stands in `catalog.py::START_TEMPLATES`; `check_families.py` checks that against the Control
+version on the disk (0.1.92, as of 23.12.2026). The flag count in the table is the number of entries in
+`data/inventur.json`; “rejected” are the flags that the Control package of a family expressly does not
+name (`not_taken`).
+
+| Family | Launch file | Flag count | Levels of the single request |
+| --- | --- | --- | --- |
+| qwen | `component:strata-engine` | 194: 150 from `--help` (engine 0.1.91), 180 from the parse block and the Control package | none, low, medium, high, xhigh |
+| qwen4 | `component:strata-q4-lite` | 205: 156 from `--help` of the shape engine 0.1.89 | none, low, high, xhigh |
+| inkling2 | `component:strata-inkling` | 39: 11 from `--help`, 30 from the Control package | numbers from 0 to 0.99 |
+| nemochonk | `component:strata-nemochonk` | 55: 53 read, 2 rejected (the engine writes no help text) | none, low, high, max |
+| dsv41 | `component:strata-dsv41` | 48, all read, **not measured** | none, low, medium, high, max |
+| glimmer | `component:strata-muse`, `component:strata-glimmer` | 21: 18 read, 3 rejected, **not measured** | none, low, medium, high, xhigh |
+| ling32 | `component:strata-ling32` | 37: 34 read, 3 rejected, **not measured** | every level turns thinking on, only none and off turn it off |
+| hy4 | `component:strata-hy4` | 52: 48 read, 4 rejected, **not measured** | low and medium land on high, xhigh on max |
+
+“Read, not measured” means: this engine is not installed on this computer, so its `--help` was never
+read. The names stand word for word in the modules of the Control version 0.1.92 (`serve/*_kind.py`,
+`serve/*_dialect.py`, `strata_control/*_fit.py`, `strata_control/*_family.py`). A sentence that names a
+number for these families is a source reference, not a measurement — the “Current setting” column and
+the measurement runs stay with the families that are measured.
+
+Muse Glimmer appears under two launch files (`strata-muse` and `strata-glimmer`,
+`serve/muse_kind.py::EXE_PREFIXES`). Both belong to the same family, and both have the same template.
 
 ## One configuration, one entry in the dropdown
 
@@ -110,7 +139,7 @@ The fields of the “Test value” column are prefilled with the current setting
 
 Two fields are written separately: `regel` is literally what Strata checks (`serve/runconfig.py::EDITABLE`), and `vorschlag` is the measurement range the tuner enters for a value range. Neither is a guarantee about answer quality.
 
-The check is in the project: `python3 check_catalog_gaps.py` (read-only) reports whether every option has its own sentence, an appropriate type, a range, a default, and a source.
+The check is in the project: `python3 check_catalog_gaps.py` (read-only) reports whether every option has its own sentence, an appropriate type, a range, a default, and a source. The type is compared against the help text of **its own** family, because the same flag name can mean something else at another engine (`--draft` is a level at Qwen and a file path at Muse Glimmer). `python3 check_families.py` (read-only) checks the families themselves: every launch file that the installed Control package names has a template here, every engine program it names belongs to a catalog family, every catalog family has an entry in the inventory and its own options, and every reasoning level a template admits is quoted in a module of that family. Four deliberately broken tables are tried against the same check, and all four have to report something.
 
 
 ## What can change when
@@ -299,9 +328,35 @@ One new button and one tidy-up: [Version v0.1.5](https://github.com/Huppat/Strat
 - The readmes no longer list every older version on top: the notes now sit together in one area near
   the end (“Changes in past versions” and “Änderungen früherer Fassungen”).
 
+### v0.1.6
+
+Option templates for every model family Strata knows: [Version v0.1.6](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.6)
+
+- The catalog knows four more families with their own template, texts, and options: Muse-Glimmer 1.5 30B
+  (both launch files, `component:strata-muse` and `component:strata-glimmer`), DeepSeek-V4.1-Flash-1214,
+  inclusionAI Ling-3.2-Air, and Tencent Hy4-Flash. The catalog grows from 202 to 263 options; 53 of them
+  are new engine rows for these families. The table “Which families the tuner knows” says which file
+  belongs to which family.
+- The flags of these engines are **read, not measured**: none of them is installed on this computer, so
+  `extract_flags.py` takes the names from the installed Control package 0.1.92, and every option text of
+  these families says “read from the Control package, not measured”. A switch that the Control package of
+  a family names as *not* taken (`--batch`, `--vram-reserve-mib`, `--resident-budget-gib`,
+  `--pool-workers`) stays in the inventory as `not_taken` and is not offered.
+- `data/inventur.json` is now merged instead of rebuilt: what an older run already knew stays. Without
+  this, 42 of the 194 qwen flags — which came from a source checkout that is not here any more — would
+  have been lost with the first new run.
+- Reasoning per family: Ling 3.2 decides only on or off, Hy4-Flash keeps three states behind its five
+  names, and Muse Glimmer has no “off”.
+- New read-only check `check_families.py`: every launch file, every engine program, every family, and
+  every reasoning level is compared with the Control package on the disk, and four deliberately broken
+  tables are tried against it — all four must report.
+- Auto-tuning now picks the context switch by family (`--ctx` at NemoChonk and Ling 3.2, `--max-context`
+  at the others) and offers only `off` and `dfly2` as the draft of Hy4-Flash.
+
 ## Limits I know
 
 - The help text of the Qwen engine breaks off after 203 lines with a **segfault** (return value 139) and omits 76 of 192 flags — including `--expert-cache`, `--adapt-*`, `--pool-*`, `--pcie-frac`, `--layer-split`. Therefore, the inventory is supplemented from the source parse block. The help text alone would be an incomplete basis.
-- The **DeepSeek engine (`strata-dsv41`) is not installed on this computer**. Its 40 flags come from `src/dsv41/ds4_main.cpp`. As soon as it is installed, its flags additionally come from its own help text.
+- The **DeepSeek engine (`strata-dsv41`) is not installed on this computer**. Its 48 flags come from `src/dsv41/ds4_main.cpp` and from the Control package 0.1.92. As soon as it is installed, its flags additionally come from its own help text.
+- The engines of **Muse Glimmer, Ling 3.2 and Hy4-Flash are not installed here** either: their flags are read from the Control package 0.1.92, and their option texts say so (“read from the Control package, not measured”). Their defaults are unconfirmed, and no measurement run has been made on them. The **NemoChonk** engine is installed here, but its `--help` prints two lines and stops, so its 55 flags are read too.
 - The tuner writes only to the **active installation** (`~/.local/share/strata/install`, `~/.local/state/strata/launch`) and, via the file-selection window, to the path you specify.
 - A measurement run starts engines. That is work on the computer; every run is deliberately kept short and can be aborted.
