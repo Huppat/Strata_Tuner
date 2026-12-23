@@ -22,7 +22,7 @@ from typing import Any
 import language
 import strata_io
 
-from catalog import Opt, family_fits
+from catalog import DETAIL_FAMILIES, Opt, family_fits
 
 
 @dataclass
@@ -30,6 +30,7 @@ class Environment:
     """Was über den Lauf bekannt ist: Engine, Familie, Karten, die gesetzten Argumente."""
 
     family: str = "qwen"                 # breite Familie: qwen | dsv41 | nemochonk | inkling2
+    #                                        | glimmer | ling32 | hy4
     model_family: str = ""               # feine Familie für Reasoning: qwen3 | qwen4 | ...
     backend: str = ""                     # cuda | hip | sycl | metal | cpu
     cards: int = 1
@@ -170,7 +171,9 @@ def check(opt: Opt, u: Environment, *, action: str = "") -> Verdict:
         if action != "environment" and opt.name.startswith("--") and \
                 opt.name not in strata_io.pack_engine_flags(u.konfig):
             return Verdict(False, "apply.pack_flag_unsupported", values={"flag": opt.name})
-    if opt.legacy and u.model_family in ("qwen3", "qwen4", "nemochonk", "inkling2"):
+    # Eine Legacy-Option ist die allgemeine Qwen-Reihe: eine Familie, die ihre eigenen Stufen
+    # kennt, nimmt sie nicht. DETAIL_FAMILIES ist dieselbe Liste, die auch im Katalog steht.
+    if opt.legacy and u.model_family in DETAIL_FAMILIES:
         return Verdict(False, "apply.own_reasoning")
 
     if action != "environment" and opt.name.startswith("--") and u.flags_of_engine and \

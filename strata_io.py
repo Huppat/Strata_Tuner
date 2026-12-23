@@ -897,6 +897,12 @@ def model_family(data: dict[str, Any], exe: str = "", path: str = "") -> str:
         return "inkling2"
     if re.search(r"qwen\s*4|qwen4|q4[-_ ]?lite|strata-q4", text):
         return "qwen4"
+    if "glimmer" in text or "muse" in text:
+        return "glimmer"
+    if "ling32" in text or "ling-3.2" in text or "ling 3.2" in text:
+        return "ling32"
+    if "hy4" in text or "hy-4" in text:
+        return "hy4"
     if "deepseek" in text or "dsv41" in text or "dsv-41" in text:
         return "dsv41"
     if "qwen" in text:
@@ -909,11 +915,14 @@ def _family(exe: str, path: str = "", data: dict[str, Any] | None = None) -> str
     DeepSeek-Paketen — im Modellnamen; alles andere läuft unter dem alten Namen qwen. An anderen
     Stellen wird nur der Modellname gegeben, dann fällt die DeepSeek-Auskunft weg."""
     text = f"{exe} {path}".lower()
-    for name in ("nemochonk", "dsv41"):
+    for name in ("nemochonk", "dsv41", "ling32", "hy4"):
         if name in text:
             return name
     if "inkling" in text:
         return "inkling2"
+    if "glimmer" in text or "muse" in text:
+        # Beide Programmnamen gehören zur Familie (serve/muse_kind.py::EXE_PREFIXES).
+        return "glimmer"
     if "deepseek" in str((data or {}).get("model_name", "")).lower():
         return "dsv41"
     return "qwen"
@@ -934,7 +943,7 @@ def engine_info(data: dict[str, Any]) -> dict[str, Any]:
     fine = model_family(data, exe, path)
     if fine == "inkling2":
         family = "inkling2"
-    elif fine in ("nemochonk", "dsv41"):
+    elif fine in ("nemochonk", "dsv41", "glimmer", "ling32", "hy4"):
         family = fine
     elif fine in ("qwen3", "qwen4"):
         family = "qwen"
@@ -965,7 +974,7 @@ def flags_of_engine(path: str) -> frozenset[str]:
                 if art == "engines" or not isinstance(entries, dict):
                     continue
                 for flag, e in entries.items():
-                    if e.get("accepted_by_source"):
+                    if e.get("accepted_by_source") and not e.get("not_taken"):
                         extra.add(flag)
         except (OSError, ValueError):
             extra = set()

@@ -42,15 +42,22 @@ def quelltyp(name: str, capture: dict) -> str:
 def gaps_show() -> int:
     capture: dict = {}
     bestand: dict[str, set] = {}
+    hilfe: dict[str, dict] = {}
     if INVENTUR.exists():
         data = json.loads(INVENTUR.read_text(encoding="utf-8"))
         for family in ("qwen", "dsv41"):
             capture.update(data.get(family) or {})
         # Der Flag-Bestand jeder Familie: nur Schalter, die eine Hilfe nennt oder deren
-        # der Quelltext vergleicht (`a == "--flag"`), nimmt die Engine an.
-        for family in ("qwen", "dsv41", "nemochonk"):
-            bestand[family] = {k for k, v in (data.get(family) or {}).items()
-                               if v.get("help") or v.get("accepted_by_source")}
+        # der Quelltext vergleicht (`a == "--flag"`), nimmt die Engine an. Was ihre Steuerung
+        # ausdrücklich ablehnt (`not_taken`), bleibt draußen — dort steht, dass die Engine
+        # den Schalter nicht hat.
+        for family, eintraege in data.items():
+            if family == "engines" or not isinstance(eintraege, dict):
+                continue
+            hilfe[family] = eintraege
+            bestand[family] = {k for k, v in eintraege.items()
+                               if not v.get("not_taken")
+                               and (v.get("help") or v.get("accepted_by_source"))}
 
     gathered = {"satz": [], "typ": [], "bereich": [], "vorgabe": [], "herkunft": [], "vorschlag": [],
                 "familie": []}
@@ -64,7 +71,17 @@ def gaps_show() -> int:
                 if family in bestand and opt.name not in bestand[family]:
                     gathered["familie"].append(
                         f"{opt.name}: von der Engine-Familie {family} nicht genommen")
-        expects = quelltyp(opt.name, capture) if opt.name.startswith("--") else ""
+        expects = ""
+        if opt.name.startswith("--"):
+            # Der Typ wird zuerst bei der eigenen Familie nachgesehen: derselbe Name kann bei
+            # einer andern Familie ein andrer Typ sein (--draft ist bei Qwen eine Stufe, bei Muse
+            # ein Pfad). Ist keine der Familien in der Inventur vertreten, gilt der alte Stand.
+            for familie in opt.families:
+                expects = quelltyp(opt.name, hilfe.get(familie) or {})
+                if expects:
+                    break
+            if not expects and not any(familie in hilfe for familie in opt.families):
+                expects = quelltyp(opt.name, capture)
         if expects and expects != opt.typ and opt.typ not in ("text", "pfadliste"):
             gathered["typ"].append(f"{opt.name}: Katalog {opt.typ}, Hilfetext der Engine {expects}")
         zahlentyp = opt.typ in ("int", "zahl")

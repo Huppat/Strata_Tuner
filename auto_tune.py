@@ -236,15 +236,27 @@ def tips(config: dict[str, Any], *, allowed_placement: bool = True,
     return chosen, left_out
 
 
+#: Wie das Schalterwort der Kontextgröße bei dieser Engine heißt. NemoChonk und Ling 3.2 sagen
+#: `--ctx`, Hy4-Flash und Muse-Glimmer `--max-context` (serve/hy4_kind.py:105, serve/muse_kind.py);
+#: die Namen stehen wörtlich in der Inventur dieser Familien.
+CONTEXT_FLAG = {"nemochonk": "--ctx", "ling32": "--ctx"}
+
+
+def context_flag(familie: str) -> str:
+    """Das Kontext-Schalterwort dieser Engine-Familie — mit `--max-context` als häufigstem Fall."""
+    return CONTEXT_FLAG.get(familie, "--max-context")
+
+
 def context_option(data: dict[str, Any]) -> Optionsvorschlag | None:
     """Die Kontextgröße als ankreuzbare Option — ausdrücklich ohne eigene Messung.
 
     Die Optionstabelle des mitgelieferten Tuners kennt für die Kontextgröße keinen Eintrag: sie ist
     keine Tempo-Option, sondern Speicher und Inhalt. Größer heißt mehr Speicher und mehr Nachladen,
-    kleiner heißt weniger. NemoChonk heißt das Flag --ctx, die anderen Familien --max-context.
-    Die Option wird mit dem Vermerk „nicht gemessen“ angeboten und misst mehrere Größen durch."""
+    kleiner heißt weniger. NemoChonk und Ling 3.2 heißen das Flag --ctx, die anderen Familien
+    --max-context (context_flag). Die Option wird mit dem Vermerk „nicht gemessen“ angeboten und
+    misst mehrere Größen durch."""
     args = strata_io.arguments(data)
-    flag = "--ctx" if family_of_config(data) == "nemochonk" else "--max-context"
+    flag = context_flag(family_of_config(data))
     current_value = args.get(flag) or (data.get("ctx") if flag == "--ctx" else None)
     try:
         number = int(float(str(current_value).split()[0]))
@@ -278,7 +290,15 @@ def spekulation_option(data: dict[str, Any]) -> Optionsvorschlag:
     current = strata_io.nemo_drafting_mode(data) if strata_io.is_nemochonk_pack(data) else data.get("drafting")
     changes = [sweep.Change(name="drafting", class_name="server", value=current, action="")]
     # NemoChonk zieht mit dem Modell-eigenen Vorrat (mtp); einen anderen Entwerfer hat es nicht.
-    words = ("off", "mtp") if family_of_config(data) == "nemochonk" else ("off", "mtp", "dflash2")
+    # Hy4-Flash hat nur den eingebauten DFly2: `off` und `dfly2` (serve/hy4_kind.py::wants_drafter
+    # und strata_control/hy4_family.py::DRAFTERS), die Qwen-Worte mtp/dflash2 sind dort das Default.
+    familie = family_of_config(data)
+    if familie == "nemochonk":
+        words = ("off", "mtp")
+    elif familie == "hy4":
+        words = ("off", "dfly2")
+    else:
+        words = ("off", "mtp", "dflash2")
     if strata_io.is_nemochonk_pack(data) and not strata_io.nemo_dmtp5_path(data):
         words = ("off",)                 # ohne Shard kann mtp nicht tatsächlich gestartet werden
     mehrere = [[sweep.Change(name="drafting", class_name="server", value=w, action="")]
@@ -305,12 +325,12 @@ def catalog_options(data: dict[str, Any]) -> list[Optionsvorschlag]:
                                     backend=info["backend"], args=args, env=info["env"], konfig=data,
                                     flags_of_engine=strata_io.flags_of_engine(info["pfad"]))
     context = context_option(data)
-    context_flag = "--ctx" if family == "nemochonk" else "--max-context"
+    kontext_flag = context_flag(family)
     tips: list[Optionsvorschlag] = []
     for opt in catalog.ALL_ITEMS_OPTS:
         if opt.class_name == "anfrage" or not opt.can_apply:
             continue
-        if context is not None and opt.name == context_flag:
+        if context is not None and opt.name == kontext_flag:
             continue                 # context_option liefert dieselbe Messung mit dynamischen Werten
         if not catalog.family_fits(opt.families, info["familie"], info.get("modellfamilie", "")):
             continue

@@ -157,8 +157,14 @@ ALL_ITEMS = ("qwen", "dsv41")
 #: holt der Server aus serve/runconfig.py und gelten fuer jede Familie gleich.
 NEMO = ("nemochonk",)
 INKLING2 = ("inkling2",)
-ALL_ITEMS_FAMILIES = ("qwen", "dsv41", "nemochonk", "inkling2")
-DETAIL_FAMILIES = frozenset(("qwen3", "qwen4", "nemochonk", "inkling2"))
+#: Die drei Formen-Engines, deren Schalter aus der Steuerung gelesen sind (23.12.2026):
+#: Muse-Glimmer (`strata-glimmer`/`strata-muse`), Ling 3.2 (`strata-ling32`), Hy4-Flash (`strata-hy4`).
+GLIMMER = ("glimmer",)
+LING32 = ("ling32",)
+HY4 = ("hy4",)
+ALL_ITEMS_FAMILIES = ("qwen", "dsv41", "nemochonk", "inkling2", "glimmer", "ling32", "hy4")
+DETAIL_FAMILIES = frozenset(("qwen3", "qwen4", "nemochonk", "inkling2", "dsv41", "glimmer",
+                                            "ling32", "hy4"))
 
 ENGINE_OPTS: tuple[Opt, ...] = (
     # ---------------------------------------------------------------- Grafikspeicher und Experten
@@ -779,6 +785,271 @@ DSV41_OPTS: tuple[Opt, ...] = (
         result="option.eos.result"),
 )
 
+# ------------------------------------------------- Muse-Glimmer (strata-glimmer, strata-muse)
+# Die Namen stehen wörtlich in strata_control/glimmer_fit.py (ENGINE_FLAGS) und in
+# serve/muse_kind.py. Die Engine ist auf diesem Rechner nicht installiert: die Werte sind aus der
+# Steuerung **gelesen**, nicht gemessen. muse_kind.py hält dagegen fest, dass Muse die Flash-Next-
+# Schalter der Serve-Schicht nicht nimmt (--vram-reserve-mib, --resident-budget-gib, --batch,
+# --expert-cache, die Expert-Profiltabelle) und ein unbekannter Schalter mit einer Zeile auf der
+# Engine-Ausgabe übergangen wird.
+
+GLIMMER_OPTS: tuple[Opt, ...] = (
+    Opt("--ctx", "context", "option.ctx.text",
+        "int", "engine", min=1024, max=1048576, answer="neutral", families=GLIMMER,
+        result="option.ctx.result",
+        origin="option.ctx.engine.glimmer.origin"),
+    Opt("--max-context", "context", "option.max_context.text",
+        "int", "engine", min=1024, max=1048576, answer="placement", families=GLIMMER,
+        result="option.max_context.result",
+        origin="option.max_context.engine.glimmer.origin"),
+    Opt("--parallel", "context", "option.parallel.engine.glimmer.text",
+        "int", "engine", min=1, max=8, answer="neutral", families=GLIMMER,
+        result="option.parallel.engine.glimmer.result",
+        origin="option.parallel.engine.glimmer.origin"),
+    Opt("--chunk", "context", "option.chunk.engine.ling32.text",
+        "int", "engine", min=1, answer="placement", families=GLIMMER,
+        result="option.chunk.engine.glimmer.result",
+        origin="option.chunk.engine.glimmer.origin"),
+    Opt("--kv-swa", "context", "option.kv_swa.text",
+        "int", "engine", min=0, max=65536, answer="placement", families=GLIMMER,
+        result="option.kv_swa.result",
+        result_long="option.kv_swa.result_long",
+        origin="option.kv_swa.origin"),
+    Opt("--tier-hot", "vram", "option.tier_hot.text",
+        "int", "engine", min=0, max=52, answer="placement", families=GLIMMER,
+        result="option.tier_hot.result",
+        result_long="option.tier_hot.result_long",
+        origin="option.tier_hot.origin"),
+    Opt("--host-selector", "vram", "option.host_selector.text",
+        "text", "engine", answer="placement", families=GLIMMER,
+        result="option.host_selector.result",
+        origin="option.host_selector.origin"),
+    Opt("--split-layer", "cards", "option.split_layer.engine.glimmer.text",
+        "int", "engine", min=0, max=52, answer="placement", families=GLIMMER,
+        needs=("two_cards",),
+        result="option.split_layer.engine.glimmer.result",
+        origin="option.split_layer.engine.glimmer.origin"),
+    Opt("--gpus", "cards", "option.gpus.engine.glimmer.text",
+        "int", "engine", min=1, max=8, answer="neutral", families=GLIMMER,
+        result="option.gpus.engine.glimmer.result",
+        origin="option.gpus.engine.glimmer.origin"),
+    Opt("--cpu-ffn", "cpu", "option.cpu_ffn.engine.glimmer.text",
+        "text", "engine", answer="placement", families=GLIMMER,
+        result="option.cpu_ffn.engine.glimmer.result",
+        origin="option.cpu_ffn.engine.glimmer.origin"),
+    Opt("--suffix", "draft", "option.suffix.engine.glimmer.text",
+        "bool", "engine", answer="placement", families=GLIMMER,
+        result="option.suffix.engine.glimmer.result",
+        origin="option.suffix.engine.glimmer.origin"),
+    Opt("--draft", "draft", "option.draft.engine.glimmer.text",
+        "pfad", "engine", answer="placement", families=GLIMMER,
+        result="option.draft.engine.glimmer.result",
+        origin="option.draft.engine.glimmer.origin"),
+    Opt("--vision-mode", "model", "option.vision_mode.text",
+        "enum", "engine", values=("cpu", "gpu"), answer="neutral", families=GLIMMER,
+        result="option.vision_mode.result",
+        origin="option.vision_mode.engine.glimmer.origin"),
+)
+
+# --------------------------------------------------- Ling 3.2 Air (strata-ling32)
+# Die Namen stehen wörtlich in strata_control/ling32_fit.py und in serve/ling32_kind.py. Auch hier:
+# gelesen, nicht gemessen — die Engine fehlt auf diesem Rechner. Die Worte für die Speicherstufe
+# (--tier A|B|C, TIER_FLAG in ling32_fit.py) und die Sprungbreite des Experten-Übersprungens
+# (--skip-tau, env STRATA_L32_SKIP_TAU) sind dort belegt.
+
+LING32_OPTS: tuple[Opt, ...] = (
+    Opt("--ctx", "context", "option.ctx.text",
+        "int", "engine", min=1024, max=1048576, answer="neutral", families=LING32,
+        result="option.ctx.result",
+        origin="option.ctx.engine.ling32.origin"),
+    Opt("--chunk", "context", "option.chunk.engine.ling32.text",
+        "int", "engine", min=1, answer="placement", families=LING32,
+        result="option.chunk.engine.ling32.result",
+        result_long="option.chunk.engine.ling32.result_long",
+        origin="option.chunk.engine.ling32.origin"),
+    Opt("--threads", "cpu", "option.threads.engine.ling32.text",
+        "int", "engine", min=1, max=256, answer="neutral", families=LING32,
+        result="option.threads.engine.ling32.result",
+        origin="option.threads.engine.ling32.origin"),
+    Opt("--tier", "vram", "option.tier.text",
+        "enum", "engine", values=("auto", "vram", "hybrid", "nvme"), default="auto",
+        answer="placement", families=LING32,
+        result="option.tier.result",
+        result_long="option.tier.result_long",
+        origin="option.tier.origin"),
+    Opt("--tier-pool", "vram", "option.tier_pool.text",
+        "enum", "engine", values=("auto", "on", "off"), default="auto", answer="placement",
+        families=LING32,
+        result="option.tier_pool.result",
+        result_long="option.tier_pool.result_long",
+        origin="option.tier_pool.origin"),
+    Opt("--vram-budget-gib", "vram", "option.vram_budget_gib.text",
+        "zahl", "engine", min=0, answer="placement", families=LING32,
+        result="option.vram_budget_gib.result",
+        origin="option.vram_budget_gib.origin"),
+    Opt("--ram-budget-gib", "files", "option.ram_budget_gib.text",
+        "zahl", "engine", min=0, answer="placement", families=LING32,
+        result="option.ram_budget_gib.result",
+        origin="option.ram_budget_gib.origin"),
+    Opt("--turbo-ssd", "files", "option.turbo_ssd.text",
+        "bool", "engine", answer="placement", families=LING32,
+        result="option.turbo_ssd.result",
+        origin="option.turbo_ssd.origin"),
+    Opt("--map-experts", "files", "option.map_experts.engine.ling32.text",
+        "bool", "engine", answer="placement", families=LING32,
+        result="option.map_experts.engine.ling32.result",
+        origin="option.map_experts.engine.ling32.origin"),
+    Opt("--cpu-coexec", "cpu", "option.cpu_coexec.text",
+        "int", "engine", min=0, max=256, answer="placement", families=LING32,
+        result="option.cpu_coexec.result",
+        origin="option.cpu_coexec.origin"),
+    Opt("--tc", "cpu", "option.tc.text",
+        "int", "engine", min=1, max=256, answer="placement", families=LING32,
+        backends=("cuda",),
+        result="option.tc.result",
+        result_long="option.tc.result_long",
+        origin="option.tc.origin"),
+    Opt("--tc-moe", "cpu", "option.tc_moe.text",
+        "int", "engine", min=1, max=512, answer="placement", families=LING32,
+        backends=("cuda",),
+        result="option.tc_moe.result",
+        origin="option.tc_moe.origin"),
+    Opt("--mla-kernel", "cpu", "option.mla_kernel.text",
+        "enum", "engine", values=("auto", "simt"), default="auto", answer="placement",
+        families=LING32, backends=("cuda",),
+        result="option.mla_kernel.result",
+        origin="option.mla_kernel.origin"),
+    Opt("--graph", "cpu", "option.graph.engine.ling32.text",
+        "bool", "engine", answer="placement", families=LING32,
+        result="option.graph.engine.ling32.result",
+        origin="option.graph.engine.ling32.origin"),
+    Opt("--skip-tau", "vram", "option.skip_tau.text",
+        "zahl", "engine", min=0.0, max=1.0, answer="quality", families=LING32,
+        result="option.skip_tau.result",
+        result_long="option.skip_tau.result_long",
+        origin="option.skip_tau.origin"),
+    Opt("--spec-block", "draft", "option.spec_block.engine.ling32.text",
+        "int", "engine", min=1, max=16, answer="placement", families=LING32,
+        needs=("spec_on",),
+        result="option.spec_block.engine.ling32.result",
+        origin="option.spec_block.engine.ling32.origin"),
+    Opt("--spec-k", "draft", "option.spec_k.text",
+        "int", "engine", min=1, max=16, answer="placement", families=LING32,
+        needs=("spec_on",),
+        result="option.spec_k.result",
+        origin="option.spec_k.origin"),
+    Opt("--spec-adaptive", "draft", "option.spec_adaptive.text",
+        "bool", "engine", answer="placement", families=LING32,
+        needs=("spec_on",),
+        result="option.spec_adaptive.result",
+        origin="option.spec_adaptive.origin"),
+    Opt("--mtp-auto", "draft", "option.mtp_auto.text",
+        "pfad", "engine", answer="neutral", families=LING32,
+        result="option.mtp_auto.result",
+        origin="option.mtp_auto.origin"),
+    Opt("thinking", "sampling", "option.thinking.text",
+        "enum", "engine", values=("on", "off"), default="off", answer="longer", families=LING32,
+        result="option.thinking.result",
+        result_long="option.thinking.result_long",
+        origin="option.thinking.origin"),
+    Opt("--vision-device", "model", "option.vision_device.text",
+        "enum", "engine", values=("cpu", "gpu"), answer="neutral", families=LING32,
+        needs=("vision_program",),
+        result="option.vision_device.result",
+        origin="option.vision_device.origin"),
+    Opt("--vision-max-pixels", "model", "option.vision_max_pixels.text",
+        "int", "engine", min=0, answer="neutral", families=LING32,
+        needs=("vision_program",),
+        result="option.vision_max_pixels.result",
+        origin="option.vision_max_pixels.origin"),
+)
+
+# ----------------------------------------------------------- Hy4-Flash (strata-hy4)
+# Die Namen stehen wörtlich in strata_control/hy4_fit.py, hy4_family.py und in serve/hy4_kind.py.
+# Gelesen, nicht gemessen. Hy4-Flash dient mit **einer** Karte in einer Anfrage (hy4_fit.py:
+# „hy4-flash currently serves one inference request at the time“); die Speicherarten heßen
+# --ssd-experts, --ram-experts-gb und --expert-vram.
+
+HY4_OPTS: tuple[Opt, ...] = (
+    Opt("--context", "context", "option.context.engine.hy4.text",
+        "int", "engine", min=1024, max=1048576, answer="neutral", families=HY4,
+        result="option.context.engine.hy4.result",
+        origin="option.context.engine.hy4.origin"),
+    Opt("--max-context", "context", "option.max_context.text",
+        "int", "engine", min=1024, max=1048576, answer="placement", families=HY4,
+        result="option.max_context.result",
+        origin="option.max_context.engine.hy4.origin"),
+    Opt("--parallel", "context", "option.parallel.engine.hy4.text",
+        "int", "engine", min=1, max=1, default="1", answer="neutral", families=HY4,
+        result="option.parallel.engine.hy4.result",
+        origin="option.parallel.engine.hy4.origin"),
+    Opt("--prefill-chunk", "prompt", "option.prefill_chunk.engine.hy4.text",
+        "int", "engine", min=256, max=262144, answer="placement", families=HY4,
+        result="option.prefill_chunk.engine.hy4.result",
+        origin="option.prefill_chunk.engine.hy4.origin"),
+    Opt("--expert-vram", "vram", "option.expert_vram.text",
+        "zahl", "engine", min=0, answer="placement", families=HY4,
+        result="option.expert_vram.result",
+        origin="option.expert_vram.origin"),
+    Opt("--ram-experts-gb", "files", "option.ram_experts_gb.text",
+        "zahl", "engine", min=0, answer="placement", families=HY4,
+        result="option.ram_experts_gb.result",
+        result_long="option.ram_experts_gb.result_long",
+        origin="option.ram_experts_gb.origin"),
+    Opt("--ssd-experts", "files", "option.ssd_experts.text",
+        "bool", "engine", answer="placement", families=HY4,
+        result="option.ssd_experts.result",
+        result_long="option.ssd_experts.result_long",
+        origin="option.ssd_experts.origin"),
+    Opt("--no-resident-experts", "vram", "option.no_resident_experts.text",
+        "bool", "engine", answer="placement", families=HY4,
+        result="option.no_resident_experts.result",
+        origin="option.no_resident_experts.origin"),
+    Opt("--layer-split", "cards", "option.layer_split.engine.hy4.text",
+        "int", "engine", min=0, max=100, answer="placement", families=HY4,
+        needs=("two_cards",),
+        result="option.layer_split.engine.hy4.result",
+        origin="option.layer_split.engine.hy4.origin"),
+    Opt("--gpus", "cards", "option.gpus.engine.hy4.text",
+        "int", "engine", min=1, max=8, answer="neutral", families=HY4,
+        result="option.gpus.engine.hy4.result",
+        origin="option.gpus.engine.hy4.origin"),
+    Opt("--threads", "cpu", "option.threads.engine.hy4.text",
+        "int", "engine", min=1, max=256, answer="neutral", families=HY4,
+        result="option.threads.engine.hy4.result",
+        origin="option.threads.engine.hy4.origin"),
+    Opt("--session-reuse", "cache", "option.session_reuse.text",
+        "enum", "engine", values=("1", "0"), default="1", answer="placement", families=HY4,
+        result="option.session_reuse.result",
+        origin="option.session_reuse.origin"),
+    Opt("--conversation-cache-mib", "cache", "option.conversation_cache_mib.engine.hy4.text",
+        "int", "engine", min=0, answer="placement", families=HY4,
+        result="option.conversation_cache_mib.engine.hy4.result",
+        origin="option.conversation_cache_mib.engine.hy4.origin"),
+    Opt("--conversation-cache-slots", "cache", "option.conversation_cache_slots.engine.hy4.text",
+        "int", "engine", min=0, answer="neutral", families=HY4,
+        result="option.conversation_cache_slots.engine.hy4.result",
+        origin="option.conversation_cache_slots.engine.hy4.origin"),
+    Opt("--draft", "draft", "option.draft.engine.hy4.text",
+        "enum", "engine", values=("off", "dfly2"), default="dfly2", answer="placement", families=HY4,
+        result="option.draft.engine.hy4.result",
+        result_long="option.draft.engine.hy4.result_long",
+        origin="option.draft.engine.hy4.origin"),
+    Opt("--draft-tokens", "draft", "option.draft_tokens.engine.hy4.text",
+        "int", "engine", min=1, max=7, answer="placement", families=HY4,
+        result="option.draft_tokens.engine.hy4.result",
+        origin="option.draft_tokens.engine.hy4.origin"),
+    Opt("--dfly-model", "draft", "option.dfly_model.text",
+        "pfad", "engine", answer="neutral", families=HY4,
+        result="option.dfly_model.result",
+        origin="option.dfly_model.origin"),
+    Opt("--vision-shard", "model", "option.vision_shard.text",
+        "bool", "engine", answer="neutral", families=HY4,
+        needs=("vision_program",),
+        result="option.vision_shard.result",
+        origin="option.vision_shard.origin"),
+)
+
 # --------------------------------------------------------------------------- Laufzeit-Konfiguration (Keys)
 
 CONFIG_OPTS: tuple[Opt, ...] = (
@@ -1069,6 +1340,34 @@ START_TEMPLATES: tuple[Template, ...] = (
     # NemoChonk: die Config-Prüfung kennt medium und max (xhigh→max, serve/server_parts/http_api.py::
     # clean_shared_defaults), die Anfrage selbst nur low/high/max (serve/nemochonk_dialect.py:344, 350).
     # Vorgabe der Familie ist high (serve/nemochonk_kind.py:90).
+    Template("component:strata-dsv41", "dsv41", "DeepSeek-V4.1-Flash-1214",
+            ("none", "low", "medium", "high"),
+            ("none", "low", "medium", "high", "max")),
+    # DeepSeek: die Config-Prüfung des servers lässt nur none/low/medium/high zu (http_api.py:401,
+    # dsv41 ist dort keine eigene Gruppe), die Familie selbst nennt none/low/medium/high/max
+    # (strata_control/dsv41_family.py::REASONING_LEVELS, Vorgabe high).
+    Template("component:strata-muse", "glimmer", "Meta Muse-Glimmer 1.5 30B",
+            ("none", "low", "medium", "high", "xhigh"),
+            ("none", "low", "medium", "high", "xhigh")),
+    Template("component:strata-glimmer", "glimmer", "Meta Muse-Glimmer 1.5 30B",
+            ("none", "low", "medium", "high", "xhigh"),
+            ("none", "low", "medium", "high", "xhigh")),
+    # Muse-Glimmer: die Config-Prüfung nimmt none/off/low/medium/high/xhigh (http_api.py:403, muse)
+    # und kehrt max auf xhigh um; die Anfrage nimmt dasselbe, hat aber kein Aus — ihr nächster Wert
+    # ist low (serve/muse_dialect.py::EFFORT und OFF_KWARGS). Beide Startdateien gehören zu ihr:
+    # `strata-muse` und `strata-glimmer` (serve/muse_kind.py::EXE_PREFIXES).
+    Template("component:strata-ling32", "ling32", "inclusionAI Ling-3.2-Air",
+            ("none", "low", "medium", "high", "max"),
+            ("none", "low", "medium", "high", "max")),
+    # Ling 3.2: die Config-Prüfung nimmt none/low/medium/high/max (http_api.py:401). Die einzelne
+    # Anfrage entscheidet dagegen nur an: jede Stufe macht Denken an, nur none/off machen aus
+    # (serve/ling32_dialect.py::wants_thinking). Vorgabe ist aus (P1, ling32_kind.py).
+    Template("component:strata-hy4", "hy4", "Tencent Hy4-Flash",
+            ("none", "low", "medium", "high", "max"),
+            ("none", "low", "medium", "high", "max")),
+    # Hy4-Flash: die Config-Prüfung nimmt none/low/medium/high/max und kehrt xhigh auf max um
+    # (http_api.py:395, 401). Die eigene Vorlage der Familie kennt nur no_think/high/max
+    # (serve/hy4_dialect.py::EFFORT) — low und medium landen dort bei high.
 )
 
 
@@ -1112,7 +1411,7 @@ def templates_lack(components: list[dict]) -> list[dict]:
 # --------------------------------------------------------------------------- Reasoning nach Familie
 
 def _reasoning_opt(class_name: str, families: tuple[str, ...], values: tuple[str, ...],
-                   typ: str = "enum") -> Opt:
+                   typ: str = "enum", *, result: str = "", origin: str = "") -> Opt:
     """Eine Reasoning-Option mit den Werten des jeweiligen Modell-Dialekts."""
     return Opt(
         "reasoning_effort", "sampling",
@@ -1122,28 +1421,45 @@ def _reasoning_opt(class_name: str, families: tuple[str, ...], values: tuple[str
         max=0.99 if typ == "reasoning" else None,
         step="0.1" if typ == "reasoning" else "",
         default="option.reasoning_effort.general.default", answer="longer", families=families,
-        result="option.reasoning_effort.general.result",
-        origin="option.reasoning_effort.general.origin",
+        result=result or "option.reasoning_effort.general.result",
+        origin=origin or "option.reasoning_effort.general.origin",
     )
 
 
 #: Zu welcher Familien-Gruppe eine Vorlage im Katalog gehört.
 FAMILY_TO_TEMPLATE: dict[str, tuple[str, ...]] = {
-    "qwen3": QWEN3, "qwen4": QWEN4, "inkling2": INKLING2, "nemochonk": NEMO,
+    "qwen3": QWEN3, "qwen4": QWEN4, "inkling2": INKLING2, "nemochonk": NEMO, "dsv41": ("dsv41",),
+    "glimmer": GLIMMER, "ling32": LING32, "hy4": HY4,
+}
+
+#: Sätze, die den Grund der Stufen erklären. Ling 3.2 und Hy4-Flash kennen weniger Zustände, als
+#: ihre Namen hergeben: eine Anfrage an Ling entscheidet nur an oder aus (serve/ling32_dialect.py),
+#: Hy4 kehrt low und medium auf high um (serve/hy4_dialect.py::EFFORT), und Muse-Glimmer hat kein
+#: Aus — dort steht low an seiner Stelle (serve/muse_dialect.py::OFF_KWARGS). Ohne diesen Satz
+#: stünde der allgemeine da, und der wäre für diese Familien falsch.
+REASONING_RESULT: dict[tuple[str, str], str] = {
+    ("ling32", "anfrage"): "option.reasoning_effort.ling32.request",
+    ("hy4", "anfrage"): "option.reasoning_effort.hy4.request",
+    ("glimmer", "anfrage"): "option.reasoning_effort.glimmer.request",
 }
 
 #: Familien, deren einzelne Anfrage Zahlen von 0 bis 0,99 annimmt statt fester Stufen
 #: (serve/inkling_dialect.py::normalize_effort). Die Config-Prüfung bleibt bei den Namen.
 NUMBERS_STAGED = ("inkling2",)
 
-#: Eine Reasoning-Option je Startdatei: eine für Config und POST /settings, eine für die Anfrage.
+#: Eine Reasoning-Option je Familie: eine für Config und POST /settings, eine für die Anfrage.
+#: Die Familien kommen dabei nur einmal vor — `strata-muse` und `strata-glimmer` sind dieselbe.
 REASONING_OPTS: tuple[Opt, ...] = tuple(
     opt
-    for template in START_TEMPLATES
+    for familie in tuple(dict.fromkeys(t.model_family for t in START_TEMPLATES))
     for opt in (
-        _reasoning_opt("live", FAMILY_TO_TEMPLATE[template.model_family], template.reasoning_live),
-        _reasoning_opt("anfrage", FAMILY_TO_TEMPLATE[template.model_family], template.reasoning_request,
-                       "reasoning" if template.model_family in NUMBERS_STAGED else "enum"),
+        _reasoning_opt("live", FAMILY_TO_TEMPLATE[familie],
+                       next(t.reasoning_live for t in START_TEMPLATES if t.model_family == familie),
+                       result=REASONING_RESULT.get((familie, "live"), "")),
+        _reasoning_opt("anfrage", FAMILY_TO_TEMPLATE[familie],
+                       next(t.reasoning_request for t in START_TEMPLATES if t.model_family == familie),
+                       "reasoning" if familie in NUMBERS_STAGED else "enum",
+                       result=REASONING_RESULT.get((familie, "anfrage"), "")),
     )
 )
 
@@ -1182,7 +1498,8 @@ STEPS: dict[str, str] = {
 }
 
 
-ALL_ITEMS_OPTS: tuple[Opt, ...] = ENGINE_OPTS + DSV41_OPTS + CONFIG_OPTS + REQUEST_OPTS + ENV_OPTS + REASONING_OPTS
+ALL_ITEMS_OPTS: tuple[Opt, ...] = (ENGINE_OPTS + DSV41_OPTS + GLIMMER_OPTS + LING32_OPTS + HY4_OPTS
+                                   + CONFIG_OPTS + REQUEST_OPTS + ENV_OPTS + REASONING_OPTS)
 BY_NAME: dict[str, Opt] = {}
 # Ältere Prüfskripte erwarten für eine unbekannte Qwen-Config den generischen Eintrag. Die
 # familienabhängige Auswahl erfolgt ausdrücklich über option_fuer, nicht über diese Reihenfolge.
@@ -1216,9 +1533,13 @@ def option_for(name: str, class_name: str, family: str = "", model_family: str =
             if model_family in opt.families:
                 return opt
         # Wenn es familienabhängige Alternativen gibt, aber keine passt, nicht auf einen
-        # anderen Dialekt ausweichen.
-        if any(any(f in DETAIL_FAMILIES for f in o.families) and
-               not any(f in ("qwen", "dsv41") for f in o.families) for o in candidates):
+        # anderen Dialekt ausweichen. Die eigene Engine-Familie der Config ist dabei kein
+        # Ausweichen: eine qwen3-Config nimmt ihre qwen-Reihe, auch wenn derselbe Name bei
+        # Hy4-Flash oder Muse-Glimmer eine andere Bedeutung hat (`--max-context`).
+        eigene = any(family in o.families for o in candidates)
+        if not eigene and any(any(f in DETAIL_FAMILIES for f in o.families) and
+                              not any(f in ("qwen", "dsv41") for f in o.families)
+                              for o in candidates):
             return None
     if family:
         for opt in candidates:
@@ -1250,6 +1571,12 @@ SPEED = {
     "min_free_vram_mib", "--resident-budget-gib", "--resident-experts", "--resident-cpu-experts",
     "--mmap-experts", "--gpu-only-full", "--layer-split", "--graph-only",
     "--split-device", "--split-skip-if-fits", "--tp",
+    # dieselben Lager bei den Formen-Engines von Ling 3.2, Hy4-Flash und Muse-Glimmer (die Namen
+    # stehen in ihrer Steuerung: strata_control/ling32_fit.py::TIER_FLAG, strata_control/hy4_fit.py
+    # ::ssd_mode_flags, serve/muse_kind.py::engine_args)
+    "--tier", "--tier-pool", "--tier-hot", "--vram-budget-gib", "--ram-budget-gib",
+    "--expert-vram", "--ram-experts-gb", "--ssd-experts", "--no-resident-experts",
+    "--turbo-ssd", "--map-experts", "--host-selector", "--cpu-ffn",
     # Nachschichten und Anordnen während des Laufes
     "--adapt-async", "--adapt-decay", "--adapt-every", "--adapt-min-gain", "--adapt-swaps",
     "--peer-adapt-swaps", "--peer-device", "--peer-prefill-rows", "--peer-reserve-mib",
@@ -1261,7 +1588,9 @@ SPEED = {
     "--ple-inflight", "--ple-io", "--ple-row-cache", "--no-ple-prefetch", "--prefill-head-alias",
     # Rechenarbeit und Vorladen
     "--prefill", "--prefill-chunk", "--prefill-pipe", "--prefill-until", "--no-prefill-borrow",
+    "--chunk", "--session-reuse",
     "--kv", "--kv-grow", "--no-kv-grow", "--kv-resident", "--max-context", "--threads",
+    "--cpu-coexec", "--tc", "--tc-moe", "--mla-kernel", "--graph",
     "--aux-cpus", "--cpu-threads", "--host-core", "--pool-affinity", "--pool-cores",
     "--pool-tasks", "--pool-workers", "--no-pool", "--no-host-worker", "--no-capture",
     "--pipeline-windows",
@@ -1272,6 +1601,7 @@ SPEED = {
     "--spec-min-p", "--lookup-chain", "--lookup-chain-min", "--lookup-max-t", "--lookup-sizes",
     "--mtp", "--mtp-draft-vocab",
     "--mtp-hnorm", "--mtp-max-t", "--mtp-q4",
+    "--spec-block", "--spec-k", "--spec-adaptive", "--mtp-auto", "--suffix", "--draft-tokens",
     # mehrere Anfragen gemeinsam und die Schubleiter dahinter
     "--batch", "--batch-mtp", "--batch-groups", "--prefill-yield-tokens",
     "--pcie-frac", "--pcie-mode", "--ram-keep-gib",

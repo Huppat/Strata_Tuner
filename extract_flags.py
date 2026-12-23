@@ -16,6 +16,7 @@ Ausgabe: data/inventur.json mit einem Eintrag pro Flag und was ueber es bekannt 
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -40,8 +41,33 @@ CONTROL_ROOT = Path.home() / ".local/share/strata/components/control"
 
 #: Familien ohne Hilfetext: ihre Schalter stehen als Wort in den Modulen des Control-Paketes.
 #: Die Serve-Schicht nennt in ihrer Nutzungazeile, welche Schalter die Engine wirklich annimmt.
-FAMILIES_SOURCES = {"nemochonk": ("strata_control/nemochonk_fit.py", "strata_control/nemochonk_family.py",
-                                  "serve/nemochonk_kind.py", "serve/nemochonk_dialect.py")}
+#: Jede Familie nennt die Serve-Schicht (die den Start zusammenbaut) und die Control-Schicht
+#: (die ihn prüft); beide zusammen ergeben die Menge, die die Engine ihrerseils annimmt.
+FAMILIES_SOURCES = {
+    "nemochonk": ("strata_control/nemochonk_fit.py", "strata_control/nemochonk_family.py",
+                  "serve/nemochonk_kind.py", "serve/nemochonk_dialect.py"),
+    "dsv41": ("strata_control/dsv41_fit.py", "strata_control/dsv41_family.py", "serve/dsv41_kind.py"),
+    "glimmer": ("strata_control/glimmer_fit.py", "strata_control/glimmer_family.py",
+                "serve/muse_kind.py", "serve/muse_dialect.py", "serve/glimmer_kind.py",
+                "serve/glimmer_dialect.py"),
+    "ling32": ("strata_control/ling32_fit.py", "strata_control/ling32_family.py",
+               "serve/ling32_kind.py", "serve/ling32_dialect.py"),
+    "hy4": ("strata_control/hy4_fit.py", "strata_control/hy4_family.py", "strata_control/hy4_flash.py",
+            "serve/hy4_kind.py", "serve/hy4_dialect.py"),
+    "inkling2": ("strata_control/inkling_fit.py", "strata_control/inkling_family.py",
+                 "serve/inkling_kind.py", "serve/inkling_dialect.py"),
+    "qwen4": ("strata_control/qwen4_fit.py", "strata_control/qwen4_family.py",
+              "serve/qwen4_kind.py", "serve/qwen4_dialect.py"),
+}
+
+#: Startdatei → Familienname im Katalog. Die Formen-Engine heßt anders als die Familie, die ihr
+#: Schalter im Katalog bekommt (`strata-muse` und `strata-glimmer` gehören beide zu glimmer).
+SHAPE_TO_FAMILY = {"q4_lite": "qwen4", "inkling2": "inkling2", "nemochonk": "nemochonk",
+                   "dsv41": "dsv41", "glimmer": "glimmer", "ling32": "ling32", "hy4": "hy4"}
+
+#: Startdateien, deren Engine nicht installiert ist: ihr Hilfetext ist nicht zu lesen, deshalb gilt
+#: nur, was die Steuerung nennt — und das ist gelesene Quelle, kein Messwert.
+NO_HELP_ENGINES = ("dsv41", "glimmer", "ling32", "hy4", "inkling2", "qwen4")
 
 #:Vom Nutzer bestätigte Flags, die nicht im Control-Quelltext stehen. Sie müssen bei jeder
 #: Extraktion erhalten bleiben, sonst verschwindet die Option wieder aus dem Tuner.
@@ -60,6 +86,27 @@ def last_control() -> Path | None:
     return None
 
 
+#: Schalter, die die Steuerung einer Familie ausdrücklich ablehnt: in ihren Modulzeilen steht, was
+#: die Engine **nicht** hat („takes none of the Flash-Next flags serve adds …“). Die Wörter werden
+#: trotzdem gefunden, weil in demselben Absatz die eigene Nutzungazeile steht — in der Inventur
+#: stehen sie deshalb als abgelehnt, und die Prüfskala läßt sie nicht als eigenen Schalter durch.
+#: Die Angabe stammt wörtlich aus serve/muse_kind.py, serve/ling32_kind.py, serve/hy4_kind.py und
+#: serve/nemochonk_kind.py (Fassung 0.1.92).
+NOT_TAKEN = {
+    "glimmer": ("--vram-reserve-mib", "--resident-budget-gib", "--batch"),
+    "ling32": ("--vram-reserve-mib", "--resident-budget-gib", "--batch"),
+    "hy4": ("--vram-reserve-mib", "--resident-budget-gib", "--pool-workers", "--batch"),
+    "nemochonk": ("--vram-reserve-mib", "--batch"),
+}
+
+NOT_TAKEN_DOC = {
+    "glimmer": "serve/muse_kind.py: takes none of the Flash-Next flags",
+    "ling32": "serve/ling32_kind.py: takes none of the Flash-Next flags",
+    "hy4": "serve/hy4_kind.py: strata-hy4 does not have these flags",
+    "nemochonk": "serve/nemochonk_kind.py: takes none of the Flash-Next flags",
+}
+
+
 def switch_from_the_control(family: str) -> tuple[dict[str, dict], str]:
     """Die Schalter einer Familie, wörtlich aus ihren Control-Modulen gelesen — nicht gemessen.
     Dazu die Fassung, aus der sie stammen."""
@@ -75,16 +122,61 @@ def switch_from_the_control(family: str) -> tuple[dict[str, dict], str]:
         for flag in sorted(set(SRC_WORD.findall(text))):
             entry = entries.setdefault(flag, {"help": [], "metavars": [], "help_default": None})
             entry["accepted_by_source"] = True
-            entry.setdefault("source_doc", f"control {control.name}: strata_control/{file}")
+            entry.setdefault("source_doc", f"control {control.name}: {file}")
     for flag, source in EXTRA_FLAGS.get(family, {}).items():
         entry = entries.setdefault(flag, {"help": [], "metavars": [], "help_default": None})
         entry["accepted_by_source"] = True
         entry["source_doc"] = source
+    # Die abgelehnten Schalter bleiben stehen, aber als das, was sie sind: von der Engine nicht
+    # genommen. Sonst liest die Prüfskala einen Katalogschalter durch, den keine Engine annimmt.
+    for flag in NOT_TAKEN.get(family, ()):
+        entry = entries.get(flag) or {"help": [], "metavars": [], "help_default": None}
+        entry["accepted_by_source"] = False
+        entry["not_taken"] = True
+        entry["source_doc"] = f"{NOT_TAKEN_DOC[family]} ({control.name})"
+        entries[flag] = entry
     return (entries, control.name) if entries else ({}, "")
 
 
-def engine_binaries() -> list[Path]:
-    out: list[Path] = []
+def keep_the_old_bestand(inventur: dict[str, dict]) -> None:
+    """Die frühere Inventur bleibt erhalten, wo die neue Quelle nichts weiß.
+
+    `extract_flags.py` schreibt die Datei jedes Mal ganz neu. Die Schalter, die einmal aus einem
+    Quelltext-Checkout oder einer installierten Engine stammen, sind danach nicht mehr zu
+    beschaffen: der Checkout liegt nicht mehr hier, und die Engine einer Form ist oft nicht
+    installiert. Ohne Zusammenführen wären sie mit einem einzigen Lauf verloren — bei den
+    Qwen-Schaltern wären das 90 von 194 gewesen (Stand 23.12.2026).
+    """
+    if not OUT.is_file():
+        return
+    try:
+        vorher = json.loads(OUT.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    for familie, eintraege in vorher.items():
+        if familie == "engines" or not isinstance(eintraege, dict):
+            continue
+        neu = inventur.setdefault(familie, {})
+        for flag, eintrag in eintraege.items():
+            if flag not in neu:
+                neu[flag] = eintrag
+                continue
+            for feld, wert in eintrag.items():
+                # Die neue Auskunft über das Annehmen schlägt die alte immer: die Quelle der
+                # früheren Datei ist oft nicht mehr zu beschaffen, die Steuerung hier schon.
+                if feld in ("not_taken", "accepted_by_source"):
+                    continue
+                if not neu[flag].get(feld):
+                    neu[flag][feld] = wert
+
+
+def engine_binaries() -> list[tuple[Path, str]]:
+    """Die Engine-Programme auf der Platte: das allgemeine und je Modellform ihr eigenes.
+    Dazu die Familie, der ihr Hilfetext gehört (``""`` beim allgemeinen).
+
+    Die Formen-Engine liegen nicht unter `components/engine`, sondern neben ihr:
+    `components/shapes/<form>/engine/<fassung>-<plattform>-<backend>/`."""
+    out: list[tuple[Path, str]] = []
     for root in ENGINE_ROOTS:
         if not root.is_dir():
             continue
@@ -92,7 +184,17 @@ def engine_binaries() -> list[Path]:
             for name in ("strata", "strata-split-2-sm120", "strata-split-2-sm86", "strata-dsv41"):
                 p = build / name
                 if p.is_file():
-                    out.append(p)
+                    out.append((p, "dsv41" if "dsv41" in name else ""))
+    for form in SHAPE_TO_FAMILY:
+        root = Path.home() / ".local/share/strata/components/shapes" / form / "engine"
+        if not root.is_dir():
+            continue
+        for build in sorted(root.iterdir(), reverse=True):
+            for p in sorted(build.iterdir()):
+                if (p.is_file() and p.name.startswith("strata") and not p.suffix
+                        and os.access(p, os.X_OK)):
+                    out.append((p, SHAPE_TO_FAMILY[form]))
+                    break
     return out
 
 
@@ -201,22 +303,21 @@ def main() -> int:
 
     inventur: dict[str, dict] = {"qwen": {}, "dsv41": {}, "engines": []}
 
-    for binary in engine_binaries():
+    for binary, familie in engine_binaries():
         text, rc = run_help(binary)
         flags = parse_help(text)
         inventur["engines"].append({
             "path": str(binary),
+            "family": familie,
             "help_returncode": rc,
             "help_lines": len(text.splitlines()),
             "help_flags": sorted(flags),
             "help_truncated": rc != 0 and len(flags) > 100,
         })
-        if "dsv41" in binary.name:
-            for f, e in flags.items():
-                inventur["dsv41"].setdefault(f, {}).update({k: v for k, v in e.items() if v})
-        else:
-            for f, e in flags.items():
-                inventur["qwen"].setdefault(f, {}).update({k: v for k, v in e.items() if v})
+        ziel = "qwen" if familie == "" else familie
+        inventur.setdefault(ziel, {})
+        for f, e in flags.items():
+            inventur[ziel].setdefault(f, {}).update({k: v for k, v in e.items() if v})
 
     for kind, path in (("qwen", qwen_src), ("dsv41", ds_src)):
         if not path:
@@ -232,12 +333,23 @@ def main() -> int:
             if doc:
                 entry.setdefault("source_doc", doc)
 
-    for family in FAMILIES_SOURCES:
-        entries, version = switch_from_the_control(family)
-        inventur[family] = entries
-        if entries:
-            print(f"  {family}: {len(entries)} Schalter aus Control {version}")
+    for familie in FAMILIES_SOURCES:
+        eintraege, version = switch_from_the_control(familie)
+        ziel = inventur.setdefault(familie, {})
+        for flag, eintrag in eintraege.items():
+            alt = ziel.setdefault(flag, {"help": [], "metavars": [], "help_default": None})
+            if eintrag.get("not_taken"):
+                alt["not_taken"] = True
+                alt["accepted_by_source"] = False
+                alt["source_doc"] = eintrag["source_doc"]
+                continue
+            alt["accepted_by_source"] = True
+            alt.setdefault("source_doc", eintrag["source_doc"])
+        if eintraege:
+            print(f"  {familie}: {len(ziel)} Schalter"
+                  f"{f' (zuletzt aus Control {version})' if version else ''}")
 
+    keep_the_old_bestand(inventur)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(inventur, indent=1, ensure_ascii=False), encoding="utf-8")
 
