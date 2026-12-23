@@ -39,18 +39,16 @@ except Exception:
 PY
 }
 
-lan_reachable() {
-    python3 - "$URL/api/lan/state" <<'PY'
-import json
-import sys
-import urllib.request
-try:
-    with urllib.request.urlopen(sys.argv[1], timeout=1) as response:
-        data = json.loads(response.read().decode("utf-8"))
-    sys.exit(0 if data.get("lan_modus") is True else 1)
-except Exception:
-    sys.exit(1)
-PY
+stop_existing() {
+    # Nur diese Installation und nur der Tuner-Helfer auf dem gewünschten Port.
+    # Der Strata-Modellserver auf Port 8080 wird hier nie angesprochen.
+    if [ -n "$LAN" ]; then
+        python3 "$HERE/start_helper.py" --url "$URL" --pidfile "$PIDFILE" \
+            --root "$HERE" --port "$PORT" --lan
+    else
+        python3 "$HERE/start_helper.py" --url "$URL" --pidfile "$PIDFILE" \
+            --root "$HERE" --port "$PORT"
+    fi
 }
 
 lan_urls() {
@@ -74,13 +72,11 @@ open_url() {
     fi
 }
 
-if reachable; then
-    if [ -n "$LAN" ] && ! lan_reachable; then
-        echo "Auf Port $PORT läuft bereits ein lokaler Tuner. Für LAN einen anderen Port verwenden." >&2
-        exit 1
-    fi
-    open_url
-    exit 0
+# Ein bereits laufender Helfer wird vor dem Neustart beendet. Der Helfer prüft
+# dabei Prozesspfad, Port und Modus; ein fremder Server bleibt unverändert.
+if ! stop_existing; then
+    echo "Der Tuner konnte nicht sicher neu gestartet werden. Details siehe oben." >&2
+    exit 1
 fi
 
 if [ -n "$LAN" ]; then

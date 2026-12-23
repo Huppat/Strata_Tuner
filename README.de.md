@@ -53,6 +53,8 @@ sh anlassen.sh 8123       # anderer Port
 
 Nur Python 3 (Standardbibliothek). Standardmäßig sitzt der Helfer ausschließlich auf `127.0.0.1`; Strata selbst verwendet standardmäßig `127.0.0.1:8080`.
 
+`start.sh` erkennt einen bereits laufenden Helfer dieses Installationsordners. Vor dem Neustart wird nur dieser verifizierte Helfer auf dem gewählten Port beendet; danach wartet das Skript auf einen freien Port. Ein fremder Server bleibt unverändert und führt zu einer klaren Fehlermeldung statt zu „Address already in use“. Der Strata-Modellserver auf Port 8080 wird dabei nicht beendet. Ein Wechsel zwischen lokalem und LAN-Modus wird ohne manuelle Bereinigung abgelehnt.
+
 ## LAN-Modus zum Lesen und Neustarten
 
 Auf dem Rechner, auf dem Strata im LAN auf Port 8080 dient, startet die reduzierte Seite mit:
@@ -82,8 +84,10 @@ curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py
 | `strata_io.py` | Konfigurationen finden (eine pro gespeicherter Startvorgang, siehe unten), lesen, schreiben (Engine-Flags in `user_args`, Config-Schlüssel oben in der Config, mit Sicherung `.vor-tuner`), Engine anhalten und neu starten, dem laufenden Server Befehle schicken, und vor dem Start auf den freien Grafikspeicher warten. |
 | `measure.py` / `sweep.py` | Messung über `/v1/chat/completions` mit Strom: der dreistufige Messblock (kurz, mittel, lang, jede Runde mit frischem Promptanfang) und die drei Testanfragen mit Denk-Platz; der Messlauf stellt die geänderten Werte als Gruppe zusammen und wendet Engine-Flags wie Config-Schlüssel an. |
 | `tuner.py` + `ui/` | Der Helfer auf `127.0.0.1` und zwei Seiten: `index.html` (Optionen, Messlauf) und `ergebnis.html` (Ergebnis, lädt für sich neu). Mit `--lan` ist `ui/lan.html` die reduzierte Lese-/Neustart-Seite. |
+| `start.sh` / `start_helper.py` | Startet den Helfer im Hintergrund und beendet vor einem Neustart nur den verifizierten eigenen Helfer auf dem gewählten Port. Fremde Server und der Strata-Modellserver bleiben unangetastet. |
 | `lan_discovery.py` | Findet verifizierte Strata-`/health`-Antworten auf Port 8080 in der Nachbar-Tabelle und kleinen lokalen Netzen; keine manuelle IP-Eingabe. |
 | `check_lan.py` | LAN-Regressionstest mit temporärer Config und aufgezeichnetem Neustart; er startet und stoppt kein Modell. |
+| `check_start.py` | Prüft den kontrollierten Helfer-Neustart mit Mock-Prozessen: eigener Helfer, fremder Server, Moduswechsel und freier Port. Es wird kein echter Prozess beendet. |
 | `check_catalog_gaps.py` | Liest nur und meldet Lücken im Katalog: fehlender Satz, unpassender Typ, kein Bereich, keine Vorgabe. |
 | `check_measurement.py` | Liest nur und prüft die Messung: bestehen die Testanfragen gegen Musterantworten, sind die Stufen gestaffelt, stimmt die Kandidatenzahl, vergleicht sie Median und beste Runde, verbietet die Reaktion nicht mehr das Urteil, schreibt die
    Gruppe beide Arten von Änderungen, und trennt die Vergleichsregel „nicht gemessen“ von „falsch“? |
@@ -99,7 +103,7 @@ curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py
 | `check_test_requests.py` | Liest nur und prüft die Messanfrage: die Chat-Vorgaben neben der Config werden gelesen, Temperatur und Reasoning-Grund stehen in der Anfrage, die Anzeige der aktuellen Einstellung kommt daraus, und die Testanfragen bleiben bei Temperatur 0. Startet nichts, schreibt nichts in die echte Datei. |
 | `check_run.py` | Liest nur und prüft das Aufräumen am Laufende (Config zurück, Modell wieder hoch, auch in der Betriebsart „laufender Server“), dass die Gewinner des Automatiklaufes die Gruppe füllen und dass eine Options­tabelle einer anderen Fassung weiter Hebel anbietet. Dazu die zwei Kopplungen der englischen Umbenennung: die Stände eines Laufes müssen in Helfer und Ergebnisseite gleich heißen, und die Hebeltabelle muss in denselben Feldern lesen wie der Übersetzer (`environment` gegen das alte `umgebung`). Der Engine-Start ist nur aufgezeichnet. |
 | `check_restart.py` | Liest nur und prüft den Neustart: Worker und Engine werden sofort beendet, danach wird der Port vor dem Start geprüft, der Start nimmt die Config-Datei statt der Startvorgabe, und ein fehlgeschlagener Neustart lässt das Schreibergebnis auf dem Bildschirm. **Kein Prüfstück darf ein laufendes Modell anhalten:** `strata_io.stop` und `worker_stop` verweigern das, solange `STRATA_TUNER_PRUEFUNG` gesetzt ist (21.12.2026, 00:47 Uhr: ein Prüfstück hatte das laufende Modell beendet). |
-| `check_update.py` | Liest nur und prüft den Update-Thread ohne ein echtes Update oder einen Modellstopp: der Thread erhält den richtigen Parameternamen, und auch ein Fehler im Update-Lauf oder beim Threadstart beendet den „laufend“-Status mit einer Fehlermeldung. |
+| `check_update.py` | Liest nur und prüft den Update-Thread ohne ein echtes Update oder einen Modellstopp: der Thread erhält den richtigen Parameternamen, Fehler im Update-Lauf oder beim Threadstart beenden den „laufend“-Status, und ein nach dem Update bereits laufender Server mit derselben Config wird nicht noch einmal beendet. Fremde Server bleiben unangetastet; bei freiem Port startet die ursprüngliche Config. Nach einem erfolgreichen Update werden alte Protokollzeilen auch im Helfer gelöscht, Fehlermeldungen bleiben sichtbar. |
 
 ## Eine Konfiguration, ein Eintrag im Dropdown
 

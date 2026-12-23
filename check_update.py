@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from types import SimpleNamespace
 from unittest.mock import patch
 
 os.environ["STRATA_TUNER_PRUEFUNG"] = "1"
@@ -85,12 +86,82 @@ def update_start_resets_a_failed_thread_start() -> list[str]:
     return findings
 
 
+def run_update_with_server(current: str, occupied: bool, *, ok: bool = True, returncode: int = 0):
+    """Führt nur den Update-Ablauf mit aufgezeichneten Prozessaufrufen aus."""
+    tuner.UPDATE.update({"laufend": True, "status": None, "meldung": "", "protokoll": ""})
+    result = SimpleNamespace(returncode=returncode, stdout="{}", stderr="")
+    with patch.object(tuner.strata_io, "config_on_port", side_effect=["/tmp/test.json", current]), \
+            patch.object(tuner.strata_io, "worker_on_port", return_value=4711 if occupied else None), \
+            patch.object(tuner.strata_io, "port_make_free", return_value=(True, "")), \
+            patch.object(tuner, "_profil_for", return_value="test"), \
+            patch.object(tuner.strata_io, "new_start", return_value={"ok": True}) as new_start, \
+            patch.object(tuner.subprocess, "run", return_value=result), \
+            patch.object(tuner.strata_io, "update_success",
+                         return_value={"ok": ok, "code": returncode or None, "meldung": "testfehler" if not ok else ""}), \
+            patch.object(tuner, "update_check", return_value={}):
+        tuner._update_run(model_stop=True, port=8080)
+    return new_start, tuner.UPDATE["protokoll"]
+
+
+def update_run_leaves_an_identical_server_alone() -> list[str]:
+    """Strata darf den Server nach dem Update bereits gestartet haben; dann kein zweiter Stopp."""
+    new_start, protocol = run_update_with_server("/tmp/test.json", occupied=True)
+    findings: list[str] = []
+    if new_start.called:
+        findings.append("der Tuner hat den bereits laufenden Server noch einmal neu gestartet")
+    if protocol:
+        findings.append(f"nach dem erfolgreichen Update stehen alte Meldungen im Protokoll: {protocol!r}")
+    return findings
+
+
+def update_run_leaves_a_foreign_server_alone() -> list[str]:
+    """Eine andere Config auf dem Port wird nicht beendet oder stillschweigend übernommen."""
+    new_start, protocol = run_update_with_server("/tmp/other.json", occupied=True)
+    findings: list[str] = []
+    if new_start.called:
+        findings.append("der Tuner hat den fremden Server beendet")
+    if "left untouched" not in protocol:
+        findings.append(f"der Hinweis auf den unangetasteten Server fehlt: {protocol!r}")
+    return findings
+
+
+def update_run_still_starts_a_free_port() -> list[str]:
+    """Ohne Worker auf dem Port bleibt der normale Neustart der ursprünglichen Config erhalten."""
+    new_start, protocol = run_update_with_server("", occupied=False)
+    findings: list[str] = []
+    if protocol:
+        findings.append(f"nach dem Neustart bleibt altes Update-Protokoll stehen: {protocol!r}")
+    if not new_start.called:
+        findings.append("der freie Port wurde nicht mit der ursprünglichen Config neu gestartet")
+    elif new_start.call_args.kwargs.get("config") != "/tmp/test.json":
+        findings.append(f"falsche Config für den Neustart: {new_start.call_args}")
+    return findings
+
+
+def update_run_keeps_failure_messages() -> list[str]:
+    """Ein fehlgeschlagenes Update verliert seinen Grund nicht durch die Bereinigung."""
+    new_start, protocol = run_update_with_server("/tmp/test.json", occupied=True,
+                                                 ok=False, returncode=7)
+    findings: list[str] = []
+    if new_start.called:
+        findings.append("der bereits laufende Server wurde nach einem Fehlschlag neu gestartet")
+    if "testfehler" not in protocol:
+        findings.append(f"die Update-Fehlermeldung fehlt: {protocol!r}")
+    if tuner.UPDATE["status"] != 7:
+        findings.append(f"falscher Update-Status: {tuner.UPDATE['status']}")
+    return findings
+
+
 def main() -> int:
     findings = 0
     for name, probe in (
         ("Update-Thread Parameter", update_start_uses_the_function_parameter),
         ("Update-Thread Fehlerstatus", update_run_ends_after_an_unexpected_error),
         ("Update-Threadstart Fehlerstatus", update_start_resets_a_failed_thread_start),
+        ("Update ohne doppelten Neustart", update_run_leaves_an_identical_server_alone),
+        ("Update lässt fremden Server", update_run_leaves_a_foreign_server_alone),
+        ("Update startet freien Port", update_run_still_starts_a_free_port),
+        ("Update Fehler bleiben sichtbar", update_run_keeps_failure_messages),
     ):
         try:
             reasons = probe()

@@ -131,6 +131,16 @@ def update_start(*, model_stop: bool, port: int | None = None) -> dict:
     return {"ok": True, "laufend": True}
 
 
+def _same_config(path: str, current: str) -> bool:
+    """Ist der nach dem Update laufende Server noch dieselbe Config?"""
+    if not path or not current:
+        return False
+    try:
+        return Path(path).resolve() == Path(current).resolve()
+    except (OSError, ValueError):
+        return path == current
+
+
 def _update_run(*, model_stop: bool, port: int | None) -> None:
     lines: list[str] = []
 
@@ -140,6 +150,7 @@ def _update_run(*, model_stop: bool, port: int | None) -> None:
 
     path = ""
     stopped = False
+    keep_messages = False
     try:
         if model_stop and port:
             path = strata_io.config_on_port(port)
@@ -164,12 +175,35 @@ def _update_run(*, model_stop: bool, port: int | None) -> None:
         if result.stderr:
             notify((result.stderr or "").strip()[-2000:])
         if stopped and path:
-            # Ob das Update gelungen ist oder nicht: das Modell war weg und muss wieder dienen.
-            notify(language.t("helper.update_starts_again", values={"name": Path(path).name}))
-            new = strata_io.new_start(_profil_for(path), config=path, port=port, force=True,
-                                        reporter=notify)
-            notify(language.t("helper.model_serves_again") if new.get("ok") else
-                   language.t("helper.restart_failed", values={"neu": new}))
+            # Strata kann den Server beim Update selbst wieder starten. Dann darf der Tuner ihn
+            # nicht noch einmal über Worker.start() beenden: genau das erzeugt einen doppelten
+            # Neustart. Nur wenn kein Worker mehr auf dem Port ist, starten wir die Config neu.
+            current = strata_io.config_on_port(port)
+            occupied = strata_io.worker_on_port(port) is not None
+            if occupied and _same_config(path, current):
+                notify(language.t("helper.update_server_already_running",
+                                  values={"port": port, "name": Path(path).name}))
+            elif occupied:
+                # Ein fremder oder unbekannter Server wird nicht beendet. Der Update-Stand bleibt
+                # sichtbar; der Nutzer kann ihn selbst prüfen, statt dass der Tuner ihn killt.
+                keep_messages = True
+                notify(language.t("helper.update_server_left_alone",
+                                  values={"port": port, "current": current or "unknown"}))
+            else:
+                notify(language.t("helper.update_starts_again", values={"name": Path(path).name}))
+                new = strata_io.new_start(_profil_for(path), config=path, port=port, force=True,
+                                            reporter=notify)
+                if not new.get("ok"):
+                    keep_messages = True
+                notify(language.t("helper.model_serves_again") if new.get("ok") else
+                       language.t("helper.restart_failed", values={"neu": new}))
+        if result.returncode == 0 and state["ok"] and not keep_messages:
+            # Nach einem erfolgreichen Update gehören die alten Ablaufzeilen nicht mehr auf die
+            # Seite. Auch das interne Protokoll wird geleert, damit ein Neuladen sie nicht wieder
+            # aus /api/update liest. Ein späterer Prüf- oder Neustartfehler bleibt sichtbar.
+            lines.clear()
+            UPDATE["protokoll"] = ""
+            UPDATE["meldung"] = ""
     except (OSError, subprocess.SubprocessError) as exc:
         UPDATE["status"] = -1
         UPDATE["meldung"] = language.t("helper.update_aborted", values={"exc": exc})
@@ -622,6 +656,11 @@ def _profil_for(path: str) -> str | None:
     return None
 
 
+def helper_state() -> dict:
+    """Read-only identity used by start.sh to recognize its own helper."""
+    return {"service": "strata-tuner", "lan": LAN_MODE, "pid": os.getpid()}
+
+
 # --------------------------------------------------------------------------- der Server
 
 class Treatment(BaseHTTPRequestHandler):
@@ -676,6 +715,8 @@ class Treatment(BaseHTTPRequestHandler):
             self._json({"sprache": language.LANGUAGE,
                         "woerter": language.lexicon(),
                         "fehlend": language.missing_keys(language.LANGUAGE)})
+        elif path == "/api/helper":
+            self._json(helper_state())
         elif path == "/api/update":
             self._json(update_state())
         elif path == "/api/options":
@@ -693,6 +734,8 @@ class Treatment(BaseHTTPRequestHandler):
             name = path.lstrip("/")
             typ = "text/javascript; charset=utf-8" if name.endswith(".js") else "text/css; charset=utf-8"
             self._file(UI / name, typ)
+        elif path == "/api/helper":
+            self._json(helper_state())
         elif path == "/api/lan/state":
             self._json(lan_state())
         elif path == "/api/lan/ping":

@@ -47,6 +47,8 @@ sh anlassen.sh 8123       # different port
 
 Only Python 3 (standard library) is required. By default the helper binds exclusively to `127.0.0.1`; Strata itself defaults to `127.0.0.1:8080`.
 
+`start.sh` recognizes a helper that is already running from this installation folder. Before restarting, it stops only that verified helper on the selected port and then waits for a free port. A foreign server is left untouched and produces a clear error instead of “Address already in use”. The Strata model server on port 8080 is not stopped. Switching between local and LAN mode without manual cleanup is refused.
+
 ## LAN read/restart mode
 
 On the computer where Strata serves in the LAN on port 8080, start the reduced page with:
@@ -76,8 +78,10 @@ curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py
 | `strata_io.py` | Finds configurations (one per saved launch, see below), reads and writes them (engine flags in `user_args`, config keys at the top of the config, with a `.vor-tuner` backup), stops and restarts the engine, sends commands to the running server, and waits for free graphics memory before starting. |
 | `measure.py` / `sweep.py` | Measurement via `/v1/chat/completions` with power: the three-stage measurement block (short, medium, long, each round with a fresh prompt prefix) and the three test requests with thinking headroom; the measurement run combines the changed values as a group and applies engine flags like config keys. |
 | `tuner.py` + `ui/` | The helper on `127.0.0.1` and two pages: `index.html` (options, measurement run) and `ergebnis.html` (results, reloads itself). With `--lan`, `ui/lan.html` is the reduced read/restart page. |
+| `start.sh` / `start_helper.py` | Starts the helper in the background and, before a restart, stops only the verified own helper on the selected port. Foreign servers and the Strata model server remain untouched. |
 | `lan_discovery.py` | Finds verified Strata `/health` answers on port 8080 in the local neighbour table and small local subnets; no manual IP input. |
 | `check_lan.py` | Read-only LAN regression test with a temporary config and recorded restart; it starts and stops no model. |
+| `check_start.py` | Checks the controlled helper restart with mock processes: own helper, foreign server, mode change and free port. No real process is stopped. |
 | `check_catalog_gaps.py` | Read-only; reports gaps in the catalog: missing sentence, inappropriate type, no range, no default. |
 | `check_measurement.py` | Read-only; checks the measurement: whether the test requests pass against pattern answers, whether the stages are graduated, whether the candidate count is correct, whether median and best round are compared, whether response time no longer determines the verdict, whether the group writes both kinds of changes, and whether the comparison rule separates “not measured” from “incorrect”. |
 | `options_extract.py` | Retrieves the **measured speed options** of the bundled tuner (`ARMS` in `strata_control/tune_knobs.py` of the installed version) and stores them as `data/optionen-<Fassung>.json`. 16 entries, 12 for flash-next, 4 for qwen36, none for DeepSeek V4.1 (as of 21.12.2026, version 0.1.87). For a new version without its own table, the tuner uses the newest existing one and says so — most options remain valid across versions. |
@@ -92,7 +96,7 @@ curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py
 | `check_test_requests.py` | Read-only; checks the measurement request: the chat defaults next to the config are read, temperature and reasoning reason are in the request, the display of the current setting comes from it, and the test requests remain at temperature 0. Starts nothing and writes nothing to the real file. |
 | `check_run.py` | Read-only; checks cleanup during a run (config restored, model loaded again, also in “running server” mode), that the winners of the automatic run fill the group, and that an options table of another version still offers levers. Also the two couplings of the English rename: the states of a run must have the same names in helper and results page, and the lever table must read the same fields as the translator (`environment` against the old `umgebung`). The engine start is only recorded. |
 | `check_restart.py` | Read-only; checks the restart: the worker and its engine are stopped immediately, the port is checked before starting, the start uses the config file instead of the launch default, and a failed restart leaves the write result on the screen. **No check may stop a running model:** `strata_io.stop` and `worker_stop` refuse this while `STRATA_TUNER_PRUEFUNG` is set (21.12.2026, 00:47: a check had stopped the running model). |
-| `check_update.py` | Read-only; checks the update thread without running a real update or stopping a model: the thread receives the correct parameter name, and an error during the update or thread start ends the “running” state with an error message. |
+| `check_update.py` | Read-only; checks the update thread without running a real update or stopping a model: the thread receives the correct parameter name, errors during the update or thread start end the “running” state, and a server already running after the update with the same config is not stopped again. Foreign servers are left untouched; a free port is started with the original config. After a successful update, old protocol lines are cleared in the helper as well; error messages remain visible. |
 
 ## One configuration, one entry in the dropdown
 

@@ -174,6 +174,8 @@
  "helper.update_reason_7": "reason: the server does not belong to `strata launch` — the tuner stops it itself when you set the check.",
  "helper.update_running": "strata update running …",
  "helper.update_running_already": "the update is already running",
+ "helper.update_server_already_running": "the server on port {port} is already running with {name}; no second restart is needed",
+ "helper.update_server_left_alone": "the server on port {port} uses another or an unknown config ({current}); it was left untouched",
  "helper.update_starts_again": "{name} is started again …",
  "helper.update_stop_server": "the server on port {port} is stopped …",
  "helper.update_through": "the update is through.",
