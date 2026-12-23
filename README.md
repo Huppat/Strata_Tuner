@@ -62,47 +62,26 @@ Four fixes from 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_Tu
 ```sh
 sh start.sh            # interface at http://127.0.0.1:8790
 sh start.sh 8123       # different port
-sh start.sh --lan      # reduced LAN page on 0.0.0.0:8790, see below
 ```
 
 One script does the job: `start.sh` starts the helper in the background, waits until it is reachable and opens the interface in your browser. Installed with `install.py` it is one desktop icon — **Strata Tuner** — that does the same thing by double-click; no terminal needed. Only Python 3 (standard library) is required. By default the helper binds exclusively to `127.0.0.1`; Strata itself defaults to `127.0.0.1:8080`.
 
-`start.sh` recognizes a helper that is already running from this installation folder. Before restarting, it stops only that verified helper on the selected port and then waits for a free port. A foreign server is left untouched and produces a clear error instead of “Address already in use”. The Strata model server on port 8080 is not stopped. Switching between local and LAN mode without manual cleanup is refused.
-
-## LAN read/restart mode
-
-On the computer where Strata serves in the LAN on port 8080, start the reduced page with:
-
-```sh
-sh start.sh --lan
-```
-
-The LAN helper listens on `0.0.0.0:8790` and deliberately has **no API key and no authentication**. Use it only in a trusted LAN. It offers known configurations for reading/loading and a restart of the currently running configuration. Other known configurations remain readable but cannot be started. It does not offer applying changes, live settings, file selection, updates, automatic tuning, or measurements; those routes are rejected by the server itself. Config credentials and environment values are redacted in the view.
-
-If the local Strata `/health` check on `127.0.0.1:8080` fails, the page automatically searches the local neighbour table and small local subnets for Strata on port 8080. The result list shows the model name and IP address. Clicking a result opens `http://<found-IP>:8790/`; no IP address has to be typed. The computer in the list must already have its LAN tuner running, otherwise the button explains that and remains disabled. The search button can be used for a new search.
-
-The normal desktop launcher and `sh start.sh` remain localhost-only. The direct installer command is unchanged:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py | python3 -
-```
+`start.sh` recognizes a helper that is already running from this installation folder. Before restarting, it stops only that verified helper on the selected port and then waits for a free port. A foreign server is left untouched and produces a clear error instead of “Address already in use”. The Strata model server on port 8080 is not stopped.
 
 ## The components
 
 | File | What it does |
 | --- | --- |
 | `extract_flags.py` | Collects the option inventory: `--help` from the installed engines **plus** the parse block in the Strata source text. Writes `data/inventur.json`. |
-| `catalog.py` | The knowledge base: 163 options with German text, type, hard limit (`regel`), measurement suggestion (`vorschlag`), default, its own sentence for the results column, and the conditions under which it applies. |
+| `catalog.py` | The knowledge base: 202 options with German text, type, hard limit (`regel`), measurement suggestion (`vorschlag`), default, its own sentence for the results column, and the conditions under which it applies. |
 | `usage.py` | Decides for each option whether it applies here at all and gives the reason for greying it out. |
 | `strata_io.py` | Finds configurations (one per saved launch, see below), reads and writes them (engine flags in `user_args`, config keys at the top of the config, with a `.vor-tuner` backup), stops and restarts the engine, sends commands to the running server, and waits for free graphics memory before starting. |
 | `measure.py` / `sweep.py` | Measurement via `/v1/chat/completions` with power: the three-stage measurement block (short, medium, long, each round with a fresh prompt prefix) and the three test requests with thinking headroom; the measurement run combines the changed values as a group and applies engine flags like config keys. |
-| `tuner.py` + `ui/` | The helper on `127.0.0.1` and two pages: `index.html` (options, measurement run) and `ergebnis.html` (results, reloads itself). With `--lan`, `ui/lan.html` is the reduced read/restart page. |
+| `tuner.py` + `ui/` | The helper on `127.0.0.1` and two pages: `index.html` (options, measurement run) and `ergebnis.html` (results, reloads itself). |
 | `start.sh` / `start_helper.py` | Starts the helper in the background and, before a restart, stops only the verified own helper on the selected port. Foreign servers and the Strata model server remain untouched. |
-| `lan_discovery.py` | Finds verified Strata `/health` answers on port 8080 in the local neighbour table and small local subnets; no manual IP input. |
-| `check_lan.py` | Read-only LAN regression test with a temporary config and recorded restart; it starts and stops no model. |
 | `check_auto_options.py` | Checks the automatic-tuning labels: language keys are resolved before display and never remain visible as raw keys. |
 | `check_ergebnis_flow.py` | Runs the results page in Node with a screen stub: “write into config” and “measure together” must send name/wert/klasse/aktion in pfad/aenderungen to the helper. Skipped when Node is missing. |
-| `check_start.py` | Checks the controlled helper restart with mock processes: own helper, foreign server, mode change and free port. No real process is stopped. |
+| `check_start.py` | Checks the controlled helper restart with mock processes: own helper, foreign server and free port. No real process is stopped. |
 | `check_catalog_gaps.py` | Read-only; reports gaps in the catalog: missing sentence, inappropriate type, no range, no default. |
 | `check_measurement.py` | Read-only; checks the measurement: whether the test requests pass against pattern answers, whether the stages are graduated, whether the candidate count is correct, whether median and best round are compared, whether response time no longer determines the verdict, whether the group writes both kinds of changes, and whether the comparison rule separates “not measured” from “incorrect”. |
 | `options_extract.py` | Retrieves the **measured speed options** of the bundled tuner (`ARMS` in `strata_control/tune_knobs.py` of the installed version) and stores them as `data/optionen-<Fassung>.json`. 16 entries, 12 for flash-next, 4 for qwen36, none for DeepSeek V4.1 (as of 21.12.2026, version 0.1.87). For a new version without its own table, the tuner uses the newest existing one and says so — most options remain valid across versions. |

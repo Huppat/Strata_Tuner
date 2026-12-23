@@ -69,47 +69,26 @@ Vier Korrekturen vom 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Stra
 ```sh
 sh start.sh            # Oberfläche auf http://127.0.0.1:8790
 sh start.sh 8123       # anderer Port
-sh start.sh --lan      # reduzierte LAN-Seite auf 0.0.0.0:8790, siehe unten
 ```
 
 Ein Skript genügt: `start.sh` startet den Helfer im Hintergrund, wartet, bis er erreichbar ist, und öffnet die Oberfläche im Browser. Mit `install.py` installiert ist dazu ein Desktop-Icon **Strata Tuner**, das per Doppelklick dasselbe tut — ohne Terminal. Nur Python 3 (Standardbibliothek). Standardmäßig sitzt der Helfer ausschließlich auf `127.0.0.1`; Strata selbst verwendet standardmäßig `127.0.0.1:8080`.
 
-`start.sh` erkennt einen bereits laufenden Helfer dieses Installationsordners. Vor dem Neustart wird nur dieser verifizierte Helfer auf dem gewählten Port beendet; danach wartet das Skript auf einen freien Port. Ein fremder Server bleibt unverändert und führt zu einer klaren Fehlermeldung statt zu „Address already in use“. Der Strata-Modellserver auf Port 8080 wird dabei nicht beendet. Ein Wechsel zwischen lokalem und LAN-Modus wird ohne manuelle Bereinigung abgelehnt.
-
-## LAN-Modus zum Lesen und Neustarten
-
-Auf dem Rechner, auf dem Strata im LAN auf Port 8080 dient, startet die reduzierte Seite mit:
-
-```sh
-sh start.sh --lan
-```
-
-Der LAN-Helfer lauscht auf `0.0.0.0:8790` und hat bewusst **keinen API-Schlüssel und keine Authentifizierung**. Nur in einem vertrauenswürdigen LAN verwenden. Er bietet bekannte Konfigurationen zum Lesen/Laden und einen Neustart der aktuell laufenden Konfiguration. Andere bekannte Konfigurationen bleiben lesbar, können aber nicht gestartet werden. Anwenden von Änderungen, Live-Einstellungen, Dateiauswahl, Updates, Auto-Tuning und Messungen werden serverseitig abgelehnt. Zugangsdaten und Umgebungswerte werden in der Anzeige maskiert.
-
-Schlägt der lokale `/health`-Check auf `127.0.0.1:8080` fehl, sucht die Seite automatisch in der Nachbar-Tabelle und in kleinen lokalen Netzen nach Strata auf Port 8080. Die Ergebnisliste zeigt Modellname und IP-Adresse. Ein Klick öffnet `http://<gefundener-IP>:8790/`; eine IP muss nicht eingegeben werden. Auf dem genannten Rechner muss der LAN-Tuner bereits laufen, sonst bleibt der Knopf deaktiviert und erklärt das. Der Suchknopf startet eine neue Suche.
-
-Der normale Desktop-Starter und `sh start.sh` bleiben auf localhost beschränkt. Der direkte Installationsbefehl bleibt unverändert:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py | python3 -
-```
+`start.sh` erkennt einen bereits laufenden Helfer dieses Installationsordners. Vor dem Neustart wird nur dieser verifizierte Helfer auf dem gewählten Port beendet; danach wartet das Skript auf einen freien Port. Ein fremder Server bleibt unverändert und führt zu einer klaren Fehlermeldung statt zu „Address already in use“. Der Strata-Modellserver auf Port 8080 wird dabei nicht beendet.
 
 ## Die Teile
 
 | Datei | Was sie tut |
 | --- | --- |
 | `extract_flags.py` | Holt die Options-Inventur: `--help` der installierten Engines **plus** der Parse-Block im Strata-Quelltext. Schreibt `data/inventur.json`. |
-| `catalog.py` | Die Wissensbasis: 163 Optionen mit deutschem Text, Typ, harter Grenze (`regel`), Messvorschlag (`vorschlag`), Vorgabe, eigenem Satz für die Ergebnis-Spalte und den Bedingungen, unter denen sie gelten. |
+| `catalog.py` | Die Wissensbasis: 202 Optionen mit deutschem Text, Typ, harter Grenze (`regel`), Messvorschlag (`vorschlag`), Vorgabe, eigenem Satz für die Ergebnis-Spalte und den Bedingungen, unter denen sie gelten. |
 | `usage.py` | Entscheidet pro Option, ob sie hier überhaupt gilt, und nennt den Grund für eine Ausgrauung. |
 | `strata_io.py` | Konfigurationen finden (eine pro gespeicherter Startvorgang, siehe unten), lesen, schreiben (Engine-Flags in `user_args`, Config-Schlüssel oben in der Config, mit Sicherung `.vor-tuner`), Engine anhalten und neu starten, dem laufenden Server Befehle schicken, und vor dem Start auf den freien Grafikspeicher warten. |
 | `measure.py` / `sweep.py` | Messung über `/v1/chat/completions` mit Strom: der dreistufige Messblock (kurz, mittel, lang, jede Runde mit frischem Promptanfang) und die drei Testanfragen mit Denk-Platz; der Messlauf stellt die geänderten Werte als Gruppe zusammen und wendet Engine-Flags wie Config-Schlüssel an. |
-| `tuner.py` + `ui/` | Der Helfer auf `127.0.0.1` und zwei Seiten: `index.html` (Optionen, Messlauf) und `ergebnis.html` (Ergebnis, lädt für sich neu). Mit `--lan` ist `ui/lan.html` die reduzierte Lese-/Neustart-Seite. |
+| `tuner.py` + `ui/` | Der Helfer auf `127.0.0.1` und zwei Seiten: `index.html` (Optionen, Messlauf) und `ergebnis.html` (Ergebnis, lädt für sich neu). |
 | `start.sh` / `start_helper.py` | Startet den Helfer im Hintergrund und beendet vor einem Neustart nur den verifizierten eigenen Helfer auf dem gewählten Port. Fremde Server und der Strata-Modellserver bleiben unangetastet. |
-| `lan_discovery.py` | Findet verifizierte Strata-`/health`-Antworten auf Port 8080 in der Nachbar-Tabelle und kleinen lokalen Netzen; keine manuelle IP-Eingabe. |
-| `check_lan.py` | LAN-Regressionstest mit temporärer Config und aufgezeichnetem Neustart; er startet und stoppt kein Modell. |
 | `check_auto_options.py` | Prüft die Beschriftungen im Automatis-Tuning: Sprachschlüssel werden vor der Anzeige aufgelöst und bleiben nie als roher Schlüssel sichtbar. |
 | `check_ergebnis_flow.py` | Führt die Ergebnisseite mit Node und Bildschirm-Attrat aus: „in die Config schreiben“ und „zusammen messen“ müssen dem Helfer name/wert/klasse/aktion in pfad/aenderungen schicken. Ohne Node wird der Prüfauftrag übersprungen. |
-| `check_start.py` | Prüft den kontrollierten Helfer-Neustart mit Mock-Prozessen: eigener Helfer, fremder Server, Moduswechsel und freier Port. Es wird kein echter Prozess beendet. |
+| `check_start.py` | Prüft den kontrollierten Helfer-Neustart mit Mock-Prozessen: eigener Helfer, fremder Server und freier Port. Es wird kein echter Prozess beendet. |
 | `check_catalog_gaps.py` | Liest nur und meldet Lücken im Katalog: fehlender Satz, unpassender Typ, kein Bereich, keine Vorgabe. |
 | `check_measurement.py` | Liest nur und prüft die Messung: bestehen die Testanfragen gegen Musterantworten, sind die Stufen gestaffelt, stimmt die Kandidatenzahl, vergleicht sie Median und beste Runde, verbietet die Reaktion nicht mehr das Urteil, schreibt die
    Gruppe beide Arten von Änderungen, und trennt die Vergleichsregel „nicht gemessen“ von „falsch“? |
