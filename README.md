@@ -38,6 +38,19 @@ parameter name. [Version v0.1.2](https://github.com/Huppat/Strata_Tuner/releases
 corrects the parameter and resets the update state after an error as well. An already running helper
 must be restarted to load the corrected version; this does not stop a model.
 
+## Update note: v0.1.3
+
+Three fixes from 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.3):
+
+- The automatic tuning list showed raw language keys such as `option.vram_elastic.text` instead of
+  the sentence behind the key. Keys are now resolved before display; `check_auto_options.py` guards this.
+- New options from Strata 0.2.40 added: `--batch` / `--batch-mtp` / `--batch-groups` /
+  `--prefill-yield-tokens`, `--lookup-max-t` / `--lookup-sizes`, `--pcie-frac` / `--pcie-mode`,
+  `--ram-keep-gib` and the Inkling-2-Mini tail skip (`STRATA_INK_TAIL_SKIP`).
+- The “measure the checked candidates together” button on the results page sent the wrong keys and
+  hung on a repeated variable; “write into config” sent wrong keys as well. Both buttons now send
+  what the helper reads; `check_ergebnis_flow.py` runs the page in Node and checks both paths.
+
 ## Start
 
 ```sh

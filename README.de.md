@@ -44,6 +44,20 @@ korrigiert den Parameter und setzt den Update-Status auch nach einem Fehler zur�
 laufender Helfer muss neu gestartet werden, damit die korrigierte Fassung geladen wird; dabei wird
 kein Modell gestoppt.
 
+## Update-Hinweis: v0.1.3
+
+Drei Korrekturen vom 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.3):
+
+- Das Automatis-Tuning zeigte rohe Sprachschlüssel wie `option.vram_elastic.text` statt des Satzes
+  dahinter. Die Schlüssel werden jetzt vor der Anzeige aufgelöst; `check_auto_options.py` sichert das.
+- Neue Optionen aus Strata 0.2.40 nachgetragen: `--batch` / `--batch-mtp` / `--batch-groups` /
+  `--prefill-yield-tokens`, `--lookup-max-t` / `--lookup-sizes`, `--pcie-frac` / `--pcie-mode`,
+  `--ram-keep-gib` und der Sprungübersprung für Inkling-2-Mini (`STRATA_INK_TAIL_SKIP`).
+- Der Knopf „getestete Kandidaten zusammen messen“ auf der Ergebnisseite schickte die verkehrten
+  Schlüssel und hing an einer doppelt gelernten Variable; „in die Config schreiben“ schickte
+  ebenfalls verkehrte Schlüssel. Beide Knöpfe schicken jetzt, was der Helfer liest; `check_ergebnis_flow.py`
+  führt die Seite in Node aus und prüft beide Wege.
+
 ## Starten
 
 ```sh
