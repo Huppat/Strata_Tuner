@@ -172,11 +172,48 @@ def model_registry() -> list[dict[str, Any]]:
             if isinstance(m, dict)]
 
 
-def _family(model: str) -> str:
-    """Der Familienname aus dem Modellnamen: qwen3.8-flash-next-iq3_s → qwen3.8,
-    qwen4-35b-a3b-ultra → qwen4-35b-a3b."""
-    hits = re.match(r"(qwen\d+(?:\.\d+)?(?:-\d+b-a\d+b)?|nemochonk|inkling[-\w]*)", model or "")
-    return hits.group(1) if hits else ""
+#: Die Familienwörter der Startvorgaben: dort steht oft nur der Engine-Name.
+_FAM_WÖTERBUCH = {"qwen": "Qwen", "qwen4": "Qwen4 35B A3B", "qwen4-35b-a3b": "Qwen4 35B A3B",
+                  "qwen3.6-35b-a3b": "Qwen3.6 35B A3B", "unsloth": "Qwen3.8 Flash Next",
+                  "nemochonk": "Mistral 5 NemoChonk", "inkling-2-mini": "Inkling 2 Mini",
+                  "inkling2": "Inkling 2 Mini", "dsv41": "DeepSeek V4.1", "ling32": "Ling 3.2",
+                  "hy4": "Hy4", "glimmer": "Glimmer"}
+
+
+def _familien_name(model: str) -> str:
+    """Der Familienname zum Modellnamen, lesbar und sauber getrennt: qwen3.8-flash-next-iq3_s →
+    Qwen3.8 Flash Next, qwen4-35b-a3b-ultra → Qwen4 35B A3B, qwen3.6-35b-a3b → Qwen3.6 35B A3B.
+    Die drei Qwen-Zweige bleiben getrennt: bis 23.12.2026 liefen alle unter „qwen“ zusammen,
+    auf der Config-Seite war das nicht zu unterscheiden (Konfigurations-Auswahl). Achtung:
+    weiter unten im Modul steht `_family` für die Engine-Familie — derselbe Name, andere Frage."""
+    m = (model or "").lower().lstrip()
+    if not m:
+        return ""
+    if m.startswith("swift"):
+        return "Swift 1.5"
+    if m.startswith("qwen3.8") or "flash-next" in m:
+        return "Qwen3.8 Flash Next"
+    if m.startswith("qwen3.6"):
+        return "Qwen3.6 35B A3B"
+    if m.startswith("qwen4"):
+        return "Qwen4 35B A3B"
+    if m.startswith("nemochonk"):
+        return "Mistral 5 NemoChonk"
+    if m.startswith("inkling"):
+        return "Inkling 2 Mini" if "mini" in m else "Inkling 2"
+    if m.startswith("hy3"):
+        return "Hy3"
+    if m.startswith("hy4"):
+        return "Hy4"
+    if m.startswith("ling"):
+        return "Ling 3.2"
+    if "dsv41" in m or m.startswith("deepseek"):
+        return "DeepSeek V4.1"
+    if m.startswith("ornith"):
+        return "Ornith"
+    if "glimmer" in m or "muse" in m:
+        return "Glimmer"
+    return _FAM_WÖTERBUCH.get(m.split("-")[0], "")
 
 
 def configs(additional: list[str] | None = None) -> list[dict[str, Any]]:
@@ -259,7 +296,9 @@ def configs(additional: list[str] | None = None) -> list[dict[str, Any]]:
             "art": art,
             "anzeige": str((default_value or {}).get("name") or slug),
             "modell": model or str((default_value or {}).get("model") or ""),
-            "familie": str((default_value or {}).get("family") or _family(model)),
+            "familie": _familien_name(model or str((default_value or {}).get("model") or ""))
+                       or _FAM_WÖTERBUCH.get(str((default_value or {}).get("family") or ""),
+                                            str((default_value or {}).get("family") or "")),
             "modell_zustand": str((reason or {}).get("component_status") or ""),
             "port": (run or {}).get("port") or (default_value or {}).get("port"),
             "laeuft": bool(source) and str(source) in pending,
@@ -302,7 +341,7 @@ def configs(additional: list[str] | None = None) -> list[dict[str, Any]]:
                          "kein Startvorgang: diese Modellinstallation wurde nie gestartet")
         entry["anzeige"] = name                 # der Name der Registry, nicht der Dateiname
         entry["modell"] = name
-        entry["familie"] = _family(name)
+        entry["familie"] = _familien_name(name)
         off.append(entry)
 
     # Frei hinzugewählte Ordner: ihre Configs bleiben ladinbar, soweit sie nicht schon dabei sind.

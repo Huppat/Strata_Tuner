@@ -328,6 +328,18 @@ One new button and one tidy-up: [Version v0.1.5](https://github.com/Huppat/Strat
 - The readmes no longer list every older version on top: the notes now sit together in one area near
   the end (“Changes in past versions” and “Änderungen früherer Fassungen”).
 
+### v0.1.11
+
+The config list splits the model families apart: [Version v0.1.11](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.11)
+
+- Configurations are now grouped by the model behind them: `Qwen3.6 35B A3B`, `Qwen3.8
+  Flash Next`, and `Qwen4 35B A3B` are separate groups; the old groups came from the engine
+  name and mixed all three together. Each option now also names the model and the port, so
+  `UD-Q6_K_XL 128K` reads `· qwen4-35b-a3b-ud-q6_k_xl · port 8080`. Group headings sort.
+  (Fixes a hidden second `_family` definition that fed the engine family into the config list.)
+- New read-only check `check_config_gruppen.py`: the three Qwen branches must be separate
+  groups and every entry must carry a family.
+
 ### v0.1.10
 
 Start scripts that no longer lose the component folders: [Version v0.1.10](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.10)

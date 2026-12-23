@@ -132,7 +132,7 @@ function configChoiceBuild() {
     if (!groups.has(caption)) groups.set(caption, []);
     groups.get(caption).push(k);
   }
-  for (const [caption, configs] of groups) {
+  for (const [caption, configs] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
     const block = document.createElement("optgroup");
     block.label = caption;
     for (const k of configs) block.append(configOptionBuild(k));
@@ -144,12 +144,16 @@ function configOptionBuild(k) {
   const option = document.createElement("option");
   option.value = k.pfad;
   const extra = [];
+  // Der Modellname bringt die Genauigkeit und den Modellzweig mit — der Anzeiname allein
+  // heißt bei mehreren Familien gleich („UD-Q6_K_XL 128K" ist Qwen3.6 oder Qwen4).
+  if (k.modell && k.modell !== k.anzeige) extra.push(k.modell);
+  if (k.port && !k.laeuft) extra.push(t("ui.config.port_on", { port: k.port }));
   if (k.laeuft) extra.push(t("ui.config.running_on", { port: k.port }));
   if (k.art === "run") extra.push(t("ui.config.not_saved"));
   if (k.art === "modell") extra.push(t("ui.config.model_without_start"));
   if (k.art === "zusatz") extra.push(t("ui.config.added"));
   if (!k.schreibbar) extra.push(t("ui.config.not_loadable"));
-  option.textContent = k.anzeige + (extra.length ? " · " + extra.join(" · ") : "");
+  option.textContent = [k.anzeige, ...extra].filter(Boolean).join(" · ");
   option.title = [k.hinweis,
     ...(k.tuning && k.tuning.name
       ? [t("ui.config.tuning", { name: k.tuning.name, seit: k.tuning.seit || "" })] : []),

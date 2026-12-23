@@ -561,6 +561,18 @@ Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.co
   gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
   Fassungen“).
 
+### v0.1.11
+
+Die Konfigurationsliste trennt die Modellfamilien: [Version v0.1.11](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.11)
+
+- Konfigurationen stehen jetzt nach ihrem Modell: `Qwen3.6 35B A3B`, `Qwen3.8 Flash Next` und
+  `Qwen4 35B A3B` sind eigene Gruppen; die alten Gruppen kamen vom Engine-Namen und warfen alles
+  zusammen. Jede Auswahl nennt jetzt auch Modellname und Port, z. B. `UD-Q6_K_XL 128K ·
+  qwen4-35b-a3b-ud-q6_k_xl · port 8080`. Die Gruppenköpfe sind sortiert. (Ein zweites, unsichtbares
+  `_family` im Modul zog bisher die Engine-Familie in die Config-Liste.)
+- Neues Prüfstück `check_config_gruppen.py` (liest nur): die drei Qwen-Zweige müssen getrennte
+  Gruppen sein, jeder Eintrag muß eine Familie tragen.
+
 ### v0.1.10
 
 Startdateien, die keinem Update mehr davonlaufen: [Version v0.1.10](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.10)
