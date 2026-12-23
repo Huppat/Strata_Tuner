@@ -173,6 +173,12 @@ def changes_off(entry: dict[str, Any], args: dict[str, str]) -> tuple[list[sweep
     return changes, ""
 
 
+def _catalog_label(opt: catalog.Opt) -> str:
+    """Der angezeigte Name einer Katalogoption — ohne rohen Sprachschlüssel."""
+    text = language.t(opt.deutsch) if opt.deutsch else opt.name
+    return f"{text} ({opt.name})"
+
+
 def tips(config: dict[str, Any], *, allowed_placement: bool = True,
                 allowed_not_repeatable: bool = True,
                 extras: list[Optionsvorschlag] | None = None
@@ -219,7 +225,8 @@ def tips(config: dict[str, Any], *, allowed_placement: bool = True,
             continue
         _, unchecked = conditions_check(tuple(entry.get("bedingungen") or ()), args)
         chosen.append(Optionsvorschlag(
-            options_id=identifier, etikett=str(entry.get("etikett") or entry.get("label") or identifier),
+            options_id=identifier,
+            etikett=language.t(str(entry.get("etikett") or entry.get("label") or identifier)),
             answer=answer, changes=changes, family=family,
             backends=tuple(entry.get("backends") or ()),
             conditions=tuple(entry.get("bedingungen") or ()), unchecked=tuple(unchecked)))
@@ -329,7 +336,7 @@ def catalog_options(data: dict[str, Any]) -> list[Optionsvorschlag]:
                    for w in values]
         tips.append(Optionsvorschlag(
             options_id=opt.name.lstrip("-").replace("-", "_"),
-            etikett=f"{opt.deutsch} ({opt.name})",
+            etikett=_catalog_label(opt),
             answer="exact",
             changes=[sweep.Change(name=opt.name, class_name=opt.class_name,
                                          value=current or values[0], action=action)],

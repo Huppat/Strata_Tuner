@@ -993,7 +993,8 @@ class Treatment(BaseHTTPRequestHandler):
 
     @staticmethod
     def _options_words(tip) -> dict:
-        return {"id": tip.options_id, "etikett": tip.etikett, "antwort": tip.answer,
+        return {"id": tip.options_id, "etikett": tip.etikett,
+                "antwort": auto_tune.ANSWER_TXT.get(tip.answer, tip.answer),
                 "herkunft": tip.origin,
                 "aenderungen": [{"name": a.name, "wert": a.value} for a in tip.changes],
                 "kandidaten": [", ".join(str(a.value) for a in variant)

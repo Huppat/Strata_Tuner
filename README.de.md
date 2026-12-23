@@ -87,6 +87,7 @@ curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py
 | `start.sh` / `start_helper.py` | Startet den Helfer im Hintergrund und beendet vor einem Neustart nur den verifizierten eigenen Helfer auf dem gewählten Port. Fremde Server und der Strata-Modellserver bleiben unangetastet. |
 | `lan_discovery.py` | Findet verifizierte Strata-`/health`-Antworten auf Port 8080 in der Nachbar-Tabelle und kleinen lokalen Netzen; keine manuelle IP-Eingabe. |
 | `check_lan.py` | LAN-Regressionstest mit temporärer Config und aufgezeichnetem Neustart; er startet und stoppt kein Modell. |
+| `check_auto_options.py` | Prüft die Beschriftungen im Automatis-Tuning: Sprachschlüssel werden vor der Anzeige aufgelöst und bleiben nie als roher Schlüssel sichtbar. |
 | `check_start.py` | Prüft den kontrollierten Helfer-Neustart mit Mock-Prozessen: eigener Helfer, fremder Server, Moduswechsel und freier Port. Es wird kein echter Prozess beendet. |
 | `check_catalog_gaps.py` | Liest nur und meldet Lücken im Katalog: fehlender Satz, unpassender Typ, kein Bereich, keine Vorgabe. |
 | `check_measurement.py` | Liest nur und prüft die Messung: bestehen die Testanfragen gegen Musterantworten, sind die Stufen gestaffelt, stimmt die Kandidatenzahl, vergleicht sie Median und beste Runde, verbietet die Reaktion nicht mehr das Urteil, schreibt die
