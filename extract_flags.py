@@ -30,13 +30,18 @@ ENGINE_ROOTS = [Path.home() / ".local/share/strata/components/engine"]
 
 HELP_FLAG = re.compile(r"^\s+(--[a-z0-9][a-z0-9-]*)\s*(\S*)\s*(.*)$")
 SRC_COMPARE = re.compile(r'(?:==|!=)\s*"(--[a-z][a-z0-9-]*)"|"(--[a-z][a-z0-9-]*)"\s*(?:==|!=)')
+#: Ein Flagwort mit Wortgrenze danach — erfaßt auch die Nutzungazeilen des Serve-Paketes
+#: (`[--overlap 0|1]`), nicht nur die verglichenen Literalen des Parse-Blocks.
 SRC_ANY = re.compile(r'"(--[a-z][a-z0-9-]*)"')
+SRC_WORD = re.compile(r"(--[a-z][a-z0-9-]*)(?=\b)")  # Control-Module: auch Nutzungazeilen wie [--overlap 0|1]
 
 
 CONTROL_ROOT = Path.home() / ".local/share/strata/components/control"
 
 #: Familien ohne Hilfetext: ihre Schalter stehen als Wort in den Modulen des Control-Paketes.
-FAMILIES_SOURCES = {"nemochonk": ("nemochonk_fit.py", "nemochonk_family.py")}
+#: Die Serve-Schicht nennt in ihrer Nutzungazeile, welche Schalter die Engine wirklich annimmt.
+FAMILIES_SOURCES = {"nemochonk": ("strata_control/nemochonk_fit.py", "strata_control/nemochonk_family.py",
+                                  "serve/nemochonk_kind.py", "serve/nemochonk_dialect.py")}
 
 #:Vom Nutzer bestätigte Flags, die nicht im Control-Quelltext stehen. Sie müssen bei jeder
 #: Extraktion erhalten bleiben, sonst verschwindet die Option wieder aus dem Tuner.
@@ -63,11 +68,11 @@ def switch_from_the_control(family: str) -> tuple[dict[str, dict], str]:
         return {}, ""
     entries: dict[str, dict] = {}
     for file in FAMILIES_SOURCES.get(family, ()):
-        path = control / "strata_control" / file
+        path = control / file
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        for flag in sorted(set(SRC_ANY.findall(text))):
+        for flag in sorted(set(SRC_WORD.findall(text))):
             entry = entries.setdefault(flag, {"help": [], "metavars": [], "help_default": None})
             entry["accepted_by_source"] = True
             entry.setdefault("source_doc", f"control {control.name}: strata_control/{file}")

@@ -352,4 +352,4 @@ if __name__ == "__main__":
                         help="die Schlüssel in den Quelltext setzen")
     advice = command.parse_args()
     raise SystemExit(hauptlauf(
-        tuple(advice.files) or ("catalog.py",), write=advice.write))
+        tuple(advice.dateien) or ("catalog.py",), write=advice.schreiben))

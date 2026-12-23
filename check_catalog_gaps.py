@@ -41,17 +41,29 @@ def quelltyp(name: str, capture: dict) -> str:
 
 def gaps_show() -> int:
     capture: dict = {}
+    bestand: dict[str, set] = {}
     if INVENTUR.exists():
         data = json.loads(INVENTUR.read_text(encoding="utf-8"))
         for family in ("qwen", "dsv41"):
             capture.update(data.get(family) or {})
+        # Der Flag-Bestand jeder Familie: nur Schalter, die eine Hilfe nennt oder deren
+        # der Quelltext vergleicht (`a == "--flag"`), nimmt die Engine an.
+        for family in ("qwen", "dsv41", "nemochonk"):
+            bestand[family] = {k for k, v in (data.get(family) or {}).items()
+                               if v.get("help") or v.get("accepted_by_source")}
 
-    gathered = {"satz": [], "typ": [], "bereich": [], "vorgabe": [], "herkunft": [], "vorschlag": []}
+    gathered = {"satz": [], "typ": [], "bereich": [], "vorgabe": [], "herkunft": [], "vorschlag": [],
+                "familie": []}
     for opt in catalog.ALL_ITEMS_OPTS:
         if not opt.result:
             gathered["satz"].append(opt.name)
         if opt.answer not in catalog.ANSWER:
             gathered["typ"].append(f"{opt.name}: unbekannte Antwortklasse {opt.answer}")
+        if opt.class_name == "engine" and opt.name.startswith("--"):
+            for family in opt.families:
+                if family in bestand and opt.name not in bestand[family]:
+                    gathered["familie"].append(
+                        f"{opt.name}: von der Engine-Familie {family} nicht genommen")
         expects = quelltyp(opt.name, capture) if opt.name.startswith("--") else ""
         if expects and expects != opt.typ and opt.typ not in ("text", "pfadliste"):
             gathered["typ"].append(f"{opt.name}: Katalog {opt.typ}, Hilfetext der Engine {expects}")
@@ -81,7 +93,7 @@ def gaps_show() -> int:
     errors = 0
     for field, names in gathered.items():
         print(f"  {field:9} fehlt oder unpassend: {len(names)}")
-        if field in ("satz", "typ", "bereich", "vorschlag"):
+        if field in ("satz", "typ", "bereich", "vorschlag", "familie"):
             errors += len(names)
         for n in names:
             print(f"      {n}")
