@@ -561,6 +561,16 @@ Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.co
   gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
   Fassungen“).
 
+### v0.1.9
+
+Wieder übersetzte Überschriften: [Version v0.1.9](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.9)
+
+- Die Gruppenüberschriften auf der Optionsseite standen auf `group.server.title` und ähnliches:
+  Seit der Englischen Umbenennung trägt `catalog.GROUPS` Sprachschlüssel, `groups_text` gab sie
+  aber unverändert weiter, und der Schirm zeigt sie wörtlich. Die Antwortklassen-Texte hatten
+  denselben Mangel in `beginning()`.
+- Der Wächter `check_http.py` prüft jetzt mit, dass die Gruppen übersetzt zurückkommen.
+
 ### v0.1.8
 
 Derselbe Umbau-Fehler, diesmal auf der Sende-Seite: [Version v0.1.8](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.8)
