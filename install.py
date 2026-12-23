@@ -152,12 +152,8 @@ def install_desktop(target: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     desktop_file = folder / DESKTOP_NAME
     if desktop_file.exists():
-        if not confirm(f"{desktop_file} existiert bereits. Soll die Sicherungskopie erstellt und der Starter ersetzt werden?"):
+        if not confirm(f"{desktop_file} existiert bereits. Soll der Starter ersetzt werden?"):
             raise ValueError("Desktop-Starter wurde nicht ersetzt")
-        backup = desktop_file.with_name(
-            f"{desktop_file.stem}.backup-{datetime.now():%Y%m%d-%H%M%S}{desktop_file.suffix}"
-        )
-        shutil.copy2(desktop_file, backup)
     content = f"""[Desktop Entry]
 Type=Application
 Name=Strata Tuner

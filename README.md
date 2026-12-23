@@ -24,6 +24,13 @@ python3 install.py
 
 A dialog-free installation is possible with `--directory /gewuenschter/ordner` (replace the path with your desired folder); `--no-desktop` omits the desktop launcher.
 
+## Update note: v0.1.1
+
+The installer previously created an additional `strata-tuner.backup-<date>.desktop` file on the desktop.
+That file appeared as a new icon — this was a bug. [Version v0.1.1](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.1)
+now overwrites only `strata-tuner.desktop` and does not create additional desktop launchers.
+Existing backup icons are not removed automatically.
+
 ## Start
 
 ```sh

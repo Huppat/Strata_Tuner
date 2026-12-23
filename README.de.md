@@ -29,6 +29,13 @@ python3 install.py
 Für eine Installation ohne Dialog ist `--directory /gewuenschter/ordner` möglich;
 `--no-desktop` lässt den Desktop-Starter weg.
 
+## Update-Hinweis: v0.1.1
+
+Beim Update erzeugte der Installer zusätzlich `strata-tuner.backup-<Datum>.desktop` auf dem Desktop.
+Diese Datei wurde als neues Icon angezeigt — das war ein Fehler. [Version v0.1.1](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.1)
+überschreibt stattdessen nur `strata-tuner.desktop` und erzeugt keine weiteren Desktop-Starter.
+Bereits vorhandene Backup-Icons werden nicht automatisch gelöscht.
+
 ## Starten
 
 ```sh
