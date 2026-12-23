@@ -130,11 +130,12 @@ def prüfe_engine_namen(control: Path) -> int:
 def prüfe_familien() -> int:
     """3. Hat jede Familie des Kataloges eine Inventur und eigene Optionen?"""
     inventur = {}
-    if INVENTUR.is_file():
+    ohne_inventur = not INVENTUR.is_file()
+    if not ohne_inventur:
         inventur = json.loads(INVENTUR.read_text(encoding="utf-8"))
     fehlend = []
     for familie in catalog.ALL_ITEMS_FAMILIES:
-        if familie not in inventur and familie not in EXTRA_INVENTUR:
+        if familie not in inventur and familie not in EXTRA_INVENTUR and not ohne_inventur:
             fehlend.append(f"{familie}: kein Eintrag in data/inventur.json")
         if not any(familie in opt.families and opt.class_name == "engine"
                    for opt in catalog.ALL_ITEMS_OPTS):
@@ -163,14 +164,20 @@ def prüfe_familien() -> int:
     print(f"Familien des Kataloges: {', '.join(catalog.ALL_ITEMS_FAMILIES)}")
     # Eine Familie ist gemessen, wenn ihr Hilfetext einer installierten Engine abgelesen ist. Bei
     # den andern stehen die Schalter nur als gelesene Quelle in der Inventur — kein Messwert.
-    gemessen = {familie for familie, eintraege in inventur.items()
-                if familie != "engines" and isinstance(eintraege, dict)
-                and any(eintrag.get("help") for eintrag in eintraege.values())}
-    for familie in catalog.ALL_ITEMS_FAMILIES:
-        anzahl = sum(1 for opt in catalog.ALL_ITEMS_OPTS
-                     if familie in opt.families and opt.class_name == "engine")
-        print(f"  {familie:10} {anzahl:3} Engine-Optionen, Schalter "
-              f"{'gemessen' if familie in gemessen else 'nur gelesen'}")
+    if ohne_inventur:
+        # Eine frische Entpackung hat keine Inventur: die schreibt erst `extract_flags.py`. Die
+        # Familien selbst sind trotzdem geprüft — Startdateien, Vorlagen und eigene Optionen.
+        print("  keine Inventur da — der Schalterstand ist nicht prüfbar "
+              "(erst `python3 extract_flags.py` laufen lassen)")
+    else:
+        gemessen = {familie for familie, eintraege in inventur.items()
+                    if familie != "engines" and isinstance(eintraege, dict)
+                    and any(eintrag.get("help") for eintrag in eintraege.values())}
+        for familie in catalog.ALL_ITEMS_FAMILIES:
+            anzahl = sum(1 for opt in catalog.ALL_ITEMS_OPTS
+                         if familie in opt.families and opt.class_name == "engine")
+            print(f"  {familie:10} {anzahl:3} Engine-Optionen, Schalter "
+                  f"{'gemessen' if familie in gemessen else 'nur gelesen'}")
     print("  fehlt:", fehlend or "keins")
     return len(fehlend)
 
