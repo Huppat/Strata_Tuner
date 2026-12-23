@@ -36,7 +36,26 @@ sh anlassen.sh            # Oberfläche auf http://127.0.0.1:8790
 sh anlassen.sh 8123       # anderer Port
 ```
 
-Nur Python 3 (Standardbibliothek). Der Helfer sitzt ausschließlich auf `127.0.0.1`.
+Nur Python 3 (Standardbibliothek). Standardmäßig sitzt der Helfer ausschließlich auf `127.0.0.1`; Strata selbst verwendet standardmäßig `127.0.0.1:8080`.
+
+## LAN-Modus zum Lesen und Neustarten
+
+Auf dem Rechner, auf dem Strata im LAN auf Port 8080 dient, startet die reduzierte Seite mit:
+
+```sh
+sh start.sh --lan
+# oder im Vordergrund: sh anlassen.sh --lan
+```
+
+Der LAN-Helfer lauscht auf `0.0.0.0:8790` und hat bewusst **keinen API-Schlüssel und keine Authentifizierung**. Nur in einem vertrauenswürdigen LAN verwenden. Er bietet bekannte Konfigurationen zum Lesen/Laden und einen Neustart mit einer bekannten Konfiguration. Anwenden von Änderungen, Live-Einstellungen, Dateiauswahl, Updates, Auto-Tuning und Messungen werden serverseitig abgelehnt. Zugangsdaten und Umgebungswerte werden in der Anzeige maskiert.
+
+Schlägt der lokale `/health`-Check auf `127.0.0.1:8080` fehl, sucht die Seite automatisch in der Nachbar-Tabelle und in kleinen lokalen Netzen nach Strata auf Port 8080. Die Ergebnisliste zeigt Modellname und IP-Adresse. Ein Klick öffnet `http://<gefundener-IP>:8790/`; eine IP muss nicht eingegeben werden. Auf dem genannten Rechner muss der LAN-Tuner bereits laufen, sonst bleibt der Knopf deaktiviert und erklärt das. Der Suchknopf startet eine neue Suche.
+
+Der normale Desktop-Starter und `sh start.sh` bleiben auf localhost beschränkt. Der direkte Installationsbefehl bleibt unverändert:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py | python3 -
+```
 
 ## Die Teile
 
@@ -47,7 +66,9 @@ Nur Python 3 (Standardbibliothek). Der Helfer sitzt ausschließlich auf `127.0.0
 | `usage.py` | Entscheidet pro Option, ob sie hier überhaupt gilt, und nennt den Grund für eine Ausgrauung. |
 | `strata_io.py` | Konfigurationen finden (eine pro gespeicherter Startvorgang, siehe unten), lesen, schreiben (Engine-Flags in `user_args`, Config-Schlüssel oben in der Config, mit Sicherung `.vor-tuner`), Engine anhalten und neu starten, dem laufenden Server Befehle schicken, und vor dem Start auf den freien Grafikspeicher warten. |
 | `measure.py` / `sweep.py` | Messung über `/v1/chat/completions` mit Strom: der dreistufige Messblock (kurz, mittel, lang, jede Runde mit frischem Promptanfang) und die drei Testanfragen mit Denk-Platz; der Messlauf stellt die geänderten Werte als Gruppe zusammen und wendet Engine-Flags wie Config-Schlüssel an. |
-| `tuner.py` + `ui/` | Der Helfer auf `127.0.0.1` und zwei Seiten: `index.html` (Optionen, Messlauf) und `ergebnis.html` (Ergebnis, lädt für sich neu). |
+| `tuner.py` + `ui/` | Der Helfer auf `127.0.0.1` und zwei Seiten: `index.html` (Optionen, Messlauf) und `ergebnis.html` (Ergebnis, lädt für sich neu). Mit `--lan` ist `ui/lan.html` die reduzierte Lese-/Neustart-Seite. |
+| `lan_discovery.py` | Findet verifizierte Strata-`/health`-Antworten auf Port 8080 in der Nachbar-Tabelle und kleinen lokalen Netzen; keine manuelle IP-Eingabe. |
+| `check_lan.py` | LAN-Regressionstest mit temporärer Config und aufgezeichnetem Neustart; er startet und stoppt kein Modell. |
 | `check_catalog_gaps.py` | Liest nur und meldet Lücken im Katalog: fehlender Satz, unpassender Typ, kein Bereich, keine Vorgabe. |
 | `check_measurement.py` | Liest nur und prüft die Messung: bestehen die Testanfragen gegen Musterantworten, sind die Stufen gestaffelt, stimmt die Kandidatenzahl, vergleicht sie Median und beste Runde, verbietet die Reaktion nicht mehr das Urteil, schreibt die
    Gruppe beide Arten von Änderungen, und trennt die Vergleichsregel „nicht gemessen“ von „falsch“? |

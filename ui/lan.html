@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strata Tuner — LAN</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/lan.css">
+</head>
+<body class="lan-body">
+<div class="bar" id="bar">
+<header class="head">
+  <div class="brand">
+    <h1 data-key="ui.lan.title">Strata Tuner — LAN</h1>
+    <p class="short" data-key="ui.lan.short">Show a configuration and restart Strata. Nothing is written.</p>
+  </div>
+  <div class="run" id="lan-status"></div>
+</header>
+<section class="tool">
+  <label class="field">
+    <span data-key="ui.config">Configuration</span>
+    <select id="config"></select>
+  </label>
+  <button id="restart" class="primary" data-key="ui.engine_new">Restart the engine with the current config</button>
+</section>
+<section class="card lan-card" id="lan-discovery">
+  <h2 data-key="ui.lan.search_title">Find a Strata server</h2>
+  <p class="note" data-key="ui.lan.note">No IP address is needed. The search starts automatically when the local Strata server is not reachable.</p>
+  <button id="discover" class="secondary" data-key="ui.lan.search">Search LAN for Strata</button>
+  <div id="lan-results" class="lan-results"></div>
+</section>
+<section class="profile" id="profile"></section>
+<section class="card lan-card">
+  <h2 data-key="ui.lan.current">Current configuration</h2>
+  <pre id="config-data" class="lan-config"></pre>
+</section>
+<pre id="result" class="result hidden"></pre>
+</div>
+<script src="/lan.js"></script>
+</body>
+</html>

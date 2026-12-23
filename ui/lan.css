@@ -1,0 +1,24 @@
+body.lan-body {
+  height: auto;
+  min-height: 100dvh;
+  overflow: auto;
+  display: block;
+  padding-bottom: 24px;
+}
+.lan-body .bar { position: static; }
+.lan-card { margin: 12px 0; padding: 12px; }
+.lan-results { margin-top: 10px; }
+.lan-results button {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  text-align: left;
+}
+.lan-config {
+  max-height: 52vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.45 var(--mono);
+}
+#result { white-space: pre-wrap; overflow-wrap: anywhere; }

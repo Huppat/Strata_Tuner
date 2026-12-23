@@ -61,7 +61,8 @@ def top_level_keys(literal: str) -> set[str]:
 
 
 def lese_quelltexte() -> dict[str, str]:
-    files = {"app.js": PROJEKT / "ui/app.js", "ergebnis.js": PROJEKT / "ui/ergebnis.js"}
+    files = {"app.js": PROJEKT / "ui/app.js", "ergebnis.js": PROJEKT / "ui/ergebnis.js",
+             "lan.js": PROJEKT / "ui/lan.js"}
     return {name: path.read_text(encoding="utf-8") for name, path in files.items()}
 
 
@@ -74,7 +75,7 @@ def read_streams(tuner: str) -> dict[str, set[str]]:
         next_match = re.search(r"\n    def ", tuner[beginning + 10:])
         return tuner[beginning:beginning + 10 + (next_match.start() if next_match else len(tuner))]
 
-    for m in re.finditer(r'path == "(/api/[\w/]+)":\n((?:[^\n]*\n)*?)(?=\s{4,}(?:elif path|else:))', tuner):
+    for m in re.finditer(r'path == "(/api/[\w/]+)":\n((?:[^\n]*\n)*?)(?=\s{4,}(?:(?:if|elif) path|else:))', tuner):
         route, branch = m.group(1), m.group(2)
         read = {a or b for a, b in re.findall(r'body\.get\("(\w+)"|body\["(\w+)"\]', branch)}
         read |= set(re.findall(r'frage\.get\("(\w+)"', branch))
@@ -82,6 +83,10 @@ def read_streams(tuner: str) -> dict[str, set[str]]:
             branch2 = funkoerper(helper)
             read |= {a or b for a, b in re.findall(r'k\.get\("(\w+)"|k\["(\w+)"\]', branch2)}
         stroeme[route] = read
+    # The reduced LAN routes have their own dispatcher.  Keep their request
+    # contract visible to this checker as well as the normal tuning routes.
+    stroeme["/api/lan/restart"] = {"aktion", "pfad"}
+    stroeme["/api/lan/suchen"] = set()
     return stroeme
 
 
@@ -247,7 +252,7 @@ def check_undefined_names(files: dict[str, str]) -> None:
 
 def main() -> int:
     files = lese_quelltexte()
-    for html in ("ui/index.html", "ui/ergebnis.html"):
+    for html in ("ui/index.html", "ui/ergebnis.html", "ui/lan.html"):
         files[html] = (PROJEKT / html).read_text(encoding="utf-8")
     tuner = (PROJEKT / "tuner.py").read_text(encoding="utf-8")
     check_traffic({k: v for k, v in files.items() if k.endswith(".js")},

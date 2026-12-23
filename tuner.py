@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Der Tuner: eine HTML-Seite im Browser und ein kleiner Helfer dahinter.
 
-    python3 tuner.py [--port 8790]
+    python3 tuner.py [--port 8790] [--lan]
 
-Der Helfer sitzt auf 127.0.0.1, redet mit dem laufenden Strata-Server (Live-Option, Messung),
-liest und schreibt die Laufzeit-Konfiguration und startet die Engine neu, wenn eine Option das
-verlangt. Er braucht keine Fremdpakete, nur die Standardbibliothek.
+Der Helfer sitzt standardmäßig auf 127.0.0.1, redet mit dem laufenden Strata-Server (Live-Option,
+Messung), liest und schreibt die Laufzeit-Konfiguration und startet die Engine neu, wenn eine Option
+das verlangt. Mit --lan sitzt er auf 0.0.0.0 und bietet nur die reduzierte Lese-/Neustart-Seite ohne
+Authentifizierung. Er braucht keine Fremdpakete, nur die Standardbibliothek.
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ import catalog
 import measure
 import language
 import strata_io
+import lan_discovery
 import auto_tune
 import options_extract
 import sweep
@@ -35,6 +37,8 @@ WURZEL = Path(__file__).resolve().parent
 UI = WURZEL / "ui"
 
 EXTRA_FOLDER: list[str] = []
+LAN_MODE = False
+LAN_SEARCH_LOCK = threading.Lock()
 
 # Der Messplan gehört zur Config und bleibt über ein Neuladen der Seite erhalten: ohne das sind
 # eingetragene Testwerte und Wertebereiche nach einem Neuladen weg (die erste Rückmeldung dazu kam
@@ -226,6 +230,116 @@ def options_for(path: str) -> dict:
             "pfad": path, "engine": {k: v for k, v in info.items() if k not in ("args", "env")},
             "karten": environment.cards, "optionen": lines,
             "laufende": strata_io.run_info()}
+
+
+def _lan_config_entries() -> list[dict]:
+    """Known, writable run configs; arbitrary paths are never accepted in LAN mode."""
+    try:
+        entries = strata_io.configs()
+    except Exception:  # the page must still answer if the terminal is unavailable
+        return []
+    return [entry for entry in entries if entry.get("pfad") and entry.get("schreibbar")]
+
+
+def _lan_config_entry(path: str) -> dict | None:
+    if not path:
+        return None
+    try:
+        wanted = Path(path).resolve()
+    except (OSError, ValueError):
+        return None
+    for entry in _lan_config_entries():
+        try:
+            known = Path(entry["pfad"]).resolve()
+        except (KeyError, OSError, ValueError):
+            continue
+        if known == wanted:
+            return entry
+    return None
+
+
+def _lan_public(value):
+    """Do not expose credentials in the reduced LAN config view."""
+    sensitive = {"api_key", "apikey", "auth", "authorization", "token", "secret",
+                 "password", "env", "environment", "headers", "cookie", "cookies"}
+    if isinstance(value, dict):
+        result = {}
+        for key, item in value.items():
+            lowered = str(key).lower().replace("-", "_")
+            if lowered in sensitive or lowered.endswith(
+                    ("_key", "_token", "_secret", "_password")):
+                result[key] = "***"
+            else:
+                result[key] = _lan_public(item)
+        return result
+    if isinstance(value, list):
+        return [_lan_public(item) for item in value]
+    return value
+
+
+def lan_state() -> dict:
+    """The small read-only state used by the LAN page and discovery check."""
+    local = lan_discovery.strata_health("127.0.0.1", timeout=0.5)
+    configs = []
+    running = []
+    if local:
+        configs = [{key: entry.get(key) for key in
+                    ("slug", "pfad", "anzeige", "familie", "modell", "port", "laeuft", "schreibbar")}
+                   for entry in _lan_config_entries()]
+        try:
+            running = strata_io.run_info()
+        except Exception:
+            running = []
+    return {"lan_modus": True, "strata_lokal": bool(local), "strata": _lan_public(local),
+            "configs": configs, "laufende": running}
+
+
+def lan_ping() -> dict:
+    """A fast discovery answer without reading configs or calling the terminal."""
+    return {"lan_modus": True}
+
+
+def lan_config(path: str) -> dict:
+    entry = _lan_config_entry(path)
+    if not entry:
+        raise PermissionError("This config is not known to the LAN helper")
+    # Deliberately do not call options_for(): the LAN page needs only the file,
+    # not the option catalogue, engine --help probes, or chat-default writes.
+    known_path = entry["pfad"]
+    data = strata_io.read_config(known_path)
+    public = {key: value for key, value in data.items() if not key.startswith("_")}
+    return {"config": _lan_public(public), "pfad": known_path,
+            "engine": {"model": data.get("model_name") or data.get("model") or "",
+                       "family": data.get("family") or ""},
+            "karten": [], "laufende": []}
+
+
+def lan_restart(body: dict) -> dict:
+    if body.get("aktion") != "neu_starten":
+        raise PermissionError("Only restart is allowed in LAN mode")
+    requested = str(body.get("pfad") or "")
+    entry = _lan_config_entry(requested)
+    if not entry:
+        raise PermissionError("This config is not known to the LAN helper")
+    path = entry["pfad"]
+    data = strata_io.read_config(path)
+    port = int(data.get("port") or 8080)
+    # Worker.start() frees the port and starts this exact file.  No config is
+    # written here: the LAN mode is a read/restart view, not the tuning UI.
+    return strata_io.new_start(_profil_for(path), config=path, port=port, force=True,
+                               reporter=lambda message: print(message, flush=True))
+
+
+def lan_search() -> dict:
+    """Run one bounded LAN search; concurrent searches are not allowed."""
+    if not LAN_SEARCH_LOCK.acquire(blocking=False):
+        return {"fehler": "A LAN search is already running", "code": 409}
+    try:
+        return lan_discovery.discover()
+    except Exception as exc:  # a discovery failure belongs in the small LAN page
+        return {"fehler": f"{type(exc).__name__}: {exc}", "code": 500}
+    finally:
+        LAN_SEARCH_LOCK.release()
 
 
 def _cards(data: dict) -> int:
@@ -473,6 +587,9 @@ class Treatment(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path, frage = parsed.path, parse_qs(parsed.query)
+        if LAN_MODE:
+            self._lan_get(path, frage)
+            return
         if path in ("/", "/index.html"):
             self._file(UI / "index.html", "text/html; charset=utf-8")
         elif path in ("/ergebnis", "/ergebnis.html"):
@@ -521,10 +638,62 @@ class Treatment(BaseHTTPRequestHandler):
         else:
             self._json({"fehler": language.t("helper.address_unknown")}, 404)
 
+    def _lan_get(self, path: str, frage: dict) -> None:
+        """Only the reduced, read-only LAN page and its two read APIs."""
+        if path in ("/", "/index.html", "/lan", "/lan.html"):
+            self._file(UI / "lan.html", "text/html; charset=utf-8")
+        elif path in ("/lan.js", "/lan.css", "/style.css"):
+            name = path.lstrip("/")
+            typ = "text/javascript; charset=utf-8" if name.endswith(".js") else "text/css; charset=utf-8"
+            self._file(UI / name, typ)
+        elif path == "/api/lan/state":
+            self._json(lan_state())
+        elif path == "/api/lan/ping":
+            self._json(lan_ping())
+        elif path == "/api/lexicon":
+            self._json({"sprache": language.LANGUAGE, "woerter": language.lexicon(),
+                        "fehlend": language.missing_keys(language.LANGUAGE)})
+        elif path == "/api/config":
+            oneself = frage.get("pfad", [""])[0]
+            try:
+                self._json(lan_config(oneself))
+            except PermissionError as exc:
+                self._json({"fehler": str(exc)}, 403)
+            except FileNotFoundError:
+                self._json({"fehler": language.t("helper.no_file", values={"datei": oneself})}, 404)
+            except Exception as exc:  # noqa: BLE001 - show the reason in the LAN page
+                self._json({"fehler": f"{type(exc).__name__}: {exc}"}, 400)
+        else:
+            # In particular /api/beginning, /api/options, /api/run and all
+            # measurement/update routes are not reachable in LAN mode.
+            self._json({"fehler": "This route is not available in LAN mode"}, 403)
+
+    def _lan_post(self, path: str, body: dict) -> None:
+        """The only LAN writes are a search and a restart of a known config."""
+        if path == "/api/lan/suchen":
+            result = lan_search()
+            code = int(result.pop("code", 200))
+            self._json(result, code)
+            return
+        if path == "/api/lan/restart":
+            try:
+                self._json(lan_restart(body))
+            except PermissionError as exc:
+                self._json({"fehler": str(exc)}, 403)
+            except Exception as exc:  # noqa: BLE001 - show the restart error
+                self._json({"fehler": f"{type(exc).__name__}: {exc}"}, 400)
+            return
+        # This also rejects /api/apply, /api/live, /api/measure, /api/sweep,
+        # /api/auto, /api/update, /api/engine and every other old route.
+        self._json({"fehler": "This route is not available in LAN mode"}, 403)
+
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
         body = self._body()
+        if LAN_MODE:
+            self._lan_post(path, body)
+            return
         try:
             if path == "/api/apply":
                 self._json(apply(body["pfad"], body.get("aenderungen", []),
@@ -851,22 +1020,36 @@ class Treatment(BaseHTTPRequestHandler):
 
 
 def hauptlauf() -> int:
+    global LAN_MODE
     parser = argparse.ArgumentParser(description=language.t("helper.cli_description"))
     parser.add_argument("--port", type=int, default=8790, help=language.t("helper.cli_port"))
     parser.add_argument("--config", default="", help=language.t("helper.cli_config"))
+    parser.add_argument("--lan", action="store_true", help=language.t("helper.cli_lan"))
     args = parser.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Treatment)
-    print(f"Strata-Tuner: http://127.0.0.1:{args.port}")
-    # Beim Start nach einem Strata-Update fragen: die Auskunft nennt auch die Startdatei je
-    # Modellform, und neue Startdateien ohne Vorlage fallen erst hier auf. Der Start wartet
-    # nicht darauf — die Seite zeigt den Stand, sobald die Prüfung da ist.
-    threading.Thread(target=update_check, daemon=True).start()
+    LAN_MODE = args.lan
+    if LAN_MODE and args.config:
+        parser.error("--config is only available without --lan")
+    host = "0.0.0.0" if LAN_MODE else "127.0.0.1"
+    server = ThreadingHTTPServer((host, args.port), Treatment)
+    if LAN_MODE:
+        print(f"Strata-Tuner (LAN, ohne Authentifizierung): http://{host}:{args.port}/")
+        for address in lan_discovery.local_ipv4():
+            print(f"Strata-Tuner (LAN): http://{address}:{args.port}/")
+        print("Nur Config lesen/laden, LAN-Suche und Neustart sind freigegeben.")
+    else:
+        print(f"Strata-Tuner: http://127.0.0.1:{args.port}")
+        # Beim Start nach einem Strata-Update fragen: die Auskunft nennt auch die Startdatei je
+        # Modellform, und neue Startdateien ohne Vorlage fallen erst hier auf. Der Start wartet
+        # nicht darauf — die Seite zeigt den Stand, sobald die Prüfung da ist.
+        threading.Thread(target=update_check, daemon=True).start()
     if args.config:
         print(f"geöffnete Config: {args.config}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nbeendet")
+    finally:
+        server.server_close()
     return 0
 
 
