@@ -35,6 +35,9 @@
   <button id="engine-start" class="primary" data-key="ui.engine_start"
           data-title-key="ui.engine_start.title"
           title="start the engine with the config you have open: if an engine is already running the tuner stops it through the terminal profile and restarts the same file">Start engine</button>
+  <button id="engine-stop" class="secondary danger" data-key="ui.engine_stop"
+          data-title-key="ui.engine_stop.title"
+          title="stop every Strata instance that is serving here — the tuner also stops models it started itself, which `strata launch --stop` does not know">Stop engine</button>
   <label class="field">
     <span data-key="ui.group">Group</span>
     <select id="group"></select>

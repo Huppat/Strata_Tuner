@@ -364,6 +364,115 @@ def worker_searches_without_option_case() -> list[str]:
     return []
 
 
+def stop_all_ends_every_instance() -> list[str]:
+    """Der Knopf „Stop engine“ muss jede Strata-Instanz beenden, auch die des eigenen Helfers.
+
+    Der Nutzer fand am 23.12.2026 den Fall: ein Modell, das über die Tuner-Oberfläche startete, wird
+    von `strata launch --stop` nicht erkannt („Nothing from `strata launch` is running“). Der Tuner
+    muss deshalb direkt aufhören — der Standard-Port allein, die Ports aus `own_runs()` und die
+    Ports der Seite werden gehalten, jeder fremde Prozess bleibt stehen.
+
+    Die echten Stopp-Schritte gehören `worker_stop`: der Prüfer stellt sie dar und prüft die
+    Auswahl. Die Prüfsicherung von `strata_io` (Variable `STRATA_TUNER_PRUEFUNG`) darf dabei nicht
+    greifen — sie soll das echte Anhalten in einem Prüfstück verhindern, nicht die Auswahl selbst."""
+    import strata_io
+
+    befehle: list[str] = []
+
+    def owner(port: int) -> int | None:
+        return {8080: 111, 8081: 222}.get(port)
+
+    def worker_stop(port: int, reporter=None) -> bool:
+        befehle.append(f"arbeiter {port}")
+        return True
+
+    def laufende():
+        return [{"port": 8081, "name": "zweite"}, {"name": "ohne Port"}]
+
+    origins = (strata_io.worker_on_port, strata_io.worker_stop, strata_io.own_runs,
+               strata_io.port_free, strata_io.port_becomes_free, strata_io.check_safe)
+    try:
+        strata_io.worker_on_port = owner
+        strata_io.worker_stop = worker_stop
+        strata_io.own_runs = laufende
+        strata_io.port_free = lambda port: True
+        strata_io.port_becomes_free = lambda port, timeout=30.0: True
+        strata_io.check_safe = lambda: False
+        bericht = strata_io.stop_every_instance()
+    finally:
+        (strata_io.worker_on_port, strata_io.worker_stop, strata_io.own_runs,
+         strata_io.port_free, strata_io.port_becomes_free, strata_io.check_safe) = origins
+
+    funde: list[str] = []
+    if sorted(set(befehle)) != ["arbeiter 8080", "arbeiter 8081"]:
+        funde.append(f"angehalten wird nur: {sorted(set(befehle))} — erwartet 8080 und 8081")
+    if not bericht.get("ok") or bericht.get("anzahl") != 2:
+        funde.append(f"die Auskunft meldet zu wenig: {bericht}")
+    if sorted(bericht.get("gefunden") or []) != [111, 222]:
+        funde.append(f"die Prozessnummern fehlen: {bericht.get('gefunden')}")
+
+    # Ein Modell, das nirgends als laufend gilt, muss trotzdem auf der Standard-Adresse enden.
+    befehle.clear()
+    origins = (strata_io.worker_on_port, strata_io.worker_stop, strata_io.own_runs,
+               strata_io.port_free, strata_io.port_becomes_free, strata_io.check_safe)
+    try:
+        strata_io.check_safe = lambda: False
+        strata_io.worker_on_port = lambda port: 333 if port == 8080 else None
+        strata_io.worker_stop = lambda port, reporter=None: (befehle.append(f"arbeiter {port}"),
+                                                             True)[1]
+        strata_io.own_runs = lambda: []
+        strata_io.port_free = lambda port: True
+        strata_io.port_becomes_free = lambda port, timeout=30.0: True
+        bericht = strata_io.stop_every_instance()
+    finally:
+        (strata_io.worker_on_port, strata_io.worker_stop, strata_io.own_runs,
+         strata_io.port_free, strata_io.port_becomes_free, strata_io.check_safe) = origins
+    if befehle != ["arbeiter 8080"]:
+        funde.append(f"die eigene Instanz auf 8080 wird nicht beendet: {befehle}")
+
+    # Nichts laufend: nichts anhalten, und die Seite bekommt eine klare Auskunft.
+    befehle.clear()
+    origins = (strata_io.worker_on_port, strata_io.worker_stop, strata_io.own_runs,
+               strata_io.port_free, strata_io.port_becomes_free, strata_io.check_safe)
+    try:
+        strata_io.check_safe = lambda: False
+        strata_io.worker_on_port = lambda port: None
+        strata_io.worker_stop = lambda port, reporter=None: (befehle.append(f"arbeiter {port}"),
+                                                             True)[1]
+        strata_io.own_runs = lambda: []
+        strata_io.port_free = lambda port: True
+        strata_io.port_becomes_free = lambda port, timeout=30.0: True
+        bericht = strata_io.stop_every_instance()
+    finally:
+        (strata_io.worker_on_port, strata_io.worker_stop, strata_io.own_runs,
+         strata_io.port_free, strata_io.port_becomes_free, strata_io.check_safe) = origins
+    if befehle or bericht.get("anzahl") != 0:
+        funde.append(f"ohne laufende Instanz wird etwas angehalten: {bericht}")
+    if bericht.get("ok"):
+        funde.append("eine Auskunft ohne jede Instanz gilt als Erfolg")
+
+    # Ein fremder Prozess auf einem Port bleibt stehen und wird gemeldet.
+    befehle.clear()
+    origins = (strata_io.worker_on_port, strata_io.worker_stop, strata_io.own_runs,
+               strata_io.port_free, strata_io.port_becomes_free, strata_io.check_safe)
+    try:
+        strata_io.check_safe = lambda: False
+        strata_io.worker_on_port = lambda port: None
+        strata_io.worker_stop = lambda port, reporter=None: True
+        strata_io.own_runs = lambda: []
+        strata_io.port_free = lambda port: port != 9000
+        strata_io.port_becomes_free = lambda port, timeout=30.0: True
+        bericht = strata_io.stop_every_instance(ports=[9000], own=False)
+    finally:
+        (strata_io.worker_on_port, strata_io.worker_stop, strata_io.own_runs,
+         strata_io.port_free, strata_io.port_becomes_free, strata_io.check_safe) = origins
+    if not (bericht.get("meldung") or "").strip():
+        funde.append("ein fremder Prozess auf dem Port wird ohne Grund gemeldet")
+    if bericht.get("ok"):
+        funde.append("ein fremder Prozess auf dem Port gilt als angehalten")
+    return funde
+
+
 def main() -> int:
     _Import_prepare(sys.argv[1] if len(sys.argv) > 1 else None)
     findings = 0
@@ -374,6 +483,7 @@ def main() -> int:
                        ("Suchbefehl ohne Optionsfall", worker_searches_without_option_case),
                        ("Stopp vor Portprüfung", port_release_stops_before_waiting),
                        ("Sofortiger Stopp nur der eigenen Engine", worker_stop_kills_only_its_own_engine_immediately),
+                       ("Jede Strata-Instanz beenden", stop_all_ends_every_instance),
                        ("Anwenden meldet fehlenden Neustart", apply_reports_a_missing_restart),
                        ("Anwenden startet mit der Config", apply_starts_with_the_config)):
         try:

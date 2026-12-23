@@ -1211,6 +1211,69 @@ def stop(profil: str | None = None) -> dict[str, Any]:
     return _run(cmd)
 
 
+def stop_every_instance(ports: list[int] | None = None, *, own: bool = True,
+                        reporter=None) -> dict[str, Any]:
+    """Alle Strata-Instanzen anhalten, die hier dienen — unabhängig davon, wer sie gestartet hat.
+
+    Der Knopf auf der Optionsseite tut das, was `strata launch --stop` nicht kann: das Terminal kennt
+    nur seine eigenen Startvorgänge. Ein Modell, das der Tuner gestartet hat (ein Neustart nach dem
+    Übernehmen oder Messlauf), bleibt dem Terminal unbekannt — der Terminal-Befehl meldet
+    „Nothing from `strata launch` is running“, obwohl das Modell weiter dient.
+
+    Die Ports: ohne `ports` die laufend erkannten aus `own_runs()` und die Standard-Adresse 8080,
+    damit auch ein Modell endet, das nirgends als laufend gilt. Ein Aufruf mit `ports` (der
+    LAN-Helfer) hält nur diese Adressen an. Angehalten wird nur, was als Strata-Server erkannt wird;
+    ein fremder Prozess auf dem Port wird gemeldet, aber nicht beendet.
+    """
+    if check_safe():
+        raise PortBusyError(language.t("helper.test_piece_stop"))
+    known: list[int] = [int(p) for p in (ports or []) if str(p).strip()]
+    if not known and own:
+        for item in own_runs():
+            try:
+                known.append(int(item.get("port") or 0))
+            except (TypeError, ValueError):
+                continue
+        known.append(8080)            # die Adresse, die Strata ohne Angabe nimmt
+    angehalten: list[int] = []
+    gefunden: list[int] = []
+    gruende: list[str] = []
+    for port in dict.fromkeys(p for p in known if p > 0):
+        pid = worker_on_port(port)
+        if pid is None:
+            if not port_free(port):
+                gruende.append(language.t("helper.other_server", values={"port": port}))
+            continue
+        gefunden.append(pid)
+        if not worker_stop(port, reporter=reporter):
+            gruende.append(language.t("helper.stop_failed", values={"port": port, "pid": pid}))
+            continue
+        angehalten.append(port)
+        if not port_becomes_free(port, timeout=10.0):
+            gruende.append(language.t("helper.port_keeps_busy", values={"port": port,
+                                                                       "pid": worker_on_port(port)}))
+    return {"ok": bool(angehalten) and not gruende, "ports": angehalten, "gefunden": gefunden,
+            "anzahl": len(angehalten), "meldung": "; ".join(gruende)}
+
+
+def run_config_ports() -> list[int]:
+    """Die Ports in den Lauf-Confs und Modellinstallationen — ohne zu fragen, ob dort etwas dient."""
+    ports: list[int] = []
+    for folder in (RUN_FOLDER, INSTALL_FOLDER):
+        if not folder.is_dir():
+            continue
+        for p in sorted(folder.glob("*.json")):
+            if not _readable(p) or p.name.endswith(".choices.json"):
+                continue
+            try:
+                port = int(_load(p).get("port") or 0)
+            except (OSError, ValueError, TypeError):
+                continue
+            if port and port not in ports:
+                ports.append(port)
+    return ports
+
+
 def pgrep_server_argv(port: int) -> list[str]:
     """Der pgrep-Befehl, der einen Strata-Server auf diesem Port findet.
 
@@ -1275,6 +1338,53 @@ def port_make_free(port: int, reporter=None, profil: str | None = None) -> tuple
                              values={"port": port, "pid": pid,
                                     "zeit": f"{time.monotonic() - t0:.1f}"}))
     return False, language.t("helper.port_keeps_busy", values={"port": port, "pid": pid})
+
+
+def stop_all(ports: list[int] | None = None, reporter=None) -> dict[str, Any]:
+    """Alle Strata-Server anhalten, die hier dienen — ohne Rücksicht darauf, wer sie gestartet hat.
+
+    `strata launch --stop` kennt nur die eigenen Startvorgänge. Ein Modell, das der Tuner gestartet
+    hat (beim Übernehmen oder Messlauf), bleibt dem Terminal unbekannt: der Terminal-Befehl meldet
+    „Nothing from `strata launch` is running“, obwohl das Modell dient. Deshalb wird hier jeder
+    bekannte Port direkt gefragt und der Arbeiter samt Engine beendet.
+
+    Die Ports: die laufenden aus `own_runs()`, dazu der eingetragene Standard-Port. Es wird nur
+    angehalten, was als Strata-Server erkannt wird — ein fremder Prozess auf dem Port bleibt stehen.
+    """
+    if check_safe():
+        raise PortBusyError(language.t("helper.test_piece_stop"))
+    known: list[int] = []
+    for port in (ports or []):
+        try:
+            known.append(int(port))
+        except (TypeError, ValueError):
+            continue
+    if not known:
+        for item in own_runs():
+            try:
+                known.append(int(item.get("port") or 0))
+            except (TypeError, ValueError):
+                continue
+        known.append(8080)                       # die Adresse, die Strata ohne Angabe nimmt
+    angehalten: list[int] = []
+    gefunden: list[int] = []
+    grund: list[str] = []
+    for port in dict.fromkeys(p for p in known if p):
+        pid = worker_on_port(port)
+        if pid is None:
+            continue
+        gefunden.append(pid)
+        if worker_stop(port, reporter=reporter):
+            angehalten.append(port)
+        else:
+            grund.append(language.t("helper.stop_failed", values={"port": port, "pid": pid}))
+    waiting = [p for p in angehalten if not port_becomes_free(p, timeout=10.0)]
+    for port in waiting:
+        grund.append(language.t("helper.port_keeps_busy", values={"port": port,
+                                                                 "pid": worker_on_port(port)}))
+    return {"ok": bool(angehalten) and not grund, "ports": angehalten,
+            "gefunden": gefunden, "meldung": "; ".join(grund),
+            "anzahl": len(angehalten)}
 
 
 def new_start(profil: str | None = None, config: str | None = None, port: int | None = None,
@@ -1480,6 +1590,31 @@ def port_free(port: int) -> bool:
     except OSError:
         return False
     return True
+
+
+def server_pids_on_port(port: int) -> list[int]:
+    """Alle Prozessnummern eines Strata-Servers auf diesem Port — nicht nur die erste.
+
+    Mehrere Prozesse auf demselben Port kommen vor, wenn ein Server gerade neu startet: der alte
+    arbeitet Anfragen ab, während der neue schon die Adresse hält. Die einzelnen Prozesse sind
+    die Suche von `worker_on_port`, die hier nur gesammelt werden (23.12.2026: ein Knopf
+    „stop engine“ musste alle treffen, sonst blieb eine Instanz dienen."""
+    try:
+        proc = subprocess.run(pgrep_server_argv(port),
+                              capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    found = []
+    for pid in (proc.stdout or "").split():
+        if not (pid.isdigit() and int(pid) != os.getpid()):
+            continue
+        try:
+            command_line = Path(f"/proc/{int(pid)}/cmdline").read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if server_command_recognized(command_line.replace("\0", " "), port):
+            found.append(int(pid))
+    return found
 
 
 def worker_on_port(port: int) -> int | None:

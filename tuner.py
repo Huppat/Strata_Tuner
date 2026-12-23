@@ -398,6 +398,12 @@ def lan_config(path: str) -> dict:
 
 
 def lan_restart(body: dict) -> dict:
+    if body.get("aktion") == "alle_stoppen":
+        # The LAN helper stops running models without starting one afterwards.  A stop is not a
+        # tuning action: the page stays usable, the model just stops serving.
+        return strata_io.stop_every_instance(ports=[int(body.get("port") or 0)]
+                                             if body.get("port") else None,
+                                             reporter=lambda message: print(message, flush=True))
     if body.get("aktion") != "neu_starten":
         raise PermissionError("Only restart is allowed in LAN mode")
     requested = str(body.get("pfad") or "")
@@ -788,6 +794,12 @@ class Treatment(BaseHTTPRequestHandler):
         body = self._body()
         if LAN_MODE:
             self._lan_post(path, body)
+            return
+        # Ein Stop ist für jede Fassung gleich: er ändert nichts an einer Datei und startet nichts
+        # neu — nur der laufende Betrieb endet. In der kleinen LAN-Seite steht derselbe Schritt.
+        if path == "/api/engine" and body.get("aktion") == "alle_stoppen":
+            self._json(strata_io.stop_every_instance(
+                reporter=lambda message: print(message, flush=True)))
             return
         try:
             if path == "/api/apply":

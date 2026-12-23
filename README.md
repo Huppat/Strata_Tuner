@@ -24,55 +24,6 @@ python3 install.py
 
 A dialog-free installation is possible with `--directory /gewuenschter/ordner` (replace the path with your desired folder); `--no-desktop` omits the desktop launcher.
 
-## Update note: v0.1.1
-
-The installer previously created an additional `strata-tuner.backup-<date>.desktop` file on the desktop.
-That file appeared as a new icon — this was a bug. [Version v0.1.1](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.1)
-now overwrites only `strata-tuner.desktop` and does not create additional desktop launchers.
-Existing backup icons are not removed automatically.
-
-## Update note: v0.1.2
-
-The update from the page stayed at “update is running” because the update thread used a wrong
-parameter name. [Version v0.1.2](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.2)
-corrects the parameter and resets the update state after an error as well. An already running helper
-must be restarted to load the corrected version; this does not stop a model.
-
-## Update note: v0.1.3
-
-Four fixes from 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.3):
-
-- The automatic tuning list showed raw language keys such as `option.vram_elastic.text` instead of
-  the sentence behind the key. Keys are now resolved before display; `check_auto_options.py` guards this.
-- New options from Strata 0.2.40 added: `--batch` / `--batch-mtp` / `--batch-groups` /
-  `--prefill-yield-tokens`, `--lookup-max-t` / `--lookup-sizes`, `--pcie-frac` / `--pcie-mode`,
-  `--ram-keep-gib` and the Inkling-2-Mini tail skip (`STRATA_INK_TAIL_SKIP`).
-- The “measure the checked candidates together” button on the results page sent the wrong keys and
-  hung on a repeated variable; “write into config” sent wrong keys as well. Both buttons now send
-  what the helper reads; `check_ergebnis_flow.py` runs the page in Node and checks both paths.
-- Only one start script: `anlassen.sh` is gone, `start.sh` does everything itself. The desktop icon
-  installed by `install.py` points at it.
-- The results page is tidied up: every candidate and the base block is collapsible. The closed card
-  shows the name and the speed gain — comparing runs needs no opening; the measurement table, test
-  answers, the scoring history and the run events are folded away and stay folded over the
-  automatic ten-second reload.
-
-## Update note: v0.1.4
-
-Three fixes from 23.12.2026. [Version v0.1.4](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.4):
-
-- New on the results page: every result has its own delete field (the single X), and at the top
-  there is a button “delete visible runs” — it deletes every run the page shows right now. A
-  measurement that is currently running stays where it is.
-- The installer had two defects. Its desktop starter put the path in double quotes
-  (`Exec="/pfad/start.sh"`) — no desktop environment starts that, so the icon did nothing. And it
-  moved the program folder to a backup and copied it back without the runtime data, so earlier test
-  runs were gone after a reinstall. Both are corrected: the starter now names the path plainly, and
-  `check_install.py` keeps it that way; `data/`, `daten/`, `laeufe/` and `sessions/` move into the
-  new installation.
-- Every page names the helper version in its footer, so you can see which version is running
-  without a terminal.
-
 ## Start
 
 ```sh
@@ -83,6 +34,15 @@ sh start.sh 8123       # different port
 One script does the job: `start.sh` starts the helper in the background, waits until it is reachable and opens the interface in your browser. Installed with `install.py` it is one desktop icon — **Strata Tuner** — that does the same thing by double-click; no terminal needed. Only Python 3 (standard library) is required. By default the helper binds exclusively to `127.0.0.1`; Strata itself defaults to `127.0.0.1:8080`.
 
 `start.sh` recognizes a helper that is already running from this installation folder. Before restarting, it stops only that verified helper on the selected port and then waits for a free port. A foreign server is left untouched and produces a clear error instead of “Address already in use”. The Strata model server on port 8080 is not stopped.
+
+## Start and stop the engine
+
+Two buttons sit at the top of the options page:
+
+- **Start engine** starts the config you have open.
+- **Stop engine** ends every Strata instance that is serving on this machine — the model and its engine, every port that was used. A first click asks, a second click stops.
+
+That second button matters because the terminal does not see everything. A model that the tuner started (a restart after applying or measuring) is unknown to the terminal: `strata launch --stop` there reports “Nothing from `strata launch` is running” while the model is still serving. The tuner asks each known port directly and ends only processes it recognizes as a Strata server — a foreign process on a port is reported, not stopped. The helper on port 8790 is never stopped, and the same route works in the reduced LAN view (`aktion: "alle_stoppen"`).
 
 ## The components
 
@@ -267,6 +227,65 @@ git worktree add ../strata-tuner-deutsch stand1-deutsch # state 1, purely German
 Checked on 22.12.2026 in the checked-out state 2: `python3 check_measurement.py` runs there without errors (`Funde: 0`), and state 1 likewise. On the English branch, the same check aborts with `KeyError: 'Reaktion'` — there the display names are already in the language file, but the check still calls them German. States 1 and 2 are thus the last versions in which all check scripts run closed.
 
 This project has no `origin`. The second copy on the same disk is the bundle `../sicherungen/strata-tuner-alle-stande-20261222.bundle` (all branches and all tags of states 1 and 2, `git bundle verify` passed).
+
+## Changes in past versions
+
+The newest version is 0.1.4. Every published version stands on the
+[releases page](https://github.com/Huppat/Strata_Tuner/releases) with its package; only the largest
+changes are named here, oldest first.
+
+### v0.1.1
+
+The installer previously created an additional `strata-tuner.backup-<date>.desktop` file on the desktop.
+That file appeared as a new icon — this was a bug. [Version v0.1.1](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.1)
+now overwrites only `strata-tuner.desktop` and does not create additional desktop launchers.
+Existing backup icons are not removed automatically.
+
+### v0.1.2
+
+The update from the page stayed at “update is running” because the update thread used a wrong
+parameter name. [Version v0.1.2](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.2)
+corrects the parameter and resets the update state after an error as well. An already running helper
+must be restarted to load the corrected version; this does not stop a model.
+
+### v0.1.3
+
+Four fixes from 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.3):
+
+- The automatic tuning list showed raw language keys such as `option.vram_elastic.text` instead of
+  the sentence behind the key. Keys are now resolved before display; `check_auto_options.py` guards this.
+- New options from Strata 0.2.40 added: `--batch` / `--batch-mtp` / `--batch-groups` /
+  `--prefill-yield-tokens`, `--lookup-max-t` / `--lookup-sizes`, `--pcie-frac` / `--pcie-mode`,
+  `--ram-keep-gib` and the Inkling-2-Mini tail skip (`STRATA_INK_TAIL_SKIP`).
+- The “measure the checked candidates together” button on the results page sent the wrong keys and
+  hung on a repeated variable; “write into config” sent wrong keys as well. Both buttons now send
+  what the helper reads; `check_ergebnis_flow.py` runs the page in Node and checks both paths.
+- Only one start script: `anlassen.sh` is gone, `start.sh` does everything itself. The desktop icon
+  installed by `install.py` points at it.
+- The results page is tidied up: every candidate and the base block is collapsible. The closed card
+  shows the name and the speed gain — comparing runs needs no opening; the measurement table, test
+  answers, the scoring history and the run events are folded away and stay folded over the
+  automatic ten-second reload.
+
+### v0.1.4
+
+Three fixes from 23.12.2026, with one addition: [Version v0.1.4](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.4)
+
+- New on the results page: every result has its own delete field (the single X), and at the top
+  there is a button “delete visible runs” — it deletes every run the page shows right now. A
+  measurement that is currently running stays where it is.
+- The installer had two defects. Its desktop starter put the path in double quotes
+  (`Exec="/pfad/start.sh"`) — no desktop environment starts that, so the icon did nothing. And it
+  moved the program folder to a backup and copied it back without the runtime data, so earlier test
+  runs were gone after a reinstall. Both are corrected: the starter now names the path plainly, and
+  `check_install.py` keeps it that way; `data/`, `daten/`, `laeufe/` and `sessions/` move into the
+  new installation.
+- Every page names the helper version in its footer, so you can see which version is running
+  without a terminal.
+- A button “Stop engine” at the top of the options page ends every Strata instance that is serving
+  here. That is needed because the terminal only knows its own starts: a model the tuner started is
+  unknown to `strata launch --stop`, which then says “Nothing from `strata launch` is running” while
+  the model is still serving.
 
 ## Limits I know
 

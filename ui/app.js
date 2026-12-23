@@ -1120,6 +1120,47 @@ async function engineStart() {
   } catch (errors) { /* die Anzeige bleibt stehen, bis die Seite neu lädt */ }
 }
 
+// Ein Klick aufs X fragt, das zweite löscht; so wie beim einzelnen Ergebnis auf der Ergebnisseite.
+async function engineStop() {
+  const line = $("sweep"), knopf = $("engine-stop");
+  if (knopf.dataset.safe !== "1") {
+    knopf.dataset.safe = "1";
+    knopf.textContent = t("ui.engine.stop_again");
+    setTimeout(() => {
+      if (knopf.isConnected && knopf.dataset.safe === "1") {
+        knopf.dataset.safe = "";
+        knopf.textContent = t("ui.engine.stop");
+      }
+    }, 6000);
+    return;
+  }
+  knopf.dataset.safe = "";
+  knopf.disabled = true;
+  knopf.textContent = t("ui.engine.stops");
+  line.textContent = t("ui.engine.stops_all");
+  try {
+    const answer = await send("/api/engine", { aktion: "alle_stoppen" });
+    if (answer.fehler) {
+      line.textContent = t("ui.engine.works_not", { grund: answer.fehler });
+    } else if (answer.anzahl) {
+      line.textContent = t("ui.engine.stopped_number", { anzahl: answer.anzahl });
+    } else {
+      line.textContent = t("ui.engine.stopped_none");
+    }
+  } catch (errors) {
+    line.textContent = t("ui.engine.works_not", { grund: errors.message });
+  } finally {
+    knopf.disabled = false;
+    knopf.textContent = t("ui.engine.stop");
+  }
+  try {
+    const payload = await frage("/api/beginning");
+    state.beginning = payload;
+    configChoiceBuild();
+    if (state.config) runShow(payload.laufende, (state.config.config || {}).model_name);
+  } catch (errors) { /* die Anzeige bleibt stehen, bis die Seite neu lädt */ }
+}
+
 // --------------------------------------------------------------------------- Engine neu starten
 
 // Der Knopf in der Leiste oben: derselbe Neustart, den das Anwenden macht — nur von Hand. Der Helfer
@@ -1201,6 +1242,7 @@ $("plan-clear").addEventListener("click", () => {
   $("sweep").textContent = t("ui.plan.emptied");
 });
 $("engine-start").addEventListener("click", engineStart);
+$("engine-stop").addEventListener("click", engineStop);
 $("engine-new").addEventListener("click", engineNewStart);
 
 // --------------------------------------------------------------------------- Strata-Update
