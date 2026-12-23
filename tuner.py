@@ -38,7 +38,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.8"
+FASSUNG = "0.1.9"
 
 EXTRA_FOLDER: list[str] = []
 LAN_MODE = False
@@ -253,7 +253,8 @@ def beginning() -> dict:
     return {"gruppen": catalog.groups_text(),
             "runden_vorgabe": sweep.ROUNDS_DEFAULT_VALUE,
             "rauschen_warnung": measure.NOISE_WARNING,
-            "antwortklassen": {k: {"titel": t, "text": x} for k, (t, x) in catalog.ANSWER.items()},
+            "antwortklassen": {k: {"titel": language.t(t), "text": language.t(x)}
+                               for k, (t, x) in catalog.ANSWER.items()},
             "klassen": {class_name: language.t(f"ui.class.{class_name}.long")
                         for class_name in catalog.CLASSES_VALUES},
             "configs": strata_io.configs(EXTRA_FOLDER),

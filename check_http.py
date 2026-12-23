@@ -119,6 +119,18 @@ def check_traffic(files: dict[str, str], stroeme: dict[str, set[str]]) -> None:
                                f"der Helfer liest nur {sorted(read)}")
 
 
+def check_gruppen_uebersetzt() -> None:
+    """Die Gruppen der Optionsseite kommen uebersetzt aus catalog.groups_text(): gibt die
+    Funktion den Sprachschluessel zurueck, steht in der Ueberschrift der Schluessel
+    (23.12.2026: group.server.title, group.sampling.title ... auf der Optionsseite)."""
+    import catalog
+    for g in catalog.groups_text():
+        if g["titel"] == f"group.{g['id']}.title":
+            hit_place.append(f"group {g['id']}: groups_text gibt den Schluessel als Titel zurueck")
+        if g["text"] == f"group.{g['id']}.text":
+            hit_place.append(f"group {g['id']}: groups_text gibt den Schluessel als Text zurueck")
+
+
 def check_sweep_knopfe(files: dict[str, str], tuner: str) -> None:
     """Die Schlüssel in den knopfe-Einträgen von /api/sweep: die Oberfläche schickt sie als
     Objekt, der Helfer liest sie einzeln — auf dieser Ebene sieht die Ebene-Prüfung oben
@@ -295,6 +307,7 @@ def main() -> int:
     check_traffic({k: v for k, v in files.items() if k.endswith(".js")},
                    read_streams(tuner))
     check_sweep_knopfe({k: v for k, v in files.items() if k.endswith(".js")}, tuner)
+    check_gruppen_uebersetzt()
     check_language({k: v for k, v in files.items() if k.endswith((".js", ".html"))})
     check_undefined_names({k: v for k, v in files.items() if k.endswith(".js")})
     check_helper_page()

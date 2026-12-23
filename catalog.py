@@ -1620,4 +1620,6 @@ SPEED_BEGINNING = ("--adapt-", "--peer-", "--ple-", "--pool-", "--conversation-c
 
 
 def groups_text() -> list[dict[str, str]]:
-    return [{"id": g, "titel": t, "text": x} for g, t, x in GROUPS]
+    """Die Gruppen der Optionsseite mituebersetzt: GROUPS traegt Sprachschluessel
+    (23.12.2026: ohne t() stand in den Ueberschriften group.server.title)."""
+    return [{"id": g, "titel": language.t(t), "text": language.t(x)} for g, t, x in GROUPS]
