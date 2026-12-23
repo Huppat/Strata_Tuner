@@ -1,448 +1,218 @@
 # Strata Tuner
 
-Ein eigenes Tuning-Werkzeug für [Strata](https://github.com/Niko1221/Strata): alle Einstellungen,
-die Strata kennt, automatisch durchlaufene Wertebereiche, Messung gegen den laufenden Server und
-eine deutliche Trennung dessen, was **ohne Neustart** geht, von dem, was einen **Engine-Neustart**
-braucht.
+A dedicated tuning tool for [Strata](https://github.com/Niko1221/Strata): all settings that Strata knows, automatically swept value ranges, measurement against the running server, and a clear distinction between what works **without a restart** and what requires an **engine restart**.
 
-## Direkt installieren
+The German version is available in [README.de.md](README.de.md).
 
-Voraussetzung ist eine installierte [Strata](https://github.com/Niko1221/Strata)-Umgebung und Python 3.
-Der Installer kopiert nur den Tuner; Engine und Modelle werden nicht mitgeliefert.
+## Install directly
 
-Auf Linux mit grafischer Ordnerauswahl (KDE oder Zenity):
+Prerequisites are an installed [Strata](https://github.com/Niko1221/Strata) environment and Python 3. The installer copies only the tuner; the engine and models are not included.
+
+On Linux with graphical folder selection (KDE or Zenity):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py | python3 -
 ```
 
-Das Skript lädt das Paket von GitHub, öffnet ein Ordner-Auswahlfenster und kopiert den Tuner in den
-gewählten Ordner unter `strata-tuner`. Anschließend wird ein Desktop-Starter mit Icon installiert.
-Der Starter öffnet die Weboberfläche auf `http://127.0.0.1:8790`.
+The script downloads the package from GitHub, opens a folder-selection window, and copies the tuner into the selected folder under `strata-tuner`. It then installs a desktop launcher with an icon. The launcher opens the web interface at `http://127.0.0.1:8790`.
 
-Alternativ nach dem Entpacken des ZIP-Pakets:
+Alternatively, after extracting the ZIP package:
 
 ```sh
 python3 install.py
 ```
 
-Für eine Installation ohne Dialog ist `--directory /gewuenschter/ordner` möglich;
-`--no-desktop` lässt den Desktop-Starter weg.
+A dialog-free installation is possible with `--directory /gewuenschter/ordner` (replace the path with your desired folder); `--no-desktop` omits the desktop launcher.
 
-## Starten
+## Start
 
 ```sh
-sh anlassen.sh            # Oberfläche auf http://127.0.0.1:8790
-sh anlassen.sh 8123       # anderer Port
+sh anlassen.sh            # interface at http://127.0.0.1:8790
+sh anlassen.sh 8123       # different port
 ```
 
-Nur Python 3 (Standardbibliothek). Der Helfer sitzt ausschließlich auf `127.0.0.1`.
+Only Python 3 (standard library) is required. The helper binds exclusively to `127.0.0.1`.
 
-## Die Teile
+## The components
 
-| Datei | Was sie tut |
+| File | What it does |
 | --- | --- |
-| `extract_flags.py` | Holt die Options-Inventur: `--help` der installierten Engines **plus** der Parse-Block im Strata-Quelltext. Schreibt `data/inventur.json`. |
-| `catalog.py` | Die Wissensbasis: 163 Optionen mit deutschem Text, Typ, harter Grenze (`regel`), Messvorschlag (`vorschlag`), Vorgabe, eigenem Satz für die Ergebnis-Spalte und den Bedingungen, unter denen sie gelten. |
-| `usage.py` | Entscheidet pro Option, ob sie hier überhaupt gilt, und nennt den Grund für eine Ausgrauung. |
-| `strata_io.py` | Konfigurationen finden (eine pro gespeicherter Startvorgang, siehe unten), lesen, schreiben (Engine-Flags in `user_args`, Config-Schlüssel oben in der Config, mit Sicherung `.vor-tuner`), Engine anhalten und neu starten, dem laufenden Server Befehle schicken, und vor dem Start auf den freien Grafikspeicher warten. |
-| `measure.py` / `sweep.py` | Messung über `/v1/chat/completions` mit Strom: der dreistufige Messblock (kurz, mittel, lang, jede Runde mit frischem Promptanfang) und die drei Testanfragen mit Denk-Platz; der Messlauf stellt die geänderten Werte als Gruppe zusammen und wendet Engine-Flags wie Config-Schlüssel an. |
-| `tuner.py` + `ui/` | Der Helfer auf `127.0.0.1` und zwei Seiten: `index.html` (Optionen, Messlauf) und `ergebnis.html` (Ergebnis, lädt für sich neu). |
-| `check_catalog_gaps.py` | Liest nur und meldet Lücken im Katalog: fehlender Satz, unpassender Typ, kein Bereich, keine Vorgabe. |
-| `check_measurement.py` | Liest nur und prüft die Messung: bestehen die Testanfragen gegen Musterantworten, sind die Stufen gestaffelt, stimmt die Kandidatenzahl, vergleicht sie Median und beste Runde, verbietet die Reaktion nicht mehr das Urteil, schreibt die
-   Gruppe beide Arten von Änderungen, und trennt die Vergleichsregel „nicht gemessen“ von „falsch“? |
-| `options_extract.py` | Holt die **gemessenen Tempo-Optionen** des mitgelieferten Tuners (`ARMS` in `strata_control/tune_knobs.py` der installierten Fassung) und legt sie als `data/optionen-<Fassung>.json` ab. 16 Einträge, 12 für flash-next, 4 für qwen36, keiner für DeepSeek V4.1 (Stand 21.12.2026, Fassung 0.1.87). Für eine neue Fassung ohne eigene Tabelle nimmt der Tuner die neueste vorhandene und sagt das — die meisten Optionen sind durchgängig gültig. |
-| `compare_versions.py` | Liest nur und vergleicht zwei Tabellen desselben Ordners: welche Optionen weggefallen, dazugekommen oder in einem Feld unterschiedlich sind. Ohne Argumente die beiden neuesten. |
-| `auto_tune.py` | Der automatische Tuning-Lauf: entscheidet, welche Optionen zu diesem Modell und dieser Karte passen, übersetzt sie in Änderungen und misst sie über den vorhandenen Messlauf einzeln; am Ende wird die Gewinnergruppe nachgemessen. Dazu zwei eigene Optionen, die in Strata-Tabelle fehlen: Kontextgröße und Spekulation (`zusatz_option`). |
-| `auto_check.py` | Liest nur und zeigt genau diese Entscheidung für eine echte Config: welche Optionen angeboten werden, welche nicht und warum, und wie viele Kandidaten daraus werden. |
-| `check_ids.py` | Liest nur und vergleicht die Bildschirm-IDs beider Seiten: `ui/app.js` gegen `ui/index.html` und `ui/ergebnis.js` gegen `ui/ergebnis.html`. |
-| `check_names.py` | Liest nur und prüft, dass die Bildschirm-Dateien keine Namen doppelt vergeben. Ein doppelter Name überschreibt im JavaScript den früheren: die Options-Tabelle blieb leer, als die Auto-Karte dieselbe Funktion bekam (20.12.2026, 19:55 Uhr). Und dass die Sprachschicht keine alten Argument-Wörter mehr benutzt: ein `language.t(…, werte=…)` läuft still durch, weil `values` erwartet wird, und die Platzhalter des Textes bleiben auf dem Bildschirm stehen (22.12.2026, sieben Stellen). |
-| `check_http.py` | Liest nur und prüft den Verkehr zwischen Bildschirm, Helfer und Sprachdatei: die Schlüssel der `send()`-Körper und der Fragezeichen müssen zu dem passen, was der Helfer liest; die Werte jedes `t()`-Aufrufs stehen in Deckung mit den Platzhaltern der Sprachdatei (auch `language.t` in den Python-Dateien), alle gerufenen Schlüssel — bis auf die `data-key`-Attribute — stehen in der Datei. Und: die Bildschirm-Dateien tragen keine deutschen Namen ohne Definition — ein `zustand` oder `vorhanden` aus einem halben Umbau lief sonst als `ReferenceError` mit, und die Options-Tabelle blieb leer. Der englische Schirmumbau fand am 22.12.2026 genau diese Lücke: der Bildschirm schickte `path`, der Helfer las `pfad` — die Config-Ladung brach ab, und „{grund}“ blieb auf dem Bildschirm stehen. |
-| `check_draft.py` | Liest nur und prüft die Spekulation: `--draft` liest den Config-Schlüssel `drafting`, die DFlash2-Flags richten sich nach ihm, geschrieben wird in den Schlüssel, und die Auto-Liste bietet aus/MTP/DFlash2 an. Startet nichts, schreibt nichts in die echte Config. |
-| `check_apply_changes.py` | Liest nur und prüft das Anwenden: eine Option, die nicht in der Config steht (die Klassen „sofort“ und „pro Anfrage“), wird abgelehnt und nennt den Grund; die Optionsliste sagt zu jeder Option, ob sie in die Config geschrieben werden kann; ein Wert aus der festen Werteliste (`drafting=dflash2`, `--rope-scaling=linear`) wird aktiert. Geschrieben wird nur in eine Abschrift. (20.12.2026: jeder Textwert einer Werteliste scheiterte an der Zahlumrechnung, `reasoning_effort` ging als Config-Schlüssel durch.) |
-| `check_test_requests.py` | Liest nur und prüft die Messanfrage: die Chat-Vorgaben neben der Config werden gelesen, Temperatur und Reasoning-Grund stehen in der Anfrage, die Anzeige der aktuellen Einstellung kommt daraus, und die Testanfragen bleiben bei Temperatur 0. Startet nichts, schreibt nichts in die echte Datei. |
-| `check_run.py` | Liest nur und prüft das Aufräumen am Laufende (Config zurück, Modell wieder hoch, auch in der Betriebsart „laufender Server“), dass die Gewinner des Automatiklaufes die Gruppe füllen und dass eine Options­tabelle einer anderen Fassung weiter Hebel anbietet. Dazu die zwei Kopplungen der englischen Umbenennung: die Stände eines Laufes müssen in Helfer und Ergebnisseite gleich heißen, und die Hebeltabelle muss in denselben Feldern lesen wie der Übersetzer (`environment` gegen das alte `umgebung`). Der Engine-Start ist nur aufgezeichnet. |
-| `check_restart.py` | Liest nur und prüft den Neustart: der Port wird vor dem Start frei gemacht, ein Modell unter der Aufsicht des Terminals wird über `launch --stop` angehalten, der Start nimmt die Config-Datei statt der Startvorgabe, und ein fehlgeschlagener Neustart lässt das Schreibergebnis auf dem Bildschirm. **Kein Prüfstück darf ein laufendes Modell anhalten:** `strata_io.stop` und `worker_stop` verweigern das, solange `STRATA_TUNER_PRUEFUNG` gesetzt ist (21.12.2026, 00:47 Uhr: ein Prüfstück hatte das laufende Modell beendet). |
+| `extract_flags.py` | Collects the option inventory: `--help` from the installed engines **plus** the parse block in the Strata source text. Writes `data/inventur.json`. |
+| `catalog.py` | The knowledge base: 163 options with German text, type, hard limit (`regel`), measurement suggestion (`vorschlag`), default, its own sentence for the results column, and the conditions under which it applies. |
+| `usage.py` | Decides for each option whether it applies here at all and gives the reason for greying it out. |
+| `strata_io.py` | Finds configurations (one per saved launch, see below), reads and writes them (engine flags in `user_args`, config keys at the top of the config, with a `.vor-tuner` backup), stops and restarts the engine, sends commands to the running server, and waits for free graphics memory before starting. |
+| `measure.py` / `sweep.py` | Measurement via `/v1/chat/completions` with power: the three-stage measurement block (short, medium, long, each round with a fresh prompt prefix) and the three test requests with thinking headroom; the measurement run combines the changed values as a group and applies engine flags like config keys. |
+| `tuner.py` + `ui/` | The helper on `127.0.0.1` and two pages: `index.html` (options, measurement run) and `ergebnis.html` (results, reloads itself). |
+| `check_catalog_gaps.py` | Read-only; reports gaps in the catalog: missing sentence, inappropriate type, no range, no default. |
+| `check_measurement.py` | Read-only; checks the measurement: whether the test requests pass against pattern answers, whether the stages are graduated, whether the candidate count is correct, whether median and best round are compared, whether response time no longer determines the verdict, whether the group writes both kinds of changes, and whether the comparison rule separates “not measured” from “incorrect”. |
+| `options_extract.py` | Retrieves the **measured speed options** of the bundled tuner (`ARMS` in `strata_control/tune_knobs.py` of the installed version) and stores them as `data/optionen-<Fassung>.json`. 16 entries, 12 for flash-next, 4 for qwen36, none for DeepSeek V4.1 (as of 21.12.2026, version 0.1.87). For a new version without its own table, the tuner uses the newest existing one and says so — most options remain valid across versions. |
+| `compare_versions.py` | Read-only; compares two tables from the same folder: which options were removed, added, or have a different field. Without arguments, the two newest. |
+| `auto_tune.py` | The automatic tuning run: decides which options fit this model and this card, translates them into changes, and measures them individually via the existing measurement run; at the end, the winning group is measured again. Also two own options that are missing from the Strata table: context size and speculation (`zusatz_option`). |
+| `auto_check.py` | Read-only; shows exactly this decision for a real config: which options are offered, which are not and why, and how many candidates result. |
+| `check_ids.py` | Read-only; compares the screen IDs of both pages: `ui/app.js` against `ui/index.html` and `ui/ergebnis.js` against `ui/ergebnis.html`. |
+| `check_names.py` | Read-only; checks that the screen files do not assign names twice. A duplicate name overwrites the earlier one in JavaScript: the options table remained empty when the auto card received the same function (20.12.2026, 19:55). And that the language layer no longer uses old argument words: a `language.t(…, werte=…)` silently passes because `values` is expected, and the text placeholders remain on the screen (22.12.2026, seven places). |
+| `check_http.py` | Read-only; checks the traffic between screen, helper, and language file: the keys of the `send()` bodies and the question marks must match what the helper reads; the values of every `t()` call must agree with the placeholders in the language file (including `language.t` in the Python files), and all called keys — except the `data-key` attributes — must be in the file. And: the screen files contain no German names without a definition — a `zustand` or `vorhanden` from a half-finished refactor would otherwise cause a `ReferenceError`, and the options table would remain empty. The English screen refactor found exactly this gap on 22.12.2026: the screen sent `path`, the helper read `pfad` — config loading aborted, and “{grund}” remained on the screen. |
+| `check_draft.py` | Read-only; checks speculation: `--draft` reads the config key `drafting`, the DFlash2 flags follow it, writing goes to the key, and the auto list offers off/MTP/DFlash2. Starts nothing and writes nothing to the real config. |
+| `check_apply_changes.py` | Read-only; checks applying changes: an option that is not in the config (the “immediate” and “per request” classes) is rejected and gives the reason; the options list says for each option whether it can be written to the config; a value from the fixed value list (`drafting=dflash2`, `--rope-scaling=linear`) is activated. Writing goes only to a copy. (20.12.2026: every text value of a value list failed the numeric conversion, while `reasoning_effort` passed as a config key.) |
+| `check_test_requests.py` | Read-only; checks the measurement request: the chat defaults next to the config are read, temperature and reasoning reason are in the request, the display of the current setting comes from it, and the test requests remain at temperature 0. Starts nothing and writes nothing to the real file. |
+| `check_run.py` | Read-only; checks cleanup during a run (config restored, model loaded again, also in “running server” mode), that the winners of the automatic run fill the group, and that an options table of another version still offers levers. Also the two couplings of the English rename: the states of a run must have the same names in helper and results page, and the lever table must read the same fields as the translator (`environment` against the old `umgebung`). The engine start is only recorded. |
+| `check_restart.py` | Read-only; checks the restart: the port is freed before starting, a model under the terminal's supervision is stopped via `launch --stop`, the start uses the config file instead of the launch default, and a failed restart leaves the write result on the screen. **No check may stop a running model:** `strata_io.stop` and `worker_stop` refuse this while `STRATA_TUNER_PRUEFUNG` is set (21.12.2026, 00:47: a check had stopped the running model). |
 
-## Eine Konfiguration, ein Eintrag im Dropdown
+## One configuration, one entry in the dropdown
 
-Strata legt eine Konfiguration auf bis zu fünf Dateien in vier Ordnern ab. Am Slug sind sie alle
-gleich: `iq3_s-324k-dflash2` heißt die Startvorgabe in `~/.config/strata/launch-presets/`, die
-Lauf-Config in `~/.local/state/strata/launch/`, die gewählten Werte, und das Serving-Profil in
-`~/.config/strata/profiles/` heißt `launch-iq3_s-324k-dflash2`. Das Dropdown zeigt **eine** Zeile
-daraus: den Anzeigenamen aus Strata (z. B. „IQ3_S 324K DFlash2"), die zugehörigen Dateien im
-Tooltip. Geladen wird die Lauf-Config, denn nur sie enthält `args` und `user_args`.
+Strata stores a configuration in up to five files in four folders. For the same slug, the files are related as follows: `iq3_s-324k-dflash2` names the launch preset in `~/.config/strata/launch-presets/`, the run config in `~/.local/state/strata/launch/`, and the selected values; the serving profile in `~/.config/strata/profiles/` is named `launch-iq3_s-324k-dflash2`. The dropdown shows **one** row: the display name from Strata (for example, “IQ3_S 324K DFlash2”), with the associated files in the tooltip. The run config is loaded because only it contains `args` and `user_args`.
 
-Drei Quellen tragen die Zuordnung: die gespeicherten Startvorgaben selbst, `strata models list`
-(weißt jeder Modellinstallation ihre `source_config` zu) und `strata launch --status` (was läuft).
-Die Modell-Registry entscheidet über die Installationsdatei, nicht ein Vergleich der Modellpfade:
-bei `iq3_xxs` zeigen zwei Installationsdateien auf verschiedene Mounts.
+Three sources provide the mapping: the saved launch presets themselves, `strata models list` (which assigns each model installation its `source_config`), and `strata launch --status` (what is running). The model registry decides the installation file, not a comparison of model paths: with `iq3_xxs`, two installation files point to different mounts.
 
-Was nicht zur Standardkonfiguration gehört, bleibt weg: Backups (`.bak`, `.vor-*`), Kopien,
-Nebendateien (`.choices.json`, `.tune.json`, Logs), Fremdordner (`install/moe-mtp/`), die
-Tuning-Vorlagen aus `~/.config/strata/presets/` und Läufe ohne gespeicherte Startvorgabe
-(`iq3_s-200k`, `iq3_xxs`, `ud-iq4_xs-v31-314k`). Modelle ohne Startvorgang kommen als eigene Zeile
-dazu, Startvorgaben ohne Lauf-Config werden angezeigt, aber nicht anwählbar gemacht.
+What does not belong to the standard config stays out: backups (`.bak`, `.vor-*`), copies, side files (`.choices.json`, `.tune.json`, logs), foreign folders (`install/moe-mtp/`), the tuning templates from `~/.config/strata/presets/`, and runs without a saved launch preset (`iq3_s-200k`, `iq3_xxs`, `ud-iq4_xs-v31-314k`). Models without a launch preset are added as their own row; launch presets without a run config are shown but not made selectable.
 
-## Die Spalten des Bildschirms
+## The screen columns
 
-| Spalte | Was dort steht | Woher es kommt |
+| Column | What is there | Where it comes from |
 | --- | --- | --- |
-| Option | der Name, wie Strata ihn schreibt | `--flag`, Schlüssel in der Laufzeit-Konfiguration, Request-Schlüssel oder Umgebungsvariable |
-| Erklärung | ein Satz in einfachen Worten, darunter die möglichen Werte | Hilfetext und Quelltext der Engine |
-| Aktuelle Einstellung | was diese Konfiguration und der laufende Server gerade setzen; nennt die Config nichts, steht dort der **Grundwert** | Laufzeit-Konfiguration, `GET /config`, sonst die Quelle in `catalog.py` |
-| Vorgabe | der Wert ohne Angabe; bei Schaltern „aus“, bei nichts Belegtem „nicht belegt“ | `serve/runconfig.py`, die Initialisierungen der Engine, `data/inventur.json` |
-| Testwert | das Feld für einen Kandidaten des Messlaufs, **vorbelegt mit der aktuellen Einstellung** (sonst der Vorgabe); in den Messplan kommt nur, was geändert wurde | Bereich und Prüfgrenze stehen in `catalog.py` |
-| Änderung | was dafür neu gestartet werden muss: sofort, pro Anfrage, Arbeiter-Neustart, Engine-Neustart | `usage.py` |
-| Ergebnis | **ein Satz je Option**, was diese Option mit den Antworten macht | aus Hilfetext und Quelltext gelesen, nicht gemessen |
+| Option | The name as Strata writes it | `--flag`, key in the runtime config, request key, or environment variable |
+| Explanation | A sentence in simple words, below it the possible values | Help text and engine source text |
+| Current setting | What this config and the running server currently set; if the config says nothing, the **base value** is shown | Runtime config, `GET /config`, otherwise the source in `catalog.py` |
+| Default | The value when unspecified; “off” for switches, “unset” when nothing is documented | `serve/runconfig.py`, the engine initializations, `data/inventur.json` |
+| Test value | The field for a candidate of the measurement run, **prefilled with the current setting** (otherwise the default); only what was changed goes into the measurement plan | Range and validation limit are in `catalog.py` |
+| Change | What requires a restart: immediately, per request, worker restart, engine restart | `usage.py` |
+| Result | **One sentence per option**, what this option does to the answers | Read from help text and source text, not measured |
 
-Die Ergebnis-Spalte nennt für jede Option selbst, was passiert — „Antworten bleiben Bit für Bit
-gleich“, „knappe Abweichungen möglich“, „die Antwort wird eine andere“, „längere, gründlichere
-Antwort, mehr Zeit“, „nur Verwaltung“. Die Klassen in `catalog.py` (`ANTWORT`) sind nur die Ordnung
-dahinter und stehen im Tooltip, wenn eine Option keinen eigenen Langtext hat.
+The result column itself says for each option what happens — “answers remain bit for bit identical”, “minor deviations possible”, “the answer becomes different”, “longer, more thorough answer, more time”, “administration only”. The classes in `catalog.py` (`ANTWORT`) are only the ordering behind it and appear in the tooltip when an option has no own long text.
 
-Die Leiste oben — Titel, Konfiguration, Modell-Anzeige und die Spaltenköpfe — bleibt beim Scrollen
-stehen; die Optionen laufen unter ihr durch. Ihre Höhe misst `ui/app.js` und setzt sie als
-`--leistenhoehe`, damit der Spaltenkopf direkt darunter klebt.
+The top bar — title, configuration, model display, and column headings — stays in place while scrolling; the options run underneath it. Its height is measured by `ui/app.js` and set as `--leistenhoehe`, so the column heading sticks directly below it.
 
-Steht in keiner Config ein Wert zu einer Option, zeigt die Spalte „Aktuelle Einstellung" den
-**Grundwert** — den Wert, der ohne jede Angabe zählt — samt der Stelle im Quelltext im Tooltip. Bei
-`sampling.top_p` ist das zum Beispiel 1,0 (`src/program/generate.cpp:13680`), bei `sampling.top_k`
-20. Die Kette für eine Anfrage ist: Wert in der Anfrage → sonst der `sampling`-Block der
-Laufzeit-Konfiguration → sonst der Grundwert der Engine. Der Server schickt die Sampling-Werte nur,
-wenn der Block sie hat (`serve/server.py:1266`). Die Engine-Schalter `--top-p`, `--top-k` und
-`--temperature` gehören zu einem einzelnen Durchlauf ohne Server und werden hier nicht gemessen.
+If no value for an option appears in any config, the “Current setting” column shows the **base value** — the value that applies without any specification — along with the location in the source text in the tooltip. For `sampling.top_p`, for example, that is 1.0 (`src/program/generate.cpp:13680`), and for `sampling.top_k`, 20. The chain for a request is: value in the request → otherwise the `sampling` block of the runtime config → otherwise the engine's base value. The server sends the sampling values only if the block has them (`serve/server.py:1266`). The engine switches `--top-p`, `--top-k`, and `--temperature` belong to a single run without a server and are not measured here.
 
-Die Spekulation macht davon eine Ausnahme: `--draft` steht in einer Lauf-Config selten als Flag, weil
-Control den Entwurf aus dem Config-Schlüssel `drafting` baut (`serve/qwen4_kind.py`). Der Tuner liest
-für `--draft` deshalb den Schlüssel mit und schreibt eine Änderung immer in ihn — ein Flag daneben
-wäre beim nächsten Start wieder vom Schlüssel verdrängt. Die Modi-Wörter sind `auto`, `mtp`,
-`dflash2` und `off` (`MODES` in `strata_control/drafting.py`); `off` meint dabei nur die
-Entwurfs-Ebene, das Nachschauen im Text mit `--spec` bleibt an.
+Speculation makes an exception: `--draft` rarely appears in a run config as a flag, because Control builds the draft from the config key `drafting` (`serve/qwen4_kind.py`). The tuner therefore reads that key for `--draft` and always writes a change into it — a flag alongside it would be overridden by the key at the next start. The mode words are `auto`, `mtp`, `dflash2`, and `off` (`MODES` in `strata_control/drafting.py`); `off` then means only the draft layer, while text lookup with `--spec` remains on.
 
-Die Felder der Spalte „Testwert“ sind mit der aktuellen Einstellung vorbelegt: steht der Wert in der
-Config, steht er im Feld; nennt die Config nichts, gilt die Vorgabe des Katalogs (Zahl, „an“/„aus“
-oder ein Wert der Liste). Die Schrittweite der Pfeiltasten folgt der Spannweite: 0,1 bei der
-Temperatur, 0,05 bei top_p. 36 der 151 Felder dieser Konfiguration bleiben frei, weil Strata für sie
-keinen einzelnen Wert nennt (Pfade, Karten-abhängige Aufzählungen).
+The fields of the “Test value” column are prefilled with the current setting: if the value is in the config, it is in the field; if the config says nothing, the catalog default applies (a number, “on”/“off”, or a value from the list). The arrow-key step follows the range: 0.1 for temperature, 0.05 for top_p. 36 of the 151 fields of this config remain blank because Strata gives no single value for them (paths, card-dependent enumerations).
 
-Zwei Bereiche sind getrennt geschrieben: `regel` ist wörtlich das, was Strata prüft
-(`serve/runconfig.py::EDITABLE`), `vorschlag` ist der Messbereich, den der Tuner für einen
-Wertebereich einträgt. Beides ist keine Zusicherung über die Qualität einer Antwort.
+Two fields are written separately: `regel` is literally what Strata checks (`serve/runconfig.py::EDITABLE`), and `vorschlag` is the measurement range the tuner enters for a value range. Neither is a guarantee about answer quality.
 
-Die Prüfung darüber liegt im Projekt: `python3 check_catalog_gaps.py` (liest nur) meldet, ob jede Option
-einen eigenen Satz, einen passenden Typ, einen Bereich, eine Vorgabe und eine Quelle hat.
+The check is in the project: `python3 check_catalog_gaps.py` (read-only) reports whether every option has its own sentence, an appropriate type, a range, a default, and a source.
 
 
-## Was sich wann ändern lässt
+## What can change when
 
-| Klasse im Bildschirm | Option | Wirkung |
+| Class in the screen | Option | Effect |
 | --- | --- | --- |
-| **sofort** | Sampling (`temperature`, `top_p`, `top_k`, `min_p`), `reasoning_effort`, `reasoning_budget_tokens`, `seed`, `max_tokens`, Speed-Projection | `POST /settings` auf den laufenden Server, Engine läuft weiter |
-| **sofort (ein Kommando)** | Grafikspeicher an andere Programme zurückgeben | stdin-Zeile `VRAM <MiB>` → `POST /v1/vram`. **Setzt `--vram-elastic` beim Start voraus** — ohne diesen Startschalter gibt es diese Option nicht. Im Bildschirm hängt das Feld an der Zeile von `--vram-elastic` |
-| **pro Anfrage** | Penalties, `logit_bias`, `draft=mtp\|dflash2`, `cvec=0\|1` | im Request-Body, kein Eingriff |
-| **Engine-Neustart** | alles in `args`/`user_args`/`env`: `--expert-cache`, `--kv`, `--spec`, `--prefill`, `--pcie-frac`, `--adapt-*`, `--pool-*`, `--max-context`, `--rope-*` | Laufzeit-Konfiguration schreiben, Engine neu starten |
-| **Arbeiter-Neustart** | `idle_unload_s`, `lazy_load`, `aliases`, `min_free_vram_mib`, … | `POST /config` bzw. Config-Key, gilt ab dem nächsten Start |
+| **immediately** | Sampling (`temperature`, `top_p`, `top_k`, `min_p`), `reasoning_effort`, `reasoning_budget_tokens`, `seed`, `max_tokens`, speed projection | `POST /settings` on the running server, engine keeps running |
+| **immediately (one command)** | Return graphics memory to other programs | stdin line `VRAM <MiB>` → `POST /v1/vram`. **Requires `--vram-elastic` at startup** — without this startup switch, this option does not exist. In the screen, the field is attached to the row of `--vram-elastic` |
+| **per request** | Penalties, `logit_bias`, `draft=mtp\|dflash2`, `cvec=0\|1` | In the request body, no intervention |
+| **engine restart** | Everything in `args`/`user_args`/`env`: `--expert-cache`, `--kv`, `--spec`, `--prefill`, `--pcie-frac`, `--adapt-*`, `--pool-*`, `--max-context`, `--rope-*` | Write the runtime config, restart the engine |
+| **worker restart** | `idle_unload_s`, `lazy_load`, `aliases`, `min_free_vram_mib`, … | `POST /config` or config key, applies from the next start |
 
-Das ist keine Auslegung, sondern der Stand der Engine: sie hat genau **eine** Laufzeitstelle
-(das `VRAM`-Kommando in `src/program/generate.cpp:13364`). Alles andere wird beim Start festgelegt;
-bei `--rope-scaling` sagt der Hilfetext das ausdrücklich („Fixed at startup“).
+This is not an interpretation, but the state of the engine: it has exactly **one** runtime location (the `VRAM` command in `src/program/generate.cpp:13364`). Everything else is fixed at startup; for `--rope-scaling`, the help text explicitly says so (“Fixed at startup”).
 
-Die Klassen „sofort“ und „pro Anfrage“ stehen nicht in der Config-Datei. „sofort“ meint die
-**Chat-Vorgaben**, die `POST /settings` neben die Config schreibt — `<Name>.shared-settings.json`
-(`serve/server_parts/http_api.py::load_shared_settings`) — und die der Server beim nächsten Start wieder
-liest; „pro Anfrage“ steht nur in der Anfrage selbst. `reasoning_effort` kann beides sein: oben in der
-Config liest es `serve/server.py:10529` beim Start (ein `--reasoning-effort` in `args` räumt Control in
-`http_api.py::lift_reasoning_effort_arg` in genau diesen Schlüssel hoch), und als Chat-Vorgabe im
-laufenden Betrieb. Control selbst nennt die Denkschlüssel der Start-Config in
-`strata_control/model_reset.py:106`: `effort`, `thinking` und `reasoning_effort`. Nur in der Liste der
-veränderbaren Schlüssel (`serve/runconfig.py::EDITABLE`) steht das Wort nicht, deshalb lehnt `POST /config`
-es ab.
+The “immediately” and “per request” classes are not in the config file. “Immediately” means the **chat defaults**, which `POST /settings` writes alongside the config — `<Name>.shared-settings.json` (`serve/server_parts/http_api.py::load_shared_settings`) — and which the server reads again at the next start; “per request” is only in the request itself. `reasoning_effort` can be both: at the top of the config it is read by `serve/server.py:10529` at startup (a `--reasoning-effort` in `args` lifts Control in `http_api.py::lift_reasoning_effort_arg` into exactly this key), and as a chat default during operation. Control itself names the reasoning keys of the launch config in `strata_control/model_reset.py:106`: `effort`, `thinking`, and `reasoning_effort`. Only in the list of editable keys (`serve/runconfig.py::EDITABLE`) does the word not appear, so `POST /config` rejects it.
 
-Der Tuner liest dieselben Chat-Vorgaben auch für die Spalte „Aktuelle Einstellung“: ohne den Blick
-in die Datei blieb sie bei solchen Optionen leer, obwohl die Einstellung bekannt war (20.12.2026:
-`reasoning_effort` auf `low`, gezeigt wurde „ohne Wert“).
+The tuner also reads the same chat defaults for the “Current setting” column: without looking at the file, it remained empty for such options even though the setting was known (20.12.2026: `reasoning_effort` on `low`, shown as “without value”).
 
-Geschrieben werden die „sofort“-Optionen trotzdem in die Config-Datei — `reasoning_effort` und
-`reasoning_budget_tokens` als Schlüssel oben in der Datei, die Wort-Auswahl in den `sampling`-Block.
-Beides gilt ab dem nächsten Start; das Häkchen „mit Neustart“ gehört deshalb dazu. Einzig die Klasse
-**pro Anfrage** hat keinen Platz in der Datei (Penalties, `logit_bias`, `cvec`): sie bleibt in der
-Messanfrage, und in der Messplan-Zeile steht dann statt „übernehmen“ der Vermerk
-„nur zum Messen“.
+The “immediately” options are nevertheless written to the config file — `reasoning_effort` and `reasoning_budget_tokens` as keys at the top of the file, the word selection in the `sampling` block. Both apply from the next start; therefore the “with restart” checkbox belongs there too. Only the **per request** class has no place in the file (Penalties, `logit_bias`, `cvec`): it remains in the measurement request, and the measurement plan row then says “only for measurement” instead of “apply”.
 
-## Der Messlauf
+## The measurement run
 
-Jede Messanfrage nennt ihre Wort-Auswahl und den Reasoning-Grund selbst, so wie sie eingestellt sind —
-aus den Chat-Vorgaben neben der Config (`<Name>.shared-settings.json`). Ohne diese Angabe hinge die
-Messung bei der Engine-Vorgabe und nicht bei dem, was eingestellt ist (20.12.2026: stand in jeder
-Anfrage `temperature: 0`, und die Temperatur der Chat-Vorgaben wurde nie gemessen). Stratas eigener
-Benchmark macht es genauso: `strata_cli/bench_standard.py:55` setzt `temperature 1,0`, `top_p 0,95`,
-`top_k 20`, `min_p 0,0` und `reasoning_effort xhigh` in die Anfrage. Die drei Testanfragen bleiben bei
-Temperatur 0, damit ihr Vergleich mit Musterantworten nicht an einer freien Wortwahl scheitert. Ein
-Prüfwert einer „sofort“-Option kommt in die Anfrage und nicht über `POST /settings` auf den Server:
-sonst bliebe der letzte Prüfwert als Vorgabe in den Chat-Vorgaben stehen. Die Messanfrage nennt außerdem `reasoning_budget_tokens`, wenn die Config-Datei oder die
-Chat-Vorgaben es nennen (serve/server.py:5187 `reasoning_budget`: die Anfrage gewinnt gegen beide, 0 heißt
-kein Limit). Damit ist auch die Denkgrenze gemessen, ohne die Chat-Vorgaben anzufassen.
+Each measurement request states its word selection and reasoning reason itself, as they are set — from the chat defaults next to the config (`<Name>.shared-settings.json`). Without this information, the measurement would depend on the engine default rather than on what is set (20.12.2026: every request had `temperature: 0`, and the temperature of the chat defaults was never measured). Strata's own benchmark does the same: `strata_cli/bench_standard.py:55` sets `temperature 1.0`, `top_p 0.95`, `top_k 20`, `min_p 0.0`, and `reasoning_effort xhigh` in the request. The three test requests remain at temperature 0 so that their comparison with pattern answers does not fail because of a free word choice. A test value of an “immediately” option goes into the request and not via `POST /settings` to the server: otherwise the last test value would remain the default in the chat defaults. The measurement request also names `reasoning_budget_tokens` when the config file or the chat defaults name it (`serve/server.py:5187`, `reasoning_budget`: the request wins against both, 0 means no limit). This also measures the thinking limit without touching the chat defaults.
 
-1. Die Basis wird gemessen: erst eine weggeworfene Warmlaufrunde, dann die drei Stufen. Je Stufe
-   steht der **Median** der Runden und die **beste Runde**; daraus folgt der **Messrauschen-Wert**
-   dieser Sitzung, der wird aber nicht mehr als Grenze benutzt.
-2. Gemessen wird die **Gruppe**: alle geänderten Werte sitzen gemeinsam in der Konfiguration. Ein
-   eingetragener Wertebereich variiert dabei genau diese eine Option, die übrigen Änderungen bleiben
-   in jedem Kandidaten stehen. Ohne Wertebereich gibt es genau einen Kandidaten. Übersteigt die Zahl
-   der Kombinationen 24, bricht der Tuner mit der Meldung ab.
-3. Der Messblock läuft in drei festen Stufen, ohne Auswahl im Bildschirm:
-   **kurz** (24 Antwortwörter, Hauptzahl ist die Reaktion) → **mittel** (rund 1 150 Prompt-Wörter,
-   Hauptzahl sind Wörter/s beim Antworten) → **lang** (rund 2 400 Prompt-Wörter, Hauptzahl sind
-   Wörter/s beim Lesen). Eine Stufe gilt nicht, wenn ihre Promptzahl mehr als 20 % vom Ziel abweicht,
-   weniger als zwei Runden brauchbar sind oder die Hauptzahl mehr als 25 % streut.
-   In der Mittel- und der Langtextstufe beginnt **jede Runde mit einem anderen Wort** („Vorwort 1“,
-   „Vorwort 2“ …): ohne das liegt der zweite Durchlauf desselben Promptes komplett im
-   Zwischenspeicher des Servers. Gemessen am 20. Dezember 2026 waren das 1 750 ms Reaktion gegen
-   58 ms und 1 378 gegen 41 633 Wörter/s in ein und derselben Stufe — die Lesezahl wäre ein
-   Zwischenspeicher-Treffer gewesen, kein Lesen.
-4. Danach kommen drei **Testanfragen auf die Antwortqualität**:
-   **Zähltest** (die Zahlen von 40 bis 1 rückwärts, lückenlos — rückwärts, weil ein denkendes Modell
-   vorwärts gern 0 bis 39 zählt und die Aufgabe dann nichts prüft),
-   **Rechentest** (drei Schritte: 17 Kisten à 23 Flaschen, 118 verkauft, 6 Kisten à 9 dazu — gesucht
-   ist 327), und **Geschichttest** (rund zwei DIN-A4-Seiten, also etwa 1 000 Wörter, über drei
-   genannte Personen; geprüft sind die Länge, das Erscheinen der drei Namen und dass die Antwort nicht
-   in einer Wiederholung endet). Der Geschichttest ist zugleich ein Tempotest über eine lange Antwort:
-   er meldet seine Wörter/s an der Länge. Die Anfragen bekommen zusätzlich 900 Wörter Platz für das
-   Denken: ohne diesen Platz frisst das Denken das Antwortlimit, und die Prüfung sieht die Antwort nie
-   (gemessen am 20. Dezember 2026: alles 220 / 24 / 120 Wörter waren Denken, die Antwort blieb leer).
-   Gefragt wird die **sichtbare Antwort**, nicht das Denken davor. Ein Test hat drei Zustände:
-   bestanden, nicht bestanden und **nicht gemessen** (wenn keine Antwort einlief). Besteht der Kandidat
-   eine Anfrage nicht, die die Basis beantwortet, **verbietet das das „nehmen“** — eine schnellere
-   Konfiguration mit falscher Antwort ist kein Gewinn. Fehlt die Antwort bei beiden, ist der Vergleich
-   neutral und wird genannt.
-5. Die Basis wird **einmal** gemessen — gegen den Server, der gerade läuft, ohne ihn vorher
-   anzuhalten. Gestartet wird die Engine erst für die Kandidaten. Ein zweiter Basistest mitten im
-   Lauf entfällt; dass die Basis trotzdem die richtige ist, prüft der Lauf vor dem Start: die
-   Config-Datei darf seit dem Start des laufenden Arbeiters nicht geschrieben worden sein.
-6. genommen wird nur, was über der **wirksamen Schwelle** liegt: der größere Wert aus eingetragenem
-   Ausschlag (Voreinstellung 3 %) und dem **gemessenen Rauschen der Basis in demselben Lauf**
-   (`messung.schwelle_wirksam`). Der Lauf vom 20.12.2026, 23:46 Uhr zeigte +11,1 % bei 36,5 % Rauschen
-   der Basis — dieselbe Gruppe ein zweites Mal gemessen bei −2,8 %. Was unter dem Rauschen liegt, ist
-   kein Gewinn; die Bewertung sagt, gegen welche Zahl deshalb verglichen wurde. Und in den
-   Antworten nicht schlechter sein. Verglichen werden zwei Zahlen: der Median und die **beste Runde**
-   (beste Runde gegen beste Runde). Zeigen beide über die Schwelle, meldet das Urteil `beide`. Die
-   Reaktion entscheidet nicht mehr über „nehmen“, weil die kurze Stufe am stärksten schwankt — sie
-   wird angezeigt. Die Streuung der Runden wird berichtet, sperrt aber nichts mehr: auf einem voll
-   ausgelasteten Rechner schwankt dieselbe Konfiguration von Haus aus (der Nutzer am 20.12.2026,
-   Lauf von 17:24 Uhr mit 27,6 % Messrauschen).
-7. **Vorgabe sind 5 Runden je Kandidat** (`sweep.RUNDEN_VORGABE`, die Seite holt die Zahl vom
-   Helfer): weil das Rauschen der Basis die Vergleichsschwelle ist, hilft mitzählen mehr als alles
-   andere. Ab **10 % Rauschen** (`messung.RAUSCHEN_WARNUNG`) meldet der Lauf eine Warnung — auf der
-   Ergebnisseite und in der Messlauf-Anzeige —, weil bei einer wirksamen Schwelle in dieser Größe
-   kleine Gewinne nicht mehr nachweisbar sind. Der Lauf von 20.12.2026, 23:46 Uhr lief mit 36,5 %.
-7. Am Laufende steht eine **Gesamtbewertung** (`messung.gesamturteil`): die drei Zahlen des besten
-   Kandidaten (Antworten, Prompt lesen, Reaktion) in Prozent, die Antwortqualität gegen die Basis,
-   die Empfehlung („übernehmen“ oder „nichts übernehmen“) und ein Warnsatz, wenn die Basis selbst zu
-   stark streute. Sie steht oben auf der Ergebnisseite und in der Liste der Läufe.
-8. Jeder Messlauf bleibt erhalten: `laeufe/lauf-<Kennung>.json` kommt unter die früheren Läufe dazu
-   und lässt sich auf der Ergebnisseite einzeln mit dem X wieder löschen (zweites Klicken fragt nach).
-   Die Stände eines Laufes (`waiting`, `running`, `aborted`, `done`) und der Störungsgrund
-   (`status_code`) sind Datenwerte in dieser Datei — übersetzt wird nur, was auf dem Bildschirm steht.
-   Läufe, die noch mit den deutschen Werten (`fertig`, `übernehmen`) eingespeichert sind, stellt der
-   Helfer beim Lesen um; die Dateien auf der Platte bleiben, wie sie gemessen wurden.
-9. Angewendet wird erst auf Knopfdruck: Der Sieger-Knopf heißt **„Gruppe speichern“** und schreibt
-   alle Änderungen zusammen in die Config. Engine-Flags laufen in `user_args`, die Schlüssel der
-   Laufzeit-Konfiguration (`effort_position`, `mtp`, `idle_unload_s` und die übrigen aus
-   `serve/runconfig.py`) nach oben in die Config — beides zusammen braucht einen Arbeiter-Neustart.
-   Das Schreiben legt vorher `.vor-tuner` als Sicherung ab.
+1. The baseline is measured: first a discarded warm-up round, then the three stages. For each stage, the **median** of the rounds and the **best round** are recorded; from these comes the **measurement noise value** of this session, but it is no longer used as a limit.
+2. The **group** is measured: all changed values are together in the config. An entered value range varies exactly this one option, while the other changes remain in every candidate. Without a value range, there is exactly one candidate. If the number of combinations exceeds 24, the tuner aborts with a message.
+3. The measurement block runs in three fixed stages, without selection in the screen:
+   **short** (24 answer words, the main number is the response) → **medium** (around 1,150 prompt words, the main number is words/s when answering) → **long** (around 2,400 prompt words, the main number is words/s when reading). A stage is invalid if its prompt count differs by more than 20% from the target, fewer than two rounds are usable, or the main number varies by more than 25%. In the medium and long-text stages, **each round begins with a different word** (“prefix 1”, “prefix 2” …): without this, the second run of the same prompt is completely in the server cache. Measured on 20 December 2026, these were 1,750 ms response against 58 ms and 1,378 against 41,633 words/s in one and the same stage — the reading number would have been a cache hit, not reading.
+4. After that come three **test requests for answer quality**:
+   **counting test** (the numbers from 40 down to 1, continuous — reverse, because a thinking model often counts forward from 0 to 39 and then the task checks nothing),
+   **arithmetic test** (three steps: 17 boxes of 23 bottles, 118 sold, 6 boxes of 9 added — the target is 327), and
+   **story test** (around two DIN-A4 pages, i.e. about 1,000 words, about three named people; checked are the length, the appearance of the three names, and that the answer does not end in a repetition). The story test is also a speed test over a long answer: it reports its words/s at the length. The requests additionally get 900 words of space for thinking: without this space, thinking consumes the answer limit and the check never sees the answer (measured on 20 December 2026: all 220 / 24 / 120 words were thinking, and the answer remained empty). The **visible answer** is requested, not the thinking before it. A test has three states: passed, failed, and **not measured** (if no answer arrived). If the candidate fails a request that the baseline answers, this **forbids “taking”** — a faster config with a wrong answer is no gain. If the answer is missing for both, the comparison is neutral and is mentioned.
+5. The baseline is measured **once** — against the server that is currently running, without stopping it beforehand. The engine is started only for the candidates. A second baseline test in the middle of the run is omitted; the run checks before starting that the baseline is nevertheless correct: the config file must not have been written since the running worker was started.
+6. Only what is above the **effective threshold** is taken: the larger value of the entered swing (default 3%) and the **measured baseline noise in the same run** (`messung.schwelle_wirksam`). The run of 20.12.2026, 23:46 showed +11.1% at 36.5% baseline noise — the same group measured a second time at −2.8%. What is below the noise is no gain; the evaluation says which number was compared against for this reason. And the answers must not be worse. Two numbers are compared: the median and the **best round** (best round against best round). If both are above the threshold, the verdict is `beide`. Response no longer decides “taking”, because the short stage fluctuates the most — it is displayed. The spread of the rounds is reported but no longer blocks anything: on a fully loaded computer, the same config naturally fluctuates (the user on 20.12.2026, run of 17:24 with 27.6% measurement noise).
+7. The **default is 5 rounds per candidate** (`sweep.RUNDEN_VORGABE`, the page gets the number from the helper): because the baseline noise is the comparison threshold, counting more helps more than anything else. From **10% noise** (`messung.RAUSCHEN_WARNUNG`), the run reports a warning — on the results page and in the measurement-run display — because with an effective threshold this large, small gains are no longer demonstrable. The run of 20.12.2026, 23:46 had 36.5%.
+7. At the end there is an **overall assessment** (`messung.gesamturteil`): the three numbers of the best candidate (answers, prompt reading, response) in percent, the answer quality against the baseline, the recommendation (“apply” or “apply nothing”), and a warning sentence if the baseline itself varied too much. It appears at the top of the results page and in the list of runs.
+8. Every measurement run is retained: `laeufe/lauf-<Kennung>.json` is added to the earlier runs and can be deleted individually on the results page with the X (the second click asks). The states of a run (`waiting`, `running`, `aborted`, `done`) and the fault reason (`status_code`) are data values in this file — only what is shown on the screen is translated. Runs that are still stored with the German values (`fertig`, `übernehmen`) are converted by the helper when reading; the files on disk remain as they were measured.
+9. Applying happens only on a button press: the winner button is called **“Save group”** and writes all changes together into the config. Engine flags go into `user_args`, the runtime-config keys (`effort_position`, `mtp`, `idle_unload_s`, and the others from `serve/runconfig.py`) at the top of the config — both together require a worker restart. Before writing, a `.vor-tuner` backup is created.
 
-Die breiten Zahlen (Prompt-Wörter, erzeugte Wörter, Antwort-Wörter und Denk-Wörter je Stufe, die
-Streuung in Prozent und die Antworttexte der Testanfragen) stehen nicht in der Tabelle, sondern auf
-der **Ergebnis-Seite** — das ist eine eigene Seite `ergebnis.html` (erreichbar über den Knopf
-„Ergebnis-Seite öffnen“ oder direkt auf `127.0.0.1:8790/ergebnis`). Sie fragt denselben Lauf ab und
-lädt alle zwei Sekunden neu. Der Messlauf läuft derweil im Helfer: **ein Neuladen der Options-Seite
-oder der Ergebnis-Seite unterbricht ihn nicht**, und ein Mesellauf auf einer zweiten Bildschirmseite
-ist damit kein Problem: die Ergebnis-Seite in einem zweiten Bildschirmfenster zu öffnen stört den
-laufenden Messlauf nicht. Jede Stufe steht dort mit Median und bester Runde da; ein Hinweis bleibt
-nur, wenn eine Runde fehlgeschlagen ist oder die Promptzahl nicht zum Ziel passt. Gespeichert wird die Siegergruppe weiterhin auf der
-Options-Seite (dort liegt die Config).
+The broad numbers (prompt words, generated words, answer words, and thinking words per stage, the spread in percent, and the answer texts of the test requests) are not in the table but on the **results page** — that is its own page `ergebnis.html` (accessible via the “Open results page” button or directly at `127.0.0.1:8790/ergebnis`). It queries the same run and reloads every two seconds. The measurement run meanwhile runs in the helper: **reloading the options page or the results page does not interrupt it**, and a measurement run on a second screen page is no problem: opening the results page in a second browser window does not disturb the running measurement. Each stage is shown there with median and best round; a note remains only if a round failed or the prompt count does not match the target. The winning group is still saved on the options page (the config is there).
 
-Gemessen wird über dieselbe Schnittstelle, die die Programme benutzen (Warteschlange, Prompt-Behandlung
-und Strom sind also dabei). Die internen Zahlen der Engine (`tok_s_mean`, `prefill_tok_s_mean` aus
-`/status`) werden daneben gestellt, nicht vermischt. Die Prompttexte sind hart gesetzt; die letzte
-Messung zählte in der Langtextstufe 2 413 Prompt-Wörter (20. Dezember 2026, derselbe Rechner).
+Measurement is via the same interface that the programs use (queue, prompt handling, and power are therefore included). The engine's internal numbers (`tok_s_mean`, `prefill_tok_s_mean` from `/status`) are placed alongside, not mixed. The prompt texts are hard-coded; the latest measurement counted 2,413 prompt words in the long-text stage (20 December 2026, same computer).
 
-Gemessen wird gegen das laufende Modell auf seinem Port; eine Auswahl gibt es nicht mehr. Die Basis
-braucht keinen Neustart — die Engine hält der Tuner erst für die Kandidaten an.
-  Angehalten wird auch dann, wenn das Modell aus einem früheren Tuner-Lauf stammt — `strata launch
-  --stop` kennt es nicht. Ist der Port von einem Server belegt, den der Tuner nicht selbst gestartet
-  hat, bricht der Lauf mit einer Meldung ab, statt gegen diesen Server zu messen.
-  Misst denselben Weg wie im normalen Betrieb, kostet eine Zwangspause. Am Laufende setzt der Tuner
-  die Konfiguration auf den Stand zu Beginn zurück und fährt das Modell damit wieder hoch — **in
-  jedem Lauf**, auch dann, wenn die Engine-Neustarts nur aus den Kandidaten kamen (der Automatiklauf
-  vom 20.12.2026, 19:17 Uhr ließ beides aus: das Modell blieb unten, und `--kv-grow` stand danach in
-  der Datei). Hochgefahren wird es vom Tuner und auf der Adresse, die die Config nennt, nicht von
-  `strata launch`. Wer die Aufsicht von `strata launch` zurückwill: `strata launch --stop` und danach
-  die Vorgabe normal starten.
+Measurement is against the running model on its port; there is no longer a selection. The baseline needs no restart — the tuner stops the engine only for the candidates.
+   It is also stopped when the model comes from an earlier tuner run — `strata launch --stop` does not know it. If the port is occupied by a server that the tuner did not start itself, the run aborts with a message instead of measuring against that server.
+   It measures the same path as normal operation and costs a forced pause. At the end, the tuner resets the config to the state at the beginning and starts the model again with it — **in every run**, even if the engine restarts came only from the candidates (the automatic run of 20.12.2026, 19:17 omitted both: the model stayed down, and `--kv-grow` was in the file afterwards). It is started by the tuner and at the address named in the config, not by `strata launch`. If you want supervision from `strata launch` back: `strata launch --stop` and then start the default normally.
 
-## Automatisches Tunen
+## Automatic tuning
 
-Der Knopf **„Auto-Tuning starten“** misst die Tempo-Optionen von selbst durch: erst jede Option allein
-gegen die Basis, dann die Gruppe aller gewonnenen Optionen noch einmal. Angekreuzt wird in der Karte
-„Automatisches Tunen“, und zwar aus einer Liste, die der Tuner aus der **Optionstabelle des
-mitgelieferten Tuners** holt — `ARMS` in `strata_control/tune_knobs.py` der installierten Fassung
-(`options_extract.py` legt sie nach `data/optionen-<Fassung>.json` ab, Stand 21.12.2026: 16 Optionen,
-12 für flash-next, 4 für qwen36, **keiner für DeepSeek V4.1**). Was für dieses Modell, dieses
-Backend und diese Rechnerbedingungen nicht passt, steht mit Grund darunter.
+The **“Start auto-tuning”** button measures the speed options by itself: first each option alone against the baseline, then the group of all winning options once more. Checked in the “Automatic tuning” card, namely from a list that the tuner gets from the **option table of the bundled tuner** — `ARMS` in `strata_control/tune_knobs.py` of the installed version (`options_extract.py` stores them in `data/optionen-<Fassung>.json`, as of 21.12.2026: 16 options, 12 for flash-next, 4 for qwen36, **none for DeepSeek V4.1**). What does not fit this model, this backend, and these computer conditions is listed with a reason underneath.
 
-Stellt Strata auf eine neue Control-Fassung um (21.12.2026, 00:17 Uhr: 0.1.85 → 0.1.87), gibt es für
-diese Fassung zunächst keine Tabelle. Der Tuner bleibt nicht ohne Angebot: `options_extract.laden()`
-nimmt die neueste vorhandene Tabelle und meldet `tabelle_unpassend`. Die Karte sagt dann, aus welcher
-Fassung die Liste stammt und auf welcher Fassung Strata läuft, und nennt den Befehl zum Neuauslesen.
-Der Vergleich zweier Tabellen zeigt, was sich an den Optionen tatsächlich geändert hat:
-`python3 compare_versions.py` — für 0.1.85 gegen 0.1.87 waren es **keine** Unterschiede.
+When Strata switches to a new Control version (21.12.2026, 00:17: 0.1.85 → 0.1.87), there is initially no table for this version. The tuner is not left without an offering: `options_extract.laden()` takes the newest existing table and reports `tabelle_unpassend`. The card then says which version the list comes from and which version Strata is running, and names the command to read it again. Comparing two tables shows what actually changed about the options:
+`python3 compare_versions.py` — for 0.1.85 against 0.1.87 there were **no** differences.
 
-- **Eine Option, eine Messung.** Gewinnt die Option, müssen **beide** Zahlen über dem eingetragenen
-  Ausschlag liegen (Median der Runden und beste Runde) **und** alle drei Testanfragen weiter bestehen.
-  Das ist dieselbe Regel wie im Messlauf; die drei Testanfragen verhindern, dass ein Antwortwechsel
-  als Tempo-Gewinn durchgeht.
-- **Die Zeit ist das Maß, nicht die Kandidatenzahl.** Im Feld „Zeit in Minuten“ steht, wie lange der
-  Lauf brauchen darf. Gerechnet wird mit der mittleren Dauer der bisherigen Kandidaten; reicht die
-  Zeit für den nächsten nicht mehr, wird er ausgelassen und im Protokoll genannt. Ein Kandidat
-  kostet einen Engine-Neustart plus einen Messblock, auf diesem Rechner rund **95 Sekunden**
-  (Neustart 22 s, Messblock 70 s, gemessen am 20.12.2026).
-- **Die Kontextgröße ist ankreuzbar, aber ausdrücklich nicht gemessen.** Für `--max-context` gibt es
-  in der Optionstabelle keinen Eintrag: sie ist keine Tempo-Option, sondern Speicher und Inhalt. Die
-  Option heißt „Kontextgröße (Speicher und Inhalt, keine Tempo-Option)“, misst drei Größen durch
-  (halb, aktuell, doppelt) und trägt den Vermerk „nicht gemessen“; größer braucht mehr Grafikspeicher
-  und kann das Modell zum Kippen bringen.
-- **Die Spekulation ist eine eigene ankreuzbare Option: aus, MTP oder DFlash2.** In der Tabelle fehlt
-  dafür der Eintrag. Gemessen wird über den Config-Schlüssel `drafting`, denn das ist der Schalter:
-  Control baut daraus beim Start `--draft`, `--draft-model` und `--draft-fallback`
-  (`serve/qwen4_kind.py`). „aus“ meint nur die Entwurfs-Ebene — das Nachschauen im Text mit `--spec`
-  bleibt an (`strata_control/drafting.py:15`). Der Entwurf kostet Grafikspeicher: 715 MiB bei
-  DFlash2 (selq4), 890 MiB bei DFlash2, 1082 MiB bei MTP und 0 MiB bei aus (`DRAFTER_MIB` ebenda).
-  `strata drafting plan` sagt für diese Config zu allen drei Modi „Nothing to download“ — MTP-Datei
-  und DFlash2-Pack sind da (geprüft am 20.12.2026).
-- **Übernommen wird nichts von selbst.** Der Lauf legt Messwerte und Urteil ab. Während des Laufes
-  stehen die Werte des jeweiligen Kandidaten in der Config-Datei; am Laufende setzt der Tuner sie auf
-  den Stand zu Beginn zurück und fährt das Modell damit wieder hoch. Die gewonnenen Optionen sind die
-  Gruppe, die „Gruppe speichern“ auf der Options-Seite anbietet. Ein automatisches Preset wie
-  `strata tune auto` gibt es hier nicht.
-- **Vorsicht bei zwei Schaltern:** „Aufteilungs-Optionen erlauben“ und „nicht wiederholbare
-  Optionen erlauben“ entsprechen dem `--allow-small-differences` des mitgelieferten Tuners. Sie können knappe
-  Antworten verschieben; deshalb läuft der Tuner sonst nur mit den Optionen, deren Antworten
-  Zeile für Zeile gleich sind.
+- **One option, one measurement.** If the option wins, **both** numbers must be above the entered swing (median of the rounds and best round) **and** all three test requests must continue to pass. This is the same rule as in the measurement run; the three test requests prevent an answer change from being treated as a speed gain.
+- **Time is the measure, not the candidate count.** The field “Time in minutes” says how long the run may take. It is calculated with the average duration of the previous candidates; if the time is no longer enough for the next one, it is omitted and mentioned in the log. A candidate costs one engine restart plus one measurement block, on this computer around **95 seconds** (restart 22 s, measurement block 70 s, measured on 20.12.2026).
+- **The context size is selectable, but explicitly not measured.** For `--max-context` there is no entry in the option table: it is not a speed option, but memory and content. The option is called “Context size (memory and content, not a speed option)”, measures three sizes (half, current, double), and carries the note “not measured”; larger needs more graphics memory and can destabilize the model.
+- **Speculation is its own selectable option: off, MTP, or DFlash2.** The table lacks the entry for it. Measurement is via the config key `drafting`, because that is the switch: Control builds `--draft`, `--draft-model`, and `--draft-fallback` from it at startup (`serve/qwen4_kind.py`). “Off” means only the draft layer — text lookup with `--spec` remains on (`strata_control/drafting.py:15`). The draft costs graphics memory: 715 MiB with DFlash2 (selq4), 890 MiB with DFlash2, 1082 MiB with MTP, and 0 MiB with off (`DRAFTER_MIB` in the same place). `strata drafting plan` says for this config to all three modes “Nothing to download” — the MTP file and DFlash2 pack are there (checked on 20.12.2026).
+- **Nothing is adopted automatically.** The run stores measurements and verdict. During the run, the values of the respective candidate are in the config file; at the end, the tuner resets them to the state at the beginning and starts the model again with it. The winning options are the group that “Save group” on the options page offers. There is no automatic preset like `strata tune auto` here.
+- **Caution with two switches:** “Allow partitioning options” and “allow non-repeatable options” correspond to the bundled tuner's `--allow-small-differences`. They can shift close answers; therefore the tuner otherwise runs only with options whose answers are identical line for line.
 
-Nachzulesen, bevor ein Lauf startet: `python3 auto_check.py` nennt die Optionen dieser Config, die
-Auslassungen mit Grund und die Zahl der Kandidaten.
+To read before a run starts: `python3 auto_check.py` names the options of this config, the omissions with reasons, and the number of candidates.
 
-## Ausgegraute Optionen
+## Greyed-out options
 
-Eine Option verschwindet nicht still, sie steht mit Grund da:
+An option does not disappear silently; it is listed with a reason:
 
-- `diese Option gehört zu dsv41, nicht zur Engine dieses Modells` — DeepSeek-Flags auf einer Qwen-Engine
-  und umgekehrt (`--dspark`, `--ssd-cache`, `--tp` …)
-- `dafür sind zwei oder mehr Grafikkarten nötig` — `--pipeline-windows`, `--peer-*`, `--layer-split`, `--tp`
-- `dafür muss --draft dflash2 oder auto sein` — `--draft-conf`, `--draft-cap`, `--draft-model`
-- `diese Flag kommt in der Engine 0.1.84-… nicht vor` — die Engine selbst wurde befragt
-- `nur auf hip-Grafikkarten, dieser Rechner läuft mit cuda` — `STRATA_RDNA2_SGEMM`, `STRATA_SH_STREAM`
+- “This option belongs to dsv41, not to this model's engine” — DeepSeek flags on a Qwen engine and vice versa (`--dspark`, `--ssd-cache`, `--tp` …)
+- “This requires two or more graphics cards” — `--pipeline-windows`, `--peer-*`, `--layer-split`, `--tp`
+- “This requires `--draft dflash2` or `auto`” — `--draft-conf`, `--draft-cap`, `--draft-model`
+- “This flag does not occur in engine 0.1.84-…” — the engine itself was queried
+- “Only on HIP graphics cards; this computer runs CUDA” — `STRATA_RDNA2_SGEMM`, `STRATA_SH_STREAM`
 
-Hinweise sind als Hinweise geschrieben, nicht als Verbote: Die Zahlen aus Stratas eigener Studie
-(`--spec ≥ 6`: 4-16 % langsamer; `--kv-resident` unterhalb des Kontextes: 22-34 % langsamer) stehen
-dabei, weil sie an bestimmter Hardware gemessen wurden — sie entscheiden nicht über deinen Rechner.
+Notes are written as notes, not as prohibitions: the numbers from Strata's own study (`--spec ≥ 6`: 4–16% slower; `--kv-resident` below the context: 22–34% slower) are included because they were measured on specific hardware — they do not decide for your computer.
 
-## Was ein Lauf auf diesem Rechner gezeigt hat
+## What a run showed on this computer
 
-Gemessen am 20. Dezember 2026 an `iq3_s-256k-tuned` (Qwen3.8-Flash-Next IQ3_S, Engine 0.1.84,
-eine CUDA-Karte, 256K Kontext). Nichts davon ist eine allgemeine Aussage über Strata — es ist ein
-Beispiel dafür, was die Läufe zeigen.
+Measured on 20 December 2026 on `iq3_s-256k-tuned` (Qwen3.8-Flash-Next IQ3_S, engine 0.1.84, one CUDA card, 256K context). None of this is a general statement about Strata — it is an example of what the runs show.
 
-| | Basis | Kandidat | Gewinn |
+| | Baseline | Candidate | Gain |
 | --- | ---: | ---: | ---: |
-| `reasoning_effort = none` | 64,5 Wörter/s | 101,9 Wörter/s | **+58,1 %** |
-| `reasoning_effort = low` | 64,5 | 59,6 | −7,5 % (abgelehnt) |
-| `reasoning_effort = medium` | 64,5 | 61,2 | −5,1 % (abgelehnt) |
-| `reasoning_effort = high` | 64,5 | 63,0 | −0,3 % (zu wenig) |
+| `reasoning_effort = none` | 64.5 words/s | 101.9 words/s | **+58.1%** |
+| `reasoning_effort = low` | 64.5 | 59.6 | −7.5% (rejected) |
+| `reasoning_effort = medium` | 64.5 | 61.2 | −5.1% (rejected) |
+| `reasoning_effort = high` | 64.5 | 63.0 | −0.3% (too little) |
 
-Dazu die Messtechnik, die sich dabei als nötig erwiesen hat:
+In addition, the measurement techniques that proved necessary:
 
-- **Eine Vorweg-Runde ist Pflicht.** Ohne sie betrug die Streuung der Basis **21,5 %** (kalter
-  Seiten-Cache und noch kalte Experten-Tabelle direkt nach dem Start); mit ihr **3,3 %**, und die
-  Kontrollmessung der Basis mitten im Lauf wich nur noch **1,0 %** ab statt 5,3 %.
-- **Ein kaputtes Einzelfeld darf nicht urteilen.** Die erste Fassung ließ eine Prompt-Messung von
-  0,9 Wörtern/s gegen 61 Wörter/s laufen und meldete „+6756 %, nehmen“. Jetzt zählt ein Feld nur,
-  wenn beide Messungen es als gültig markieren (Prompt-Runde ab 500 Wörtern, kein Fehler), und eine
-  Antwort-Verbesserung gegen eine Verschlechterung der Antwortgeschwindigkeit wird nicht mehr
-  aufgerechnet.
-- **Ein denkendes Modell schickt seine Wörter als `reasoning_content`.** Wer nur `delta.content` zählt,
-  bekommt „der Server hat kein einziges Wort geschickt“ und mißt gar nichts. Beide Ströme zählen,
-  Denk-Wörter zusätzlich getrennt ausweisen.
-- **Der Zwischenspeicher des Servers misst sonst beim Lesen mit.** Derselbe Prompt, zweite Runde:
-  Reaktion **58 ms** statt 1 750 ms, Lesen **41 633** Wörter/s statt 1 378 — die Streuung der Stufe
-  betrug 40 254 bei einem Mittel von 20 792. Deshalb beginnt in der Mittel- und Langtextstufe jede
-  Runde mit einem anderen Wort.
-- **Testanfragen ohne Denk-Platz bekommen keine Antwort ab.** Das Denken füllte das Antwortlimit
-  (220 / 24 / 120 Wörter, alles Denken), die Antwort blieb leer und die Prüfung fand nur das Denk-
-  Protokoll. Seitdem sind die Tests großzügig (900 Wörter zusätzlich fürs Denken), prüfen die
-  **sichtbare** Antwort und kennen den dritten Zustand „nicht gemessen“.
-- **Vor dem Engine-Start muss der letzte Prozess fertig sein.** Ein noch sterbender Engine-Prozess
-  hielt 9 804 MiB Grafikspeicher, das erste `cudaMalloc` (1 538 MiB) scheiterte mit 980 MiB frei.
-  Der Tuner wartet jetzt bis zu 45 Sekunden, bis kein Engine-Prozess mehr läuft.
-- **Vor dem Start muss der Port frei sein.** Ein Lauf im Modus „übernehmen“ wollte am 20. Dezember
-  ab 17:04 Uhr einen Modellstart, der von vornherein mit „port 8080 is already in use“ endete. Das
-  alte Modell antwortete weiter auf `/health`, also hielt der Tuner den Start für gelungen und maß
-  drei Läufe lang gegen die alte Engine mit den alten Werten — ein Neustart fand nie statt, weil
-  `strata launch --stop` ein Modell nicht kennt, das der Tuner selbst hochgeladen hat. Seitdem prüft
-  der Tuner vor jedem Start den Port, hält seinen eigenen Arbeiter auf diesem Port an (und danach
-  eine hängende Engine), und bricht mit einer Meldung ab, wenn ein **fremder** Server den Port hält.
+- **A warm-up round is mandatory.** Without it, the spread of the baseline was **21.5%** (cold page cache and still-cold expert table directly after startup); with it, **3.3%**, and the control measurement of the baseline in the middle of the run differed by only **1.0%** instead of 5.3%.
+- **A broken individual field must not judge.** The first version let a prompt measurement of 0.9 words/s against 61 words/s run and reported “+6756%, take”. Now a field counts only if both measurements mark it as valid (prompt round of at least 500 words, no error), and an answer improvement against a deterioration of answer speed is no longer offset.
+- **A thinking model sends its words as `reasoning_content`.** Whoever counts only `delta.content` gets “the server has sent not a single word” and measures nothing at all. Both streams count, with thinking words additionally broken out separately.
+- **Otherwise the server cache measures while reading.** The same prompt, second round: response **58 ms** instead of 1,750 ms, reading **41,633** words/s instead of 1,378 — the spread of the stage was 40,254 at a mean of 20,792. Therefore, in the medium and long-text stages, each round begins with a different word.
+- **Test requests without thinking headroom get no answer.** Thinking filled the answer limit (220 / 24 / 120 words, all thinking), the answer remained empty, and the check found only the thinking log. Since then, the tests have been generous (900 additional words for thinking), check the **visible** answer, and know the third state “not measured”.
+- **Before the engine starts, the last process must be finished.** A still-dying engine process held 9,804 MiB of graphics memory; the first `cudaMalloc` (1,538 MiB) failed with 980 MiB free. The tuner now waits up to 45 seconds until no engine process is running.
+- **Before starting, the port must be free.** A run in “apply” mode wanted from 17:04 on 20 December a model start that from the outset ended with “port 8080 is already in use”. The old model continued to answer `/health`, so the tuner considered the start successful and measured three runs against the old engine with the old values — a restart never happened because `strata launch --stop` does not know a model that the tuner itself started. Since then, the tuner checks the port before every start, stops its own worker on this port (and afterwards a hanging engine), and aborts with a message if a **foreign** server holds the port.
 
-## Die drei Stände: rein deutsch, internationalisiert, rein englisch
+## The three states: purely German, internationalized, purely English
 
-Es gibt **drei Stände**, hintereinander auf einer Linie — keine drei Nebenbäume:
+There are **three states**, one after another on a line — not three side branches:
 
-| Marke | Stand | Was dort steht | Prüfskripte |
+| Tag | State | What is there | Check scripts |
 | --- | --- | --- | --- |
-| `stand1-deutsch` (`deutsch-vor-i18n`) | `c37188c` | Stand 1, rein deutsch: alle Texte hart im Quelltext, keine Sprachschicht | grün |
-| `stand2-i18n` (`deutsch-mit-sprachdateien`, Zweig `archiv/deutsch`, `main`) | `f99a19d` | Stand 2, internationalisiert: `sprache.py` mit `sprachen/de-DE.json` **und** `en-US.json` (je 1027 Schlüssel), Deutsch als Rückfall | grün |
-| `stand3-englisch` | `f-english-code` | Stand 3, rein englisch: `language.py` mit `locales/en-US.json`; Quelltext, Bezeichner, API-Felder und Schirm-Namen (CSS-Klassen, HTML-IDs, `data-`-Attribute, JS-Namen) englisch (22.12.2026) | neun von zehn ohne Fund; `check_catalog_gaps` meldet die Kataloglücken |
+| `stand1-deutsch` (`deutsch-vor-i18n`) | `c37188c` | State 1, purely German: all texts hard-coded in the source text, no language layer | green |
+| `stand2-i18n` (`deutsch-mit-sprachdateien`, branch `archiv/deutsch`, `main`) | `f99a19d` | State 2, internationalized: `sprache.py` with `sprachen/de-DE.json` **and** `en-US.json` (1,027 keys each), German as fallback | green |
+| `stand3-englisch` | `f-english-code` | State 3, purely English: `language.py` with `locales/en-US.json`; source text, identifiers, API fields, and screen names (CSS classes, HTML IDs, `data-` attributes, JS names) English (22.12.2026) | nine of ten without findings; `check_catalog_gaps` reports the catalog gaps |
 
-**Gearbeitet wird nur auf Stand 3** (`f-english-code`). Stand 1 und Stand 2 sind eingefrorene
-Haltepunkte; Fehler werden nicht dorthin zurückgeholt. Ein Fix, der trotzdem in den i18n-Stand soll,
-wird von Hand zurückgeholt: `git cherry-pick`. Die englische Marke `stand3-englisch` steht auf dem
-Stand nach der englischen Umstellung: Prüfskripte geschlossen (neun von zehn ohne Fund, `check_catalog_gaps`
-meldet weiterhin die Kataloglücken (39 Optionen ohne Vorgabe, zwei Bereiche ohne Bereich — wie vor
-der Umbenennung)), der Prüfer `tools/english_names.py` meldet null deutsche Stellen bei
-Python-Bezeichnern, Sprachschlüsseln, API-Feldern und Schirm-Namen; Kommentare und Doku bleiben
-deutsch. Die Schirm-Namen sind die letzte Stufe: Klassen, IDs, `data-`-Attribute, CSS-Variable und
-die JS-Namen heißen englisch, die Felder in den JSON-Vorlagen (`opt.klasse`, `g.titel`) nicht — die
-schickt der Helfer so. Die Rückfalltexte in `ui/index.html` und `ui/ergebnis.html` stehen jetzt schon
-englisch in der Datei; die Sprachdatei `locales/en-US.json` setzt sie nur noch nach der ersten
-Ansicht um.
+**Work is only done on state 3** (`f-english-code`). States 1 and 2 are frozen checkpoints; bugs are not brought back there. A fix that should nevertheless go into the i18n state is brought back manually: `git cherry-pick`. The English tag `stand3-englisch` points to the state after the English conversion: check scripts closed (nine of ten without findings, `check_catalog_gaps` still reports the catalog gaps (39 options without a default, two ranges without a range — as before the rename)), and the checker `tools/english_names.py` reports zero German places in Python identifiers, language keys, API fields, and screen names; comments and documentation remain German. The screen names are the last stage: classes, IDs, `data-` attributes, CSS variable, and JS names are English, while the fields in the JSON templates (`opt.klasse`, `g.titel`) are not — the helper sends them that way. The fallback texts in `ui/index.html` and `ui/ergebnis.html` are now already English in the file; the language file `locales/en-US.json` only replaces them after the first view.
 
-Herausholen und nebenher ansehen:
+Extract and inspect alongside:
 
 ```sh
-git worktree add ../strata-tuner-i18n archiv/deutsch    # Stand 2, zweisprachig
-git worktree add ../strata-tuner-deutsch stand1-deutsch # Stand 1, rein deutsch
+git worktree add ../strata-tuner-i18n archiv/deutsch    # state 2, bilingual
+git worktree add ../strata-tuner-deutsch stand1-deutsch # state 1, purely German
 ```
 
-Geprüft am 22.12.2026 im ausgecheckten Stand 2: `python3 check_measurement.py` läuft dort fehlerfrei
-(`Funde: 0`), Stand 1 ebenso. Auf dem englischen Zweig bricht dasselbe Prüfstück mit
-`KeyError: 'Reaktion'` ab — dort stehen die Anzeigenamen schon in der Sprachdatei, das Prüfstück nennt
-sie aber weiter deutsch. Stand 1 und Stand 2 sind damit die letzten Fassungen, in denen alle
-Prüfskripte geschlossen laufen.
+Checked on 22.12.2026 in the checked-out state 2: `python3 check_measurement.py` runs there without errors (`Funde: 0`), and state 1 likewise. On the English branch, the same check aborts with `KeyError: 'Reaktion'` — there the display names are already in the language file, but the check still calls them German. States 1 and 2 are thus the last versions in which all check scripts run closed.
 
-Dieses Projekt hat keinen `origin`. Die zweite Kopie auf derselben Platte ist das Bündel
-`../sicherungen/strata-tuner-alle-stande-20261222.bundle` (alle Zweige und alle Marken von Stand 1
-und Stand 2, `git bundle verify` bestanden).
+This project has no `origin`. The second copy on the same disk is the bundle `../sicherungen/strata-tuner-alle-stande-20261222.bundle` (all branches and all tags of states 1 and 2, `git bundle verify` passed).
 
-## Grenzen, die ich kenne
+## Limits I know
 
-- Der Hilfetext der Qwen-Engine bricht nach 203 Zeilen mit einem **Segfault** ab (Rückgabewert 139)
-  und nennt 76 von 192 Flags nicht — darunter `--expert-cache`, `--adapt-*`, `--pool-*`, `--pcie-frac`,
-  `--layer-split`. Deshalb wird die Inventur aus dem Quelltext-Parse-Block ergänzt. Der Hilfetext allein
-  wäre eine unvollständige Grundlage.
-- Die **DeepSeek-Engine (`strata-dsv41`) ist auf diesem Rechner nicht installiert**. Ihre 40 Flags stammen
-  aus `src/dsv41/ds4_main.cpp`. Sobald sie installiert ist, kommen ihre Flags zusätzlich aus ihrem eigenen
-  Hilfetext.
-- Der Tuner schreibt nur in die **aktive Installation** (`~/.local/share/strata/install`,
-  `~/.local/state/strata/launch`) und, über das Dateiauswahlfenster, an den Pfad, den du angibst.
-- Ein Messlauf startet Engines. Das ist Arbeit am Rechner; jeder Lauf ist absichtlich knapp gehalten
-  und lässt sich abbrechen.
+- The help text of the Qwen engine breaks off after 203 lines with a **segfault** (return value 139) and omits 76 of 192 flags — including `--expert-cache`, `--adapt-*`, `--pool-*`, `--pcie-frac`, `--layer-split`. Therefore, the inventory is supplemented from the source parse block. The help text alone would be an incomplete basis.
+- The **DeepSeek engine (`strata-dsv41`) is not installed on this computer**. Its 40 flags come from `src/dsv41/ds4_main.cpp`. As soon as it is installed, its flags additionally come from its own help text.
+- The tuner writes only to the **active installation** (`~/.local/share/strata/install`, `~/.local/state/strata/launch`) and, via the file-selection window, to the path you specify.
+- A measurement run starts engines. That is work on the computer; every run is deliberately kept short and can be aborted.
