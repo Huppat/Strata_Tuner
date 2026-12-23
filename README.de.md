@@ -494,7 +494,7 @@ Vier Korrekturen vom 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Stra
 
 ### v0.1.4
 
-Drei Korrekturen vom 23.12.2026 und eine Ergänzung: [Version v0.1.4](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.4)
+Drei Korrekturen vom 23.12.2026. [Version v0.1.4](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.4)
 
 - Neu auf der Ergebnisseite: jedes Ergebnis hat ein eigenes Lösch-Feld (das einzelne X), und oben
   steht der Knopf „delete visible runs“ — er löscht alle Läufe, die die Seite gerade zeigt. Ein
@@ -507,10 +507,21 @@ Drei Korrekturen vom 23.12.2026 und eine Ergänzung: [Version v0.1.4](https://gi
   Installation.
 - Jede Seite nennt die Fassung des Helfers unten im Fuß — ohne Terminal sieht man so, welche
   Fassung läuft.
-- Ein Knopf „Stop engine“ oben auf der Optionsseite beendet jede Strata-Instanz, die hier dient.
-  Der Terminal-Befehl `strata launch --stop` kennt nämlich nur die eigenen Startvorgänge: Ein Modell,
-  das der Tuner gestartet hat, ist ihm unbekannt, und der Befehl meldet „Nothing from `strata launch`
-  is running“, obwohl das Modell weiter dient.
+
+### v0.1.5
+
+Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.5)
+
+- Ein Knopf „Stop engine“ oben auf der Optionsseite beendet jede Strata-Instanz, die hier dient —
+  Modell und Engine, jeden benutzten Port. Ein erster Klick fragt nach, der zweite hält an. Nötig
+  ist das, weil das Terminal nur die eigenen Startvorgänge kennt: Ein Modell, das der Tuner gestartet
+  hat (ein Neustart nach dem Anwenden oder Messlauf), bleibt ihm unbekannt, und `strata launch --stop`
+  meldet „Nothing from `strata launch` is running“, obwohl das Modell weiter dient. Angehalten wird
+  nur, was als Strata-Server erkannt wird; ein fremder Prozess auf dem Port wird gemeldet, aber nicht
+  beendet, und der Helfer auf Port 8790 bleibt stehen.
+- Die Readmen nennen die früheren Fassungen nicht mehr einzeln oben: Die Hinweise stehen jetzt
+  gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
+  Fassungen“).
 
 ## Grenzen, die ich kenne
 

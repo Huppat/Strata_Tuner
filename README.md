@@ -269,7 +269,7 @@ Four fixes from 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_Tu
 
 ### v0.1.4
 
-Three fixes from 23.12.2026, with one addition: [Version v0.1.4](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.4)
+Three fixes from 23.12.2026. [Version v0.1.4](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.4)
 
 - New on the results page: every result has its own delete field (the single X), and at the top
   there is a button “delete visible runs” — it deletes every run the page shows right now. A
@@ -282,10 +282,20 @@ Three fixes from 23.12.2026, with one addition: [Version v0.1.4](https://github.
   new installation.
 - Every page names the helper version in its footer, so you can see which version is running
   without a terminal.
+
+### v0.1.5
+
+One new button and one tidy-up: [Version v0.1.5](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.5)
+
 - A button “Stop engine” at the top of the options page ends every Strata instance that is serving
-  here. That is needed because the terminal only knows its own starts: a model the tuner started is
-  unknown to `strata launch --stop`, which then says “Nothing from `strata launch` is running” while
-  the model is still serving.
+  here — the model and its engine, every port in use. A first click asks, the second stops. That is
+  needed because the terminal only knows its own starts: a model the tuner started (a restart after
+  applying or measuring) is unknown to `strata launch --stop`, which then says “Nothing from
+  `strata launch` is running” while the model is still serving. Only processes recognized as a Strata
+  server are ended; a foreign process on a port is reported but not stopped, and the helper on port
+  8790 stays up.
+- The readmes no longer list every older version on top: the notes now sit together in one area near
+  the end (“Changes in past versions” and “Änderungen früherer Fassungen”).
 
 ## Limits I know
 
