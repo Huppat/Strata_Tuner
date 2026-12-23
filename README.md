@@ -6,6 +6,19 @@ A dedicated tuning tool for [Strata](https://github.com/Niko1221/Strata): all se
 
 The German version is available in [README.de.md](README.de.md).
 
+### How it looks
+
+The configuration list groups the configs by model family; measurement options, the plan and
+the candidate table sit side by side, and the top row shows which engine, model and port run:
+
+![Example: the configuration dropdown grouped by families (Inkling 2 Mini, Mistral 5 NemoChonk,
+Qwen3.6 35B A3B, Qwen3.8 Flash Next, Qwen4 35B A3B), options with test value, change and result,
+the measurement run on the right with rounds, deviation and candidates.](https://github.com/Huppat/Strata_Tuner/releases/download/v0.1.11/bsp1.png)
+
+![Top part: configuration with model name and port, the engine line (model, engine, family,
+backend, cards, port, pictures) and the update line for this card and model.](https://github.com/Huppat/Strata_Tuner/releases/download/v0.1.11/bsp2.png)
+
+
 ## Install directly
 
 Prerequisites are an installed [Strata](https://github.com/Niko1221/Strata) environment and Python 3. The installer copies only the tuner; the engine and models are not included.
