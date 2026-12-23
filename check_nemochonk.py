@@ -21,11 +21,16 @@ import catalog
 import strata_io
 
 # Die Schalter, die dieses Modell selbst annimmt (gelesen aus strata_control/nemochonk_family.py
-# und nemochonk_fit.py der installierten Control-Fassung). Die Ziehung steht nicht als Flag in der
-# Config, sondern als Schluessel „drafting“ — beim naechsten Start gewinnt der Schluessel.
+# und nemochonk_fit.py der installierten Control-Fassung). Für .strata-Packs gilt der kleinere
+# ncx-Satz; GGUF behält die Flags der Community-Engine. Die Ziehung steht bei Packs im Schlüssel
+# nemochonk_dmtp5, nicht als wirkungsloses drafting-Flag in user_args.
 FAMILY = "nemochonk"
 SWITCH = ("--ctx", "drafting", "--mtp-depth", "--kv", "--elastic", "--prefix-cache",
             "--vram-gib", "--ram-gib", "--cpu-threads", "--vision", "--vision-mode")
+PACK_SWITCH = ("--ctx", "drafting", "--prefix-cache", "--vram-gib", "--ram-gib", "--vision", "--vision-mode")
+PACK_METAL_SWITCH = ("--ctx", "drafting")
+PACK_UNSUPPORTED = ("--mtp-depth", "--kv", "--elastic", "--max-ckpts", "--cpu-threads")
+PACK_METAL_UNSUPPORTED = PACK_UNSUPPORTED + ("--prefix-cache", "--vram-gib", "--ram-gib", "--vision", "--vision-mode")
 # Die Werte ohne Neustart nimmt der Server ab; seine Regeln stehen in serve/runconfig.py.
 SAMPLING = ("sampling.temperature", "sampling.top_p", "sampling.top_k", "sampling.min_p")
 
@@ -59,7 +64,13 @@ def prüffamilie() -> list[str]:
         finding.append("der Pfad der Engine bleibt leer")
     elif "nemochonk" not in u.engine_path:
         finding.append(f"die Engine heisst {u.engine_path}, erwartet eine zu nemochonk")
-    for flag in ("--ctx", "--mtp", "--kv"):
+    if strata_io.is_nemochonk_pack(u.konfig) and strata_io.is_nemochonk_metal(u.konfig):
+        expected_flags = ("--ctx", "--spec-pack")
+    elif strata_io.is_nemochonk_pack(u.konfig):
+        expected_flags = ("--ctx", "--prefix-cache", "--vram-gib")
+    else:
+        expected_flags = ("--ctx", "--mtp", "--kv")
+    for flag in expected_flags:
         if u.flags_of_engine and flag not in u.flags_of_engine:
             finding.append(f"{flag} fehlt in der Flag-Kenntnis")
     return finding
@@ -70,7 +81,10 @@ def prüfschalter() -> list[str]:
     finding = []
     path = the_config()
     u = environment_form(path) if path else usage.Environment(family=FAMILY, backend="cuda")
-    for name in SWITCH:
+    pack = strata_io.is_nemochonk_pack(u.konfig)
+    metal = pack and strata_io.is_nemochonk_metal(u.konfig)
+    expected = PACK_METAL_SWITCH if metal else (PACK_SWITCH if pack else SWITCH)
+    for name in expected:
         hits = [o for o in catalog.ALL_ITEMS_OPTS if o.name == name and FAMILY in o.families]
         if not hits:
             finding.append(f"{name}: keine Option zu {FAMILY}")
@@ -78,6 +92,12 @@ def prüfschalter() -> list[str]:
         verdict = usage.check(hits[0], u)
         if not verdict.applicable:
             finding.append(f"{name}: {verdict.reason}")
+    if pack:
+        unsupported = PACK_METAL_UNSUPPORTED if metal else PACK_UNSUPPORTED
+        for name in unsupported:
+            hits = [o for o in catalog.ALL_ITEMS_OPTS if o.name == name and FAMILY in o.families]
+            if hits and usage.check(hits[0], u).applicable:
+                finding.append(f"{name}: für ncx-Pack fälschlich uebernehmbar")
     return finding
 
 

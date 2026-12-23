@@ -264,6 +264,8 @@ def _current_value(opt, data: dict, info: dict):
             # Control baut --draft aus dem Config-Schlüssel drafting; in der Datei steht kein Flag.
             value = data.get("drafting")
         return value
+    if name == "drafting" and strata_io.is_nemochonk_pack(data):
+        return strata_io.nemo_drafting_mode(data)
     if not name.startswith("--") and name.isupper():
         return info["env"].get(name)
     if name.startswith("sampling."):
@@ -346,6 +348,7 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
     for change in änderungen:
         name = change["name"]
         class_name = change.get("klasse", "engine")
+        action = str(change.get("aktion") or change.get("action") or "")
         opt = catalog.option_for(name, class_name, family=environment.family,
                                   model_family=environment.model_family)
         value = change.get("wert")
@@ -357,7 +360,7 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
             protokol.append({"name": name,
                              "erg": language.t("apply.not_in_config", values={"name": name})})
             continue
-        verdict = check(opt, environment)
+        verdict = check(opt, environment, action=action)
         if not verdict.applicable:
             protokol.append({"name": name, "erg": language.t("apply.rejected", values={"grund": verdict.text()})})
             continue
@@ -365,20 +368,31 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
         if errors:
             protokol.append({"name": name, "erg": errors})
             continue
-        if opt.class_name == "engine" and name in ("--draft", "drafting") and strata_io.set_draft(data, value):
-            protokol.append({"name": name, "wert": value,
-                             "erg": language.t("helper.set_drafting"),
-                             "warnung": verdict.warning_text()})
-            continue
-        if opt.class_name == "engine" and name.startswith("--"):
-            strata_io.set_value(data, name, value)
-        elif opt.class_name == "engine":
-            env = dict(info["env"])
+        if opt.class_name == "engine" and name in ("--draft", "drafting"):
+            try:
+                drafted = strata_io.set_draft(data, value)
+            except ValueError as exc:
+                protokol.append({"name": name, "wert": value,
+                                 "erg": language.t("apply.rejected", values={"grund": str(exc)})})
+                continue
+            if drafted:
+                protokol.append({"name": name, "wert": value,
+                                 "erg": language.t("helper.set_drafting"),
+                                 "warnung": verdict.warning_text()})
+                continue
+        if opt.class_name == "engine" and name != "drafting" and \
+                (action == "environment" or not name.startswith("--")):
+            # Nur echte Engine-Umgebungsvariablen gehören in cfg["env"]. drafting ist dagegen
+            # ein Server-Schlüssel und darf auch ohne bereits vorhandenen Schlüssel nicht dort
+            # landen; der Fallback unten schreibt ihn oben in die Config.
+            env = dict(data["env"]) if isinstance(data.get("env"), dict) else dict(info["env"])
             if value in (None, "", False, "off"):
                 env.pop(name, None)
             else:
                 env[name] = str(value)
             data["env"] = env
+        elif opt.class_name == "engine" and name.startswith("--") and action != "environment":
+            strata_io.set_value(data, name, value)
         else:
             _set_keys(data, name, value)
         protokol.append({"name": name, "wert": value, "erg": language.t("apply.set"),
@@ -647,7 +661,8 @@ class Treatment(BaseHTTPRequestHandler):
                                       model_family=environment.model_family)
             if opt is None:
                 return {"fehler": language.t("helper.family_unknown", values={"name": name})}
-            verdict = check(opt, environment)
+            action = str(knopf.get("aktion") or "")
+            verdict = check(opt, environment, action=action)
             if not verdict.applicable:
                 return {"fehler": f"{name}: {verdict.text()}"}
             if "werte" in knopf and knopf.get("werte") is not None:

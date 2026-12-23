@@ -163,7 +163,7 @@ DETAIL_FAMILIES = frozenset(("qwen3", "qwen4", "nemochonk", "inkling2"))
 ENGINE_OPTS: tuple[Opt, ...] = (
     # ---------------------------------------------------------------- Grafikspeicher und Experten
     Opt("--expert-cache", "vram", "option.expert_cache.text",
-        "text", "engine", default="auto", answer="placement", families=ALL_ITEMS,
+        "text", "engine", default="auto", answer="placement", families=QWEN,  # dsv41 only takes --no-expert-cache
         result="option.expert_cache.result",
         result_long="option.expert_cache.result_long",
         outside="option.expert_cache.outside"),
@@ -171,7 +171,7 @@ ENGINE_OPTS: tuple[Opt, ...] = (
         "bool", "engine", answer="placement", families=QWEN,
         result="option.expert_cache_per_layer.result"),
     Opt("--vram-reserve-mib", "vram", "option.vram_reserve_mib.engine.text",
-        "int", "engine", min=0, max=24576, default="700", answer="placement", families=ALL_ITEMS,
+        "int", "engine", min=0, max=24576, default="700", answer="placement", families=QWEN,  # dsv41 uses --reserve-mib
         result="option.vram_reserve_mib.result",
         origin="option.vram_reserve_mib.engine.origin",
         outside="option.vram_reserve_mib.outside"),
@@ -292,9 +292,9 @@ ENGINE_OPTS: tuple[Opt, ...] = (
         "zahl", "engine", min=0.0, default="option.prefill_pipe.default", answer="placement", families=QWEN, needs=("layer_split",),
         result="option.prefill_pipe.result",
         origin="option.prefill_pipe.origin"),
-    Opt("--prefill-head-gguf", "prompt", "option.prefill_head_gguf.text",
+    Opt("--prefill-head-alias", "prompt", "option.prefill_head_alias.text",
         "bool", "engine", answer="exact", families=QWEN,
-        result="option.prefill_head_gguf.result"),
+        result="option.prefill_head_alias.result"),
     Opt("--short-read", "prompt", "option.short_read.text",
         "int", "engine", min=0, max=1024, default="option.short_read.default", answer="placement", families=QWEN,
         result="option.short_read.result"),
@@ -461,11 +461,12 @@ ENGINE_OPTS: tuple[Opt, ...] = (
     Opt("--layer-split", "cards", "option.layer_split.text",
         "text", "engine", answer="placement", families=QWEN, needs=("two_cards",),
         result="option.layer_split.result"),
-    Opt("--gpu-roles", "cards", "option.gpu_roles.text",
-        "text", "engine", answer="placement", families=QWEN, needs=("two_cards",),
-        result="option.gpu_roles.result"),
+    # Kein `--gpu-roles` im Katalog: die Qwen-Engine nimmt den Schalter nicht an
+    # (im Binary nur das Karten-Helfer-Programm strata-concurrent; der Start läuft
+    # ueber `strata launch --gpu-roles`, das die Rollen in die Laufzeit-Config schreibt).
+    # Als Engine-Argument wuerde der Start mit "unknown argument" abbrechen.
     Opt("--gpus", "cards", "option.gpus.text",
-        "pfadliste", "engine", answer="neutral", families=ALL_ITEMS,
+        "pfadliste", "engine", answer="neutral", families=("dsv41", "nemochonk"),  # qwen only knows --gpu (generate.cpp:2964)
         result="option.gpus.result"),
     Opt("--gpu", "cards", "option.gpu.text",
         "pfadliste", "engine", answer="neutral", families=QWEN,
@@ -730,7 +731,7 @@ DSV41_OPTS: tuple[Opt, ...] = (
         default="option.vision.default", origin="option.vision.engine.qwen_dsv41.origin",
         needs=("vision_program",),
         result="option.vision.engine.qwen_dsv41.result"),
-    Opt("--verbose", "developer", "option.verbose.text", "bool", "engine", families=ALL_ITEMS, answer="neutral",
+    Opt("--verbose", "developer", "option.verbose.text", "bool", "engine", families=("dsv41",), answer="neutral",
         result="option.verbose.result"),
     Opt("--eos", "developer", "option.eos.text", "int", "engine", families=("dsv41",), answer="neutral",
         result="option.eos.result"),
@@ -1199,7 +1200,7 @@ SPEED = {
     "--vram-reserve-mib", "--vram-reserve-later-mib", "--vram-segment-mib", "vram_reserve_mib",
     "--memory-limit-mib", "--reserve-mib", "--session-min-free-mib",
     "min_free_vram_mib", "--resident-budget-gib", "--resident-experts", "--resident-cpu-experts",
-    "--mmap-experts", "--gpu-only-full", "--gpu-roles", "--layer-split", "--graph-only",
+    "--mmap-experts", "--gpu-only-full", "--layer-split", "--graph-only",
     "--split-device", "--split-skip-if-fits", "--tp",
     # Nachschichten und Anordnen während des Laufes
     "--adapt-async", "--adapt-decay", "--adapt-every", "--adapt-min-gain", "--adapt-swaps",
@@ -1209,7 +1210,7 @@ SPEED = {
     "--ssd-cache", "--ssd-policy", "--prompt-cache", "--prompt-cache-every", "--prompt-cache-spread",
     "--prompt-cache-tail", "--conversation-cache-mib", "--conversation-cache-min-free-mib",
     "--conversation-cache-min-tokens", "--conversation-cache-park-gain", "--conversation-cache-slots",
-    "--ple-inflight", "--ple-io", "--ple-row-cache", "--no-ple-prefetch", "--prefill-head-gguf",
+    "--ple-inflight", "--ple-io", "--ple-row-cache", "--no-ple-prefetch", "--prefill-head-alias",
     # Rechenarbeit und Vorladen
     "--prefill", "--prefill-chunk", "--prefill-pipe", "--prefill-until", "--no-prefill-borrow",
     "--kv", "--kv-grow", "--no-kv-grow", "--kv-resident", "--max-context", "--threads",

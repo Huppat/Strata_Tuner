@@ -61,6 +61,40 @@ BOOLEAN = frozenset({
     "--no-fused-gr", "--no-token-graph", "--shared-late", "--keep-canonical", "--no-ple",
 })
 
+#: The only engine flags that ncx accepts for a .strata pack.  This is the pack side of
+#: strata_control/nemochonk_fit.PACK_ENGINE_FLAGS; the GGUF engine has a different, larger set.
+#: Keep the spellings here, because the tuner writes these flags itself and must not rely on an
+#: installed Control version being importable from the tuner process.
+PACK_ENGINE_FLAGS = frozenset({
+    "--model", "--ctx", "--vision", "--vision-mode", "--dmtp5", "--peer-device", "--peer-auto",
+    "--vram-gib", "--vram-gib1", "--ram-gib", "--cpu-experts", "--prefix-cache",
+})
+
+#: The Metal pack engine has its own small ABI.  In particular --spec-pack is its DMTP5 shard
+#: flag; it must not be confused with the GGUF engine's --spec or with ncx's --dmtp5.
+METAL_PACK_ENGINE_FLAGS = frozenset({
+    "--model", "--ctx", "--eos", "--metallib", "--spec-pack",
+})
+
+#: NemoChonk flags of the community GGUF engine which a pack engine silently ignores.  They are
+#: kept as a separate list rather than removing every unknown flag: server and worker flags also
+#: live in args.  --spec-pack is deliberately not here: it is valid on Metal.
+NEMO_GGUF_ONLY_FLAGS = frozenset({
+    "--chunk", "--kv", "--promote", "--elastic", "--kv-init", "--lookup", "--mtp", "--mtp-dir",
+    "--mtp-gguf", "--mtp-depth", "--mtp-sample", "--mtp-adaptive", "--mmproj", "--expert-profile",
+    "--vram-reserve-gb", "--vram-experts-gb", "--cpu-threads", "--pool-workers", "--gpus", "--gpu-ids",
+    "--peer-direct", "--max-ckpts", "--kv-grow", "--no-kv-grow", "--overlap", "--cuda-graph",
+    "--max-context", "--threads", "--draft", "--draft-model", "--draft-conf", "--draft-fallback",
+    "--spec",
+})
+
+#: Flags of the other pack ABI.  They are useful for cleaning an old config when the backend
+#: changes; they are not all GGUF-only flags.
+NEMO_OTHER_PACK_FLAGS = frozenset({
+    "--dmtp5", "--vision", "--vision-mode", "--peer-device", "--peer-auto", "--vram-gib",
+    "--vram-gib1", "--ram-gib", "--cpu-experts", "--prefix-cache", "--spec-pack", "--eos", "--metallib",
+})
+
 
 # --------------------------------------------------------------------------- finden
 
@@ -307,17 +341,120 @@ def config_for_name(name: str) -> str:
     return str(p) if p.is_file() else ""
 
 
+def _raw_model_path(data: dict[str, Any]) -> str:
+    """Den Modellpfad ohne die Flag-Typregeln lesen; nötig, bevor ``arguments`` läuft."""
+    # user_args are merged over args by Control, so the same precedence is needed here.
+    for listing in (data.get("user_args") or [], data.get("args") or []):
+        for i, token in enumerate(listing[:-1]):
+            if str(token) == "--model":
+                return str(listing[i + 1])
+    return str(data.get("model") or "")
+
+
+def model_kind(data: dict[str, Any]) -> str:
+    """``pack`` für eine .strata-Datei, sonst ``gguf``.
+
+    NemoChonk hat für beide Modellarten unterschiedliche Engine-Flags. Die Endung steht im
+    Modellpfad, nicht im Engine-Namen: dieselbe Engine kann ein Pack und ein GGUF laden.
+    """
+    return "pack" if _raw_model_path(data).lower().endswith(".strata") else "gguf"
+
+
+def is_nemochonk_pack(data: dict[str, Any]) -> bool:
+    """Ob diese Config ein NemoChonk-Pack und damit die ncx-Pack-Engine benutzt."""
+    text = " ".join(str(data.get(key) or "") for key in
+                    ("family", "arch", "exe", "model_name", "model")).lower()
+    return "nemochonk" in text and model_kind(data) == "pack"
+
+
+def is_nemochonk_metal(data: dict[str, Any]) -> bool:
+    """Ob dieser Pack-Start die Metal-Engine mit --spec-pack benutzt."""
+    backend = str(data.get("backend") or "").strip().lower()
+    program = " ".join(str(data.get(key) or "") for key in ("exe", "engine", "engine_path")).lower()
+    return backend == "metal" or "metal" in program
+
+
+def pack_engine_flags(data: dict[str, Any]) -> frozenset[str]:
+    """Die Engine-Flags, die dieser NemoChonk-Pack-Start tatsächlich parsed."""
+    return METAL_PACK_ENGINE_FLAGS if is_nemochonk_metal(data) else PACK_ENGINE_FLAGS
+
+
+def nemo_dmtp5_path(data: dict[str, Any]) -> str:
+    """Den DMTP5-Shard neben dem Pack; ein bereits gesetzter Schlüssel hat Vorrang."""
+    current = data.get("nemochonk_dmtp5")
+    if current:
+        return str(current)
+    # Auch ein bereits manuell gesetzter Shard-Flag ist ein gültiger Ausgangspunkt.
+    for listing in (data.get("user_args") or [], data.get("args") or []):
+        for i, token in enumerate(listing[:-1]):
+            if str(token) in ("--dmtp5", "--spec-pack") and not str(listing[i + 1]).startswith("--"):
+                return str(listing[i + 1])
+    model = _raw_model_path(data)
+    if not model:
+        return ""
+    folder = Path(model).parent
+    exact = folder / "NemoChonk-Nano-95B-A7B-DMTP5.strata"
+    if exact.is_file():
+        return str(exact)
+    for candidate in sorted(folder.glob("*.strata")):
+        if "dmtp5" in candidate.name.lower() and candidate.is_file():
+            return str(candidate)
+    return ""
+
+
+def _manual_nemo_draft_flag(data: dict[str, Any]) -> bool:
+    """Ob Control einen DMTP5-Flag aus user_args oder geänderten args übernimmt.
+
+    Das ist dieselbe capture-Regel wie strata_control/user_args.py: Ein unveränderter Flag in
+    den Basis-args ist keine manuelle Option und wird von _pack_keys beim Pack-Start entfernt.
+    """
+    flags = {"--dmtp5", "--spec-pack"}
+    mine = {group[0]: group for group in groups(data.get("user_args") or [])
+            if group and group[0] in flags}
+    args = data.get("args")
+    written = data.get("args_written")
+    if isinstance(args, list) and isinstance(written, list):
+        current = {group[0]: group for group in groups(args) if group and group[0] in flags}
+        previous = {group[0]: group for group in groups(written) if group and group[0] in flags}
+        for flag, group in current.items():
+            if previous.get(flag) != group:
+                mine[flag] = group
+        for flag in list(mine):
+            if flag in previous and flag not in current:
+                del mine[flag]
+    return bool(mine)
+
+
+def nemo_drafting_mode(data: dict[str, Any]) -> str:
+    """The logical drafting value shown by the tuner for a NemoChonk config.
+
+    For a pack the shard key, not the old ``drafting`` word, decides what Control passes to ncx.
+    A hand-written --dmtp5/--spec-pack flag is also an explicit on, until the tuner replaces it
+    by the key.  An unchanged flag in the generated args is not enough.
+    """
+    if not is_nemochonk_pack(data):
+        return str(data.get("drafting") or "auto")
+    if data.get("nemochonk_dmtp5") or _manual_nemo_draft_flag(data):
+        return "mtp"
+    if data.get("drafting") == "off" or data.get("mtp") is False:
+        return "off"
+    return "auto"
+
+
 def arguments(data: dict[str, Any]) -> dict[str, str]:
     """args und user_args zu einer Flag-Zuordnung; user_args gewinnt. Eine Boolean-Flag ohne Wert
     steht als leerer String drin, eine Flag mit Wert mit ihren (einzelnen oder mehreren) Werten."""
     out: dict[str, str] = {}
+    pack = is_nemochonk_pack(data)
     for listing in (data.get("args") or [], data.get("user_args") or []):
         i = 0
         while i < len(listing):
             tok = str(listing[i])
             if tok.startswith("--"):
                 values: list[str] = []
-                if tok not in BOOLEAN:
+                # Bei NemoChonk ist --vision ein Pfad, nicht der boolesche Qwen-Schalter.
+                takes_value = tok not in BOOLEAN or (tok == "--vision" and pack)
+                if takes_value:
                     allowed = MEHRWERT.get(tok, 1)
                     n = 1
                     while n <= allowed and i + n < len(listing) and not str(listing[i + n]).startswith("--"):
@@ -348,11 +485,24 @@ def groups(listing: Any) -> list[list[str]]:
 
 
 def set_value(data: dict[str, Any], flag: str, value: Any) -> None:
-    """Eine Option in user_args setzen (None oder False: entfernen). Nur ihre eigene Gruppe wird ersetzt."""
+    """Eine Option in user_args setzen (None oder False: entfernen). Nur ihre eigene Gruppe wird ersetzt.
+
+    Die UI liefert bei Schaltern oft die Wörter on/off. Sie müssen hier zu True/False werden,
+    sonst würde auch ``off`` als vorhandenes Flag geschrieben. Bei einem NemoChonk-Pack ist
+    ``--vision`` dagegen ein Pfad und kein Boolean-Schalter.
+    """
+    pack_vision = flag == "--vision" and is_nemochonk_pack(data)
+    if flag in BOOLEAN and not pack_vision and isinstance(value, str):
+        word = value.strip().lower()
+        if word in ("aus", "nein", "false", "off", "0"):
+            value = None
+        elif word in ("an", "ein", "ja", "true", "on", "1"):
+            value = True
     grp = [g for g in groups(data.get("user_args") or []) if g and g[0] != flag]
+    takes_value = flag not in BOOLEAN or pack_vision
     if value is not None and value is not False:
         new_value = [flag]
-        if value is not True and flag not in BOOLEAN:
+        if value is not True and takes_value:
             if isinstance(value, (list, tuple)):
                 # Listenwerte (pfadliste und MEHRWERT) bleiben einzelne Argumente. Ein Pfad mit
                 # Leerzeichen oder Komma wird dadurch nicht in mehrere Werte zerlegt.
@@ -372,13 +522,50 @@ def set_value(data: dict[str, Any], flag: str, value: Any) -> None:
 
 
 def set_draft(data: dict[str, Any], value: Any) -> bool:
-    """Den Entwurf über den Config-Schlüssel „drafting“ schreiben.
+    """Den Entwurf über den jeweils verwendeten Config-Schlüssel schreiben.
 
-    Der Schlüssel ist die Quelle: Control baut aus ihm beim Start --draft, --draft-model und
-    --draft-fallback (serve/qwen4_kind.py; die Modi-Wörter in strata_control/drafting.py:46). Das
-    Engine-Flag --draft zu setzen wäre vergeblich, weil beim nächsten Start wieder der Schlüssel
-    gewinnt. Ein altes Flag wird dabei entfernt. Wahr zurück heißt: geschrieben ist der Schlüssel;
-    nennt diese Config ihn nicht, bleibt nur das Flag."""
+    Bei Qwen ist ``drafting`` die Quelle für --draft/--draft-model/--draft-fallback. Ein
+    NemoChonk-.strata-Pack benutzt dagegen ``nemochonk_dmtp5``: Control baut daraus beim Start
+    --dmtp5 FILE. Ein manuell gesetztes --dmtp5 in user_args würde diesen Schlüssel überstimmen,
+    deshalb wird es beim Schreiben entfernt. ``auto`` benutzt den vorhandenen Shard; Control
+    prüft weiterhin, ob die Karte Spekulation überhaupt unterstützt.
+
+    Wahr zurück heißt: der Schlüssel wurde geschrieben. Für eine Config ohne drafting-Schlüssel
+    bleibt die alte Fallback-Regel: nur das Engine-Flag wird gesetzt.
+    """
+    if is_nemochonk_pack(data):
+        word = str(value or "off").strip().lower()
+        if word in ("off", "aus", "false", "0", "none"):
+            data["drafting"] = "off"
+            data["mtp"] = False
+            data.pop("nemochonk_dmtp5", None)
+            # Auch ein vom Launcher erzeugtes Flag im Basis-args muss weg; sonst liest die
+            # Anzeige weiterhin mtp, obwohl Control den Shard eigentlich abgeschaltet hätte.
+            for key in ("args", "user_args", "args_written", "args_derived"):
+                listing = data.get(key)
+                if isinstance(listing, list):
+                    data[key] = [token for group in groups(listing)
+                                 if not group or group[0] not in ("--dmtp5", "--spec-pack")
+                                 for token in group]
+            return True
+        if word in ("auto", "mtp", "on", "an", "true", "1"):
+            shard = nemo_dmtp5_path(data)
+            if not shard:
+                raise ValueError(language.t("helper.dmtp5_missing"))
+            data["drafting"] = "auto" if word == "auto" else "mtp"
+            data["mtp"] = True
+            data["nemochonk_dmtp5"] = shard
+            # Der Schlüssel ist jetzt die Quelle; alte Flags in args, user_args oder den
+            # Snapshots würden ihn beim Start überstimmen. Metal heisst --spec-pack, ncx --dmtp5.
+            for key in ("args", "user_args", "args_written", "args_derived"):
+                listing = data.get(key)
+                if isinstance(listing, list):
+                    data[key] = [token for group in groups(listing)
+                                 if not group or group[0] not in ("--dmtp5", "--spec-pack")
+                                 for token in group]
+            return True
+        allowed = "auto, mtp, off"
+        raise ValueError(language.t("helper.rejected_values", values={"name": "drafting", "werte": allowed}))
     if not data.get("drafting") and "drafting" not in data:
         return False
     data["drafting"] = "off" if value in (None, False, "", "aus") else str(value)
@@ -568,8 +755,34 @@ def set_config(data: dict[str, Any], name: str, value: Any) -> None:
     data[name] = value
 
 
+def normalize_nemochonk_pack(data: dict[str, Any]) -> dict[str, Any]:
+    """Entfernt bekannte Flags, die diese Pack-Engine nicht parsed.
+
+    ncx und die Metal-Engine ignorieren unbekannte Flags stillschweigend. Das ist besonders
+    gefährlich beim Tuning: ein Kandidat könnte sonst als gemessen gelten, obwohl seine
+    Engine-Kommandozeile nur einen wirkungslosen Schalter enthält. Der zulässige Satz hängt vom
+    Backend ab: Metal braucht --spec-pack statt --dmtp5 und hat keine Vision-Flags. Nur bekannte
+    NemoChonk-Flags werden entfernt; Server- und Worker-Flags bleiben unangetastet. Auch die
+    Snapshots args_written/args_derived werden bereinigt, damit Control keine entfernte Option
+    als manuelle Änderung wieder einsetzt. Die alte Datei bleibt als Backup erhalten.
+    """
+    if not is_nemochonk_pack(data):
+        return data
+    allowed = pack_engine_flags(data)
+    ignored = (NEMO_GGUF_ONLY_FLAGS | NEMO_OTHER_PACK_FLAGS) - allowed
+    for key in ("args", "user_args", "args_written", "args_derived"):
+        listing = data.get(key)
+        if not isinstance(listing, list):
+            continue
+        kept = [group for group in groups(listing)
+                if not group or group[0] not in ignored]
+        data[key] = [token for group in kept for token in group]
+    return data
+
+
 def write_config(data: dict[str, Any], *, backup: bool = True) -> str:
     """Die Config zurück schreiben; die alte Datei bleibt als .vor-tuner erhalten."""
+    normalize_nemochonk_pack(data)
     path = Path(data["_pfad"])
     if backup and path.is_file():
         shutil.copy2(path, path.with_name(path.name + ".vor-tuner"))
@@ -711,11 +924,12 @@ def engine_info(data: dict[str, Any]) -> dict[str, Any]:
     exe = str(data.get("exe") or "")
     path = _engine_path(exe)
     version = ""
-    backend = ""
+    backend = str(data.get("backend") or "").strip().lower()
     if path:
         version = Path(path).parent.name
-        m = re.search(r"-(cuda|hip|sycl|metal)-", version) or re.search(r"-(cuda|hip|sycl|metal)", version)
-        backend = (m.group(1) if m else "")
+        if not backend:
+            m = re.search(r"-(cuda|hip|sycl|metal)-", version) or re.search(r"-(cuda|hip|sycl|metal)", version)
+            backend = (m.group(1) if m else "")
     family = _family(exe, path, data)
     fine = model_family(data, exe, path)
     if fine == "inkling2":
@@ -905,7 +1119,7 @@ def engine_line(engine: dict[str, Any]) -> str:
                         "angeboten": engine.get("angeboten"), "karte": card})
                 if installiert and engine.get("angeboten")
                 else language.t("helper.engine_state", values={"installiert": installiert, "karte": card}))
-    card_text = f" für {card}" if card else ""
+    card_text = f" for {card}" if card else ""
     return language.t("helper.engine_no_new", values={"installiert": installiert, "karte": card_text})
 
 

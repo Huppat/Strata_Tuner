@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import language
+import strata_io
 
 from catalog import Opt, family_fits
 
@@ -97,9 +98,14 @@ def conditions(u: Environment) -> dict[str, tuple[bool, str, dict[str, object]]]
     # Schlüssel „drafting“ baut (serve/qwen4_kind.py; die Modi in strata_control/drafting.py:46).
     # Der Schlüssel ist die Quelle, --draft ist die Ausgabe beim Start.
     mode = (u.konfig.get("drafting") or u.value("--draft") or "").strip().lower()
+    if strata_io.is_nemochonk_pack(u.konfig):
+        # Für Packs ist der Shard-Schlüssel die eigentliche Quelle; drafting ist nur die UI-Spur.
+        mode = strata_io.nemo_drafting_mode(u.konfig)
     if not mode and u.konfig.get("mtp") is True:
         mode = "mtp"                                     # mtp ist das Modi-Wort „on“ (qwen4_family.py:1319)
-    ebene = bool(u.value("--mtp") is not None or u.konfig.get("mtp")) and mode != "off"
+    ebene = bool(u.value("--mtp") is not None or u.value("--dmtp5") is not None
+                 or u.value("--spec-pack") is not None
+                 or u.konfig.get("nemochonk_dmtp5") or u.konfig.get("mtp")) and mode != "off"
     set_value("mtp", ebene, "apply.condition.mtp")
     set_value("draft_on", bool(ebene or (u.value("--suffix-draft") not in (None, "0")) or bool(u.value("--draft"))),
           "apply.condition.draft_on")
@@ -148,15 +154,26 @@ class Verdict:
                 "warnung": self.warning_text(), "unbekannt": self.unknown}
 
 
-def check(opt: Opt, u: Environment) -> Verdict:
-    """Passt diese Option zu diesem Lauf? Der Grund ist immer ein Satz in einfachen Worten."""
+def check(opt: Opt, u: Environment, *, action: str = "") -> Verdict:
+    """Passt diese Option zu diesem Lauf? Der Grund ist immer ein Satz in einfachen Worten.
+
+    ``action="environment"`` bedeutet cfg["env"], nicht argv; Pack-Flag-Sperren gelten nur für
+    echte Engine-Argumente.
+    """
     if not family_fits(opt.families, u.family, u.model_family):
         return Verdict(False, "apply.other_family",
                       values={"andere": ", ".join(f for f in opt.families)})
+    if strata_io.is_nemochonk_pack(u.konfig):
+        # Die Pack-Engine ignoriert fremde Flags stillschweigend. drafting ist eine logische
+        # Option und wird über nemochonk_dmtp5 abgebildet; Metal nutzt dafür --spec-pack.
+        if action != "environment" and opt.name.startswith("--") and \
+                opt.name not in strata_io.pack_engine_flags(u.konfig):
+            return Verdict(False, "apply.pack_flag_unsupported", values={"flag": opt.name})
     if opt.legacy and u.model_family in ("qwen3", "qwen4", "nemochonk", "inkling2"):
         return Verdict(False, "apply.own_reasoning")
 
-    if opt.name.startswith("--") and u.flags_of_engine and opt.name not in u.flags_of_engine:
+    if action != "environment" and opt.name.startswith("--") and u.flags_of_engine and \
+            opt.name not in u.flags_of_engine:
         return Verdict(False, "apply.flag_unknown", unknown=True,
                       values={"version": f" {u.engine_version}" if u.engine_version else ""})
 

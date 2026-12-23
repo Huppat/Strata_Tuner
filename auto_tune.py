@@ -20,6 +20,7 @@ import options_extract
 import catalog
 import strata_io
 import sweep
+import usage
 import language
 
 #: Die Antwortklassen der Optionstabelle in kurzen Worten.
@@ -32,6 +33,11 @@ ANSWER_TXT = {
 
 #: Bedingungen, die der Tuner aus der Config selbst liest; der Rest heißt „nicht geprüft“.
 CHECKABLE_CONDITIONS = ("ctx_ge_128k", "one_gpu", "hybrid_experts", "hybrid_cpu", "resident_ram")
+
+#: Options aus der Strata-Tabelle, die wir hier bewusst nicht anbieten.
+AUTO_SKIP = {
+    "kv_resident_64k",   # braucht einen großen KV-Cache-Aufbau; im Tuner nicht sinnvoll messbar
+}
 
 
 @dataclass
@@ -82,7 +88,7 @@ def backend_of_config(data: dict[str, Any]) -> str:
     text = " ".join(str(info.get(keys) or "") for keys in
                     ("backend", "exe", "engine")).lower()
     text += " " + " ".join(str(data.get(keys) or "") for keys in
-                           ("exe", "engine", "args")).lower()
+                           ("backend", "exe", "engine", "args")).lower()
     for known_names in ("cuda", "hip", "sycl", "metal"):
         if known_names in text:
             return known_names
@@ -94,6 +100,16 @@ def _value(args: dict[str, str], flag: str) -> str | None:
     return str(value) if value not in (None, "") else None
 
 
+def unsupported_pack_changes(data: dict[str, Any], changes: list[sweep.Change]) -> list[str]:
+    """Flags, die ncx für ein .strata-Pack stillschweigend ignorieren würde."""
+    if not strata_io.is_nemochonk_pack(data):
+        return []
+    allowed = strata_io.pack_engine_flags(data)
+    return [change.name for change in changes
+            if change.class_name == "engine" and change.action != "environment"
+            and change.name.startswith("--") and change.name not in allowed]
+
+
 def conditions_check(conditions: tuple[str, ...], args: dict[str, str]
                         ) -> tuple[list[str], list[str]]:
     """(erfuelt, ungeprueft oder unverletzt) fuer die Bedingungen einer Option, aus der Config gelesen.
@@ -103,7 +119,7 @@ def conditions_check(conditions: tuple[str, ...], args: dict[str, str]
     erfuelt, unchecked, intact = [], [], []
     for condition in conditions:
         if condition == "ctx_ge_128k":
-            context = _value(args, "--max-context")
+            context = _value(args, "--max-context") or _value(args, "--ctx")
             try:
                 number = int(float(str(context).split()[0])) if context else 0
             except (ValueError, IndexError):
@@ -174,6 +190,9 @@ def tips(config: dict[str, Any], *, allowed_placement: bool = True,
     left_out: list[tuple[str, str]] = []
     for entry in data.get("optionen") or []:
         identifier = str(entry.get("id") or entry.get("options_id") or "")
+        if identifier in AUTO_SKIP:
+            left_out.append((identifier, language.t("auto.exception.kv_cache_too_small")))
+            continue
         if family not in tuple(entry.get("familien") or ()):
             continue
         if backend and backend not in tuple(entry.get("backends") or ()):
@@ -193,6 +212,11 @@ def tips(config: dict[str, Any], *, allowed_placement: bool = True,
         if not changes:
             left_out.append((identifier, reason or language.t("helper.option_without_change")))
             continue
+        unsupported = unsupported_pack_changes(config, changes)
+        if unsupported:
+            left_out.append((identifier, language.t("apply.pack_flag_unsupported",
+                                                    values={"flag": ", ".join(unsupported)})))
+            continue
         _, unchecked = conditions_check(tuple(entry.get("bedingungen") or ()), args)
         chosen.append(Optionsvorschlag(
             options_id=identifier, etikett=str(entry.get("etikett") or entry.get("label") or identifier),
@@ -210,24 +234,25 @@ def context_option(data: dict[str, Any]) -> Optionsvorschlag | None:
 
     Die Optionstabelle des mitgelieferten Tuners kennt für die Kontextgröße keinen Eintrag: sie ist
     keine Tempo-Option, sondern Speicher und Inhalt. Größer heißt mehr Speicher und mehr Nachladen,
-    kleiner heißt weniger. Die Option wird mit dem Vermerk „nicht gemessen“ angeboten und misst
-    dieselbe Gruppe mit drei verschiedenen Größen durch."""
+    kleiner heißt weniger. NemoChonk heißt das Flag --ctx, die anderen Familien --max-context.
+    Die Option wird mit dem Vermerk „nicht gemessen“ angeboten und misst mehrere Größen durch."""
     args = strata_io.arguments(data)
-    current_value = args.get("--max-context")
+    flag = "--ctx" if family_of_config(data) == "nemochonk" else "--max-context"
+    current_value = args.get(flag) or (data.get("ctx") if flag == "--ctx" else None)
     try:
         number = int(float(str(current_value).split()[0]))
     except (ValueError, IndexError, AttributeError):
         return None
-    opt = next((o for o in catalog.ALL_ITEMS_OPTS if o.name == "--max-context"), None)
+    opt = next((o for o in catalog.ALL_ITEMS_OPTS if o.name == flag), None)
     below = int(opt.min) if opt and opt.min else 1024
     oben = int(opt.max) if opt and opt.max else 1048576
     values: list[int] = []
-    for v in (number // 2, number, number * 2):
+    for v in (32768, number // 2, number, number * 2):
         v = int(max(below, min(oben, round(v / 1024) * 1024)))
         if v not in values:
             values.append(v)
-    changes = [sweep.Change(name="--max-context", class_name="engine", value=number, action="")]
-    mehrere = [[sweep.Change(name="--max-context", class_name="engine", value=v, action="")]
+    changes = [sweep.Change(name=flag, class_name="engine", value=number, action="")]
+    mehrere = [[sweep.Change(name=flag, class_name="engine", value=v, action="")]
                for v in values]
     return Optionsvorschlag(options_id="kontext_groesse",
                           etikett=language.t("auto.option.context.label"),
@@ -243,9 +268,12 @@ def spekulation_option(data: dict[str, Any]) -> Optionsvorschlag:
     dem Schlüssel beim Start --draft, --draft-model und --draft-fallback (serve/qwen4_kind.py).
     „aus“ meint nur die Entwurfs-Ebene — das Nachschauen im Text mit --spec bleibt an, wie
     strata_control/drafting.py:15 sagt. Die Zahl des Speichers steht in DRAFTER_MIB ebenda."""
-    changes = [sweep.Change(name="drafting", class_name="server", value=data.get("drafting"), action="")]
+    current = strata_io.nemo_drafting_mode(data) if strata_io.is_nemochonk_pack(data) else data.get("drafting")
+    changes = [sweep.Change(name="drafting", class_name="server", value=current, action="")]
     # NemoChonk zieht mit dem Modell-eigenen Vorrat (mtp); einen anderen Entwerfer hat es nicht.
     words = ("off", "mtp") if family_of_config(data) == "nemochonk" else ("off", "mtp", "dflash2")
+    if strata_io.is_nemochonk_pack(data) and not strata_io.nemo_dmtp5_path(data):
+        words = ("off",)                 # ohne Shard kann mtp nicht tatsächlich gestartet werden
     mehrere = [[sweep.Change(name="drafting", class_name="server", value=w, action="")]
                for w in words]
     return Optionsvorschlag(options_id="spekulation",
@@ -266,12 +294,21 @@ def catalog_options(data: dict[str, Any]) -> list[Optionsvorschlag]:
     family = family_of_config(data)
     info = strata_io.engine_info(data)
     args = strata_io.arguments(data)
+    environment = usage.Environment(family=info["familie"], model_family=info.get("modellfamilie", ""),
+                                    backend=info["backend"], args=args, env=info["env"], konfig=data,
+                                    flags_of_engine=strata_io.flags_of_engine(info["pfad"]))
+    context = context_option(data)
+    context_flag = "--ctx" if family == "nemochonk" else "--max-context"
     tips: list[Optionsvorschlag] = []
     for opt in catalog.ALL_ITEMS_OPTS:
         if opt.class_name == "anfrage" or not opt.can_apply:
             continue
+        if context is not None and opt.name == context_flag:
+            continue                 # context_option liefert dieselbe Messung mit dynamischen Werten
         if not catalog.family_fits(opt.families, info["familie"], info.get("modellfamilie", "")):
             continue
+        if not usage.check(opt, environment).applicable:
+            continue                 # auch im Automatiklauf keine wirkungslosen Pack-Flags
         if opt.legacy and info.get("modellfamilie") in catalog.DETAIL_FAMILIES:
             continue
         if opt.name == "reasoning_effort":
@@ -282,14 +319,20 @@ def catalog_options(data: dict[str, Any]) -> list[Optionsvorschlag]:
         if opt.name in ("drafting", "--draft"):       # die Ziehung nennt zusatz_option selbst
             continue
         values = list(opt.values) or (["on", "off"] if opt.typ == "bool" else [])
-        mehrere = [[sweep.Change(name=opt.name, class_name=opt.class_name, value=w, action="")] for w in values]
+        # Ein einzelner aktueller Wert ist keine Messung: ohne feste Werte würde der Kandidat
+        # die Startzeile oder Messanfrage unverändert lassen.
+        if not values:
+            continue
+        current = args.get(opt.name)
+        action = "settings" if opt.class_name == "live" else ""
+        mehrere = [[sweep.Change(name=opt.name, class_name=opt.class_name, value=w, action=action)]
+                   for w in values]
         tips.append(Optionsvorschlag(
             options_id=opt.name.lstrip("-").replace("-", "_"),
             etikett=f"{opt.deutsch} ({opt.name})",
             answer="exact",
             changes=[sweep.Change(name=opt.name, class_name=opt.class_name,
-                                         value=args.get(opt.name) or (values[0] if values else "on"),
-                                         action="")],
+                                         value=current or values[0], action=action)],
             mehrere=mehrere, family=family, backends=opt.backends, conditions=opt.needs,
             origin=language.t("auto.option.catalog.origin")))
     return tips
@@ -304,7 +347,9 @@ def extra_option(data: dict[str, Any]) -> list[Optionsvorschlag]:
     context = context_option(data)
     if context:
         extra.append(context)
-    if "drafting" in data or "mtp" in data:      # nur hier ist drafting der eigentliche Schalter
+    if strata_io.is_nemochonk_pack(data) or "drafting" in data or "mtp" in data:
+        # Bei Packs ist drafting die logische UI-Option, auch wenn die Config den alten Schlüssel
+        # noch nicht enthält; der Shard-Schlüssel ist die tatsächliche Startquelle.
         extra.append(spekulation_option(data))
     if not auto_table_for(data):
         extra += catalog_options(data)

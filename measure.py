@@ -421,9 +421,9 @@ QUALITY = (
                 "der Verein jetzt? Antworte nur mit der Zahl."),
      "woerter": 200, "prueft": _rechnet, "erklaerung": language.t("measure.query.math_explain")},
     {"name": language.t("measure.query.story"),
-     "prompt": ("Schreibe eine Geschichte über zwei volle DIN-A4-Seiten, also rund 1 000 Wörter, über "
-                "die drei Personen Elon Musk, Jeff Bezos und Bill Gates. Sie hat einen Anfang, einen "
-                "Mittelteil und ein Ende. Antworte nur mit der Geschichte."),
+     "prompt": ("Write a story of about one thousand words, roughly two full pages, about the three "
+                "people Elon Musk, Jeff Bezos and Bill Gates. It has a beginning, a middle part and "
+                "an ending. Answer with the story only."),
      "woerter": 2600, "prueft": _erzählt, "erklaerung": language.t("measure.query.story_explain")},
 )
 

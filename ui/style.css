@@ -58,12 +58,18 @@
 
 * { box-sizing: border-box; }
 
+html, body { height: 100%; }
+
 body {
   margin: 0;
   background: var(--base);
   color: var(--text);
   font: 15px/1.5 var(--font);
-  padding: 0 16px 40px;
+  padding: 0 16px;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 h1 { font-size: 20px; margin: 0; letter-spacing: .01em; }
@@ -76,10 +82,6 @@ h2 { font-size: 15px; margin: 0 0 6px; }
   margin: 0 -16px; padding: 0 16px;
   background: var(--base);
   box-shadow: 0 10px 16px -14px rgba(0, 0, 0, .5);
-}
-/* Wird der Platz knapp, bricht die Leiste nicht um: sie bleibt samt Inhalt lesbar. */
-@media (max-height: 700px) {
-  .bar { max-height: 58vh; overflow: auto; }
 }
 
 .head {
@@ -146,19 +148,34 @@ button:where(:focus-visible, .focus) { outline: 2px solid var(--accent); outline
 .update .action { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
 .update pre {
   flex: 1 1 100%; font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap;
-  word-break: break-word; max-height: 170px; overflow: auto; margin: 6px 0 0;
+  word-break: break-word; margin: 6px 0 0;
 }
 
-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; margin-top: 18px; align-items: start; }
-.column { min-width: 0; }
+main {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 18px;
+  padding-bottom: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+main.view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 420px);
+  gap: 22px;
+  align-items: stretch;
+  overflow: hidden;
+}
+.column { min-width: 0; min-height: 0; }
 
-/* Beide Bereiche scrollen für sich: die Optionsliste läuft unter der Leiste weiter, die
-   Steuerung rechts bleibt stehen (das Wichtigste steht oben, der Rest scrollt nur dort). */
+/* Genau zwei eigene Scrollbereiche: die Optionsliste links und die Seitenleiste rechts.
+   Der Rest (Leiste + Fuß) passt sich an und scrollt nicht. */
 .column.main, .column.side {
-  max-height: calc(100vh - var(--bar-height, 0px) - 34px);
-  overflow: auto; overscroll-behavior: contain;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
 }
-.column.side { position: sticky; top: var(--bar-height, 0px); }
 
 .lines-head, .line {
   display: grid;
@@ -242,6 +259,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; ma
   border-color: var(--accent); }
 .link { color: var(--accent); font-size: 13.5px; text-decoration: underline; align-self: center; }
 section.view { display: block; margin-top: 18px; }
+main.view { min-height: 0; }
 
 /* Die Ergebnisseite: je Kandidat eine Karte mit den drei Stufen und den Testantworten. */
 .result-head h2 { margin: 0 0 6px; font-size: 17px; }
@@ -285,16 +303,17 @@ section.view { display: block; margin-top: 18px; }
 .table td { padding: 5px 6px; border-bottom: 1px solid var(--edge); font-family: var(--mono); font-size: 11.5px; }
 .table td.gain.plus { color: var(--ok); }
 .table td.gain.minus { color: var(--up); }
-.events { font-family: var(--mono); font-size: 11px; color: var(--text-mild); max-height: 160px; overflow: auto; margin-top: 8px; white-space: pre-wrap; }
+.events { font-family: var(--mono); font-size: 11px; color: var(--text-mild); margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 details.events.small { margin: 6px 0; font-size: 11.5px; }
 details.events.small summary { cursor: pointer; color: var(--text-mild); }
 
-.footer { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--edge); color: var(--text-mild); font-size: 11.5px; font-family: var(--mono); }
+.footer { flex: 0 0 auto; margin-top: 0; padding: 10px 0 12px; border-top: 1px solid var(--edge); color: var(--text-mild); font-size: 11.5px; font-family: var(--mono); }
 
 @media (max-width: 1180px) {
-  main { grid-template-columns: minmax(0, 1fr); }
+  body { height: auto; min-height: 100dvh; overflow: auto; display: block; }
+  main.view { display: grid; grid-template-columns: minmax(0, 1fr); overflow: visible; }
   /* Eine Spalte: alles bleibt untereinander stehen, keiner der Bereiche scrollt mehr für sich. */
-  .column.main, .column.side { max-height: none; overflow: visible; }
+  .column.main, .column.side { max-height: none; overflow: visible; min-height: auto; }
   .column.side { position: static; }
   .lines-head, .line { gap: 8px; }
   /* Ohne eigenen Scrollbereich klebt der Kopf wieder am Fenster: hier greift die Leistenhöhe. */
@@ -341,11 +360,20 @@ span.best { font-size: .85em; opacity: .75; white-space: nowrap; }
 div.number i { font-size: .85rem; font-style: normal; opacity: .8; }
 
 /* Die Häkchenliste der Tempo-Optionen. */
-label.option { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline;
+.options-listing { min-width: 0; }
+.options-listing > p.small {
+  margin: 8px 0 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+label.option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: baseline;
   padding: 6px 0; border-bottom: 1px solid var(--edge); }
 label.option:last-child { border-bottom: none; }
-label.option input { grid-row: 1 / span 3; }
-label.option span { grid-column: 2; }
-span.option-head { font-size: .95rem; }
-span.small { font-size: .8rem; opacity: .78; }
+label.option input { grid-row: 1 / span 3; margin-top: 2px; }
+label.option span { grid-column: 2; min-width: 0; }
+span.option-head { font-size: .95rem; overflow-wrap: anywhere; }
+span.small { font-size: .8rem; opacity: .78; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
 span.option-source { font-style: italic; }
+#auto-note { display: block; flex: 1 1 100%; margin: 6px 0 0; white-space: normal; overflow-wrap: anywhere; }
+.card .action .link { overflow-wrap: anywhere; }
+.events, .result { overflow-x: hidden; }

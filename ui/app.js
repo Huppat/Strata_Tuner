@@ -892,13 +892,13 @@ function autoOptionsShow(templates) {
       ${small(entry.herkunft || "")}
     </label>`;
   };
-  const series = (templates.options || []).map(line).join("");
+  const series = (templates.optionen || []).map(line).join("");
   const leftOut = (templates.ausgelassen || []).length
     ? `<p class="small">${t("ui.auto.not_in_offer")}: ${templates.ausgelassen
         .map((a) => a.id + " — " + a.grund).join(", ")}</p>` : "";
   field.innerHTML = series + leftOut;
   $("auto-note").textContent = t("ui.auto.note", {
-      anzahl: (templates.options || []).length,
+      anzahl: (templates.optionen || []).length,
       familie: templates.familie || "?",
       backend: templates.backend ? " / " + templates.backend : "",
       fassung: templates.fassung || "?",
@@ -1005,7 +1005,7 @@ function sweepShow(snap) {
     <tbody>${lines}</tbody></table>
     <button class="secondary" id="details">${t("ui.sweep.details")}</button>`;
   $("details").addEventListener("click", () => {
-    window.open("/ergebnis.html", "result");
+    window.location.href = "/ergebnis.html";
   });
   const top = (snap.ergebnisse || []).filter((e) => e.urteil && e.urteil.nimmt)
     .sort((a, b) => (b.urteil.gewinn || 0) - (a.urteil.gewinn || 0))[0];

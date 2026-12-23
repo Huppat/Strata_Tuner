@@ -528,20 +528,46 @@ class Run:
         return port
 
     def _changes_on(self, data: dict[str, Any], changes: list[Change]) -> None:
-        """Eine Gruppe in die Config- Abschrift schreiben: Flags in user_args, alles andere oben.
+        """Eine Gruppe in die Config-Abschrift schreiben — ohne die drei Ziele zu vermischen.
 
-        Die Klasse „server“ steht in serve/runconfig.py und wird beim Start des Arbeiters gelesen;
-        sie fehlt sonst in der Gruppe und die Ergebnismeldung behauptet eine Änderung, die nie kam."""
+        ``server`` ist ein Top-Level-Schlüssel, den serve/runconfig.py bzw. der Server liest.
+        ``environment`` ist ein Eintrag in cfg["env"], den server.child_env an den Engine-Prozess
+        übergibt. Engine-Flags stehen in args/user_args und werden von engine_args zu argv. Nur
+        drafting ist eine logische Server-Option: bei einem Pack wird sie ausdrücklich auf den
+        Server-Schlüssel nemochonk_dmtp5 abgebildet und das Engine-Flag dabei entfernt.
+        """
         for change in changes:
             change = normalize_change(data, change)
+            pack = strata_io.is_nemochonk_pack(data)
+            if pack and change.class_name == "engine" and change.action != "environment" and \
+                    change.name.startswith("--") and change.name not in strata_io.pack_engine_flags(data):
+                raise ValueError(language.t("apply.pack_flag_unsupported", values={"flag": change.name}))
+
+            # Diese Ausnahme betrifft den Server-Schlüssel drafting, nicht einen beliebigen
+            # Engine- oder Umgebungsnamen. Für andere Server-Variablen gilt die normale Regel.
+            if pack and change.name == "drafting" and change.class_name in ("server", "engine"):
+                strata_io.set_draft(data, change.value)
+                if self is not None:
+                    self._sage(language.t("sweep.log.draft_not_flag", values={"name": change.name}))
+                continue
             if change.class_name == "server":
                 strata_io.set_config(data, change.name, change.value)
             elif change.action == "environment":
                 strata_io.set_env(data, change.name, change.value)
-            elif change.name in ("--draft", "drafting") and strata_io.set_draft(data, change.value):
-                self._sage(language.t("sweep.log.draft_not_flag", values={"name": change.name}))
-            else:
-                strata_io.set_value(data, change.name, change.value)
+            elif change.class_name == "engine":
+                if change.name in ("--draft", "drafting"):
+                    drafted = strata_io.set_draft(data, change.value)
+                    if drafted and self is not None:
+                        self._sage(language.t("sweep.log.draft_not_flag", values={"name": change.name}))
+                    elif not drafted and change.name.startswith("--"):
+                        strata_io.set_value(data, change.name, change.value)
+                elif change.name.startswith("--"):
+                    strata_io.set_value(data, change.name, change.value)
+                else:
+                    # Eine Engine-Variable ohne -- ist eine Umgebungsvariable, kein argv-Eintrag.
+                    strata_io.set_env(data, change.name, change.value)
+            # live/anfrage werden durch request_extra in die Messanfrage geschrieben, nicht in
+            # die Start-Config. _engine_start erhält solche Änderungen ohnehin nicht.
 
     def _on_clear(self) -> None:
         """Dem Modell Port und Config zurückgeben: die Datei auf die Basis setzen und das Modell
