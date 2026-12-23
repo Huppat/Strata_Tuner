@@ -1,0 +1,5 @@
+# Das Vorschaubild für die Link-Karte gehört nur zu GitHub in die Readme, nicht in das
+# Tuner-Paket: `git archive` (und damit das Paket für die Veröffentlichung) lässt Dateien
+# mit diesem Kennzeichen weg. `icon.png` und `icon.svg` bleiben im Paket — der Installer
+# braucht sie für den Desktop-Starter.
+social-preview.png export-ignore
