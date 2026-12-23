@@ -3,10 +3,9 @@
 
 Vier Tests, alle am 20.12.2026 falsch:
 
-  1. `strata_io.neu_starten(..., zwingen=True)` macht den Port frei, bevor es startet. Ohne das
+  1. `strata_io.new_start(..., force=True)` macht den Port frei, bevor es startet. Ohne das
     läuft `strata launch --restart` ins Leere: „Port 8080 is already in use by another program."
-    Ein Arbeiter, den das Terminal nicht kennt (zum Beispiel der vom Tuner gestartete), lässt sich
-    über `--stop` nicht anhalten.
+    Worker und Engine werden sofort beendet; erst danach wartet die Portprüfung.
   2. Das Anwenden mit Neustart startet mit dem Port der Config und lässt sich nicht abwählen:
     sonst steht in der Datei, was erst ab dem nächsten Start gilt, und nichts startet neu.
 
@@ -69,7 +68,7 @@ def restart_makes_the_port_free() -> list[str]:
 
     port_becomes_free_origin = strata_io.port_becomes_free
     keep_origin = strata_io.stop
-    strata_io.port_becomes_free = lambda port, timeout=30.0: False      # das Anhalten braucht danach den direkten Weg
+    strata_io.port_becomes_free = lambda port, timeout=30.0: True       # nach dem sofortigen Stopp wird der Port geprüft
     strata_io.stop = keep
     port_free_origin, owner_origin = strata_io.port_free, strata_io.worker_on_port
     stop_origin, run_origin = strata_io.worker_stop, strata_io._run
@@ -84,8 +83,7 @@ def restart_makes_the_port_free() -> list[str]:
         strata_io.stop = keep_origin
 
     findings: list[str] = []
-    # Die Folge hat sich am 21.12.2026 geändert: mit bekanntem Startvorgang wird zuerst das
-    # Terminal angehalten (`launch --stop`), bevor ein Prozess direkt beendet wird. Frei muss der
+    # Worker und Engine werden zuerst direkt beendet; danach wird der Port geprüft. Frei muss der
     # Port vor dem letzten Start sein — deshalb zählt hier beides.
     last_start = max(i for i, e in enumerate(order) if e == "starten")
     if "anhalten" not in order[:last_start] and not any("--stop" in c for c in commands):
@@ -239,51 +237,76 @@ def worker_on_port_recognizes_the_terminal() -> list[str]:
     return findings
 
 
-def port_release_keeps_the_terminal_up() -> list[str]:
-    """Ein Modell, das vom Terminal (oder der App) gestartet wurde, gehört über dessen eigenen
-    Befehl angehalten: die Control-Aufsicht sonst startet das Modell gleich wieder hoch."""
+def port_release_stops_before_waiting() -> list[str]:
+    """Zuerst sofort Worker/Engine beenden, dann erst auf den freien Port warten."""
     import strata_io
 
     order: list[str] = []
-    commands: list[list[str]] = []
     counter: dict[str, int] = {}
 
     def port_busy(port: int) -> bool:
-        """Beim ersten Mal nicht frei (der laufende Server), danach frei (nach dem Halt-Befehl)."""
         counter["aufrufe"] = counter.get("aufrufe", 0) + 1
         return counter["aufrufe"] != 1
 
     def owner(port: int) -> int | None:
         return 526330
 
-    def stop(port: int, timeout: float = 30.0, reporter=None) -> bool:
-        order.append("direkt beendet")
+    def stop(port: int, reporter=None) -> bool:
+        order.append("Worker und Engine sofort beendet")
         return True
 
-    profine: list[str] = []
-
     def keep(profil: str | None = None) -> dict:
-        profine.append(str(profil or ""))
+        order.append("Terminal-Stopp verwendet")
         return {"ok": True, "befehl": "angehalten", "ausgabe": ""}
 
+    def free(port: int, timeout: float = 30.0) -> bool:
+        order.append(f"Port geprüft (Frist {timeout})")
+        return True
+
     origins = (strata_io.port_free, strata_io.worker_on_port, strata_io.worker_stop,
-                  strata_io.stop, strata_io.port_becomes_free)
+               strata_io.stop, strata_io.port_becomes_free)
     strata_io.port_free, strata_io.worker_on_port = port_busy, owner
     strata_io.worker_stop, strata_io.stop = stop, keep
-    strata_io.port_becomes_free = lambda port, timeout=30.0: True
+    strata_io.port_becomes_free = free
     try:
         stopped, reason = strata_io.port_make_free(8080, profil="iq3_s-256k-dflash2")
     finally:
         (strata_io.port_free, strata_io.worker_on_port, strata_io.worker_stop,
          strata_io.stop, strata_io.port_becomes_free) = origins
     findings: list[str] = []
-    if profine != ["iq3_s-256k-dflash2"]:
-        findings.append(f"das Terminal wurde nicht zuerst gefragt: {profine}")
-    if order:
-        findings.append(f"der Prozess wurde direkt beendet, obwohl das Terminal den Port frei gemacht "
-                     f"hat: {order}")
+    if order != ["Worker und Engine sofort beendet", "Port geprüft (Frist 30.0)"]:
+        findings.append(f"Stopp und Portprüfung stehen in der falschen Reihenfolge: {order}")
     if not stopped:
         findings.append(f"die Portfreigabe meldet einen Fehler: {reason!r}")
+    return findings
+
+
+def worker_stop_kills_only_its_own_engine_immediately() -> list[str]:
+    """SIGKILL beendet Worker und eigene Engine ohne Drain-Zeit; fremde Engines bleiben stehen."""
+    import signal
+    from unittest.mock import patch
+
+    import strata_io
+
+    events: list[tuple[int, int]] = []
+    sessions = {4711: 4711, 4712: 4711, 9999: 9999}
+
+    def kill(pid: int, sig: int) -> None:
+        events.append((pid, sig))
+
+    with patch.object(strata_io, "check_safe", return_value=False), \
+            patch.object(strata_io, "worker_on_port", return_value=4711), \
+            patch.object(strata_io, "engine_process", return_value=[4712, 9999]), \
+            patch.object(strata_io.os, "getsid", side_effect=sessions.__getitem__, create=True), \
+            patch.object(strata_io.os, "kill", side_effect=kill):
+        stopped = strata_io.worker_stop(8080)
+
+    findings: list[str] = []
+    if not stopped:
+        findings.append("der sofortige Stopp meldet einen Fehler")
+    expected = [(4711, signal.SIGKILL), (4712, signal.SIGKILL)]
+    if events != expected:
+        findings.append(f"falsche Prozesse oder Signal: {events}; erwartet {expected}")
     return findings
 
 
@@ -349,7 +372,8 @@ def main() -> int:
                        ("Neustart aus der Kopfzeile", restart_off_the_head_line),
                        ("Terminal-Server auf dem Port erkennen", worker_on_port_recognizes_the_terminal),
                        ("Suchbefehl ohne Optionsfall", worker_searches_without_option_case),
-                       ("Portfrei über das Terminal", port_release_keeps_the_terminal_up),
+                       ("Stopp vor Portprüfung", port_release_stops_before_waiting),
+                       ("Sofortiger Stopp nur der eigenen Engine", worker_stop_kills_only_its_own_engine_immediately),
                        ("Anwenden meldet fehlenden Neustart", apply_reports_a_missing_restart),
                        ("Anwenden startet mit der Config", apply_starts_with_the_config)):
         try:

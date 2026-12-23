@@ -1246,20 +1246,24 @@ def port_becomes_free(port: int, timeout: float = 30.0) -> bool:
 def port_make_free(port: int, reporter=None, profil: str | None = None) -> tuple[bool, str]:
     """Den Port eines Strata-Servers frei machen, bevor etwas Neues startet.
 
-    Das Terminal kennt einen Arbeiter nicht wieder, den der Tuner oder ein Lauf hochgeladen hat:
-    `strata launch --stop` und `--restart` laufen dann ins Leere, und der Start endet bei
-    „Port 8080 is already in use by another program." (so geschehen am 20.12.2026 ab 23:30 Uhr).
-
-    Mit `profil` — dem Startvorgang, unter dem das Modell läuft — wird zuerst das Terminal gefragt:
-    ein Modell, das über `strata launch` läuft, hat eine Aufsicht (`strata_control.runtime`), die ihr
-    Kind sonst einfach neu hochstartet (21.12.2026, 00:36 Uhr). Gibt (angehalten, grund) zurück."""
+    Der Worker und seine Engine werden zuerst sofort beendet. Erst danach wartet
+    `port_becomes_free` bis zu 30 Sekunden darauf, dass der Port wirklich frei ist.
+    `strata launch --stop` bleibt nur ein Fallback, wenn das direkte Beenden nicht
+    möglich war: sein SIGTERM lässt den Server bis zu 30 Sekunden Anfragen abarbeiten.
+    Gibt (angehalten, grund) zurück."""
     if port_free(port):
         return False, ""
     pid = worker_on_port(port)
     if pid is None:
         return False, language.t("helper.other_server", values={"port": port})
     t0 = time.monotonic()
-    if profil:
+    signalled = worker_stop(port, reporter=reporter)
+    if signalled and port_becomes_free(int(port)):
+        if reporter:
+            reporter(language.t("helper.worker_stopped",
+                        values={"port": port, "zeit": f"{time.monotonic() - t0:.1f}"}))
+        return True, ""
+    if not signalled and profil:
         if stop(profil).get("ok") and port_becomes_free(int(port)):
             if reporter:
                 reporter(language.t("helper.over_terminal_stopped",
@@ -1270,12 +1274,7 @@ def port_make_free(port: int, reporter=None, profil: str | None = None) -> tuple
             reporter(language.t("helper.over_terminal_nothing",
                              values={"port": port, "pid": pid,
                                     "zeit": f"{time.monotonic() - t0:.1f}"}))
-    if not worker_stop(port, reporter=reporter):
-        return False, language.t("helper.port_keeps_busy", values={"port": port, "pid": pid})
-    if reporter:
-        reporter(language.t("helper.worker_stopped",
-                    values={"port": port, "zeit": f"{time.monotonic() - t0:.1f}"}))
-    return True, ""
+    return False, language.t("helper.port_keeps_busy", values={"port": port, "pid": pid})
 
 
 def new_start(profil: str | None = None, config: str | None = None, port: int | None = None,
@@ -1517,12 +1516,33 @@ def process_start_time(pid: int) -> float | None:
         return None
 
 
-def worker_stop(port: int, timeout: float = 30.0, reporter=None) -> bool:
-    """Einen eigenen Arbeiter auf diesem Port anhalten und auf das Freiwerden des Portes warten.
+def _worker_engine_processes(pid: int) -> list[int]:
+    """Die Engine-Prozesse in der eigenen Session des Workers, ohne fremde Modelle zu treffen."""
+    getsid = getattr(os, "getsid", None)
+    if getsid is None:
+        return []
+    try:
+        session = getsid(pid)
+    except OSError:
+        return []
+    result: list[int] = []
+    for engine_pid in engine_process():
+        if engine_pid == pid:
+            continue
+        try:
+            if getsid(engine_pid) == session:
+                result.append(engine_pid)
+        except OSError:
+            continue
+    return result
 
-    Angehalten wird nur der Arbeiterprozess selbst, nicht seine Prozessgruppe: eine Gruppe, die der
-    Tuner nicht gegründet hat, kann alles Mögliche enthalten — ein killpg trifft dann die Shell des
-    Terminals. Der Arbeiter fährt sein Kind (die Engine) beim SIGTERM selbst herunter."""
+
+def worker_stop(port: int, reporter=None) -> bool:
+    """Worker und dessen Engine sofort beenden; das Warten auf den Port ist Aufgabe des Aufrufers.
+
+    SIGTERM würde der Server mit bis zu 30 Sekunden Drain-Zeit beantworten. SIGKILL beendet
+    stattdessen sofort. Nur Engine-Prozesse in der Session des Workers werden mitgenommen;
+    eine Prozessgruppe oder alle Engines auf dem Rechner werden nicht angefasst."""
     if check_safe():
         raise PortBusyError(
             f"ein Prüfstück darf auf Port {port} kein laufendes Modell anhalten — es startet es "
@@ -1531,17 +1551,18 @@ def worker_stop(port: int, timeout: float = 30.0, reporter=None) -> bool:
     if pid is None:
         return port_free(port)
     if reporter:
-        reporter(f"der eigene Arbeiter auf Port {port} (Prozess {pid}) wird angehalten")
+        reporter(f"der eigene Arbeiter auf Port {port} (Prozess {pid}) wird sofort beendet")
+    engines = _worker_engine_processes(pid)
     try:
-        os.kill(pid, signal.SIGTERM)
+        os.kill(pid, signal.SIGKILL)
     except OSError:
         return False
-    end = time.time() + timeout
-    while time.time() < end:
-        if port_free(port):
-            return True
-        time.sleep(0.5)
-    return port_free(port)
+    for engine_pid in engines:
+        try:
+            os.kill(engine_pid, signal.SIGKILL)
+        except OSError:
+            pass
+    return True
 
 
 def engine_process() -> list[int]:
