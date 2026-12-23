@@ -83,6 +83,7 @@ def conditions(u: Environment) -> dict[str, tuple[bool, str, dict[str, object]]]
     set_value("one_card", u.cards <= 1, "apply.condition.one_card", cards=u.cards)
     set_value("two_cards", u.cards >= 2, "apply.condition.two_cards")
     set_value("layer_split", bool(split), "apply.condition.layer_split")
+    set_value("serve_on", bool(u.konfig.get("serve", True)), "apply.condition.serve_on")
     set_value("vram_reserve", u.value("--vram-reserve-mib") is not None or u.konfig.get("vram_reserve_mib") is not None,
           "apply.condition.vram_reserve")
     set_value("vram_elastic", "--vram-elastic" in a, "apply.condition.vram_elastic")
