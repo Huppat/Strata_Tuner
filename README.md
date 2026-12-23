@@ -2,6 +2,8 @@
 
 A dedicated tuning tool for [Strata](https://github.com/Niko1221/Strata): all settings that Strata knows, automatically swept value ranges, measurement against the running server, and a clear distinction between what works **without a restart** and what requires an **engine restart**.
 
+![Strata Tuner: the Strata word mark above the tuner icon (a speedometer) and the words Strata Tuner](social-preview.png)
+
 The German version is available in [README.de.md](README.de.md).
 
 ## Install directly

@@ -5,6 +5,8 @@ die Strata kennt, automatisch durchlaufene Wertebereiche, Messung gegen den lauf
 eine deutliche Trennung dessen, was **ohne Neustart** geht, von dem, was einen **Engine-Neustart**
 braucht.
 
+![Strata Tuner: das Strata-Wortzeichen über dem Tuner-Icon (ein Tacho) und den Worten Strata Tuner](social-preview.png)
+
 ## Direkt installieren
 
 Voraussetzung ist eine installierte [Strata](https://github.com/Niko1221/Strata)-Umgebung und Python 3.
