@@ -264,7 +264,24 @@ main.view { min-height: 0; }
 /* Die Ergebnisseite: je Kandidat eine Karte mit den drei Stufen und den Testantworten. */
 .result-head h2 { margin: 0 0 6px; font-size: 17px; }
 .result-page { display: grid; gap: 4px; }
-.candidate h3 { margin: 0 0 10px; font-size: 14px; font-family: var(--mono); }
+/* Die Ergebnisseite: je Kandidat eine Karte; der Kopf bleibt sichtbar, der Inhalt ist zu. */
+details.candidate { padding: 4px 14px 10px; }
+details.candidate summary.candidate-head {
+  cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px;
+  align-items: baseline; padding: 8px 0;
+}
+details.candidate summary.candidate-head::-webkit-details-marker { display: none; }
+details.candidate summary.candidate-head::before { content: "▸"; color: var(--text-mild); font-size: 13px; }
+details.candidate[open] summary.candidate-head::before { content: "▾"; }
+details.candidate[open] { padding-bottom: 14px; }
+details.candidate .candidate-name { font-size: 14px; font-family: var(--mono); font-weight: 600; }
+details.candidate .candidate-gain { font-size: 12.5px; color: var(--text-mild); }
+details.candidate .candidate-gain.loss { color: var(--warn, #b42318); }
+details.events-block { margin: 6px 0; }
+details.events-block > summary, details.scoring-history > summary {
+  cursor: pointer; color: var(--text-mild); font-size: 12.5px;
+}
+details.events-block > summary::marker, details.scoring-history > summary::marker { color: var(--text-mild); }
 .verdict-line { font-size: 12.5px; color: var(--text-mild); margin: 10px 0 0; }
 .tests { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .test { border-left: 3px solid var(--edge); padding: 6px 10px; font-size: 12.5px; }

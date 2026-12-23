@@ -46,7 +46,7 @@ kein Modell gestoppt.
 
 ## Update-Hinweis: v0.1.3
 
-Drei Korrekturen vom 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.3):
+Vier Korrekturen vom 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.3):
 
 - Das Automatis-Tuning zeigte rohe Sprachschlüssel wie `option.vram_elastic.text` statt des Satzes
   dahinter. Die Schlüssel werden jetzt vor der Anzeige aufgelöst; `check_auto_options.py` sichert das.
@@ -57,6 +57,12 @@ Drei Korrekturen vom 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Stra
   Schlüssel und hing an einer doppelt gelernten Variable; „in die Config schreiben“ schickte
   ebenfalls verkehrte Schlüssel. Beide Knöpfe schicken jetzt, was der Helfer liest; `check_ergebnis_flow.py`
   führt die Seite in Node aus und prüft beide Wege.
+- Nur ein Startskript: `anlassen.sh` ist entfallen, `start.sh` startet allein — der Desktop-Starter
+  von `install.py` zeigt darauf.
+- Die Ergebnisseite ist aufgeräumt: jeder Kandidat und die Basis sind zu- und aufklappbar.
+  Geschlossen stehen Name und Tempo-Gewinn — zum Vergleichen muss man nichts öffnen; Messtabelle,
+  Testantworten, Bewertungs-Geschichte und Ereignisse sind eingeklappt und bleiben es auch beim
+  automatischen Neuladen.
 
 ## Starten
 

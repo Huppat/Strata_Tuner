@@ -40,7 +40,7 @@ must be restarted to load the corrected version; this does not stop a model.
 
 ## Update note: v0.1.3
 
-Three fixes from 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.3):
+Four fixes from 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.3):
 
 - The automatic tuning list showed raw language keys such as `option.vram_elastic.text` instead of
   the sentence behind the key. Keys are now resolved before display; `check_auto_options.py` guards this.
@@ -50,6 +50,12 @@ Three fixes from 23.12.2026. [Version v0.1.3](https://github.com/Huppat/Strata_T
 - The “measure the checked candidates together” button on the results page sent the wrong keys and
   hung on a repeated variable; “write into config” sent wrong keys as well. Both buttons now send
   what the helper reads; `check_ergebnis_flow.py` runs the page in Node and checks both paths.
+- Only one start script: `anlassen.sh` is gone, `start.sh` does everything itself. The desktop icon
+  installed by `install.py` points at it.
+- The results page is tidied up: every candidate and the base block is collapsible. The closed card
+  shows the name and the speed gain — comparing runs needs no opening; the measurement table, test
+  answers, the scoring history and the run events are folded away and stay folded over the
+  automatic ten-second reload.
 
 ## Start
 

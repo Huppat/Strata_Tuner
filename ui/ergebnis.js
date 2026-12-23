@@ -173,7 +173,10 @@ function scoringBlock(snap) {
   return `<section class="scoring">
     <h2>${t("ui.result.whole_scoring")}${bw.bester ? " — " + t("ui.result.best_candidate", { name: bw.bester }) : ""}</h2>
     <div class="numbers">${fields}</div>
-    <ul class="point">${bw.punkte.map((s) => "<li>" + s + "</li>").join("")}</ul>${knopf}
+    <details class="scoring-history" data-fold="history"${foldMark.get("history") ? " open" : ""}>
+      <summary>${t("ui.result.history.title")}</summary>
+      <ul class="point">${bw.punkte.map((s) => "<li>" + s + "</li>").join("")}</ul>
+    </details>${knopf}
   </section>`;
 }
 
@@ -296,30 +299,43 @@ function verdictLine(e) {
 
 function zeiger(snap) {
   const base = snap.basis || {};
-  const candidates = (snap.ergebnisse || []).map((e, index) => `
-    <article class="card candidate">
-      <h3>${e.knopf}${e.nachtrag ? ` — ${t("ui.result.nachtrag")}` : ""}</h3>
+  const candidates = (snap.ergebnisse || []).map((e, index) => {
+    const verdict = e.urteil || {};
+    const gainText = text(verdict.gewinn);
+    const fault = e.messung && e.messung.fehler
+      ? `<p class="reason">${t("ui.result.errors", { grund: e.messung.fehler })}</p>` : "";
+    return `
+    <details class="card candidate" data-fold="c-${index}"${foldMark.get(`c-${index}`) ? " open" : ""}>
+      <summary class="candidate-head">
+        <span class="candidate-name">${e.knopf}${e.nachtrag ? ` — ${t("ui.result.nachtrag")}` : ""}</span>
+        <span class="candidate-gain${String(gainText).startsWith("-") ? " loss" : ""}">
+          ${t("ui.result.gain", { wert: gainText })}${verdict.nimmt ? " ✓" : ""}</span>
+      </summary>
       <p class="combo-line"><input type="checkbox" class="combo" data-combo="${index}"
         ${comboMark.has(index) ? "checked" : ""}>
         <label>${t("ui.result.combinate_with")}</label></p>
-      ${e.messung && e.messung.fehler ? `<p class="reason">${t("ui.result.errors", { grund: e.messung.fehler })}</p>` : ""}
+      ${fault}
       ${stagesTable(e.messung || {})}
       ${qualityListing(e.messung)}
       ${verdictLine(e)}
       ${memoryLine(e.speicher || {})}
-    </article>`).join("");
+    </details>`;
+  }).join("");
   return `${scoringBlock(snap)}
-    <article class="card candidate">
-      <h3>${t("ui.result.base")}</h3>
+    <details class="card candidate base" data-fold="base"${foldMark.get("base") ? " open" : ""}>
+      <summary class="candidate-head"><span class="candidate-name">${t("ui.result.base")}</span></summary>
       ${stagesTable(base)}
       ${qualityListing(base)}
       <p class="verdict-line">${t("ui.result.compared", { schwelle: text(threshold_from(snap)), rauschen: text(snap.rauschen_prozent) })}</p>
       ${snap.rauschen_warnt ? `<p class="warning">${t("ui.sweep.noise_warns", { rauschen: text(snap.rauschen_prozent), schwelle: text(threshold_from(snap)) })}</p>` : ""}
-    </article>
+    </details>
     ${candidates || `<p class="empty">${t("ui.result.no_candidate")}</p>`}
     <p class="combo-tool"><button class="secondary" id="combo-start">${t("ui.result.combinate_start")}</button>
       <span data-combo-message class="note"></span></p>
-    <div class="events">${(snap.ereignisse || []).join("\n")}</div>`;
+    <details class="events-block" data-fold="events"${foldMark.get("events") ? " open" : ""}>
+      <summary>${t("ui.result.events.title")}</summary>
+      <div class="events">${(snap.ereignisse || []).join("\n")}</div>
+    </details>`;
 }
 
 function runLine(run, bodyText) {
@@ -397,6 +413,9 @@ const opened = new Set();
 // Was der Nutzer für die gemeinsame Messung angekreuzt hat, bleibt über ein Neuladen der Seite
 // erhalten: die Seite zeichnet sich alle zehn Sekunden neu, sonst fielen die Häkchen dabei weg.
 const comboMark = new Set();
+// Was der Nutzer aufgeklappt hat, bleibt über ein Neuladen erhalten: Kandidaten, Basis,
+// Bewertungs-Geschichte und Ereignisse sind zuerst zu; er klappt auf, was er vergleichen will.
+const foldMark = new Map();
 const body_content = new Map();
 async function redraw() {
   let snap;
@@ -454,6 +473,10 @@ document.getElementById("result-page").addEventListener("change", (event) => {
 });
 document.getElementById("result-page").addEventListener("toggle", (event) => {
   const nodes = event.target;
+  if (nodes.dataset && nodes.dataset.fold) {          // Kandidaten und Blöche merken ihr Aufgeklapptsein
+    foldMark.set(nodes.dataset.fold, nodes.open);
+    return;
+  }
   if (nodes.dataset && nodes.dataset.run) {           // geöffnet bleibt, bis der Nutzer zumacht
     if (nodes.open) opened.add(nodes.dataset.run);
     else opened.delete(nodes.dataset.run);
