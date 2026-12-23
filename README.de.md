@@ -561,6 +561,16 @@ Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.co
   gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
   Fassungen“).
 
+### v0.1.8
+
+Derselbe Umbau-Fehler, diesmal auf der Sende-Seite: [Version v0.1.8](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.8)
+
+- Ein eingetragener Testwert startet den Messlauf wieder. `sweepStart` schickte jeden Eintrag des
+  Laufs im Schlüssel `values`, der Helfer liest aber `werte` — jeder Lauf meldete
+  „reasoning_effort: ungültiger Bereich (’von‘)“ und begann nicht.
+- Der Wächter `check_http.py` prüft jetzt auch die Schlüssel in den Einträgen des Messlaufs: gegen
+  das, was der Helfer dort liest. Gegen ihn meldet die alte Verwechslung wieder.
+
 ### v0.1.7
 
 Eine Reparatur am Messplan: [Version v0.1.7](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.7)

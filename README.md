@@ -328,6 +328,16 @@ One new button and one tidy-up: [Version v0.1.5](https://github.com/Huppat/Strat
 - The readmes no longer list every older version on top: the notes now sit together in one area near
   the end (“Changes in past versions” and “Änderungen früherer Fassungen”).
 
+### v0.1.8
+
+The same rename error, this time in the sending side: [Version v0.1.8](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.8)
+
+- A test value now starts the measurement run again. `sweepStart` sent each entry of the run under
+  the key `values`, while the helper reads `werte` — every run said “reasoning_effort: invalid range
+  (‘von’)” and nothing started.
+- The guard `check_http.py` now checks the keys inside a run entry as well: it compares them with
+  what the helper reads there. Against this, the old misspelling is reported again.
+
 ### v0.1.7
 
 One repair to the measurement plan: [Version v0.1.7](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.7)
