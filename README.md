@@ -328,6 +328,15 @@ One new button and one tidy-up: [Version v0.1.5](https://github.com/Huppat/Strat
 - The readmes no longer list every older version on top: the notes now sit together in one area near
   the end (“Changes in past versions” and “Änderungen früherer Fassungen”).
 
+### v0.1.7
+
+One repair to the measurement plan: [Version v0.1.7](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.7)
+
+- A test value that you enter at an option on the left now shows up in the measurement run on the
+  right again and is measured along. The English rename (22.12.2026) made `merke` write the value
+  under the key `values`, but the plan, the run, and “over take in the basket” kept reading `werte` —
+  the value silently fell out. When a saved plan loads, an old `values` is now set to `werte`.
+
 ### v0.1.6
 
 Option templates for every model family Strata knows: [Version v0.1.6](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.6)

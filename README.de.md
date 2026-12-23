@@ -561,6 +561,16 @@ Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.co
   gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
   Fassungen“).
 
+### v0.1.7
+
+Eine Reparatur am Messplan: [Version v0.1.7](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.7)
+
+- Ein Testwert, den du links bei einer Option einträgst, steht wieder rechts im Messlauf und wird
+  wieder gemessen: Die Englische Umbenennung (22.12.2026) schrieb den Wert im Schlüssel `values`,
+  der Messplan, der Messlauf und „Übernehmen im Korb“ lasen aber weiter `werte` — der Wert fiel
+  dadurch still heraus. Beim Laden eines gespeicherten Plans wird ein altes `values` jetzt auf
+  `werte` gesetzt.
+
 ### v0.1.6
 
 Options-Vorlagen für jede Modellfamilie, die Strata kennt: [Version v0.1.6](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.6)
