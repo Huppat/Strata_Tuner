@@ -91,6 +91,15 @@ every family the installed Strata Control can set up, grouped by the maker of ea
   like any other config. Folders the install records name are searched in silently; the free
   disk space shows for the model folders you chose.
 
+![Top of the models page: the green button „Add Model Folder“ with the chosen folder beside
+it, the free model disk on the right, and below it families with installed (green) and broken
+(red) rows.](https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp4.png)
+
+![The card „Found on disk (not installed)“: model files from the chosen folders with a green
+badge („found on disk“ or „found, unassigned“), the folder they stand in, their size and the
+green button „Setup (uses your files)“; below it the „Broken / incomplete“ card with Repair
+and Delete.](https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp3.png)
+
 ## The components
 
 | File | What it does |

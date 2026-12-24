@@ -83,6 +83,15 @@ der Baugrößen (Unsloth, Kujirachan, ISTA-DASLab, …):
   Optionsseite prüfen und testen wie jede andere. Ordner, die die Installationsdatensätze
   nennen, werden still miterfasst; der freie Platz rechnet über die gewählten Modellordner.
 
+![Anfang der Modellseite: der grüne Knopf „Add Model Folder“ mit dem gewählten Ordner daneben,
+rechts der freie Modell-Platz; darunter Familien mit grünen (installiert) und roten
+(defekt) Zeilen.](https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp4.png)
+
+![Die Karte „Found on disk (not installed)“: Modelldateien aus den gewählten Ordnern mit grünem
+Badge („found on disk“ oder „found, unassigned“), dem Ordner, der Platz und der grüne Knopf
+**Aufbau (nutzt deine Dateien)**; darunter die Karte **Defekt / unvollständig** mit
+Reparieren und Löschen.](https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp3.png)
+
 ## Die Teile
 
 | Datei | Was sie tut |
