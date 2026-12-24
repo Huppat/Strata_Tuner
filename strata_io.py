@@ -1122,14 +1122,30 @@ def engine_info(data: dict[str, Any]) -> dict[str, Any]:
             "vision_programm": bool(data.get("vision")), "args": args, "env": environment(data)}
 
 
+def _core_sperren():
+    """Vorlagen für Kindprozesse, die abstürzen dürfen (Engine-`--help`): ohne diese Zeile
+    landet jeder Segfault als ~128 MB großer Kern in /var/lib/systemd/coredump. Auf Windows
+    gibt es resource nicht; dort ist die Vorlage None und ändert nichts."""
+    try:
+        import resource
+    except ImportError:
+        return None
+
+    def kind() -> None:
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    return kind
+
+
 def flags_of_engine(path: str) -> frozenset[str]:
     """Die Flags, die diese Engine annimmt. Der Hilfetext bricht bei der Qwen-Engine mit einem
     Segfault ab und nennt längst nicht alles, deshalb wird er mit der Inventur aus dem Quelltext
-    zusammengeführt, wenn sie vorhanden ist."""
+    zusammengeführt, wenn sie vorhanden ist. Der Absturz schreibt keinen Kern mehr: eine
+    128-MB-Core-Datei je Seitenaufruf warre die Protokollseite mit systemd-Meldungen zu."""
     off_help: set[str] = set()
     if path and Path(path).is_file():
         try:
-            proc = subprocess.run([path, "--help"], capture_output=True, text=True, timeout=30)
+            proc = subprocess.run([path, "--help"], capture_output=True, text=True, timeout=30,
+                                  preexec_fn=_core_sperren())
             text = f"{proc.stdout or ''}\n{proc.stderr or ''}"
             off_help = set(re.findall(r"^\s+(--[a-z0-9-]+)", text, re.MULTILINE))
         except (OSError, subprocess.SubprocessError):

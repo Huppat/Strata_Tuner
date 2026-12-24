@@ -198,10 +198,27 @@ def engine_binaries() -> list[tuple[Path, str]]:
     return out
 
 
+def _core_sperren():
+    """Vorlage für Kindprozesse, die abstürzen dürfen: ein --help mit Segfault darf keinen
+    ~128-MB-Kern auf der Platte hinterlassen. Ohne resource (Windows) ist die Vorlage None."""
+    try:
+        import resource
+    except ImportError:
+        return None
+
+    def kind() -> None:
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    return kind
+
+
+kein_core = _core_sperren()
+
+
 def run_help(binary: Path) -> tuple[str, int]:
     """Der Hilfetext einer Engine, gleich gueltig aus stdout und stderr; ein Absturz zaehlt nicht."""
     try:
-        proc = subprocess.run([str(binary), "--help"], capture_output=True, text=True, timeout=30)
+        proc = subprocess.run([str(binary), "--help"], capture_output=True, text=True, timeout=30,
+                              preexec_fn=kein_core)
     except (OSError, subprocess.SubprocessError) as exc:
         return "", -1
     return f"{proc.stdout or ''}\n{proc.stderr or ''}", proc.returncode
