@@ -134,6 +134,31 @@ button:where(:focus-visible, .focus) { outline: 2px solid var(--accent); outline
 }
 .profile b { color: var(--text); font-weight: 600; }
 
+/* Der Prüfbericht: was einem Start im Weg steht. Eine Zeile je Prüfung, nach dem Befund gefärbt. */
+.check {
+  margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 10px;
+  background: color-mix(in srgb, var(--surface, transparent) 55%, transparent); font-size: 13px;
+}
+.check h2, .check h3 { font-size: 14px; margin: 0; }
+.check .chip {
+  font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border-radius: 999px;
+  border: 1px solid var(--edge); background: var(--base); white-space: normal;
+}
+.check .chip.warn { border-color: var(--warn-text); color: var(--warn-text); }
+.check-lines { list-style: none; margin: 8px 0 0; padding: 0; }
+.check-lines li { padding: 3px 0; border-bottom: 1px dashed var(--edge); }
+.check-lines li:last-child { border-bottom: 0; }
+.check-lines b { color: var(--text); }
+.check-lines code {
+  display: inline-block; margin-left: 6px; font-family: var(--mono); font-size: 11.5px;
+  color: var(--text-mild); word-break: break-all;
+}
+.check-fehler { color: var(--warn, #b42318); }
+.check-warnung { color: var(--warn-text); }
+.check-hinweis, .check-ok { color: var(--text-mild); }
+.check-files, .check-conflicts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.check-one { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--edge); }
+
 /* Der Update-Hinweis: verschwindet ganz, wenn es nichts zu melden gibt. */
 .update {
   margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 10px;

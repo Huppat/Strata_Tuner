@@ -165,6 +165,124 @@ async function modelDelete(name) {
   } catch (errors) { notice(errors.message); }
 }
 
+// ---------------------------------------------------------------- check the installed model
+
+// One button per installed model: the helper checks every start file that starts this model and
+// says what would stop a start. The page shows what the helper found; it checks nothing itself.
+function checkButton(name) {
+  const knopf = document.createElement("button");
+  knopf.className = "secondary";
+  knopf.textContent = t("helper.check.running_short");
+  knopf.title = t("helper.check.running_title_model");
+  knopf.addEventListener("click", async () => {
+    knopf.disabled = true;
+    const field = document.getElementById("modell-check");
+    if (field) {
+      field.hidden = false;
+      field.innerHTML = `<div class="cards-head"><h2>${text(name)}</h2></div>`;
+      field.scrollIntoView({ block: "nearest" });
+    }
+    try {
+      modellCheckShow(await frage("/api/models/check", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ modellname: name }) }));
+    } catch (errors) {
+      if (field) field.innerHTML = `<div class="cards-head"><h2>${text(name)}</h2>` +
+        `<span class="chip warn">${text(errors.message)}</span></div>`;
+    } finally {
+      knopf.disabled = false;
+    }
+  });
+  return knopf;
+}
+
+function modellCheckShow(bericht) {
+  const field = document.getElementById("modell-check");
+  if (!field) return;
+  field.hidden = false;
+  field.innerHTML = "";
+
+  const head = document.createElement("div");
+  head.className = "cards-head";
+  const title = document.createElement("h2");
+  title.textContent = t("helper.check.model_title", { modell: bericht.modell });
+  head.append(title);
+  const badge = document.createElement("span");
+  badge.className = "chip" + (bericht.befund === "startbar" ? "" : " warn");
+  badge.textContent = t("helper.check.model_befund." + bericht.befund);
+  head.append(badge);
+  field.append(head);
+
+  for (const missing of bericht.fehlende_dateien || []) {
+    const line = document.createElement("div");
+    line.className = "check-lines";
+    const item = document.createElement("li");
+    item.className = "check-fehler";
+    item.textContent = t("helper.check.model_file_gone");
+    const value = document.createElement("code");
+    value.textContent = missing;
+    item.append(value);
+    line.append(item);
+    field.append(line);
+  }
+
+  if (!(bericht.prüfungen || []).length) {
+    const note = document.createElement("p");
+    note.className = "note";
+    note.textContent = t("helper.check.model_no_file");
+    field.append(note);
+    return;
+  }
+  for (const einzel of bericht.prüfungen) {
+    const card = document.createElement("div");
+    card.className = "check-one";
+    const start = document.createElement("div");
+    start.className = "cards-head";
+    const name = document.createElement("h3");
+    name.textContent = String(einzel.pfad).split("/").pop();
+    name.title = einzel.pfad;
+    start.append(name);
+    const stand = document.createElement("span");
+    stand.className = "chip" + (einzel.ok ? "" : " warn");
+    stand.textContent = t("ui.check.befund." + einzel.befund);
+    start.append(stand);
+    card.append(start);
+
+    const lines = document.createElement("ul");
+    lines.className = "check-lines";
+    for (const fund of einzel.prüfung || []) {
+      if (fund.befund === "ok") continue;              // the list names what is wrong, not everything
+      const line = document.createElement("li");
+      line.className = "check-" + fund.befund;
+      const label = document.createElement("b");
+      label.textContent = t("ui.check.punkt." + fund.punkt);
+      line.append(label);
+      line.append(document.createTextNode(" " + (fund.text || "")));
+      if (fund.wert !== "" && fund.wert !== null && fund.wert !== undefined) {
+        const value = document.createElement("code");
+        value.textContent = String(fund.wert);
+        line.append(value);
+      }
+      lines.append(line);
+    }
+    if (lines.children.length) card.append(lines);
+    else {
+      const ok = document.createElement("p");
+      ok.className = "note";
+      ok.textContent = t("ui.check.befund.startbar");
+      card.append(ok);
+    }
+    for (const other of einzel.konflikte || []) {
+      const chip = document.createElement("span");
+      chip.className = "chip warn";
+      chip.textContent = `${other.anzeige} · ${t("ui.config.port_on", { port: other.port })}`;
+      chip.title = other.pfad;
+      card.append(chip);
+    }
+    field.append(card);
+  }
+}
+
 // ---------------------------------------------------------------- rows and badges
 
 function rowButton(bau, family, report) {
@@ -173,6 +291,7 @@ function rowButton(bau, family, report) {
   const laufend = Boolean(report.install.laufend);
   const weger = String(bau.weg || "strata");
   if (bau.installiert) {
+    zeile.appendChild(checkButton(bau.installiert));
     const loeschen = document.createElement("button");
     loeschen.className = "secondary danger";
     loeschen.textContent = t("ui.model.delete");
@@ -454,6 +573,7 @@ function defektCard(report) {
     loeschen.className = "secondary danger";
     loeschen.textContent = t("ui.model.delete");
     loeschen.addEventListener("click", async () => { await modelDelete(eintrag.modellname); });
+    buttons.insertBefore(checkButton(eintrag.modellname), loeschen);
     buttons.appendChild(loeschen);
     zeile.appendChild(buttons);
     card.appendChild(zeile);
@@ -595,6 +715,7 @@ function render(report) {
       zeile.appendChild(mass);
       const aktionen = document.createElement("span");
       aktionen.className = "model-aktionen";
+      aktionen.appendChild(checkButton(datensatz.modellname));
       const loeschen = document.createElement("button");
       loeschen.className = "secondary danger";
       loeschen.textContent = t("ui.model.delete");

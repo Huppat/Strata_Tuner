@@ -152,6 +152,7 @@ function configOptionBuild(k) {
   if (k.art === "run") extra.push(t("ui.config.not_saved"));
   if (k.art === "modell") extra.push(t("ui.config.model_without_start"));
   if (k.art === "zusatz") extra.push(t("ui.config.added"));
+  if (k.port_konflikt) extra.push(t("ui.config.port_conflict", { zahl: k.port_konflikt }));
   if (!k.schreibbar) extra.push(t("ui.config.not_loadable"));
   option.textContent = [k.anzeige, ...extra].filter(Boolean).join(" · ");
   option.title = [k.hinweis,
@@ -1355,6 +1356,7 @@ $("plan-clear").addEventListener("click", () => {
 $("engine-start").addEventListener("click", engineStart);
 $("engine-stop").addEventListener("click", engineStop);
 $("engine-new").addEventListener("click", engineNewStart);
+$("check-config").addEventListener("click", configCheck);
 
 // --------------------------------------------------------------------------- Strata-Update
 
@@ -1489,6 +1491,98 @@ function updateShow(snap) {
 
 // Die Ergebnisseite liegt als eigene Seite in ergebnis.html: sie lädt für sich neu, und der Messlauf
 // läuft dabei im Helfer weiter. Diese Seite hier ist davon unabhängig neu ladbar.
+
+// --------------------------------------------------------------------------- Startbarkeit prüfen
+
+// Der Prüfbericht zu einer Startdatei: jede Prüfung eine Zeile, in der Farbe nach dem Befund.
+// Der Bericht kommt vom Helfer, der die Engine selbst fragt — die Seite erfindet keine Regel.
+function checkShow(bericht) {
+  const field = $("check");
+  if (!field) return;
+  if (!bericht || !bericht.pfad) { field.hidden = true; field.innerHTML = ""; return; }
+  field.hidden = false;
+  field.innerHTML = "";
+
+  const head = document.createElement("div");
+  head.className = "cards-head";
+  const title = document.createElement("h2");
+  title.textContent = t("helper.check.config_title", { anzeige: bericht.anzeige || bericht.pfad });
+  head.append(title);
+  const badge = document.createElement("span");
+  badge.className = "chip" + (bericht.ok ? "" : " warn");
+  badge.textContent = t("ui.check.befund." + bericht.befund);
+  head.append(badge);
+  field.append(head);
+
+  const lines = document.createElement("ul");
+  lines.className = "check-lines";
+  for (const fund of bericht.prüfung || []) {
+    const line = document.createElement("li");
+    line.className = "check-" + fund.befund;
+    const label = document.createElement("b");
+    label.textContent = t("ui.check.punkt." + fund.punkt);
+    line.append(label);
+    line.append(document.createTextNode(" " + (fund.text || "")));
+    if (fund.wert !== "" && fund.wert !== null && fund.wert !== undefined) {
+      const value = document.createElement("code");
+      value.textContent = String(fund.wert);
+      line.append(value);
+    }
+    lines.append(line);
+  }
+  field.append(lines);
+
+  if (bericht.dateien && bericht.dateien.length) {
+    const files = document.createElement("div");
+    files.className = "check-files";
+    for (const datei of bericht.dateien) {
+      const chip = document.createElement("span");
+      chip.className = "chip" + (datei.da ? "" : " warn");
+      chip.textContent = datei.art + ": " + String(datei.pfad).split("/").pop();
+      chip.title = datei.pfad;
+      files.append(chip);
+    }
+    field.append(files);
+  }
+
+  if (bericht.konflikte && bericht.konflikte.length) {
+    const block = document.createElement("div");
+    block.className = "check-conflicts";
+    const note = document.createElement("span");
+    note.className = "chip warn";
+    note.textContent = t("helper.check.port_shared", { zahl: bericht.konflikte.length });
+    block.append(note);
+    for (const other of bericht.konflikte) {
+      const chip = document.createElement("span");
+      chip.className = "chip warn";
+      chip.textContent = `${other.anzeige} · ${t("ui.config.port_on", { port: other.port })}`;
+      chip.title = other.pfad;
+      block.append(chip);
+    }
+    field.append(block);
+  }
+}
+
+async function configCheck() {
+  const path = state.config?.pfad || $("path").value.trim();
+  const field = $("check");
+  if (!path) { notice(t("helper.no_config")); return; }
+  const knopf = $("check-config");
+  if (knopf) knopf.disabled = true;
+  if (field) {
+    field.hidden = false;
+    field.innerHTML = `<div class="cards-head"><h2>${text(t("helper.check.running"))}</h2></div>`;
+  }
+  try {
+    checkShow(await send("/api/check", { pfad: path }));
+  } catch (errors) {
+    // Der Bericht ist die Antwort des Helfers: ein Fehler gehört in das Feld, nicht über die Seite.
+    if (field) field.innerHTML = `<div class="cards-head"><h2>${text(t("helper.check.running"))}</h2>` +
+      `<span class="chip warn">${text(errors.message)}</span></div>`;
+  } finally {
+    if (knopf) knopf.disabled = false;
+  }
+}
 
 lexiconLoad().then(() => {
   pageTextsAdjust();

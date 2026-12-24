@@ -300,7 +300,8 @@ def configs(additional: list[str] | None = None) -> list[dict[str, Any]]:
                        or _FAM_WÖTERBUCH.get(str((default_value or {}).get("family") or ""),
                                             str((default_value or {}).get("family") or "")),
             "modell_zustand": str((reason or {}).get("component_status") or ""),
-            "port": (run or {}).get("port") or (default_value or {}).get("port"),
+            "port": (run or {}).get("port") or (default_value or {}).get("port")
+                    or (source and _load(source).get("port") if source and source.is_file() else None),
             "laeuft": bool(source) and str(source) in pending,
             "schreibbar": source is not None and source.is_file() and "args" in _load(source),
             "geaendert": _time(source) if source and source.is_file() else "",
@@ -1164,6 +1165,403 @@ def flags_of_engine(path: str) -> frozenset[str]:
         except (OSError, ValueError):
             extra = set()
     return frozenset(off_help | extra) if (off_help or extra) else frozenset()
+
+
+# ------------------------------------------------------------------- Startbarkeits-Prüfung
+
+#: Flags, deren Wert ein Pfad auf der Platte ist. Die Prüfung schaut, ob die Datei da ist, und
+#: nennt die Größe, die beim Start gelesen werden will.
+PFAD_FLAGS: tuple[str, ...] = (
+    "--native", "--ple-gguf", "--pack", "--mtp", "--draft-model", "--expert-profile",
+    "--mtp-draft-vocab", "--tokenizer", "--mmproj", "--shared-expert-arena",
+)
+
+#: Regeln, die die Engine beim Start selbst anstellt. Jede Regel nennt die Stelle, die sie belegt:
+#: eine Meldung aus dem Engine-Protokoll oder eine Zeile im Hilfetext der Engine. Eine Regel ohne
+#: solche Stelle gehört nicht hierhin — der Tuner erfindet keine Engine-Regeln.
+START_REGELN: tuple[dict[str, Any], ...] = (
+    {
+        "wenn": "--resident-cpu-experts",
+        "brauch": ("--mmap-experts", "--resident-experts"),
+        "any": True,
+        "und": ("--expert-profile",),
+        "text": "--resident-cpu-experts requires --mmap-experts and a static --expert-profile "
+                "(--resident-experts is the setup's shorthand for both)",
+        "quelle": "engine 0.1.93 and 0.1.94 wrote this in the engine log, 7 times on 24.12.2026; "
+                  "--help names --resident-experts as '--mmap-experts --resident-cpu-experts'",
+    },
+    {
+        "wenn": "--draft",
+        "wert_ist": ("dflash2",),
+        "brauch": ("--draft-model",),
+        "text": "--draft dflash2 needs --draft-model PACK",
+        "quelle": "--help of engine 0.1.94: 'the draft source (default mtp); dflash2 needs "
+                  "--draft-model PACK'",
+    },
+    {
+        "wenn": "--prefill",
+        "brauch": ("--native",),
+        "text": "--prefill needs --native",
+        "quelle": "--help of engine 0.1.94: '--prefill CHUNK ... (needs --native)'",
+    },
+    {
+        "wenn": "--batch-mtp",
+        "brauch": ("--mtp", "--spec"),
+        "text": "--batch-mtp needs --mtp and --spec",
+        "quelle": "--help of engine 0.1.94: '--batch-mtp --batch (opt-in, needs --mtp and --spec)'",
+    },
+    {
+        "wenn": "--prompt-cache-tail",
+        "brauch": ("--prompt-cache", "--prompt-cache-every"),
+        "text": "--prompt-cache-tail requires --prompt-cache and --prompt-cache-every > 0",
+        "quelle": "--help of engine 0.1.94: '--prompt-cache-tail ... (requires --prompt-cache "
+                  "and --prompt-cache-every > 0)'",
+    },
+    {
+        "wenn": "--native-ple-key",
+        "brauch": ("--native-dense-gguf",),
+        "text": "--native-ple-key requires --native-dense-gguf",
+        "quelle": "--help of engine 0.1.94",
+    },
+    {
+        "wenn": "--native-head-gguf",
+        "brauch": ("--stream-token",),
+        "text": "--native-head-gguf requires --stream-token",
+        "quelle": "--help of engine 0.1.94",
+    },
+)
+
+#: Zahlen, die die Engine an einer Stelle nicht annimmt. Wieder mit der Stelle, die sie nennt.
+START_GRENZEN: tuple[dict[str, Any], ...] = (
+    {
+        "flag": "--kv-resident",
+        "prüfung": lambda value: value > 0 and value < 20480,
+        "text": "--kv-resident takes 0 or at least 20480 cells",
+        "quelle": "--help of engine 0.1.94: '--kv-resident N ... (min 20480)'",
+    },
+    {
+        "flag": "--logits-stride",
+        "prüfung": lambda value: value > 1,
+        "mit": ("--max-new", 1),
+        "text": "--logits-stride N with N > 1 requires --max-new 1",
+        "quelle": "--help of engine 0.1.94: '--logits-stride N ... N>1 requires --max-new 1'",
+    },
+)
+
+#: Die Zeilen im Engine-Protokoll, die einen fehlgeschlagenen Start anzeigen.
+START_BRUCH: tuple[str, ...] = (
+    "exited before it was ready", "the engine process ended", "out of memory",
+    "requires --", "exit code", "Traceback (most recent call last)",
+)
+
+
+def _pfad_prüfung(flag: str, wert: str) -> dict[str, Any] | None:
+    """Ein Pfad-Wert einer Flag: ist die Datei oder der Ordner da, und wie groß ist er?"""
+    if not wert or ("/" not in wert and "\\" not in wert):
+        return None                                    # eine Zahl oder ein Kürzel, kein Pfad
+    p = Path(wert)
+    if p.is_file():
+        return {"zustand": "da", "bytes": p.stat().st_size}
+    if p.is_dir():
+        try:
+            groesse = sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
+        except OSError:
+            return {"zustand": "da", "bytes": None}
+        return {"zustand": "da", "bytes": groesse}
+    return {"zustand": "fehlt", "bytes": None}
+
+
+def _flag_dopplungen(data: dict[str, Any]) -> list[str]:
+    """Dieselbe Flag mit verschiedenen Werten in args und user_args. Die Zuordnung der Engine
+    nimmt den letzten Wert stillschweigend; auf dem Bildschirm muss stehen, dass zwei Werte da
+    stehen, sonst rätselt eine Person, welcher Wert wirklich gilt."""
+    gruppen = groups(list(data.get("args") or []) + list(data.get("user_args") or []))
+    sehen: dict[str, list[str]] = {}
+    for gruppe in gruppen:
+        if not gruppe or not gruppe[0].startswith("--"):
+            continue
+        sehen.setdefault(gruppe[0], []).append(" ".join(gruppe[1:]))
+    funde = []
+    for flag, werte in sehen.items():
+        verschieden = {w for w in werte if w}
+        if len(werte) > 1 and len(verschieden) > 1:
+            funde.append(f"{flag}: {' / '.join(sorted(verschieden))}")
+    return sorted(funde)
+
+
+def _protokoll_bruch(*pfade: str) -> str:
+    """Der Grund des letzten fehlgeschlagenen Starts, so wie die Engine ihn selbst schreibt."""
+    for pfad in pfade:
+        if not pfad:
+            continue
+        p = Path(pfad)
+        if not p.is_file():
+            continue
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        zeilen = [z.strip() for z in text.splitlines() if z.strip()]
+        for zeile in reversed(zeilen[-400:]):
+            if any(marke in zeile for marke in START_BRUCH):
+                return zeile[:400]
+    return ""
+
+
+def _speicher_stand() -> dict[str, Any]:
+    """Der freie Platz, den ein Start braucht: Arbeitsspeicher und Kartenspeicher. Fehlt die
+    Abfrage (andere Plattform, kein Treiber), bleibt der Stand leer und die Prüfung sagt nichts."""
+    stand: dict[str, Any] = {}
+    try:
+        for zeile in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            if zeile.startswith("MemAvailable:"):
+                stand["ram_frei_bytes"] = int(zeile.split()[1]) * 1024
+                break
+    except (OSError, ValueError):
+        pass
+    try:
+        proc = subprocess.run(["nvidia-smi", "--query-gpu=memory.total,memory.free",
+                               "--format=csv,noheader,nounits"],
+                              capture_output=True, text=True, timeout=10)
+        zeilen = [z for z in (proc.stdout or "").strip().splitlines() if z.strip()]
+        if proc.returncode == 0 and zeilen:
+            total, frei = (int(float(x)) for x in zeilen[0].split(",")[:2])
+            stand["karte_gesamt_bytes"] = total * 1024 * 1024
+            stand["karte_frei_bytes"] = frei * 1024 * 1024
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return stand
+
+
+def start_check(path: str) -> dict[str, Any]:
+    """Ist diese Startdatei startbar? Geprüft wird, was die Engine beim Start selbst prüft:
+
+    - die Dateien, die zu dieser Konfiguration gehören (bis zu fünf in vier Ordnern),
+    - die Engine-Datei und ihre Fassung,
+    - jeder Pfad, den die Datei nennt (Modell, Pack, Vorlage, Bildprogramm,Tokenizer),
+    - jede Flag, die diese Engine-Fassung gar nicht annimmt,
+    - jede Flag-Kombination, die die Engine ablehnt (`START_REGELN`), und jede Zahl außerhalb
+      ihrer Grenze (`START_GRENZEN`),
+    - der Port: frei, von derselben Config belegt, oder von einer anderen — mit den anderen
+      Configs, die denselben Port nennen (die Konfliktkarte),
+    - der Grund des letzten fehlgeschlagenen Starts aus dem Engine-Protokoll.
+
+    Die Prüfung ändert nichts. Sie ist die Antwort auf den Knopf „check“ und sagt, woran ein
+    Start scheitern würde, bevor jemand startet.
+    """
+    funde: list[dict[str, Any]] = []
+
+    def punkt(art: str, befund: str, text: str, wert: Any = "") -> None:
+        funde.append({"punkt": art, "befund": befund, "text": text, "wert": wert})
+
+    p = Path(path)
+    if not p.is_file():
+        punkt("datei", "fehler", language.t("helper.check.file_gone"), str(p))
+        return {"pfad": path, "ok": False, "befund": "nicht_startbar", "prüfung": funde,
+                "dateien": [], "port": {}, "konflikte": []}
+    try:
+        data = read_config(path)
+    except (OSError, ValueError) as exc:
+        punkt("datei", "fehler", language.t("helper.check.file_unreadable",
+                                            values={"exc": exc}), str(p))
+        return {"pfad": path, "ok": False, "befund": "nicht_startbar", "prüfung": funde,
+                "dateien": [], "port": {}, "konflikte": []}
+    punkt("datei", "ok", language.t("helper.check.file_here"), str(p))
+
+    # 1. die Dateien derselben Konfiguration über alle Ordner
+    eintrag = next((k for k in configs() if k["pfad"] == str(p)), None)
+    dateien = []
+    for art, ort in sorted((eintrag or {}).get("dateien", {}).items()):
+        da = Path(ort).is_file()
+        dateien.append({"art": art, "pfad": ort, "da": da})
+        if not da:
+            punkt("dateien", "warnung",
+                  language.t("helper.check.config_file_gone", values={"art": art}), ort)
+    if dateien:
+        punkt("dateien", "ok",
+              language.t("helper.check.config_files", values={"zahl": len(dateien)}))
+
+    # 2. die Engine
+    info = engine_info(data)
+    engine = info["pfad"]
+    if not engine:
+        punkt("engine", "fehler", language.t("helper.check.engine_missing"),
+              str(data.get("exe") or ""))
+    elif not Path(engine).is_file():
+        punkt("engine", "fehler", language.t("helper.check.engine_gone"), engine)
+    else:
+        punkt("engine", "ok", language.t("helper.check.engine_here",
+                                         values={"fassung": info["version"]}), engine)
+
+    # 3. der Ordner, in dem die Engine startet
+    cwd = str(data.get("cwd") or "")
+    if cwd:
+        if Path(cwd).is_dir():
+            punkt("cwd", "ok", language.t("helper.check.cwd_here"), cwd)
+        else:
+            punkt("cwd", "fehler", language.t("helper.check.cwd_gone"), cwd)
+
+    # 4. jeder Pfad, den die Datei nennt
+    args = arguments(data)
+    gesamt = 0
+    for flag in PFAD_FLAGS:
+        wert = str(args.get(flag) or "")
+        fund = _pfad_prüfung(flag, wert)
+        if fund is None:
+            continue
+        if fund["zustand"] == "fehlt":
+            punkt("pfade", "fehler", language.t("helper.check.path_gone",
+                                                values={"flag": flag}), wert)
+        else:
+            if fund["bytes"]:
+                gesamt += fund["bytes"]
+            punkt("pfade", "ok", language.t("helper.check.path_here",
+                                            values={"flag": flag}), wert)
+    for feld in ("tokenizer",):
+        wert = str(data.get(feld) or "")
+        if wert and not Path(wert).exists():
+            punkt("pfade", "fehler", language.t("helper.check.path_gone",
+                                                values={"flag": feld}), wert)
+    vision = data.get("vision")
+    if isinstance(vision, dict):
+        for feld in ("exe", "mmproj", "model"):
+            wert = str(vision.get(feld) or "")
+            if wert and not Path(wert).exists():
+                punkt("vision", "fehler", language.t("helper.check.path_gone",
+                                                     values={"flag": feld}), wert)
+            elif wert:
+                punkt("vision", "ok", language.t("helper.check.path_here",
+                                                 values={"flag": feld}), wert)
+
+    # 5. Flags, die diese Engine nicht annimmt, und Flag-Kombinationen, die sie ablehnt
+    annimmt = flags_of_engine(engine) if engine else frozenset()
+    for flag in sorted(args):
+        if annimmt and flag.startswith("--") and flag not in annimmt:
+            punkt("flags", "warnung", language.t("helper.check.flag_unknown",
+                                                 values={"flag": flag}), flag)
+    for regel in START_REGELN:
+        if regel["wenn"] not in args:
+            continue
+        wert = str(regel.get("wert_ist") or ())
+        if wert and str(args.get(regel["wenn"]) or "").strip() not in wert:
+            continue
+        brauch = [f for f in regel["brauch"] if f not in args]
+        if brauch and not (regel.get("any") and any(f in args for f in regel["brauch"])):
+            punkt("regeln", "fehler", regel["text"], regel["quelle"])
+        for flag in regel.get("und") or ():
+            fund = _pfad_prüfung(flag, str(args.get(flag) or ""))
+            if flag not in args:
+                punkt("regeln", "fehler", regel["text"], regel["quelle"])
+            elif fund and fund["zustand"] == "fehlt":
+                punkt("regeln", "fehler", language.t("helper.check.rule_path_gone",
+                                                     values={"flag": flag}), regel["quelle"])
+    for grenze in START_GRENZEN:
+        if grenze["flag"] not in args:
+            continue
+        try:
+            zahl = number_value(str(args[grenze["flag"]]).split()[0])
+        except (IndexError, ValueError, TypeError):
+            continue
+        if isinstance(zahl, (int, float)) and grenze["prüfung"](zahl):
+            mit = grenze.get("mit")
+            if mit and str(args.get(str(mit[0])) or "") == str(mit[1]):
+                continue
+            punkt("regeln", "fehler", grenze["text"], grenze["quelle"])
+    for doppel in _flag_dopplungen(data):
+        punkt("regeln", "warnung", language.t("helper.check.flag_twice"), doppel)
+
+    # 6. der Port und die anderen Configs, die denselben Port nennen
+    port = int(data.get("port") or 0)
+    port_stand: dict[str, Any] = {}
+    konflikte: list[dict[str, Any]] = []
+    if port:
+        pid = worker_on_port(port)
+        eigene = config_on_port(port)
+        if pid is None:
+            port_stand = {"port": port, "zustand": "frei"}
+            punkt("port", "ok", language.t("helper.check.port_free"), port)
+        elif eigene and Path(eigene).resolve() == p.resolve():
+            port_stand = {"port": port, "zustand": "dieselbe", "wer": eigene}
+            punkt("port", "ok", language.t("helper.check.port_itself"), eigene)
+        else:
+            # Ein anderer Server auf dem Port hindert am Start nicht: der Tuner macht den Port frei
+            # und startet diese Datei. Aber er verdrängt den anderen — das muss als Konflikt da stehen.
+            port_stand = {"port": port, "zustand": "fremd", "wer": eigene or f"pid {pid}"}
+            punkt("port", "warnung", language.t("helper.check.port_other"),
+                  eigene or f"pid {pid}")
+        for k in configs():
+            if k["pfad"] == str(p) or int(k.get("port") or 0) != port:
+                continue
+            konflikte.append({"pfad": k["pfad"], "anzeige": k["anzeige"], "port": port,
+                              "modell": k["modell"]})
+        if konflikte:
+            punkt("port", "warnung",
+                  language.t("helper.check.port_shared", values={"zahl": len(konflikte)}),
+                  port)
+    else:
+        punkt("port", "warnung", language.t("helper.check.port_missing"), "")
+
+    # 7. der Grund des letzten Fehlstarts, so wie die Engine ihn selbst geschrieben hat
+    bruch = _protokoll_bruch(str(data.get("log") or ""),
+                             str(p.with_suffix(p.suffix + ".tuner.log")))
+    if bruch:
+        punkt("zuletzt", "warnung", language.t("helper.check.last_failed"), bruch)
+
+    # 8. was der Start an Speicher will, gegen den freien Platz. Die Engine entscheidet selbst,
+    # wie viel davon wirklich im Arbeitsspeicher stehen muss (gestreamte Experten lesen vom
+    # Datenträger), und ein laufendes Modell belegt den Platz selbst: die Zeile sagt deshalb,
+    # was die Dateien füllen und was frei ist, und behauptet keinen Startfehler.
+    speicher = _speicher_stand()
+    if gesamt and speicher.get("ram_frei_bytes"):
+        punkt("speicher", "hinweis",
+              language.t("helper.check.ram_note", values={"füllt": gesamt,
+                                                          "frei": speicher["ram_frei_bytes"]}), "")
+    if speicher.get("karte_frei_bytes"):
+        punkt("speicher", "hinweis",
+              language.t("helper.check.card_free",
+                         values={"frei": speicher["karte_frei_bytes"]}), "")
+
+    fehler = [f for f in funde if f["befund"] == "fehler"]
+    warnungen = [f for f in funde if f["befund"] == "warnung"]
+    befund = "nicht_startbar" if fehler else ("startbar_mit_warnung" if warnungen else "startbar")
+    return {"pfad": str(p), "ok": not fehler, "befund": befund, "prüfung": funde,
+            "dateien": dateien, "port": port_stand, "konflikte": konflikte,
+            "engine": {"pfad": engine, "version": info["version"], "familie": info["familie"]},
+            "modell": str(data.get("model_name") or ""), "speicher": speicher}
+
+
+def model_start_check(name: str) -> dict[str, Any]:
+    """Die Startbarkeit eines installierten Modells: jede Startdatei, die dieses Modell startet,
+    einzeln geprüft, dazu die Dateien der Modellinstallation selbst."""
+    ergebnisse: list[dict[str, Any]] = []
+    for k in configs():
+        if str(k.get("modell") or "") != str(name):
+            continue
+        if k["pfad"]:
+            ergebnisse.append(start_check(k["pfad"]))
+    datensatz = next((d for d in models_installed() if str(d["modellname"]) == str(name)), None)
+    fehlende_dateien = []
+    if datensatz:
+        for pfad in datensatz.get("pfade") or []:
+            if not Path(pfad).exists():
+                fehlende_dateien.append(pfad)
+    zustand = models_inspect(str((datensatz or {}).get("id") or name))
+    befunde = [e["befund"] for e in ergebnisse]
+    if any(b == "nicht_startbar" for b in befunde):
+        gesamt = "nicht_startbar"
+    elif fehlende_dateien:
+        gesamt = "nicht_startbar"
+    elif any(b == "startbar_mit_warnung" for b in befunde):
+        gesamt = "startbar_mit_warnung"
+    elif ergebnisse:
+        gesamt = "startbar"
+    else:
+        gesamt = "keine_startdatei"
+    return {"modell": name, "befund": gesamt, "prüfungen": ergebnisse,
+            "fehlende_dateien": fehlende_dateien,
+            "modell_dateien": sorted((datensatz or {}).get("pfade") or []),
+            "gesamt_bytes": int((datensatz or {}).get("gesamt_bytes") or 0),
+            "inspektion": zustand}
 
 
 def run_info() -> list[dict[str, Any]]:

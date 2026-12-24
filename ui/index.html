@@ -32,6 +32,9 @@
           title="open a config file with the file chooser">Choose file …</button>
   <input id="path" class="path" data-placeholder-key="ui.path_tip"
          placeholder="or the path to a strata-*.json">
+  <button id="check-config" class="secondary" data-key="helper.check.show"
+          data-title-key="helper.check.running_title"
+          title="check this config for startability: files, engine, paths, flags, port and the last failed start">Check</button>
   <button id="models" class="primary" data-key="ui.models.show"
           data-title-key="ui.models.show.title">Manage models</button>
   <button id="engine-start" class="primary" data-key="ui.engine_start"
@@ -59,6 +62,8 @@
 </section>
 
 <section class="profile" id="profile"></section>
+
+<section class="check" id="check" hidden></section>
 
 <section class="update" id="update" hidden></section>
 

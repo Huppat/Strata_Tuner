@@ -623,6 +623,18 @@ def beginning() -> dict:
         pending = strata_io.run_info()
     except Exception:                                        # noqa: BLE001 - die Seite soll auch ohne Terminal laden
         pending = []
+    configs = strata_io.configs(EXTRA_FOLDER)
+    # Zwei Configs auf demselben Port sind ein Konflikt, den man ohne jede Engine-Befragung sieht:
+    # startet eine, verdrängt sie die andere. Der Zähler hängt an der Liste, damit die Oberfläche
+    # ihn zeigen kann, bevor jemand prüft.
+    anzahl: dict[int, int] = {}
+    for eintrag in configs:
+        port = int(eintrag.get("port") or 0)
+        if port:
+            anzahl[port] = anzahl.get(port, 0) + 1
+    for eintrag in configs:
+        port = int(eintrag.get("port") or 0)
+        eintrag["port_konflikt"] = max(0, anzahl.get(port, 0) - 1) if port else 0
     return {"gruppen": catalog.groups_text(),
             "runden_vorgabe": sweep.ROUNDS_DEFAULT_VALUE,
             "rauschen_warnung": measure.NOISE_WARNING,
@@ -630,7 +642,7 @@ def beginning() -> dict:
                                for k, (t, x) in catalog.ANSWER.items()},
             "klassen": {class_name: language.t(f"ui.class.{class_name}.long")
                         for class_name in catalog.CLASSES_VALUES},
-            "configs": strata_io.configs(EXTRA_FOLDER),
+            "configs": configs,
             "laufende": pending,
             "terminal": " ".join(strata_io.strata_command()),
             "fassung": FASSUNG,
@@ -1058,6 +1070,26 @@ def helper_state() -> dict:
     return {"service": "strata-tuner", "lan": LAN_MODE, "pid": os.getpid(), "fassung": FASSUNG}
 
 
+# --------------------------------------------------------------------------- prüfen
+
+def check_config(path: str) -> dict:
+    """Der Prüfbericht zu einer Startdatei: derselbe Stand, den `start_check` meldet, mit dem
+    Anzeigenamen der Liste daneben, damit die Oberfläche einen Titel hat."""
+    if not path:
+        return {"fehler": language.t("helper.no_config")}
+    bericht = strata_io.start_check(path)
+    eintrag = next((k for k in strata_io.configs(EXTRA_FOLDER) if k["pfad"] == str(path)), None)
+    bericht["anzeige"] = (eintrag or {}).get("anzeige") or Path(str(path)).stem
+    return bericht
+
+
+def check_model(name: str) -> dict:
+    """Der Prüfbericht zu einem installierten Modell: jede Startdatei, die es startet, einzeln."""
+    if not name:
+        return {"fehler": language.t("helper.model_name_missing")}
+    return strata_io.model_start_check(name)
+
+
 # --------------------------------------------------------------------------- der Server
 
 class Treatment(BaseHTTPRequestHandler):
@@ -1218,6 +1250,10 @@ class Treatment(BaseHTTPRequestHandler):
             elif path == "/api/models/setup":
                 self._json(install_start(str(body.get("familie", "")), str(body.get("modell", "")),
                                             gguf_dir=str(body.get("ordner", ""))))
+            elif path == "/api/models/check":
+                self._json(check_model(str(body.get("modellname", ""))))
+            elif path == "/api/check":
+                self._json(check_config(str(body.get("pfad", ""))))
             elif path == "/api/update":
                 action = body.get("aktion")
                 if action == "pruefen":
