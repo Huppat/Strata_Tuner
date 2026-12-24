@@ -561,6 +561,10 @@ Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.co
   gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
   Fassungen“).
 
+### v0.1.12
+
+Inkling 2 config debugged: [Version v0.1.12](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.12)
+
 ### v0.1.11
 
 Die Konfigurationsliste trennt die Modellfamilien: [Version v0.1.11](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.11)
