@@ -733,7 +733,8 @@ def normalize_value(opt: Any, value: Any) -> tuple[Any, str]:
         return nummer, ""
 
     if typ == "reasoning":
-        # Inkling nimmt neben den benannten Stufen auch eine Zahl von 0 bis 0,99.
+        # Inkling nimmt neben den benannten Stufen auch eine Zahl von 0 bis 1; die Engine zählt
+        # alles über 0,99 als Maximum (serve/inkling_dialect.py::normalize_effort).
         if isinstance(value, str):
             word = value.strip().lower()
             for fixed in opt.values:
@@ -746,7 +747,7 @@ def normalize_value(opt: Any, value: Any) -> tuple[Any, str]:
                     number = float(nummer)
                 except (TypeError, ValueError):
                     number = -1.0
-                if math.isfinite(number) and 0.0 <= number <= 0.99:
+                if math.isfinite(number) and 0.0 <= number <= 1.0:
                     return (int(number) if number.is_integer() else number), ""
         return value, language.t("helper.rejected_inkling", values={"name": opt.name})
 

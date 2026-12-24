@@ -465,7 +465,7 @@ function answerText(answer) {
 function stepSize(opt) {
   if (opt.schritt) return String(opt.schritt);
   if (opt.typ === "int") return "1";
-  if (opt.typ === "reasoning") return "0.1";
+  if (opt.typ === "reasoning") return "0.01";
   return opt.typ === "number" ? "any" : undefined;
 }
 
@@ -511,9 +511,11 @@ function inputBuild(opt, current) {
     return field;
   }
   if (opt.typ === "reasoning") {
-    // Inkling hat benannte Stufen und zusätzlich einen Zahlenbereich. Die Auswahl bleibt ein
-    // Dropdown; das zweite Feld nimmt eine Zahl von 0 bis 0,99 entgegen.
+    // Inkling hat benannte Stufen und zusätzlich einen Zahlenbereich. Wer eine Stufe wählt,
+    // bekommt ihre Zahl ins Feld — das Feld trägt den wirklichen Wert, die Pfeiltasten
+    // schalten von dort, und angewendet wird die Zahl, nicht der Name der Stufe.
     const frame = document.createElement("div");
+    const stufen = new Map(opt.stufen || []);
     const choice = document.createElement("select");
     choice.innerHTML = `<option value="">${t("ui.input.name_or_number")}</option>` +
       opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
@@ -522,19 +524,28 @@ function inputBuild(opt, current) {
     numberField.min = opt.min;
     numberField.max = opt.max;
     numberField.step = stepSize(opt);
-    numberField.placeholder = t("ui.input.number_to", { von: "0", bis: "0,99" });
+    numberField.placeholder = t("ui.input.number_to", { von: "0,00", bis: "1,00" });
     const before = defaultValueValue(opt, current);
-    if (before !== null && opt.werte.map(String).includes(String(before))) choice.value = String(before);
-    else if (before !== null) numberField.value = before;
+    if (before !== null && opt.werte.map(String).includes(String(before))) {
+      choice.value = String(before);
+      numberField.value = stufen.has(String(before)) ? String(stufen.get(String(before))) : "";
+    } else if (before !== null) numberField.value = before;
     choice.dataset.name = opt.name;
     numberField.dataset.name = opt.name;
     frame.title = t("ui.input.reasoning_title");
     choice.addEventListener("change", () => {
-      if (choice.value) numberField.value = "";
-      merke(opt, choice.value || undefined);
+      if (choice.value && stufen.has(choice.value)) {
+        numberField.value = String(stufen.get(choice.value));
+        merke(opt, numberField.value);
+      } else {
+        numberField.value = "";
+        merke(opt, undefined);
+      }
     });
     numberField.addEventListener("change", () => {
-      if (numberField.value !== "") choice.value = "";
+      // Eine eigene Zahl verlässt die Stufe: die Auswahl bleibt nur stehen, während sie passt.
+      if (numberField.value !== "" && numberField.value !== String(stufen.get(choice.value)))
+        choice.value = "";
       merke(opt, numberField.value === "" ? undefined : numberField.value);
     });
     frame.append(choice, numberField);

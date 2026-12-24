@@ -111,6 +111,7 @@ class Opt:
     origin: str = ""              # woher die Angabe stammt
     switch: str = ""              # zugehöriger Schalter in der App ("Faster long prompts" ...)
     step: str = ""               # Pfeiltasten-Schritt des Zahlenfelds; leer = nach Katalogregel
+    levels: tuple[tuple[str, float], ...] = ()  # bei reasoning: Stufe → Zahl fürs Zahlenfeld
     legacy: bool = False            # alte generische Reasoning-Option für unbekannte Qwen-Configs
 
     @property
@@ -136,8 +137,9 @@ class Opt:
              "backends": list(self.backends), "braucht": list(self.needs),
              "warnung": self.outside, "herkunft": self.origin, "schalter": self.switch,
              "schritt": self.step or ("1" if self.typ == "int" else
-                                         "0.1" if self.typ == "reasoning" else
-                                         STEPS.get(self.name, "any") if self.typ == "zahl" else ""),
+                                      "0.01" if self.typ == "reasoning" else
+                                      STEPS.get(self.name, "any") if self.typ == "zahl" else ""),
+             "stufen": [list(x) for x in self.levels],
              "legacy": self.legacy,
              # Der Katalog ist unveränderlich, die Tempo-Einordnung steht deshalb in TEMPO (unten).
              "tempo": self.name in SPEED or self.name.startswith(SPEED_BEGINNING),
@@ -1419,8 +1421,9 @@ def _reasoning_opt(class_name: str, families: tuple[str, ...], values: tuple[str
         "option.reasoning_effort.general.text",
         typ, class_name, values=values,
         min=0.0 if typ == "reasoning" else None,
-        max=0.99 if typ == "reasoning" else None,
-        step="0.1" if typ == "reasoning" else "",
+        max=1.0 if typ == "reasoning" else None,
+        step="0.01" if typ == "reasoning" else "",
+        levels=_STUFEN if typ == "reasoning" else (),
         default="option.reasoning_effort.general.default", answer="longer", families=families,
         result=result or "option.reasoning_effort.general.result",
         origin=origin or "option.reasoning_effort.general.origin",
@@ -1445,8 +1448,13 @@ REASONING_RESULT: dict[tuple[str, str], str] = {
 }
 
 #: Familien, deren einzelne Anfrage Zahlen von 0 bis 0,99 annimmt statt fester Stufen
-#: (serve/inkling_dialect.py::normalize_effort). Die Config-Prüfung bleibt bei den Namen.
+#: (serve/inkling_dialect.py::normalize_effort); alles darüber zählt als Maximum.
 NUMBERS_STAGED = ("inkling2",)
+
+#: Die Zahl, die hinter den benannten Stufen steckt (serve/inkling_dialect.py::EFFORT_LEVEL):
+#: sie zeigt das Zahlenfeld, wenn man eine Stufe wählt.
+_STUFEN = (("none", 0.0), ("minimal", 0.1), ("low", 0.2), ("medium", 0.7),
+           ("high", 0.9), ("xhigh", 0.99), ("max", 0.99))
 
 #: Eine Reasoning-Option je Familie: eine für Config und POST /settings, eine für die Anfrage.
 #: Die Familien kommen dabei nur einmal vor — `strata-muse` und `strata-glimmer` sind dieselbe.
@@ -1456,6 +1464,7 @@ REASONING_OPTS: tuple[Opt, ...] = tuple(
     for opt in (
         _reasoning_opt("live", FAMILY_TO_TEMPLATE[familie],
                        next(t.reasoning_live for t in START_TEMPLATES if t.model_family == familie),
+                       "reasoning" if familie in NUMBERS_STAGED else "enum",
                        result=REASONING_RESULT.get((familie, "live"), "")),
         _reasoning_opt("anfrage", FAMILY_TO_TEMPLATE[familie],
                        next(t.reasoning_request for t in START_TEMPLATES if t.model_family == familie),
