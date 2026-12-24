@@ -551,6 +551,49 @@ function inputBuild(opt, current) {
     frame.append(choice, numberField);
     return frame;
   }
+  if (opt.typ === "int" && ["--max-context", "--ctx", "--context"].includes(opt.name)) {
+    // Kontextmaße: 256K wird beim Bestätigen mit Enter zu 262144, 1M zu 1048576 — K und M sind
+    // Einheiten von 1024 wie in der Engine. Das Feld bleibt sonst frei wie ein Zahlenfeld;
+    // die Pfeiltasten schalten in 1024-Schritten, mit Alt in 131072-Schritten.
+    const field = document.createElement("input");
+    field.type = "text";
+    field.setAttribute("inputmode", "numeric");
+    const deute = (text) => {
+      const treff = String(text).trim().match(/^(-?\d+(?:[.,]\d+)?)\s*([km])?$/i);
+      if (!treff) return null;
+      const einheit = (treff[2] || "").toUpperCase();
+      let zahl = Number(treff[1].replace(",", "."));
+      if (!Number.isFinite(zahl)) return null;
+      if (einheit === "K") zahl *= 1024;
+      if (einheit === "M") zahl *= 1048576;
+      return Math.round(zahl);
+    };
+    const umwandeln = () => {
+      const zahl = deute(field.value);
+      if (zahl === null) { merke(opt, field.value === "" ? undefined : field.value); return; }
+      field.value = String(zahl);
+      merke(opt, field.value);
+    };
+    const before = defaultValueValue(opt, current);
+    if (before !== null) field.value = String(before);
+    field.dataset.name = opt.name;
+    field.placeholder = t("ui.input.raummass_placeholder");
+    field.title = t("ui.input.raummass_title");
+    field.addEventListener("change", umwandeln);
+    field.addEventListener("keydown", (ereignis) => {
+      if (ereignis.key !== "ArrowUp" && ereignis.key !== "ArrowDown") return;
+      ereignis.preventDefault();
+      const richtung = ereignis.key === "ArrowUp" ? 1 : -1;
+      const zahl = deute(field.value);
+      const grund = zahl !== null ? zahl : Number(String(defaultValueValue(opt, current) ?? opt.min ?? 0));
+      let neu = (Number.isFinite(grund) ? grund : 0) + richtung * (ereignis.altKey ? 131072 : 1024);
+      if (opt.min !== null && opt.min !== undefined && neu < Number(opt.min)) neu = Number(opt.min);
+      if (opt.max !== null && opt.max !== undefined && neu > Number(opt.max)) neu = Number(opt.max);
+      field.value = String(neu);
+      merke(opt, field.value);
+    });
+    return field;
+  }
   const nummerisch = opt.typ === "int" || opt.typ === "number";
   if (opt.werte.length && !nummerisch) {
     const field = document.createElement("select");
@@ -618,7 +661,10 @@ function liveAction(opt) {
 function direktUebernehmen(name, value) {
   const hit = state.options.find((z) => z.opt.name === name && z.urteil.anwendbar);
   const cssClass = hit ? hit.opt.klasse : "engine";
-  state.basket.set(name, { name, value, cssClass, aktion: hit ? liveAction(hit.opt) : "" });
+  // Die Schlüssel heißen wie beim Helfer (/api/apply): name/wert/klasse/aktion. Der Korb zeigt
+  // und sendet dasselbe Stück — bis 24.12.2026 stand der Wert unter „value", die Anzeige und
+  // der Helfer lasen „wert": die Liste zeigte nur „—", und die Anwendung lief ohne Wert.
+  state.basket.set(name, { name, wert: value, klasse: cssClass, aktion: hit ? liveAction(hit.opt) : "" });
   bodyShow();
 }
 
@@ -677,6 +723,14 @@ async function apply() {
         : "");
   state.basket.clear();
   bodyShow();
+  // Deutbare Bestätigung: ein grünes Feld in der Anwenden-Karte, das nach vier Sekunden weg ist.
+  const badge = document.createElement("div");
+  badge.className = "apply-ok";
+  badge.textContent = t("ui.apply.config_written");
+  const entfernen = () => badge.remove();
+  badge.addEventListener("click", entfernen);
+  $("apply").parentElement.append(badge);
+  setTimeout(entfernen, 4000);
   await configOpen(state.config.pfad);
 }
 

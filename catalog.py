@@ -211,7 +211,7 @@ ENGINE_OPTS: tuple[Opt, ...] = (
         result="option.ram_keep_gib.result",
         origin="option.ram_keep_gib.origin"),
     Opt("--expert-profile", "vram", "option.expert_profile.engine.qwen_dsv41.text",
-        "pfad", "engine", answer="neutral", families=ALL_ITEMS,
+        "pfad", "engine", answer="neutral", families=QWEN,
         result="option.expert_profile.result"),
     Opt("--expert-profile-save", "vram", "option.expert_profile_save.text",
         "pfad", "engine", answer="neutral", families=QWEN,
@@ -257,7 +257,7 @@ ENGINE_OPTS: tuple[Opt, ...] = (
 
     # ---------------------------------------------------------------- Kontext und Gesprächsspeicher
     Opt("--max-context", "context", "option.max_context.text",
-        "int", "engine", min=1024, max=1048576, default="4096", answer="placement", families=ALL_ITEMS,
+        "int", "engine", min=1024, max=1048576, default="4096", answer="placement", families=QWEN,
         result="option.max_context.result",
         result_long="option.max_context.result_long",
         origin="option.max_context.origin"),
@@ -437,7 +437,7 @@ ENGINE_OPTS: tuple[Opt, ...] = (
 
     # ---------------------------------------------------------------- SSD und RAM-Schichten
     Opt("--mmap-experts", "files", "option.mmap_experts.engine.qwen_dsv41.text",
-        "bool", "engine", answer="placement", families=ALL_ITEMS,
+        "bool", "engine", answer="placement", families=QWEN,
         result="option.mmap_experts.engine.qwen_dsv41.result",
         outside="option.mmap_experts.outside"),
     Opt("--ple-io", "files", "option.ple_io.text",
@@ -1052,6 +1052,20 @@ HY4_OPTS: tuple[Opt, ...] = (
         origin="option.vision_shard.origin"),
 )
 
+# --------------------------------------------------------------- Inkling-2-Mini (strata-inkling)
+# Der Läufer `strata-inkling` hält bei den Startargumenten `--max-context` fest
+# (serve/inkling_kind.py::build_start_args, Zeile 240); er steht wörtlich in der Hilfe des
+# Läufers. Gelesen, nicht gemessen. Eine Kontextverlängerung über den angelernten Rahmen hinaus
+# (bei den großen Engine-Zweigen --rope-scaling yarn) gibt es beim Inkling-Läufer nicht.
+
+INKLING_OPTS: tuple[Opt, ...] = (
+    Opt("--max-context", "context", "option.max_context.text",
+        "int", "engine", min=1024, max=1048576, answer="placement", families=INKLING2,
+        result="option.max_context.result",
+        result_long="option.max_context.result_long",
+        origin="option.max_context.engine.inkling2.origin"),
+)
+
 # --------------------------------------------------------------------------- Laufzeit-Konfiguration (Keys)
 
 CONFIG_OPTS: tuple[Opt, ...] = (
@@ -1418,7 +1432,9 @@ def _reasoning_opt(class_name: str, families: tuple[str, ...], values: tuple[str
     """Eine Reasoning-Option mit den Werten des jeweiligen Modell-Dialekts."""
     return Opt(
         "reasoning_effort", "sampling",
-        "option.reasoning_effort.general.text",
+        # Die beiden Zeilen heißen gleich und meinen doch Verschiedenes: die Config-Vorgabe und
+        # der Wert der einzelnen Anfrage. Gleiche Sätze würden wie ein Duplik wirken.
+        "option.reasoning_effort.live.text" if class_name == "live" else "option.reasoning_effort.request.text",
         typ, class_name, values=values,
         min=0.0 if typ == "reasoning" else None,
         max=1.0 if typ == "reasoning" else None,
@@ -1509,7 +1525,7 @@ STEPS: dict[str, str] = {
 
 
 ALL_ITEMS_OPTS: tuple[Opt, ...] = (ENGINE_OPTS + DSV41_OPTS + GLIMMER_OPTS + LING32_OPTS + HY4_OPTS
-                                   + CONFIG_OPTS + REQUEST_OPTS + ENV_OPTS + REASONING_OPTS)
+                                   + INKLING_OPTS + CONFIG_OPTS + REQUEST_OPTS + ENV_OPTS + REASONING_OPTS)
 BY_NAME: dict[str, Opt] = {}
 # Ältere Prüfskripte erwarten für eine unbekannte Qwen-Config den generischen Eintrag. Die
 # familienabhängige Auswahl erfolgt ausdrücklich über option_fuer, nicht über diese Reihenfolge.

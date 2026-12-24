@@ -248,6 +248,10 @@ main.view {
 .note { margin: 0 0 10px; color: var(--text-mild); font-size: 12.5px; }
 .warning { margin: 0 0 10px; color: var(--warn, #b42318); font-size: 12.5px; }
 .action { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+
+/* Eindeutige Bestätigung nach dem Anwenden: grün, vier Sekunden sichtbar (oder bis zum Klick). */
+.apply-ok { background: var(--ok-surface); color: var(--ok); border: 1px solid var(--ok);
+  border-radius: 6px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .result { font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; margin: 10px 0 0; color: var(--text-mild); }
 .hidden { display: none; }
 

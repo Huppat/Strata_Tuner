@@ -341,6 +341,13 @@ One new button and one tidy-up: [Version v0.1.5](https://github.com/Huppat/Strat
 - The readmes no longer list every older version on top: the notes now sit together in one area near
   the end (“Changes in past versions” and “Änderungen früherer Fassungen”).
 
+### v0.1.13
+
+Inkling-2-Mini gets new options: a context field (`256K` is typed and turned into 262144 by
+itself) and a reasoning field with numbers from 0 to 1 (arrow keys step through them). The same
+value now stands on the options page only once. And after applying, a green “Config written”
+shows for four seconds: [Version v0.1.13](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.13)
+
 ### v0.1.12
 
 Inkling 2 config debugged: [Version v0.1.12](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.12)

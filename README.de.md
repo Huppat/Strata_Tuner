@@ -561,6 +561,13 @@ Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.co
   gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
   Fassungen“).
 
+### v0.1.13
+
+Inkling-2-Mini bekommt neue Optionen: ein Kontextfeld (`256K` wird beim Drücken von Enter von
+allein zu 262144) und ein Reasoning-Feld mit Zahlen von 0 bis 1 (Pfeiltasten schalten die Stufe
+weiter). Auf der Optionsseite steht jeder Wert jetzt nur noch einmal. Und nach dem Anwenden zeigt
+vier Sekunden ein grünes Feld „Config written“: [Version v0.1.13](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.13)
+
 ### v0.1.12
 
 Inkling 2 config debugged: [Version v0.1.12](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.12)

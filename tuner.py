@@ -38,7 +38,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.12"
+FASSUNG = "0.1.13"
 
 EXTRA_FOLDER: list[str] = []
 LAN_MODE = False
@@ -288,6 +288,18 @@ def options_for(path: str) -> dict:
         verdict = check(opt, environment)
         current = _current_value(opt, data, info)
         lines.append({"opt": opt.to_dict(), "urteil": verdict.to_dict(), "aktuell": current})
+    # Messlauf und Korb führen Werte beim Anfrage-Schlüssel: Was als „sampling.top_p" in die
+    # Config schreibt und was „top_p" in die Messanfrage setzt, misst dieselbe Einstellung
+    # (sweep.py::_request_extra stellt beide auf denselben Schlüssel), und Reasoning steht mit
+    # demselben Namen in beiden Klassen da. Zwei Zeilen wären Doppelmessungen auf einem Wert —
+    # die Anfrage-Zeile fällt deshalb weg, solange es die passende Config-Zeile gibt. Im Katalog
+    # bleibt sie, damit Prüflauf und Messlauf ihre Werte weiter erreichen.
+    live_grund = {l["opt"]["name"].split(".", 1)[-1] for l in lines
+                  if l["opt"]["klasse"] == "live" and l["urteil"].get("anwendbar")}
+    if live_grund:
+        lines = [l for l in lines if not (l["opt"]["klasse"] == "anfrage"
+                                          and l["urteil"].get("anwendbar")
+                                          and l["opt"]["name"] in live_grund)]
     return {"config": {k: v for k, v in data.items() if not k.startswith("_")},
             "pfad": path, "engine": {k: v for k, v in info.items() if k not in ("args", "env")},
             "karten": environment.cards, "optionen": lines,
