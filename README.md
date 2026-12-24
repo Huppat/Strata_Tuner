@@ -79,6 +79,17 @@ every family the installed Strata Control can set up, grouped by the maker of ea
 - Family and maker groups fold away; groups with installed or broken models open by
   themselves. **Reload the list** reads menu, installs and health checks fresh without the
   15-minute cache.
+- **Model folders:** the green button **Add Model Folder** opens the system's folder window.
+  Each click adds one folder to the tuner's settings (several work, they survive restarts) —
+  Strata on a fresh PC does not always know where the files stand. The tuner reads the model
+  files there: one folder down from the chosen one, and two folders up (one level each) when
+  those hold folders of their own. Files that match a family's build get a green “found on
+  disk” badge there and in the card **Found on disk (not installed)**; mmproj, MTP and drafter
+  side files are named too. The button **Setup (uses your files)** runs `strata install …
+  --gguf-dir` for the find: Strata checks the files against their pins, downloads nothing when
+  they fit and writes the run settings — which you can then check and test on the options page
+  like any other config. Folders the install records name are searched in silently; the free
+  disk space shows for the model folders you chose.
 
 ## The components
 
@@ -361,6 +372,19 @@ One new button and one tidy-up: [Version v0.1.5](https://github.com/Huppat/Strat
   8790 stays up.
 - The readmes no longer list every older version on top: the notes now sit together in one area near
   the end (“Changes in past versions” and “Änderungen früherer Fassungen”).
+
+### v0.1.15
+
+The models page now knows your own model folders: green button **Add Model Folder** (several
+possible), the model files are read one folder down and two folders up, matched builds get a
+green “found on disk” badge, and **Setup (uses your files)** builds the config from the files
+that already stand there — see “Manage models”: [Version v0.1.15](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.15)
+
+### v0.1.14
+
+The models page: every family Strata can set up, grouped by maker; install, delete and repair;
+**Broken / incomplete** card via `strata models inspect`; foldable families and maker groups —
+see “Manage models”: [Version v0.1.14](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.14)
 
 ### v0.1.13
 

@@ -70,6 +70,18 @@ der Baugrößen (Unsloth, Kujirachan, ISTA-DASLab, …):
 - **Ein Lauf pro Mal:** Der Kopf beider Seiten zeigt den laufenden Download mit Prozentangabe.
 - Familien und Anbieter-Gruppen sind einklappbar, Gruppen mit Installiertem oder Defektem offen.
   **Liste auffrischen** holt Menü, Stand und Gesundheitsprüfung ohne den 15-Minuten-Zwang neu.
+- **Modellordner:** Der grüne Knopf **Modellordner hinzufügen** öffnet das Ordner-Fenster des
+  Systems. Jeder Klick legt einen Ordner in den Helfer-Einstellungen ab (mehrere gehen, sie
+  bleiben über den Neuststart erhalten) — auf einem frischen System weiß Strata oft nicht, wo
+  die Dateien liegen. Der Helfer liest die Modelldateien dort: einen Ordner unter dem
+  gewählten, zwei Ordner darüber je eine Ebene, falls dort weitere Ordner liegen. Passt eine
+  Datei zu einer Baugröße einer Familie, erscheint dort wie in der Karte **Auf der Platte
+  gefunden (nicht installiert)** ein grünes Badge „found on disk“; mmproj-, MTP- und
+  Zieher-Dateien werden mitbenannt. Der Knopf **Aufbau (nutzt deine Dateien)** startet
+  `strata install … --gguf-dir` für den Fund: Strata prüft die Dateien an ihren Pins, lädt
+  nichts nach, wenn sie passen, und schreibt die Start-Config — die lässt sich danach auf der
+  Optionsseite prüfen und testen wie jede andere. Ordner, die die Installationsdatensätze
+  nennen, werden still miterfasst; der freie Platz rechnet über die gewählten Modellordner.
 
 ## Die Teile
 
@@ -580,6 +592,20 @@ Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.co
 - Die Readmen nennen die früheren Fassungen nicht mehr einzeln oben: Die Hinweise stehen jetzt
   gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
   Fassungen“).
+
+### v0.1.15
+
+Die Modellseite kennt jetzt die eigenen Modellordner: grüner Knopf **Modellordner hinzufügen**
+(mehrere gehen), Modelldateien werden einen Ordner tief und zwei Ordner hoch gelesen, passende
+Funde bekommen ein grünes Badge „found on disk“, und **Aufbau (nutzt deine Dateien)** baut die
+Config aus den Dateien, die schon dastehen — siehe „Modelle verwalten“: [Version v0.1.15](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.15)
+
+### v0.1.14
+
+Die Modellseite: alle Familien, die Strata einrichten kann, nach Herstellern gruppiert;
+Installieren, Löschen und Reparieren; Karte **Defekt / unvollständig** über
+`strata models inspect`; einklappbare Familien und Anbieter-Gruppen — siehe
+„Modelle verwalten“: [Version v0.1.14](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.14)
 
 ### v0.1.13
 
