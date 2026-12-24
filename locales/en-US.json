@@ -195,6 +195,7 @@
  "helper.update_server_already_running": "the server on port {port} is already running with {name}; no second restart is needed",
  "helper.update_server_left_alone": "the server on port {port} uses another or an unknown config ({current}); it was left untouched",
  "helper.update_starts_again": "{name} is started again …",
+ "helper.update_waits_own_restart": "waiting for Strata to bring {name} back up on its own …",
  "helper.update_stop_server": "the server on port {port} is stopped …",
  "helper.update_through": "the update is through.",
  "helper.value_no_number": "the current value of {flag} is not a number: {quelle}",

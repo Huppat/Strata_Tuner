@@ -42,6 +42,11 @@ UI = WURZEL / "ui"
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
 FASSUNG = "0.1.15"
 
+#: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
+#: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
+UPDATE_WATCH_SECONDS = 45
+UPDATE_WATCH_POLL_SECONDS = 3
+
 EXTRA_FOLDER: list[str] = []
 LAN_MODE = False
 LAN_SEARCH_LOCK = threading.Lock()
@@ -188,11 +193,26 @@ def _update_run(*, model_stop: bool, port: int | None) -> None:
             for pfad in strata_io.update_fix_configs():
                 notify(pfad)
         if stopped and path:
-            # Strata kann den Server beim Update selbst wieder starten. Dann darf der Tuner ihn
-            # nicht noch einmal über Worker.start() beenden: genau das erzeugt einen doppelten
-            # Neustart. Nur wenn kein Worker mehr auf dem Port ist, starten wir die Config neu.
+            # Strata kann den Server beim Update selbst wieder starten. Dieser eigene Neustart
+            # braucht einen Moment: Gleich am Ende des Update-Laufs ist sein Arbeiter oft noch
+            # gar nicht gestartet oder lädt gerade. Eine einzelne Portprüfung in diesem Fenster
+            # zählt den Port als frei, und der Tuner startet eine zweite Server-Instanz quer
+            # darüber — die erste geht unter, die zweite kommt hoch (am 24.12.2026 dreimal
+            # beobachtet). Findet die erste Prüfung niemanden, schaut der Tuner kurz zu, ob
+            # Stratas Server noch auftaucht; nur wenn in der Wartezeit nichts erscheint,
+            # startet er selbst.
             current = strata_io.config_on_port(port)
-            occupied = strata_io.worker_on_port(port) is not None
+            pid = strata_io.worker_on_port(port)
+            if pid is None:
+                notify(language.t("helper.update_waits_own_restart", values={"name": Path(path).name}))
+                horizon = time.monotonic() + UPDATE_WATCH_SECONDS
+                while time.monotonic() < horizon:
+                    time.sleep(UPDATE_WATCH_POLL_SECONDS)
+                    pid = strata_io.worker_on_port(port)
+                    if pid is not None:
+                        current = strata_io.config_on_port(port)
+                        break
+            occupied = pid is not None
             if occupied and _same_config(path, current):
                 notify(language.t("helper.update_server_already_running",
                                   values={"port": port, "name": Path(path).name}))
