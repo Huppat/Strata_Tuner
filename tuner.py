@@ -40,7 +40,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.14"
+FASSUNG = "0.1.15"
 
 EXTRA_FOLDER: list[str] = []
 LAN_MODE = False
@@ -247,6 +247,11 @@ INSTALL: dict[str, Any] = {"laufend": False, "familie": "", "modell": "", "titel
 #: wird nach jedem Einstand, jeder Löschung und auf den Knopf „Liste auffrischen" neu geholt.
 MODELLE = {"menue": None, "zeit": 0.0}
 
+#: Die Funde der gewählten Modellordner (Ordner-Wahl, Scan auf zwei Ebenen): der Scan hängt
+#: wenige Sekunden pro Ordner, deshalb bleibt der Stand stehen; er wird neu geholt, wenn sich
+#: die Ordnerliste ändert, beim Auffrischen oder nach einer Viertelstunde.
+MODELLFONDE: dict[str, Any] = {"zeit": 0.0, "ordner": None, "stand": None}
+
 #: Stratas Inspektion je installiertem Modell (`strata models inspect`): sie hört, was fehlt,
 #: und fragt das Terminal — deshalb pro Modell höchstens einmal je Viertelstunde.
 INSPECT: dict[str, dict[str, Any]] = {}
@@ -266,7 +271,54 @@ def models_refresh() -> None:
     """Nach einem Einstand, einer Löschung oder per Knopfdruck: Menü und Inspektionen neu holen."""
     MODELLE["menue"] = None
     INSPECT.clear()
+    MODELLFONDE["stand"] = None
     models_menu_cached()
+
+
+def modell_ordner_auto(installriert: list[dict]) -> list[str]:
+    """The model folders Strata knows without being told: the folders that hold the model files
+    of the install records plus the standard model folders under the home folder. Folders of
+    packs, tokenizers and caches stay out — they hold no model file of their own."""
+    ordner = set()
+    for datensatz in installriert:
+        for pfad in datensatz.get("pfade") or []:
+            p = Path(str(pfad))
+            kandidat = p.parent if p.name.lower().endswith((".gguf", ".safetensors")) else p
+            if not kandidat.is_dir():
+                continue
+            try:
+                modelldateien = any(x.suffix.lower() in (".gguf", ".safetensors")
+                                    for x in kandidat.iterdir() if x.is_file())
+            except OSError:
+                continue
+            if modelldateien:
+                ordner.add(str(kandidat))
+    for kandidat in (strata_io.HOME / "models", strata_io.HOME / ".local/share/strata/models"):
+        if kandidat.is_dir():
+            ordner.add(str(kandidat))
+    return sorted(ordner)
+
+
+def modell_fonde_lesen(installriert: list[dict] | None = None) -> dict:
+    """Die Funde der gewählten Modellordner (see `strata_io.model_funde`), höchstens einmal je
+    Viertelstunde und immer dann neu gescannt, wenn sich die Ordnerliste geändert hat. What the
+    install records and the home folder already name (the auto list) is searched just as well —
+    on a fresh PC that is the folder Strata set up by itself."""
+    ordner = list(dict.fromkeys(strata_io.modell_ordner_lesen()
+                                + modell_ordner_auto(installriert or
+                                                     strata_io.models_installed())))
+    wenn = (MODELLFONDE["stand"] is not None and MODELLFONDE["ordner"] == ordner
+            and time.time() - MODELLFONDE["zeit"] < 900)
+    if not wenn:
+        menue = models_menu_cached()
+        try:
+            MODELLFONDE["stand"] = strata_io.model_funde(ordner, menue)
+        except Exception as exc:                            # noqa: BLE001 - page keeps working
+            MODELLFONDE["stand"] = {"funde": [], "uebersprungen": 0,
+                                    "fehler": f"{type(exc).__name__}: {exc}"}
+        MODELLFONDE["ordner"] = ordner
+        MODELLFONDE["zeit"] = time.time()
+    return MODELLFONDE["stand"] or {"funde": [], "uebersprungen": 0}
 
 
 def _inspect_zustand(name: str) -> dict:
@@ -297,6 +349,16 @@ def models_state() -> dict:
     zusätzlich gesammelt in `defekt` und `andere`."""
     menue = models_menu_cached()
     installiert = strata_io.models_installed()
+    scan = modell_fonde_lesen(installriert=installiert)
+    funde = [dict(f) for f in scan.get("funde") or []]
+    #: Files an install record already covers count as installed for the found list too.
+    Deckblatt = {Path(p).name for datensatz in installiert for p in datensatz.get("pfade") or []}
+    Fondkarte: dict[tuple[str, str], dict] = {}
+    for fond in funde:
+        if any(datei in Deckblatt for datei in fond.get("dateien") or []):
+            fond["installiert"] = True
+        if fond.get("familie") and not fond.get("installiert"):
+            Fondkarte.setdefault((str(fond["familie"]), str(fond["modell"])), fond)
     andere_namen: dict[str, dict] = {}     # Modellname -> {familie, modell, weg, defekt}
     familien = []
     for schluessel, spec in sorted(menue.items(), key=lambda e: str(e[1].get("title") or e[0])):
@@ -322,6 +384,11 @@ def models_state() -> dict:
                                                              "modell": str(bau.get("size") or ""),
                                                              "weg": str(bau.get("weg") or "strata"),
                                                              "defekt": None}
+            else:
+                fond = Fondkarte.get((schluessel, str(bau.get("size") or "")))
+                if fond:      # the family row shows: a file for this build stands on the disk
+                    eintrag["gefunden"] = {"ordner": str(fond["ordner"]),
+                                           "bytes": int(fond.get("bytes") or 0)}
             bauten.append(eintrag)
         familien.append({"schlussel": schluessel, "titel": str(spec.get("title") or schluessel),
                          "by": str(spec.get("by") or ""), "about": str(spec.get("about") or ""),
@@ -375,7 +442,8 @@ def models_state() -> dict:
                 bau["defekt"] = defekt_namen[str(bau["installiert"])]
 
     frei = 0
-    anker = [Path(str(p)).parent for datensatz in installiert for p in datensatz.get("pfade") or []]
+    anker = ([Path(p) for p in reversed(strata_io.modell_ordner_lesen())]
+             + [Path(str(p)).parent for datensatz in installiert for p in datensatz.get("pfade") or []])
     anker += [strata_io.HOME / "models", strata_io.HOME]
     for pfad in anker:
         try:
@@ -384,17 +452,21 @@ def models_state() -> dict:
         except OSError:
             continue
     return {"familien": familien, "andere": andere, "defekt": defekte, "freier_platz": frei,
+            "modell_ordner": strata_io.modell_ordner_lesen(), "funde": funde,
+            "scan_uebersprungen": int(scan.get("uebersprungen") or 0),
             "install": {feld: INSTALL[feld] for feld in
                         ("laufend", "familie", "modell", "titel", "meldung", "status",
                          "fortschritt", "fertig_am")},
             "protokoll": INSTALL["protokoll"]}
 
 
-def install_start(familie: str, modell: str) -> dict:
+def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
     """`strata install --family … --model … --yes` anstoßen (auch als Reparatur eines defekten
     Modells: Strata prüft die vorhandenen Dateien an ihren Pins und lädt nur die fehlenden
-    nach); Stand und Protokoll liest die Modellseite, der Kopf der Optionsseite zeigt
-    denselben Lauf, egal auf welcher Seite man steht."""
+    nach); mit `gguf_dir` wird dasselbe Setup aus einem eigenen Ordner gebaut — die Dateien,
+    die schon dastehen, werden erkannt, nichts wird nachgeladen. Stand und Protokoll liest
+    die Modellseite, der Kopf der Optionsseite zeigt denselben Lauf, egal auf welcher Seite
+    man steht."""
     menue = models_menu_cached()
     spec = menue.get(familie)
     if not isinstance(spec, dict):
@@ -403,8 +475,10 @@ def install_start(familie: str, modell: str) -> dict:
                    None)
     if gewahlt is None:
         return {"fehler": language.t("helper.model_build_unknown", values={"modell": modell})}
-    if str(gewahlt.get("weg") or "") in ("datei", "alt"):
+    if str(gewahlt.get("weg") or "") in ("datei", "alt") and not gguf_dir:
         return {"fehler": language.t("helper.model_no_download", values={"modell": modell})}
+    if gguf_dir and not Path(gguf_dir).is_dir():
+        return {"fehler": f"folder is gone: {gguf_dir}"}
     if INSTALL["laufend"]:
         return {"fehler": language.t("helper.install_running_already",
                                      values={"titel": INSTALL["titel"]})}
@@ -413,7 +487,8 @@ def install_start(familie: str, modell: str) -> dict:
                     "protokoll": "", "meldung": "", "status": None, "fortschritt": None,
                     "fertig_am": 0.0})
     try:
-        threading.Thread(target=_install_run, kwargs={"familie": familie, "modell": modell},
+        threading.Thread(target=_install_run,
+                         kwargs={"familie": familie, "modell": modell, "gguf_dir": gguf_dir},
                          daemon=True).start()
     except Exception as exc:  # noqa: BLE001 - a failed start must not leave a permanent run state
         INSTALL.update({"laufend": False, "status": -1,
@@ -422,7 +497,7 @@ def install_start(familie: str, modell: str) -> dict:
     return {"ok": True, "laufend": True}
 
 
-def _install_run(*, familie: str, modell: str) -> None:
+def _install_run(*, familie: str, modell: str, gguf_dir: str = "") -> None:
     """Den Einstands-Lauf beim Terminal mitlesen: jede Zeile ins Protokoll, die Prozentzahl in
     den Fortschritt. Strata schreibt seinen Download-Fortschritt mit \r — im Textmodus werden
     daraus eigene Zeilen, und die letzte Fortschrittszeile hält im Protokoll nur eine Zeile."""
@@ -443,6 +518,8 @@ def _install_run(*, familie: str, modell: str) -> None:
     try:
         befehl = strata_io.strata_command() + ["install", "--family", familie,
                                                "--model", modell, "--yes"]
+        if gguf_dir:
+            befehl += ["--gguf-dir", gguf_dir]
         notify(language.t("helper.install_running", values={"befehl": " ".join(befehl)}))
         proc = subprocess.Popen(befehl, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, bufsize=1)
@@ -480,6 +557,25 @@ def models_delete(name: str, bestaetigt: bool) -> dict:
     if bestaetigt and "geloescht" in report:
         models_refresh()
     return report
+
+
+def model_ordner_aktion(body: dict) -> dict:
+    """Der grüne Knopf auf der Modellseite: „Model folders“ — einmal das Ordner-Fenster des
+    Systems öffnen und einen Ordner hinzuwählen, jedes Mal einer mehr; entfernen geht auch.
+    Die Liste bleibt in den Helfer-Einstellungen über den Neuststart erhalten."""
+    aktion = str(body.get("aktion") or "")
+    if aktion == "waehlen":
+        pfad = strata_io.ordner_dialog()
+        if not pfad:
+            return {"ok": False, "abgebrochen": True}       # dialog closed without a choice
+        ordner = strata_io.modell_ordner_lesen()
+        if pfad not in ordner:
+            ordner.append(pfad)
+        return {"ok": True, "wahl": pfad, "ordner": strata_io.modell_ordner_setzen(ordner)}
+    if aktion == "entfernen":
+        ordner = [p for p in strata_io.modell_ordner_lesen() if p != str(body.get("pfad") or "")]
+        return {"ok": True, "ordner": strata_io.modell_ordner_setzen(ordner)}
+    return {"fehler": language.t("helper.update_action", values={"aktion": aktion})}
 
 
 # --------------------------------------------------------------------------- die Antworten
@@ -1097,6 +1193,11 @@ class Treatment(BaseHTTPRequestHandler):
             elif path == "/api/models/delete":
                 self._json(models_delete(str(body.get("modellname", "")),
                                             bestaetigt=bool(body.get("bestaetigt"))))
+            elif path == "/api/models/folders":
+                self._json(model_ordner_aktion(body))
+            elif path == "/api/models/setup":
+                self._json(install_start(str(body.get("familie", "")), str(body.get("modell", "")),
+                                            gguf_dir=str(body.get("ordner", ""))))
             elif path == "/api/update":
                 action = body.get("aktion")
                 if action == "pruefen":

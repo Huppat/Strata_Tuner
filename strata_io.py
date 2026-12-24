@@ -2417,3 +2417,223 @@ def model_loeschen(name: str, *, bestaetigt: bool = False) -> dict[str, Any]:
         except OSError as exc:
             protokoll.append({"pfad": p, "erg": f"works not: {exc}"})
     return {"geloescht": name, "protokoll": protokoll, "gesamt_bytes": gesamt}
+
+
+# --------------------------------------------------------------------------- model folders
+
+#: Folders the user chose on the models page („Model folders“). Strata on a fresh PC does not
+#: always know where the model files stand — often an external disk — so the tuner keeps its own
+#: list (settings file, survives restarts) and reads model files from those folders.
+#: Nothing here moves, installs or deletes files: the scan only reads names and sizes.
+
+EINSTELLUNGEN = HOME / ".config/strata-tuner/einstellungen.json"
+
+MODELL_ENDUNGEN = (".gguf", ".safetensors")
+#: folders we never walk into (caches, VCS, hidden)
+_GEHE_TIEFER = ("cache", ".cache", ".git", ".svn", "__pycache__", "node_modules", ".venv", "venv")
+
+
+def einstellungen_lesen() -> dict[str, Any]:
+    """Die Helfer-Einstellungen (Modellordner und dergleichen) — {} bei fehlender oder falscher Datei."""
+    try:
+        daten = json.loads(EINSTELLUNGEN.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return daten if isinstance(daten, dict) else {}
+
+
+def einstellungen_schreiben(werte: dict[str, Any]) -> dict[str, Any]:
+    try:
+        EINSTELLUNGEN.parent.mkdir(parents=True, exist_ok=True)
+        EINSTELLUNGEN.write_text(json.dumps(werte, ensure_ascii=False, indent=1),
+                                 encoding="utf-8")
+        return werte
+    except OSError as exc:
+        return {"fehler": f"settings write refused: {exc}"}
+
+
+def modell_ordner_lesen() -> list[str]:
+    """The folders the user chose (list of paths; may be empty)."""
+    ordner = einstellungen_lesen().get("modell_ordner")
+    return [str(p) for p in ordner if str(p).strip()] if isinstance(ordner, list) else []
+
+
+def modell_ordner_setzen(ordner: list[str]) -> list[str]:
+    """Save the folder list; paths that no longer exist disappear right away."""
+    sauber = list(dict.fromkeys(p for p in (str(x) for x in ordner)
+                               if p and Path(p).is_dir()))
+    werte = einstellungen_lesen()
+    werte["modell_ordner"] = sauber
+    if "fehler" in einstellungen_schreiben(werte):
+        return []
+    return sauber
+
+
+def ordner_dialog() -> str:
+    """Open the desktop's folder-choose window; the start point is the last choice or the home
+    folder. Returns the chosen path, or "" when the user clicked past it."""
+    letzter = (modell_ordner_lesen() or [""])[0]
+    start = letzter if Path(letzter).is_dir() else str(HOME)
+    fallue: list[list[str]] = []
+    if os.name == "nt":
+        fallue.append(["powershell", "-NoProfile", "-Command",
+                       "$f=New-Object -ComObject Shell.Application;"
+                       "$o=$f.BrowseForFolder(0,'Model folder',0);"
+                       "if($o){$o.SelfFolder.Path}else{''}"])
+    else:
+        for paket in ("zenity", "kdialog"):
+            weg = shutil.which(paket)
+            if not weg:
+                continue
+            if paket == "zenity":
+                fallue.append([weg, "--file-selection", "--directory", f"--title=Model folder",
+                               f"--filename={start}/"])
+            else:
+                fallue.append([weg, "--separate", "--existingdir", "--getexistingdirectory", start])
+        fallue.append(["osascript", "-e",
+                       'POSIX path of (choose folder with prompt "Model folder")'])
+    for befehl in fallue:
+        try:
+            proc = subprocess.run(befehl, capture_output=True, text=True, timeout=600)
+        except (OSError, subprocess.SubprocessError):
+            continue                                        # this one is not there, try the next
+        pfad = (proc.stdout or "").strip()
+        if proc.returncode == 0 and pfad and Path(pfad).is_dir():
+            return pfad
+        if proc.returncode in (1, 125):                     # the window itself: a cancel is no fault
+            return ""
+    return ""
+
+
+def _ordner_durchgang(basis: Path, tiefe: int, zeitgrenze: float, besuche: list[int]) -> list[Path]:
+    """Files and folders of one root, walked `tiefe` levels down; hidden and cache folders stay
+    out; the walk stops at the file cap (4000) or after 25 seconds."""
+    dateien: list[Path] = []
+
+    def sammlung(ordner: Path, rest: int) -> None:
+        besuche[0] += 1
+        try:
+            eintraege = sorted(ordner.iterdir(), key=lambda p: p.name)
+        except OSError:
+            return
+        for eintrag in eintraege:
+            if eintrag.name.startswith("."):
+                continue
+            if eintrag.is_dir():
+                if rest > 0 and eintrag.name.lower() not in _GEHE_TIEFER:
+                    sammlung(eintrag, rest - 1)
+            else:
+                dateien.append(eintrag)
+
+    sammlung(basis, tiefe)
+    return dateien
+
+
+def _stamm_datei(name: str) -> str:
+    """The name of one model file without extension, shard number and its quant part — used to
+    put shards, mmproj and MTP sidecars of one model under a single label."""
+    stamm = name
+    for end in MODELL_ENDUNGEN + (".mmproj", ".bin", ".model"):
+        if stamm.lower().endswith(end):
+            stamm = stamm[: -len(end)]
+            break
+    stamm = re.sub(r"[-_.]?0*\d{4,5}-of-\d{4,5}$", "", stamm, flags=re.IGNORECASE)
+    stamm = re.sub(r"^(mmproj[-_.]|[a-z0-9_.-]*mmproj[-_.])", "", stamm, flags=re.IGNORECASE)
+    return stamm
+
+
+def model_funde(ordner_list: list[str], menue: dict[str, Any]) -> dict[str, Any]:
+    """What model files stand in the chosen folders: every GGUF/safetensors file, grouped to one
+    find per folder and name stem. The chosen folder is searched one level down; the folder
+    above (and its parent) one level down as well, whenever those hold folders of their own —
+    that reads whole model roots with MTP subfolders and single-model folders alike.
+    A find that matches a menu build carries `familie` and `modell`: `strata install …
+    --gguf-dir` sets it up from the files that are already there."""
+    baumarkt = []         # (family_key, build size) over the whole menu
+    for schluessel, spec in menue.items():
+        titelworte = [wort for wort in re.split(r"[^a-z0-9]+",
+                                                str(spec.get("title") or "").lower()) if len(wort) >= 3]
+        for bau in spec.get("bauten") or []:
+            baugroesse = str(bau.get("size") or "")
+            if len(baugroesse) >= 3:
+                baumarkt.append((str(schluessel), baugroesse, titelworte))
+    baumarkt.sort(key=lambda e: -len(e[1]))              # the longest size wins first
+    funde: dict[str, dict[str, Any]] = {}
+    ordner_uebersprungen = 0
+    gesichtet = 0
+    for ordner in ordner_list:
+        # roots: the folder one level down; the parent and grandparent one level down when they
+        # hold folders themselves (MTP side folders, the „cross and quer“ model root)
+        roots: list[tuple[Path, int]] = [(Path(ordner), 1)]
+        hoeher = Path(ordner).parent
+        for _ in range(2):
+            if hoeher.is_dir():
+                try:
+                    eigene = next((p for p in hoeher.iterdir()
+                                   if p.is_dir() and not p.name.startswith(".")
+                                   and p.name.lower() not in _GEHE_TIEFER), None)
+                except OSError:
+                    eigene = None
+                if eigene is not None:
+                    roots.append((hoeher, 1))
+            hoeher = hoeher.parent
+        zeitgrenze = time.time() + 25.0
+        besuche = [0]
+        gesehen: set[str] = set()
+        for basis, tiefe in roots:
+            for datei in _ordner_durchgang(basis, tiefe, zeitgrenze, besuche):
+                gesichtet += 1
+                pfad = str(datei)
+                if pfad in gesehen:
+                    continue
+                gesehen.add(pfad)
+                name = datei.name
+                if not name.lower().endswith(MODELL_ENDUNGEN):
+                    continue
+                try:
+                    groesse = datei.stat().st_size
+                except OSError:
+                    continue
+                if groesse < 1_000_000:                   # flag files, notes, broken stubs
+                    continue
+                # match on the name without extension: an extension ".gguf" is no build size;
+                # mmproj, MTP/PLE drafter and side files are never a family's main build
+                stamm = _stamm_datei(name).lower()
+                nebenhuelleiche = any(w in stamm for w in
+                                      ("mmproj", "mtp", "dflash", "dspark", "ple-gguf"))
+                familie = modell = ""
+                if not nebenhuelleiche:
+                    bestung = None                        # best (family, size) seen so far
+                    for schluessel, baugroesse, titelworte in baumarkt:
+                        rand = re.escape(baugroesse.lower())
+                        if not re.search(rf"(^|[^a-z0-9]){rand}([^a-z0-9]|$)", stamm):
+                            continue
+                        trefferpunkte = sum(1 for wort in titelworte
+                                            if re.search(rf"(^|[^a-z0-9]){re.escape(wort)}([^a-z0-9]|$)",
+                                                         stamm))
+                        if bestung is None or trefferpunkte > bestung[0]:
+                            bestung = (trefferpunkte, schluessel, baugroesse)
+                        elif trefferpunkte == bestung[0] and len(schluessel) < len(bestung[1]):
+                            bestung = (trefferpunkte, schluessel, baugroesse)
+                    if bestung:
+                        familie, modell = bestung[1], bestung[2]
+                schluessel = f"{datei.parent}|{_stamm_datei(name)}"
+                fund = funde.setdefault(schluessel, {
+                    "stamm": _stamm_datei(name), "ordner": str(datei.parent),
+                    "dateien": [], "bytes": 0, "familie": "", "modell": "",
+                    "mmproj": False, "seiten": False})
+                fund["dateien"].append(name)
+                fund["bytes"] += groesse
+                if familie and not fund["familie"]:
+                    fund["familie"], fund["modell"] = familie, modell
+                nied = name.lower()
+                if "mmproj" in nied:
+                    fund["mmproj"] = True
+                if "mtp" in nied or "dflash" in nied or "dspark" in nied:
+                    fund["seiten"] = True
+        if besuche[0] >= 4000:
+            ordner_uebersprungen += 1
+    out = sorted(funde.values(), key=lambda f: (str(f["ordner"]), str(f["stamm"])))
+    for fund in out:
+        fund["dateien"] = sorted(dict.fromkeys(fund["dateien"]))
+    return {"funde": out, "uebersprungen": ordner_uebersprungen, "gesichtet": gesichtet}

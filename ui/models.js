@@ -133,6 +133,18 @@ async function modelStart(familie, modell, titel) {
   } catch (errors) { notice(errors.message); }
 }
 
+async function modelSetup(ordner, familie, modell, titel) {
+  // the files already stand there — Strata checks them and writes the run settings
+  if (!window.confirm(t("ui.model.setup.ask", { titel: titel, ordner: ordner }))) return;
+  try {
+    await frage("/api/models/setup", { method: "POST",
+      body: JSON.stringify({ familie: familie, modell: modell, ordner: ordner }) });
+    notice("");
+    await zeichne();
+    pollSet();
+  } catch (errors) { notice(errors.message); }
+}
+
 async function modelDelete(name) {
   let plan;
   try {
@@ -186,6 +198,19 @@ function rowButton(bau, family, report) {
     });
     zeile.appendChild(einstand);
   }
+  if (!bau.installiert && bau.gefunden) {
+    // the very file stands on this PC — set the family up from it instead of downloading
+    const ausDerDatei = document.createElement("button");
+    ausDerDatei.className = "primary gruen";
+    ausDerDatei.textContent = t("ui.model.setup");
+    ausDerDatei.title = bau.gefunden.ordner;
+    ausDerDatei.disabled = laufend;
+    ausDerDatei.addEventListener("click", async () => {
+      await modelSetup(bau.gefunden.ordner, family.schlussel, bau.size,
+                       family.titel + " · " + bau.size);
+    });
+    zeile.appendChild(ausDerDatei);
+  }
   return zeile;
 }
 
@@ -202,6 +227,10 @@ function rowBadge(bau) {
     badge.className = "model-badge installiert";
     badge.textContent = weger === "alt" ? t("ui.model.still_works") : t("ui.model.installed");
     badge.title = bau.installiert + (bau.bytes ? " · " + gb(bau.bytes) : "");
+  } else if (bau.gefunden) {
+    badge.className = "model-badge gefunden";
+    badge.textContent = t("ui.model.found_badge");
+    badge.title = bau.gefunden.ordner + " · " + gb(bau.gefunden.bytes);
   } else if (weger === "datei") {
     badge.className = "model-badge nicht-vorhanden";
     badge.textContent = t("ui.model.weg_datei");
@@ -371,6 +400,8 @@ function modelRow(bau, family) {
   if (bau.ram_gb !== null && bau.ram_gb !== undefined)
     masse.push(t("ui.model.ram", { zahl: number(bau.ram_gb) }));
   if (bau.installiert && bau.bytes) masse.push(t("ui.model.on_disk", { zahl: gb(bau.bytes) }));
+  else if (bau.gefunden && bau.gefunden.bytes)
+    masse.push(t("ui.model.on_disk", { zahl: gb(bau.gefunden.bytes) }));
   mass.textContent = masse.join(" · ");
   zeile.appendChild(mass);
   zeile.appendChild(rowButton(bau, family, lastReport));
@@ -430,15 +461,111 @@ function defektCard(report) {
   return card;
 }
 
+function fundeCard(report) {
+  // model files that stand in the user's chosen folders but have no install record yet
+  const funde = (report.funde || []).filter((f) => !f.installiert);
+  if (!funde.length) return null;
+  const card = document.createElement("section");
+  card.className = "card model-family";
+  const ueberschrift = document.createElement("h2");
+  ueberschrift.textContent = t("ui.model.found_title");
+  card.appendChild(ueberschrift);
+  const hinweis = document.createElement("p");
+  hinweis.className = "note";
+  hinweis.textContent = t("ui.model.found_note");
+  card.appendChild(hinweis);
+  const laufend = Boolean(report.install.laufend);
+  for (const fond of funde) {
+    const zeile = document.createElement("div");
+    zeile.className = "model-row";
+    const name = document.createElement("span");
+    name.className = "model-size";
+    name.textContent = fond.stamm;
+    zeile.appendChild(name);
+    const badge = document.createElement("span");
+    badge.className = "model-badge gefunden";
+    badge.textContent = t(fond.familie ? "ui.model.found_badge" : "ui.model.found_unknown_badge");
+    badge.title = (report.modell_ordner || []).join(" · ");
+    zeile.appendChild(badge);
+    const beschreibung = document.createElement("span");
+    beschreibung.className = "model-about";
+    beschreibung.textContent = fond.ordner;
+    beschreibung.title = (fond.dateien || []).join("\n");
+    zeile.appendChild(beschreibung);
+    const mass = document.createElement("span");
+    mass.className = "model-sizes";
+    let masse = gb(fond.bytes);
+    if ((fond.dateien || []).length > 1) masse += " · " + String(fond.dateien.length);
+    mass.textContent = masse;
+    zeile.appendChild(mass);
+    const aktionen = document.createElement("span");
+    aktionen.className = "model-aktionen";
+    if (fond.familie) {
+      const aufbau = document.createElement("button");
+      aufbau.className = "primary gruen";
+      aufbau.textContent = t("ui.model.setup");
+      aufbau.title = fond.ordner;
+      aufbau.disabled = laufend;
+      aufbau.addEventListener("click", async () => {
+        await modelSetup(fond.ordner, fond.familie, fond.modell, fond.stamm);
+      });
+      aktionen.appendChild(aufbau);
+    } else {
+      const verweis = document.createElement("span");
+      verweis.className = "model-sizes";
+      verweis.textContent = t("ui.model.found_unknown");
+      aktionen.appendChild(verweis);
+    }
+    zeile.appendChild(aktionen);
+    card.appendChild(zeile);
+  }
+  return card;
+}
+
+function folderRender(report) {
+  // the chosen folders: one more per click on the green button, each removable
+  const halter = $("folder-list");
+  halter.replaceChildren();
+  for (const ordner of report.modell_ordner || []) {
+    const pille = document.createElement("span");
+    pille.className = "folder-pille";
+    const weg = document.createElement("span");
+    weg.textContent = ordner;
+    weg.title = ordner;
+    pille.appendChild(weg);
+    const entfernen = document.createElement("button");
+    entfernen.className = "secondary danger";
+    entfernen.textContent = t("ui.model.folder_remove");
+    entfernen.addEventListener("click", async () => {
+      try {
+        await frage("/api/models/folders", { method: "POST",
+          body: JSON.stringify({ aktion: "entfernen", pfad: ordner }) });
+        await zeichne();
+      } catch (errors) { notice(errors.message); }
+    });
+    pille.appendChild(entfernen);
+    halter.appendChild(pille);
+  }
+  if (report.scan_uebersprungen) {
+    const warn = document.createElement("span");
+    warn.className = "note";
+    warn.textContent = t("ui.model.scan_skipped");
+    halter.appendChild(warn);
+  }
+}
+
 function render(report) {
   lastReport = report;
   downloadChipRender(report);
   installCardRender(report);
+  folderRender(report);
   $("free-space").textContent = report.freier_platz
     ? t("ui.model.free", { zahl: gb(report.freier_platz) }) : "";
   const halter = $("familien");
   halter.replaceChildren();
   for (const family of report.familien || []) halter.appendChild(familyCard(family));
+  const funde = fundeCard(report);
+  if (funde) halter.appendChild(funde);
   const defekt = defektCard(report);
   if (defekt) halter.appendChild(defekt);
   if ((report.andere || []).length) {
@@ -512,6 +639,18 @@ $("refresh").addEventListener("click", async () => {
     notice("");
   } catch (errors) { notice(errors.message); }
   $("refresh").disabled = false;
+});
+
+$("folder-add").addEventListener("click", async () => {
+  // every click opens the system's folder window once; the choice is added to the list
+  $("folder-add").disabled = true;
+  try {
+    await frage("/api/models/folders", { method: "POST",
+      body: JSON.stringify({ aktion: "waehlen" }) });
+    await zeichne();
+    notice("");
+  } catch (errors) { notice(errors.message); }
+  $("folder-add").disabled = false;
 });
 
 lexiconLoad().then(async () => {

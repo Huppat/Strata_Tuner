@@ -1454,5 +1454,16 @@
  "ui.dl.running": "installing {titel}{prozent}",
  "ui.dl.done": "model installed: {titel}",
  "ui.dl.failed": "install failed",
+ "ui.models.folders": "Add Model Folder",
+ "ui.models.folders.title": "add one model folder to the tuner — Strata on a fresh PC does not always find them; each click adds one folder, and the model files in it are read two folders up and one folder down",
+ "ui.model.folder_remove": "remove",
+ "ui.model.found_title": "Found on disk (not installed)",
+ "ui.model.found_note": "Model files in your chosen folders — read only, nothing here is moved or deleted. The setup button lets Strata build the run settings from the files that already stand there; check and test the settings on the options page afterwards.",
+ "ui.model.found_badge": "found on disk",
+ "ui.model.found_unknown_badge": "found, unassigned",
+ "ui.model.found_unknown": "no Strata family recognized this name",
+ "ui.model.setup": "Setup (uses your files)",
+ "ui.model.setup.ask": "Set {titel} up from {ordner}? Strata checks your files and writes the run settings; if the files fit, nothing is downloaded. Start?",
+ "ui.model.scan_skipped": "the scan stopped early — pick a folder closer to the model files",
  "ui.yes": "yes"
 }
