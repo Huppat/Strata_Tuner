@@ -862,25 +862,34 @@ def _neuster_ordner(order: Path, bisher: str) -> str | None:
 
 def update_fix_configs() -> list[str]:
     """Nach dem Update: alle bekannten Startdateien auf die jetzigen Paketordner stellen.
-    Meldet einen Satz pro geändertem Pfad; eine Config, die keine toten Verweise hat, bleibt
-    unberührt. Die alte Datei bleibt je Config als .vor-tuner erhalten."""
+    Nicht nur die Lauf-Config: auch Startvorgabe, gewählte Werte, Serving-Profil,
+    Modellinstallation und Tuning-Ergebnis gehören zur selben Konfiguration und können
+    denselben alten Paketpfad tragen (24.12.2026: die Installationsdatei von iq3_s hielt
+    die Vision-Engine 0.1.73 fest, und die Modelle-Seite ließ sich beim --help-Prüfen
+    genau diesen Kern schreiben). Meldet einen Satz pro geändertem Pfad; eine Config, die
+    keine toten oder veralteten Verweise hat, bleibt unberührt. Die alte Datei bleibt je
+    Config als .vor-tuner erhalten."""
     meldungen: list[str] = []
+    gesehen: set[str] = set()
     for eintrag in configs():
-        pfad = str(eintrag.get("pfad") or "")
-        if not pfad:
-            continue
-        try:
-            daten = read_config(pfad)
-        except (OSError, ValueError):
-            continue
-        geändert = heal_paths(daten)
-        if not geändert:
-            continue
-        try:
-            write_config(daten)
-        except OSError:
-            continue
-        meldungen.extend(f"{Path(pfad).name}: {f} für die Datei gesetzt" for f in geändert)
+        pfade = [str(eintrag.get("pfad") or "")]
+        pfade += [str(p) for p in (eintrag.get("dateien") or {}).values() if str(p).endswith(".json")]
+        for pfad in pfade:
+            if not pfad or pfad in gesehen:
+                continue
+            gesehen.add(pfad)
+            try:
+                daten = read_config(pfad)
+            except (OSError, ValueError):
+                continue
+            geändert = heal_paths(daten)
+            if not geändert:
+                continue
+            try:
+                write_config(daten)
+            except OSError:
+                continue
+            meldungen.extend(f"{Path(pfad).name}: {f} für die Datei gesetzt" for f in geändert)
     return meldungen
 
 
