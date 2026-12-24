@@ -839,6 +839,8 @@ def write_config(data: dict[str, Any], *, backup: bool = True) -> str:
 #: 0.1.93 fand es nicht mehr). heal_paths schreibt solche Verweise vor dem Start um.
 KOMPONENTEN = HOME / ".local/share/strata/components"
 _PFADART = re.compile(r"components/(control|engine|shapes/[^/]+/engine)/([^/\"']+)")
+#: the terminal folder under ~/.local/share/strata/terminal — same old-path problem as components
+_TERMINALPFAD = re.compile(r"/strata/terminal/([^/\"' \t;|\n]+)")
 
 
 def _neuster_ordner(order: Path, bisher: str) -> str | None:
@@ -882,28 +884,63 @@ def update_fix_configs() -> list[str]:
     return meldungen
 
 
+def _pfad_rest(match: re.Match) -> str:
+    """Was im Wert nach dem Paketordner steht, z. B. `/strata-vision`. In einer Zeile mit
+    Anführungszeichen oder Leerzeichen zählt nur der Teil bis zum nächsten Trenner."""
+    rest = match.string[match.end():]
+    for trenner in ('"', "'", " ", "\t", ";", "|", "\n"):
+        rest = rest.split(trenner)[0]
+    return rest.lstrip("/")
+
+
 def heal_paths(data: dict[str, Any]) -> list[str]:
     """Komponentenpfade der Config auf installierte Pakete stellen; meldet die geänderten Felder.
 
-    Nur Pfade, deren Ordner nicht mehr da sind, werden umgeschrieben — ein Pfad auf ein
-    vorhandenes Paket bleibt, wie er ist. Die Werte bleiben variabel: wer später ein anderes
-    Paket installiert, dessen Update zieht die Verweisung beim nächsten Start nach."""
+    Pfade, deren Ordner nicht mehr da sind, gehen auf das nächste passende Paket über. Seit dem
+    24.12.2026 zieht die Heilung auch veraltete Pfade nach vorn: ein Pfad auf ein Paket, das
+    zwar noch auf der Platte liegt, aber eine ältere Fassung ist als die neueste gleiche Bauart,
+    wird umgeschrieben — eine Startdatei zeigte so monatelang auf die Engine 0.1.73, deren
+    `--help` einen Segfault schreibt, während das System längst 0.1.93 installiert hatte.
+    Ersetzt wird nur, wenn die neue Fassung dieselbe Datei ebenfalls hat; sonst bleibt der
+    lebendige alte Pfad stehen. Die Werte bleiben variabel: wer später ein anderes Paket
+    installiert, dessen Update zieht die Verweisung beim nächsten Start nach."""
     änderungen: list[str] = []
 
     def ausweg(match: re.Match) -> str:
         artalt, name = match.group(1), match.group(2)
         ordner = KOMPONENTEN / artalt
-        if (ordner / name).is_dir():
-            return match.group(0)
+        lebendig = (ordner / name).is_dir()
         neu = _neuster_ordner(ordner, name)
         if not neu or neu == name:
             return match.group(0)
+        if lebendig:
+            rest = _pfad_rest(match)
+            if rest and not (ordner / neu / rest).exists():
+                return match.group(0)
         änderungen.append(f"{artalt}/{name} → {artalt}/{neu}")
         return match.group(0).replace(f"/{artalt}/{name}", f"/{artalt}/{neu}")
 
+    def terminalweg(match: re.Match) -> str:
+        name = match.group(1)
+        if not TERMINAL_ROOT.is_dir() or name == "current":
+            return match.group(0)
+        verkettet = TERMINAL_ROOT / "current"
+        aktuell = verkettet.resolve().name if verkettet.is_dir() else ""
+        if not aktuell or aktuell == name:
+            return match.group(0)
+        rest = _pfad_rest(match)
+        if rest and not (TERMINAL_ROOT / aktuell / rest).exists():
+            return match.group(0)
+        änderungen.append(f"terminal/{name} → terminal/{aktuell}")
+        return match.group(0).replace(f"/terminal/{name}", f"/terminal/{aktuell}")
+
     def besuch(feld: Any) -> Any:
-        if isinstance(feld, str) and "components/" in feld:
-            return _PFADART.sub(ausweg, feld)
+        if isinstance(feld, str):
+            if "components/" in feld:
+                feld = _PFADART.sub(ausweg, feld)
+            if "/strata/terminal/" in feld:
+                feld = _TERMINALPFAD.sub(terminalweg, feld)
+            return feld
         if isinstance(feld, dict):
             for schluessel in list(feld):
                 feld[schluessel] = besuch(feld[schluessel])

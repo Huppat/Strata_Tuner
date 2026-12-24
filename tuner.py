@@ -1535,6 +1535,11 @@ def hauptlauf() -> int:
         print("Nur Config lesen/laden, LAN-Suche und Neustart sind freigegeben.")
     else:
         print(f"Strata-Tuner: http://127.0.0.1:{args.port}")
+        # Gleich beim Start die Startdateien prüfen: ein System kann tagelang Configs mit
+        # toten oder veralteten Paketpfaden mit sich tragen, ohne dass jemand ein Update
+        # klickt — die Heilung darf nicht am Update-Lauf hängen (24.12.2026).
+        for nachricht in strata_io.update_fix_configs():
+            print(f"Startdateien: {nachricht}")
         # Beim Start nach einem Strata-Update fragen: die Auskunft nennt auch die Startdatei je
         # Modellform, und neue Startdateien ohne Vorlage fallen erst hier auf. Der Start wartet
         # nicht darauf — die Seite zeigt den Stand, sobald die Prüfung da ist.
