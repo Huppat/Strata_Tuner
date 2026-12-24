@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 WURZEL = Path(__file__).parent
-FILES = ("ui/app.js", "ui/ergebnis.js")
+FILES = ("ui/app.js", "ui/ergebnis.js", "ui/models.js")
 PATTERN = re.compile(r"^(?:async\s+)?(?:function|class)\s+([A-Za-z_$][\w$]*)")
 
 #: Die alten deutschen Argument-Wörter der Sprachschicht. Freie Wörter sind erlaubt: ein Aufruf wie

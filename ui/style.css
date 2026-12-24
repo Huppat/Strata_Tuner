@@ -375,7 +375,8 @@ button.remove { margin-left: 10px; border: 1px solid var(--edge); background: tr
   border-radius: 6px; width: 26px; height: 26px; cursor: pointer; }
 button.remove:hover { border-color: var(--warn, #b42318); color: var(--warn, #b42318); }
 button.remove[data-safe="1"] { border-color: var(--warn, #b42318); color: var(--warn, #b42318); }
-button.danger { border: 1px solid var(--edge); background: transparent; color: inherit; }
+button.danger { border: 1px solid var(--warn, #b42318); background: transparent; color: var(--warn, #b42318); }
+/* The tone is kept on hover too: stop, delete and the like stay red from the first look on. */
 button.danger:hover, button.danger[data-safe="1"] {
   border-color: var(--warn, #b42318); color: var(--warn, #b42318); }
 
@@ -401,3 +402,63 @@ span.option-source { font-style: italic; }
 #auto-note { display: block; flex: 1 1 100%; margin: 6px 0 0; white-space: normal; overflow-wrap: anywhere; }
 .card .action .link { overflow-wrap: anywhere; }
 .events, .result { overflow-x: hidden; }
+
+/* ---------------------------------------------------------------- Modell-Seite und Lauf-Chip */
+
+/* The download chip in the header of both pages: running, done, or failed — one line, always seen. */
+.dl-chip { display: inline-block; margin-right: 10px; padding: 5px 12px; border-radius: 999px;
+  border: 1px solid var(--edge); font-size: 12.5px; cursor: pointer; max-width: 42vw;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.dl-chip.laeuft { border-color: var(--warn-text); color: var(--warn-text); background: var(--warn-surface); }
+.dl-chip.fertig { border-color: var(--ok); color: var(--ok); background: var(--ok-surface); }
+.dl-chip.fehlgeschlagen { border-color: #b42318; color: #b42318; }
+
+/* Every size of a family in one row: a fixed grid so badges, texts and buttons always line up. */
+.model-row { display: grid; grid-template-columns: 13rem 9.5rem minmax(0, 1fr) auto auto;
+  gap: 6px 16px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--edge); }
+.model-row:last-child { border-bottom: none; }
+.model-size { font-weight: 600; overflow-wrap: anywhere; }
+.model-badge { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--edge);
+  white-space: nowrap; justify-self: start; min-width: 7.5rem; text-align: center; }
+.model-badge.installiert { color: var(--ok); background: var(--ok-surface); border-color: var(--ok); }
+.model-badge.nicht-mehr { color: var(--warn-text); background: var(--warn-surface); border-color: var(--warn-text); }
+.model-badge.nicht-vorhanden { opacity: .72; }
+.model-badge.defekt { color: #b42318; border-color: #b42318; }
+.model-row.defekt-zeile { opacity: .9; }
+/* one line of description, the full text shows in its tooltip */
+.model-about { font-size: 12.5px; opacity: .85; min-width: 0; display: -webkit-box;
+  -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.model-sizes { font-size: 12px; opacity: .8; white-space: nowrap; text-align: right; }
+.model-aktionen { display: inline-flex; gap: 8px; justify-content: flex-end; }
+.model-aktionen button { font-size: 12px; padding: 6px 12px; }
+@media (max-width: 760px) {
+  .model-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .model-about { grid-column: 1 / -1; -webkit-line-clamp: 2; }
+  .model-sizes { text-align: left; }
+}
+
+/* Family cards: the title line carries the count and folds by click; the arrow hugs the name. */
+.fam-kopf { display: grid; grid-template-columns: 13rem 9.5rem minmax(0, 1fr); gap: 6px 16px;
+  align-items: center; }
+.fam-kopf.klappbar { cursor: pointer; user-select: none; }
+.kopf-text { min-width: 0; }
+.kopf-text h2 { display: inline; margin: 0; font-size: 19px; }
+.fam-kopf .fam-pfeil { display: inline-block; margin-left: 8px; color: var(--accent);
+  font-size: 21px; line-height: 1; }
+.fam-kopf .fam-zahl { grid-column: 2; }
+.fam-zahl { font-size: 12px; opacity: .75; }
+.fam-hf { line-height: 1.7; }
+.fam-hf a { overflow-wrap: anywhere; font-size: 12.5px; }
+.defekt-card h2 { color: #b42318; }
+/* the broken-list rows: name · reason · buttons — no badge/size columns */
+.defekt-card .model-row { grid-template-columns: 15rem minmax(0, 1fr) auto; }
+/* Maker groups: quiet but clickable maker labels in the accent colour, clearly smaller than a family head. */
+.fam-gruppe { margin-top: 10px; border-top: 1px solid var(--edge); padding-top: 6px; }
+.gruppen-kopf h3 { display: inline; margin: 0; font-size: 11px; text-transform: uppercase;
+  letter-spacing: .06em; font-weight: 700; color: var(--accent); }
+.gruppen-kopf .fam-zahl { font-size: 11px; }
+.gruppen-kopf .fam-pfeil { font-size: 18px; }
+
+/* The progress line of the install run: one bar under the headline of the card. */
+.install-bar { height: 8px; border-radius: 5px; background: var(--surface-raised, var(--edge)); overflow: hidden; margin: 6px 0; }
+.install-bar-fuellung { height: 100%; width: 0; background: var(--ok); transition: width .4s; }

@@ -1290,14 +1290,47 @@ $("group").addEventListener("change", optionsShow);
 $("only-possible").addEventListener("change", optionsShow);
 $("only-speed").addEventListener("change", optionsShow);
 $("also-diagnosis").addEventListener("change", optionsShow);
-$("open").addEventListener("click", async () => {
-  const path = $("path").value.trim();
-  if (!path) { notice(t("ui.notice.path_needed")); return; }
+// ---------------------------------------------------------------- download chip (models page jobs)
+
+// The „Manage models" button leads to the models page in the same tab — like options and result,
+// only one view is shown at a time.
+$("models").addEventListener("click", () => { window.location.href = "/models.html"; });
+
+// The header chip shows an install run from the models page: it must be seen on the options page
+// too, so that nobody loses the overview after switching pages. Same job on both pages.
+function downloadChipRender(report) {
+  const chip = $("dl-chip");
+  if (!chip) return;
+  const job = report.install || {};
+  chip.classList.remove("laeuft", "fertig", "fehlgeschlagen", "hidden");
+  if (job.laufend) {
+    chip.classList.add("laeuft");
+    const prozent = job.fortschritt && job.fortschritt.prozent;
+    chip.textContent = t("ui.dl.running", { titel: job.titel,
+                       prozent: prozent === 0 || prozent ? " " + prozent + "%" : "" });
+    chip.title = (job.fortschritt && job.fortschritt.zeile) || report.protokoll || "";
+  } else if (job.status === 0 && job.fertig_am) {
+    chip.classList.add("fertig");
+    chip.textContent = t("ui.dl.done", { titel: job.titel });
+    chip.title = "";
+  } else if (job.status !== null && job.status !== undefined && job.status !== 0) {
+    chip.classList.add("fehlgeschlagen");
+    chip.textContent = t("ui.dl.failed");
+    chip.title = job.meldung || "";
+  } else {
+    chip.classList.add("hidden");
+  }
+  chip.onclick = () => { window.location.href = "/models.html"; };
+}
+
+async function downloadChipUpdate() {
   try {
-    await send("/api/folder", { pfade: [path.replace(/\/[^/]*$/, "")] });
-  } catch (errors) { notice(t("ui.folder.works_not", { grund: errors.message })); }
-  await configOpen(path);
-});
+    const report = await fetch("/api/models").then((answer) => answer.json());
+    if (!report.fehler) downloadChipRender(report);
+  } catch (errors) { /* the helper is asked later again: the chip simply stays as it is */ }
+}
+downloadChipUpdate();
+setInterval(downloadChipUpdate, 5000);
 $("choose").addEventListener("click", async () => {
   $("choose").textContent = t("ui.choose.open");
   try {

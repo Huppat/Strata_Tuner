@@ -14,6 +14,8 @@ import argparse
 import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -38,7 +40,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.13"
+FASSUNG = "0.1.14"
 
 EXTRA_FOLDER: list[str] = []
 LAN_MODE = False
@@ -230,6 +232,254 @@ def _update_run(*, model_stop: bool, port: int | None) -> None:
         except Exception as exc:  # noqa: BLE001 - a refresh error must not stick either
             UPDATE["meldung"] = language.t("helper.update_aborted", values={"exc": exc})
             notify(UPDATE["meldung"])
+
+
+# --------------------------------------------------------------------------- Modellverwaltung
+
+#: Der Stand eines laufenden Einstands. Es läuft immer nur einer: Stras Anlage teilt sich den
+#: Downloadordner, und zwei zugleich würden einander ins Protokoll schreiben. `fortschritt` hält
+#: die letzte Fortschrittszeile (Prozent, haben/sind GB).
+INSTALL: dict[str, Any] = {"laufend": False, "familie": "", "modell": "", "titel": "",
+                           "protokoll": "", "meldung": "", "status": None,
+                           "fortschritt": None, "fertig_am": 0.0}
+
+#: Das Menü der Control-Fassung zu lesen braucht Sekunden — der Stand bleibt deshalb stehen und
+#: wird nach jedem Einstand, jeder Löschung und auf den Knopf „Liste auffrischen" neu geholt.
+MODELLE = {"menue": None, "zeit": 0.0}
+
+#: Stratas Inspektion je installiertem Modell (`strata models inspect`): sie hört, was fehlt,
+#: und fragt das Terminal — deshalb pro Modell höchstens einmal je Viertelstunde.
+INSPECT: dict[str, dict[str, Any]] = {}
+INSPECT_ALT = 900
+
+
+def models_menu_cached(max_alters: int = 600) -> dict:
+    """Das Family-Menü der Control-Fassung, höchstens einmal je Viertelstunde neu gelesen."""
+    if MODELLE["menue"] is None or time.time() - MODELLE["zeit"] > max_alters:
+        MODELLE["menue"] = strata_io.models_menu()
+        MODELLE["zeit"] = time.time()
+    menue = MODELLE["menue"]
+    return menue if isinstance(menue, dict) and "fehler" not in menue else {}
+
+
+def models_refresh() -> None:
+    """Nach einem Einstand, einer Löschung oder per Knopfdruck: Menü und Inspektionen neu holen."""
+    MODELLE["menue"] = None
+    INSPECT.clear()
+    models_menu_cached()
+
+
+def _inspect_zustand(name: str) -> dict:
+    """Stratas Gesundheitsauskunft zu einem Modell, höchstens einmal je Viertelstunde gefragt."""
+    eintrag = INSPECT.get(name)
+    if eintrag and time.time() - eintrag["zeit"] < INSPECT_ALT:
+        return eintrag["stand"]
+    stand = strata_io.models_inspect(name)
+    INSPECT[name] = {"zeit": time.time(), "stand": stand}
+    return stand
+
+
+def _baut_name(spec: dict, bau: str) -> list[str]:
+    """Die Modellnamen, die ein Installationsdatensatz für eine Family und Baugröße trägt."""
+    name, tag = str(spec.get("name") or ""), str(spec.get("tag") or "")
+    kandidaten = []
+    if name:
+        kandidaten.append(f"{name}-{bau.lower()}")
+    if tag:
+        kandidaten.append(f"{tag}{bau.lower()}")
+    return kandidaten
+
+
+def models_state() -> dict:
+    """Alles für die Modellseite: Familien mit ihren Baugrößen und ihren Quellen, was installiert
+    ist (dank `strata models inspect` auch: defekt oder noch brauchbar), der Einstands-Lauf und
+    der freie Platz auf der Platte der Modellordner. Defekte und Nicht-Ausgewähltes stehen
+    zusätzlich gesammelt in `defekt` und `andere`."""
+    menue = models_menu_cached()
+    installiert = strata_io.models_installed()
+    andere_namen: dict[str, dict] = {}     # Modellname -> {familie, modell, weg, defekt}
+    familien = []
+    for schluessel, spec in sorted(menue.items(), key=lambda e: str(e[1].get("title") or e[0])):
+        bauten = []
+        for bau in spec.get("bauten") or []:
+            eintrag = dict(bau)
+            gefunden = None
+            for kandidat in _baut_name(spec, str(bau.get("size") or "")):
+                for datensatz in installiert:
+                    name = str(datensatz["modellname"])
+                    # equal, or a suffix like "-v31" behind the candidate — but not another size
+                    # whose name merely continues the candidate (IQ3_S and IQ3_XXS in one).
+                    ruhe = name[len(kandidat):]
+                    if name.startswith(kandidat) and (not ruhe or ruhe[0] in "-_."):
+                        gefunden = datensatz
+                        break
+                if gefunden:
+                    break
+            if gefunden:
+                eintrag["installiert"] = gefunden["modellname"]
+                eintrag["bytes"] = gefunden["gesamt_bytes"]
+                andere_namen[str(gefunden["modellname"])] = {"familie": schluessel,
+                                                             "modell": str(bau.get("size") or ""),
+                                                             "weg": str(bau.get("weg") or "strata"),
+                                                             "defekt": None}
+            bauten.append(eintrag)
+        familien.append({"schlussel": schluessel, "titel": str(spec.get("title") or schluessel),
+                         "by": str(spec.get("by") or ""), "about": str(spec.get("about") or ""),
+                         "hf": list(spec.get("hf") or []), "bauten": bauten})
+
+    defekte = []
+    for datensatz in installiert:
+        name = str(datensatz["modellname"])
+        zuordnung = andere_namen.get(name)
+        gruende, teile = [], []
+        if datensatz.get("fehlend"):
+            gruende.append(language.t("helper.model_paths_missing",
+                                      values={"zahl": datensatz["fehlend"]}))
+        # die Inspektion hört, was die Größenprüfung nicht sieht: fehlende Engine, alte Teile.
+        stand = _inspect_zustand(str(datensatz.get("id") or name)) if (
+            datensatz.get("fehlend") or not zuordnung or
+            str((zuordnung or {}).get("weg") or "") in ("alt", "datei")) else {}
+        modell = stand.get("model") or {}
+        if stand.get("fehler"):
+            gruende.append(language.t("helper.model_inspect_failed"))
+        elif stand.get("ok") is False and not modell:
+            grund = str(((stand.get("error") or {}).get("message")) or "")
+            gruende.append(grund or language.t("helper.model_inspect_failed"))
+        if str(modell.get("component_status") or "") not in ("", "present"):
+            gruende.append(language.t("helper.model_components_broken",
+                                      values={"status": modell.get("component_status")}))
+            for fehl in modell.get("missing") or []:
+                teile.append(f'{fehl.get("part", "?")} — {fehl.get("file", "?")}'
+                             f' ({fehl.get("status", "?")})')
+        defekt = bool(gruende or teile)
+        if zuordnung is not None:
+            zuordnung["defekt"] = {"gruende": gruende, "teile": teile} if defekt else None
+        if defekt:
+            reparierbar = None
+            if zuordnung and str(zuordnung.get("weg") or "") in ("strata", "strata_name"):
+                reparierbar = {"familie": zuordnung["familie"], "modell": zuordnung["modell"]}
+            defekte.append({"modellname": name, "groessen": datensatz.get("gesamt_bytes"),
+                            "gruende": gruende, "teile": teile, "reparat": reparierbar})
+    andere = []
+    for datensatz in installiert:
+        name = str(datensatz["modellname"])
+        if name in {str(f["modellname"]) for f in defekte}:
+            continue
+        if name not in andere_namen:
+            andere.append(datensatz)
+    # die Familienzeilen bekommen denselben Defektstand wie die Defektkarte unten
+    defekt_namen = {str(e["modellname"]): e for e in defekte}
+    for karte in familien:
+        for bau in karte["bauten"]:
+            if bau.get("installiert") in defekt_namen:
+                bau["defekt"] = defekt_namen[str(bau["installiert"])]
+
+    frei = 0
+    anker = [Path(str(p)).parent for datensatz in installiert for p in datensatz.get("pfade") or []]
+    anker += [strata_io.HOME / "models", strata_io.HOME]
+    for pfad in anker:
+        try:
+            frei = shutil.disk_usage(str(pfad)).free
+            break
+        except OSError:
+            continue
+    return {"familien": familien, "andere": andere, "defekt": defekte, "freier_platz": frei,
+            "install": {feld: INSTALL[feld] for feld in
+                        ("laufend", "familie", "modell", "titel", "meldung", "status",
+                         "fortschritt", "fertig_am")},
+            "protokoll": INSTALL["protokoll"]}
+
+
+def install_start(familie: str, modell: str) -> dict:
+    """`strata install --family … --model … --yes` anstoßen (auch als Reparatur eines defekten
+    Modells: Strata prüft die vorhandenen Dateien an ihren Pins und lädt nur die fehlenden
+    nach); Stand und Protokoll liest die Modellseite, der Kopf der Optionsseite zeigt
+    denselben Lauf, egal auf welcher Seite man steht."""
+    menue = models_menu_cached()
+    spec = menue.get(familie)
+    if not isinstance(spec, dict):
+        return {"fehler": language.t("helper.model_family_unknown", values={"familie": familie})}
+    gewahlt = next((b for b in spec.get("bauten") or [] if str(b.get("size") or "") == modell),
+                   None)
+    if gewahlt is None:
+        return {"fehler": language.t("helper.model_build_unknown", values={"modell": modell})}
+    if str(gewahlt.get("weg") or "") in ("datei", "alt"):
+        return {"fehler": language.t("helper.model_no_download", values={"modell": modell})}
+    if INSTALL["laufend"]:
+        return {"fehler": language.t("helper.install_running_already",
+                                     values={"titel": INSTALL["titel"]})}
+    INSTALL.update({"laufend": True, "familie": familie, "modell": modell,
+                    "titel": f"{spec.get('title') or familie} · {modell}",
+                    "protokoll": "", "meldung": "", "status": None, "fortschritt": None,
+                    "fertig_am": 0.0})
+    try:
+        threading.Thread(target=_install_run, kwargs={"familie": familie, "modell": modell},
+                         daemon=True).start()
+    except Exception as exc:  # noqa: BLE001 - a failed start must not leave a permanent run state
+        INSTALL.update({"laufend": False, "status": -1,
+                        "meldung": language.t("helper.install_aborted", values={"exc": exc})})
+        return {"fehler": INSTALL["meldung"]}
+    return {"ok": True, "laufend": True}
+
+
+def _install_run(*, familie: str, modell: str) -> None:
+    """Den Einstands-Lauf beim Terminal mitlesen: jede Zeile ins Protokoll, die Prozentzahl in
+    den Fortschritt. Strata schreibt seinen Download-Fortschritt mit \r — im Textmodus werden
+    daraus eigene Zeilen, und die letzte Fortschrittszeile hält im Protokoll nur eine Zeile."""
+    lines: list[str] = []
+    fortschritt_letzte = False
+
+    def notify(zeile: str) -> None:
+        nonlocal fortschritt_letzte
+        if fortschritt_letzte and lines:
+            lines[-1] = zeile
+        else:
+            lines.append(zeile)
+            if len(lines) > 300:
+                del lines[:len(lines) - 300]
+        fortschritt_letzte = False
+        INSTALL["protokoll"] = "\n".join(lines)
+
+    try:
+        befehl = strata_io.strata_command() + ["install", "--family", familie,
+                                               "--model", modell, "--yes"]
+        notify(language.t("helper.install_running", values={"befehl": " ".join(befehl)}))
+        proc = subprocess.Popen(befehl, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, bufsize=1)
+        for zeile in proc.stdout:
+            zeile = zeile.strip()
+            if not zeile:
+                continue
+            treffer = re.search(r"(\d+)\s*%", zeile)
+            if treffer:
+                INSTALL["fortschritt"] = {"prozent": int(treffer.group(1)), "zeile": zeile}
+                fortschritt_letzte = True
+            notify(zeile)
+        status = proc.wait(timeout=4 * 3600)
+        INSTALL["status"] = status
+        if status == 0:
+            INSTALL["meldung"] = language.t("helper.install_done", values={"titel": INSTALL["titel"]})
+            models_refresh()
+        else:
+            INSTALL["meldung"] = language.t("helper.install_failed", values={"zahl": status})
+    except (OSError, subprocess.SubprocessError) as exc:
+        INSTALL["status"] = -1
+        INSTALL["meldung"] = language.t("helper.install_aborted", values={"exc": exc})
+    except Exception as exc:  # noqa: BLE001 - the page must always get a terminal state
+        INSTALL["status"] = -1
+        INSTALL["meldung"] = language.t("helper.install_aborted", values={"exc": exc})
+    finally:
+        INSTALL["laufend"] = False
+        INSTALL["fertig_am"] = time.time()
+
+
+def models_delete(name: str, bestaetigt: bool) -> dict:
+    """Ein Modell löschen lassen: erst nachfragen (der Plan zeigt, was weg wäre), dann löschen.
+    Engine-Bestandteile bleiben immer stehen, weil sie mehreren Modellen dienen."""
+    report = strata_io.model_loeschen(name, bestaetigt=bool(bestaetigt))
+    if bestaetigt and "geloescht" in report:
+        models_refresh()
+    return report
 
 
 # --------------------------------------------------------------------------- die Antworten
@@ -711,11 +961,15 @@ class Treatment(BaseHTTPRequestHandler):
             self._file(UI / "index.html", "text/html; charset=utf-8")
         elif path in ("/ergebnis", "/ergebnis.html"):
             self._file(UI / "ergebnis.html", "text/html; charset=utf-8")
-        elif path in ("/app.js", "/ergebnis.js", "/style.css", "/app.css"):
+        elif path in ("/models", "/models.html"):
+            self._file(UI / "models.html", "text/html; charset=utf-8")
+        elif path in ("/app.js", "/ergebnis.js", "/models.js", "/style.css", "/app.css"):
             self._file(UI / path.lstrip("/"), "text/javascript; charset=utf-8" if path.endswith(".js")
                         else "text/css; charset=utf-8")
         elif path == "/api/beginning":
             self._json(beginning())
+        elif path == "/api/models":
+            self._json(models_state())
         elif path == "/api/config":
             oneself = frage.get("pfad", [""])[0]
             try:
@@ -835,6 +1089,14 @@ class Treatment(BaseHTTPRequestHandler):
                 self._json(self._sweep_start(body))
             elif path == "/api/recheck":
                 self._json(self._after_measure(body))
+            elif path == "/api/models/install":
+                self._json(install_start(str(body.get("familie", "")), str(body.get("modell", ""))))
+            elif path == "/api/models/refresh":
+                models_refresh()
+                self._json({"ok": True})
+            elif path == "/api/models/delete":
+                self._json(models_delete(str(body.get("modellname", "")),
+                                            bestaetigt=bool(body.get("bestaetigt"))))
             elif path == "/api/update":
                 action = body.get("aktion")
                 if action == "pruefen":

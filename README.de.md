@@ -51,6 +51,26 @@ Zwei Knöpfe oben auf der Optionsseite:
 
 Der zweite Knopf ist nötig, weil das Terminal nicht alles sieht: Ein Modell, das der Tuner gestartet hat (ein Neustart nach dem Anwenden oder Messen), kennt das Terminal nicht. `strata launch --stop` meldet dann „Nothing from `strata launch` is running“, obwohl das Modell weiter dient. Der Tuner fragt jeden bekannten Port direkt und beendet nur Prozesse, die er als Strata-Server erkennt — ein fremder Prozess auf einem Port wird gemeldet, nicht beendet. Der Helfer auf Port 8790 wird nie beendet; derselbe Weg funktioniert in der reduzierten LAN-Seite (`aktion: „alle_stoppen“`).
 
+## Modelle verwalten
+
+Der Knopf **Modelle verwalten** (Adresse `/models.html`) öffnet die Modellseite. Sie zeigt alle
+Familien, die die installierte Strata-Steuerung einrichten kann, gruppiert nach dem Hersteller
+der Baugrößen (Unsloth, Kujirachan, ISTA-DASLab, …):
+
+- **Install-Knopf da, wo Strata herunterlädt** — auch bei den zusätzlichen Quants außerhalb von
+  Stratas eigenem Menü (Badge „not in the menu — Strata downloads it on name“). Bei
+  **your own file / community files** gibt es keinen Knopf: Die zugehörigen Online-Ordner
+  (Hugging Face) stehen verlinkt an der Familie.
+- **Installierte Modelle** tragen ein grünes Badge, den Platz auf der Platte und einen
+  Lösch-Knopf.
+- **Defekt / unvollständig:** Der Helfer fragt Strata selbst (`strata models inspect`) und
+  sammelt unten alle Installationen, bei denen Dateien oder Teile fehlen. **Reparieren** lädt
+  genau das Fehlende nach — Vorhandenes bleibt heil; angeboten nur, wo Strata die Baugröße
+  holen kann.
+- **Ein Lauf pro Mal:** Der Kopf beider Seiten zeigt den laufenden Download mit Prozentangabe.
+- Familien und Anbieter-Gruppen sind einklappbar, Gruppen mit Installiertem oder Defektem offen.
+  **Liste auffrischen** holt Menü, Stand und Gesundheitsprüfung ohne den 15-Minuten-Zwang neu.
+
 ## Die Teile
 
 | Datei | Was sie tut |

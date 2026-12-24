@@ -1,0 +1,521 @@
+"use strict";
+// The models page: every family Strata's installed Control offers, marked with what is installed
+// (and — through `strata models inspect` — what is broken), plus the install run and repairs.
+// The header of the options page shows the same job, so the overview is never lost.
+
+const $ = (id) => document.getElementById(id);
+const text = (value) => (value === null || value === undefined || value === "" ? "—" : String(value));
+
+// --------------------------------------------------------------------------- the texts
+
+const LEXICON = { words: {}, missing: [] };
+
+function t(key, values) {
+  const template = LEXICON.words[key];
+  if (!template) return key;
+  if (!values) return template;
+  return template.replace(/\{(\w+)\}/g,
+    (box, name) => (Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : box));
+}
+
+function pageTextsAdjust() {
+  document.querySelectorAll("[data-key]").forEach((element) => {
+    element.textContent = t(element.dataset.key);
+  });
+  document.querySelectorAll("[data-title-key]").forEach((element) => {
+    element.title = t(element.dataset.titleKey);
+  });
+  document.querySelectorAll("[data-placeholder-key]").forEach((element) => {
+    element.placeholder = t(element.dataset.placeholderKey);
+  });
+  document.documentElement.lang = "en";
+}
+
+async function lexiconLoad() {
+  try {
+    const report = await fetch("/api/lexicon").then((answer) => answer.json());
+    LEXICON.words = report.woerter || {};
+    LEXICON.missing = report.fehlend || [];
+  } catch (errors) {
+    LEXICON.words = {};
+  }
+}
+
+async function frage(path, option = {}) {
+  const answer = await fetch(path, option);
+  const payload = await answer.json().catch(() => ({ fehler: "keine Antwort" }));
+  if (!answer.ok || payload.fehler) throw new Error(payload.fehler || ("HTTP " + answer.status));
+  return payload;
+}
+
+function notice(message) {
+  $("models-note").textContent = message || "";
+}
+
+// --------------------------------------------------------------------------- numbers
+
+function gb(bytes) {
+  if (bytes === null || bytes === undefined) return "—";
+  return (bytes / 1e9).toLocaleString("en-US", { maximumFractionDigits: 1 }) + " GB";
+}
+
+function number(value) {
+  if (value === null || value === undefined) return null;
+  return Number(value).toLocaleString("en-US", { maximumFractionDigits: 1 });
+}
+
+// --------------------------------------------------------------------------- the page
+
+let poller = null;
+let lastReport = null;
+
+function downloadChipRender(report) {
+  const chip = $("dl-chip");
+  if (!chip) return;
+  const job = report.install || {};
+  chip.classList.remove("laeuft", "fertig", "fehlgeschlagen", "hidden");
+  if (job.laufend) {
+    chip.classList.add("laeuft");
+    const prozent = job.fortschritt && job.fortschritt.prozent;
+    chip.textContent = t("ui.dl.running", { titel: job.titel,
+                       prozent: prozent === 0 || prozent ? " " + prozent + "%" : "" });
+    chip.title = (job.fortschritt && job.fortschritt.zeile) || "";
+  } else if (job.status === 0 && job.fertig_am) {
+    chip.classList.add("fertig");
+    chip.textContent = t("ui.dl.done", { titel: job.titel });
+    chip.title = "";
+  } else if (job.status !== null && job.status !== undefined && job.status !== 0) {
+    chip.classList.add("fehlgeschlagen");
+    chip.textContent = t("ui.dl.failed");
+    chip.title = job.meldung || "";
+  } else {
+    chip.classList.add("hidden");
+  }
+  chip.onclick = null;
+}
+
+function installCardRender(report) {
+  const job = report.install || {};
+  const card = $("install-card");
+  const mitteilung = $("install-meldung");
+  const log = $("install-log");
+  const running = Boolean(job.laufend);
+  const seen = running || job.fertig_am || job.status;
+  card.classList.toggle("hidden", !seen);
+  if (!seen) return;
+  const fortschritt = job.fortschritt && job.fortschritt.prozent;
+  let zeile = "";
+  if (running) {
+    zeile = t("ui.install.running", { titel: job.titel }) +
+            (fortschritt === 0 || fortschritt ? " · " + fortschritt + "%" : "");
+  } else if (job.meldung) {
+    zeile = job.meldung;
+  }
+  mitteilung.textContent = zeile;
+  mitteilung.classList.toggle("warning", Boolean(!running && job.status));
+  const bar = $("install-bar");
+  if (bar) {
+    bar.style.width = running && (fortschritt || 0) >= 0 ? (fortschritt || 0) + "%" : "0%";
+  }
+  log.textContent = report.protokoll || "";
+  $("install-abort").classList.toggle("hidden", !report.protokoll);
+}
+
+async function modelStart(familie, modell, titel) {
+  const bestaetigung = window.confirm(t("ui.install.ask_no_size", { titel: titel }));
+  if (!bestaetigung) return;
+  try {
+    await frage("/api/models/install", { method: "POST",
+      body: JSON.stringify({ familie: familie, modell: modell }) });
+    notice("");
+    await zeichne();
+    pollSet();
+  } catch (errors) { notice(errors.message); }
+}
+
+async function modelDelete(name) {
+  let plan;
+  try {
+    plan = await frage("/api/models/delete", { method: "POST",
+      body: JSON.stringify({ modellname: name, bestaetigt: false }) });
+  } catch (errors) { notice(errors.message); return; }
+  const bericht = plan.bestaetigung || {};
+  const frageText = t("ui.delete.ask", { name: name,
+    groesse: gb(bericht.gesamt_bytes || 0),
+    dateien: String((bericht.pfade || []).filter((e) => !e.bleibt).length),
+    configs: String((bericht.configs || []).length) });
+  if (!window.confirm(frageText)) return;
+  try {
+    await frage("/api/models/delete", { method: "POST",
+      body: JSON.stringify({ modellname: name, bestaetigt: true }) });
+    notice(t("ui.delete.done", { name: name }));
+    await zeichne();
+  } catch (errors) { notice(errors.message); }
+}
+
+// ---------------------------------------------------------------- rows and badges
+
+function rowButton(bau, family, report) {
+  const zeile = document.createElement("span");
+  zeile.className = "model-aktionen";
+  const laufend = Boolean(report.install.laufend);
+  const weger = String(bau.weg || "strata");
+  if (bau.installiert) {
+    const loeschen = document.createElement("button");
+    loeschen.className = "secondary danger";
+    loeschen.textContent = t("ui.model.delete");
+    loeschen.title = t("ui.model.delete.title", { name: bau.installiert });
+    loeschen.disabled = laufend;
+    loeschen.addEventListener("click", async () => { await modelDelete(bau.installiert); });
+    zeile.appendChild(loeschen);
+  }
+  const downloadable = weger === "strata" || weger === "strata_name";
+  if (!bau.installiert && downloadable) {
+    const einstand = document.createElement("button");
+    einstand.className = "primary";
+    einstand.textContent = t("ui.model.install");
+    einstand.disabled = laufend;
+    if (laufend) einstand.title = t("ui.install.other_running", { titel: report.install.titel });
+    einstand.addEventListener("click", async () => {
+      const size = number(bau.download_gb);
+      const frageText = size === null
+        ? t("ui.install.ask_no_size", { titel: family.titel + " · " + bau.size })
+        : t("ui.install.ask", { titel: family.titel + " · " + bau.size, groesse: size });
+      if (!window.confirm(frageText)) return;
+      await modelStart(family.schlussel, bau.size, family.titel + " · " + bau.size);
+    });
+    zeile.appendChild(einstand);
+  }
+  return zeile;
+}
+
+function rowBadge(bau) {
+  const badge = document.createElement("span");
+  if (bau.defekt) {
+    badge.className = "model-badge defekt";
+    badge.textContent = t("ui.model.defekt");
+    badge.title = ((bau.defekt.gruende) || []).join("; ");
+    return badge;
+  }
+  const weger = String(bau.weg || "strata");
+  if (bau.installiert) {
+    badge.className = "model-badge installiert";
+    badge.textContent = weger === "alt" ? t("ui.model.still_works") : t("ui.model.installed");
+    badge.title = bau.installiert + (bau.bytes ? " · " + gb(bau.bytes) : "");
+  } else if (weger === "datei") {
+    badge.className = "model-badge nicht-vorhanden";
+    badge.textContent = t("ui.model.weg_datei");
+  } else if (weger === "alt") {
+    badge.className = "model-badge nicht-mehr";
+    badge.textContent = t("ui.model.weg_alt");
+  } else if (weger === "strata_name") {
+    badge.className = "model-badge nicht-vorhanden";
+    badge.textContent = t("ui.model.weg_name");
+    badge.title = t("ui.model.name_note");
+  } else {
+    badge.className = "model-badge nicht-vorhanden";
+    badge.textContent = t("ui.model.not_installed");
+  }
+  return badge;
+}
+
+function foldableHead(kopf, inhalt, pfeil, offen) {
+  // heads fold by clicking them; the small arrow is the only visual, no button needed
+  const beschriften = () => {
+    const zu = inhalt.classList.contains("hidden");
+    pfeil.textContent = zu ? "▸" : "▾";
+    kopf.title = t(zu ? "ui.family.show" : "ui.family.hide");
+  };
+  kopf.addEventListener("click", () => {
+    inhalt.classList.toggle("hidden");
+    beschriften();
+  });
+  if (!offen) inhalt.classList.add("hidden");
+  beschriften();
+}
+
+function familyCard(family) {
+  const card = document.createElement("section");
+  card.className = "card model-family";
+  const zeilen = (family.bauten || []);
+  const installiert = zeilen.filter((b) => b.installiert).length;
+  const defekte = zeilen.filter((b) => b.defekt).length;
+  const offen = installiert > 0 || defekte > 0 || zeilen.length <= 2;
+
+  const kopf = document.createElement("div");
+  kopf.className = "fam-kopf";
+  const kopftext = document.createElement("span");
+  kopftext.className = "kopf-text";
+  const ueberschrift = document.createElement("h2");
+  ueberschrift.textContent = family.titel;
+  const pfeil = document.createElement("span");
+  pfeil.className = "fam-pfeil";
+  kopftext.appendChild(ueberschrift);
+  kopftext.appendChild(pfeil);
+  kopf.appendChild(kopftext);
+  if (installiert || defekte) {
+    const zahl = document.createElement("span");
+    zahl.className = "fam-zahl";
+    const teile = [];
+    if (installiert) teile.push(t("ui.model.installed") + " " + installiert);
+    if (defekte) teile.push(t("ui.model.defekt") + " " + defekte);
+    zahl.textContent = teile.join(" · ");
+    kopf.appendChild(zahl);
+  }
+  card.appendChild(kopf);
+
+  const inhalt = document.createElement("div");
+  inhalt.className = "fam-inhalt";
+
+  const kurz = document.createElement("p");
+  kurz.className = "note";
+  kurz.textContent = [family.by, family.about].filter(Boolean).join(" — ");
+  inhalt.appendChild(kurz);
+  if ((family.hf || []).length) {
+    const quell = document.createElement("p");
+    quell.className = "note fam-hf";
+    quell.appendChild(document.createTextNode(t("ui.model.online") + ": "));
+    family.hf.forEach((url, lauf) => {
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = url.replace("https://huggingface.co/", "");
+      quell.appendChild(link);
+      if (lauf + 1 < family.hf.length) quell.appendChild(document.createTextNode(" · "));
+    });
+    inhalt.appendChild(quell);
+  }
+  const gruppen = new Map();
+  for (const bau of zeilen) {
+    const hersteller = String(bau.geber || "");
+    if (!gruppen.has(hersteller)) gruppen.set(hersteller, []);
+    gruppen.get(hersteller).push(bau);
+  }
+  if (gruppen.size > 1 && [...gruppen.keys()].some(Boolean)) {
+    for (const [hersteller, bauten] of gruppen)
+      inhalt.appendChild(groupBlock(hersteller || String(family.by || family.titel), family, bauten));
+  } else {
+    for (const bau of zeilen) inhalt.appendChild(modelRow(bau, family));
+  }
+  card.appendChild(inhalt);
+  if (zeilen.length > 2) {
+    kopf.classList.add("klappbar");
+    foldableHead(kopf, inhalt, pfeil, offen);
+  } else {
+    pfeil.remove();
+    if (!offen) inhalt.classList.add("hidden");
+  }
+  return card;
+}
+
+function groupBlock(hersteller, family, bauten) {
+  // one maker inside a family (Unsloth, Kujirachan, ISTA-DASLab …): a quiet section label,
+  // foldable; a group with an installed or broken model opens by itself, the rest starts folded
+  const block = document.createElement("div");
+  block.className = "fam-gruppe";
+  const kopf = document.createElement("div");
+  kopf.className = "fam-kopf gruppen-kopf";
+  const kopftext = document.createElement("span");
+  kopftext.className = "kopf-text";
+  const titel = document.createElement("h3");
+  titel.textContent = hersteller;
+  const pfeil = document.createElement("span");
+  pfeil.className = "fam-pfeil";
+  kopftext.appendChild(titel);
+  kopftext.appendChild(pfeil);
+  kopf.appendChild(kopftext);
+  const installiert = bauten.filter((b) => b.installiert).length;
+  const defekte = bauten.filter((b) => b.defekt).length;
+  const zahl = document.createElement("span");
+  zahl.className = "fam-zahl";
+  const teile = [String(bauten.length)];
+  if (installiert) teile.push(t("ui.model.installed") + " " + installiert);
+  if (defekte) teile.push(t("ui.model.defekt") + " " + defekte);
+  zahl.textContent = teile.join(" · ");
+  kopf.appendChild(zahl);
+  block.appendChild(kopf);
+  const inhalt = document.createElement("div");
+  for (const bau of bauten) inhalt.appendChild(modelRow(bau, family));
+  block.appendChild(inhalt);
+  const offen = installiert > 0 || defekte > 0 || bauten.length <= 2;
+  if (bauten.length > 2) {
+    kopf.classList.add("klappbar");
+    foldableHead(kopf, inhalt, pfeil, offen);
+  } else {
+    pfeil.remove();
+    if (!offen) inhalt.classList.add("hidden");
+  }
+  return block;
+}
+
+function modelRow(bau, family) {
+  const zeile = document.createElement("div");
+  zeile.className = "model-row";
+  if (bau.defekt) zeile.classList.add("defekt-zeile");
+  const name = document.createElement("span");
+  name.className = "model-size";
+  name.textContent = bau.size;
+  zeile.appendChild(name);
+  zeile.appendChild(rowBadge(bau));
+  const beschreibung = document.createElement("span");
+  beschreibung.className = "model-about";
+  beschreibung.textContent = bau.about || "";
+  beschreibung.title = bau.about || "";
+  zeile.appendChild(beschreibung);
+  const mass = document.createElement("span");
+  mass.className = "model-sizes";
+  const masse = [];
+  if (bau.download_gb !== null && bau.download_gb !== undefined)
+    masse.push(t("ui.model.download", { zahl: number(bau.download_gb) }));
+  if (bau.ram_gb !== null && bau.ram_gb !== undefined)
+    masse.push(t("ui.model.ram", { zahl: number(bau.ram_gb) }));
+  if (bau.installiert && bau.bytes) masse.push(t("ui.model.on_disk", { zahl: gb(bau.bytes) }));
+  mass.textContent = masse.join(" · ");
+  zeile.appendChild(mass);
+  zeile.appendChild(rowButton(bau, family, lastReport));
+  return zeile;
+}
+
+function defektCard(report) {
+  const defekte = report.defekt || [];
+  if (!defekte.length) return null;
+  const card = document.createElement("section");
+  card.className = "card model-family defekt-card";
+  const ueberschrift = document.createElement("h2");
+  ueberschrift.textContent = t("ui.defekt.title");
+  card.appendChild(ueberschrift);
+  const hinweis = document.createElement("p");
+  hinweis.className = "note";
+  hinweis.textContent = t("ui.defekt.note");
+  card.appendChild(hinweis);
+  const laufend = Boolean(report.install.laufend);
+  for (const eintrag of defekte) {
+    const zeile = document.createElement("div");
+    zeile.className = "model-row";
+    const name = document.createElement("span");
+    name.className = "model-size";
+    name.textContent = eintrag.modellname;
+    zeile.appendChild(name);
+    const grund = document.createElement("span");
+    grund.className = "model-about";
+    grund.textContent = (eintrag.gruende || []).concat(eintrag.teile || []).join(" · ");
+    zeile.appendChild(grund);
+    const buttons = document.createElement("span");
+    buttons.className = "model-aktionen";
+    if (eintrag.reparat) {
+      const ausbessern = document.createElement("button");
+      ausbessern.className = "primary";
+      ausbessern.textContent = t("ui.defekt.repair");
+      ausbessern.disabled = laufend;
+      ausbessern.addEventListener("click", async () => {
+        if (!window.confirm(t("ui.defekt.ask", { name: eintrag.modellname }))) return;
+        await modelStart(eintrag.reparat.familie, eintrag.reparat.modell, eintrag.modellname);
+      });
+      buttons.appendChild(ausbessern);
+    } else {
+      const verweis = document.createElement("span");
+      verweis.className = "model-sizes";
+      verweis.textContent = t("ui.defekt.no_repair");
+      buttons.appendChild(verweis);
+    }
+    const loeschen = document.createElement("button");
+    loeschen.className = "secondary danger";
+    loeschen.textContent = t("ui.model.delete");
+    loeschen.addEventListener("click", async () => { await modelDelete(eintrag.modellname); });
+    buttons.appendChild(loeschen);
+    zeile.appendChild(buttons);
+    card.appendChild(zeile);
+  }
+  return card;
+}
+
+function render(report) {
+  lastReport = report;
+  downloadChipRender(report);
+  installCardRender(report);
+  $("free-space").textContent = report.freier_platz
+    ? t("ui.model.free", { zahl: gb(report.freier_platz) }) : "";
+  const halter = $("familien");
+  halter.replaceChildren();
+  for (const family of report.familien || []) halter.appendChild(familyCard(family));
+  const defekt = defektCard(report);
+  if (defekt) halter.appendChild(defekt);
+  if ((report.andere || []).length) {
+    const card = document.createElement("section");
+    card.className = "card model-family";
+    const ueberschrift = document.createElement("h2");
+    ueberschrift.textContent = t("ui.model.other_title");
+    card.appendChild(ueberschrift);
+    for (const datensatz of report.andere) {
+      const zeile = document.createElement("div");
+      zeile.className = "model-row";
+      const name = document.createElement("span");
+      name.className = "model-size";
+      name.textContent = datensatz.modellname;
+      zeile.appendChild(name);
+      const badge = document.createElement("span");
+      badge.className = "model-badge installiert";
+      badge.textContent = t("ui.model.still_installed");
+      zeile.appendChild(badge);
+      const platz = document.createElement("span");   // the description column stays empty here
+      platz.className = "model-about";
+      zeile.appendChild(platz);
+      const mass = document.createElement("span");
+      mass.className = "model-sizes";
+      mass.textContent = gb(datensatz.gesamt_bytes);
+      if (datensatz.fehlend) mass.textContent += " · " + t("ui.model.missing", { zahl: datensatz.fehlend });
+      zeile.appendChild(mass);
+      const aktionen = document.createElement("span");
+      aktionen.className = "model-aktionen";
+      const loeschen = document.createElement("button");
+      loeschen.className = "secondary danger";
+      loeschen.textContent = t("ui.model.delete");
+      loeschen.addEventListener("click", async () => { await modelDelete(datensatz.modellname); });
+      aktionen.appendChild(loeschen);
+      zeile.appendChild(aktionen);
+      card.appendChild(zeile);
+    }
+    halter.appendChild(card);
+  }
+}
+
+async function zeichne() {
+  try {
+    render(await frage("/api/models"));
+  } catch (errors) {
+    notice(t("ui.models.load_failed", { grund: errors.message }));
+  }
+}
+
+function pollSet() {
+  if (poller) return;
+  poller = setInterval(async () => {
+    await zeichne();
+    if (!(lastReport && lastReport.install && lastReport.install.laufend)) {
+      clearInterval(poller);
+      poller = null;
+    }
+  }, 2000);
+}
+
+$("install-abort").addEventListener("click", () => {
+  $("install-log").textContent = "";
+  $("install-card").classList.add("hidden");
+});
+
+$("refresh").addEventListener("click", async () => {
+  $("refresh").disabled = true;
+  try {
+    await frage("/api/models/refresh", { method: "POST", body: "{}" });
+    await zeichne();
+    notice("");
+  } catch (errors) { notice(errors.message); }
+  $("refresh").disabled = false;
+});
+
+lexiconLoad().then(async () => {
+  pageTextsAdjust();
+  await zeichne();
+  if (lastReport && lastReport.install && lastReport.install.laufend) pollSet();
+});

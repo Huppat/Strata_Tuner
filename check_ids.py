@@ -11,7 +11,8 @@ BASE = Path(__file__).resolve().parent
 # Das Feld entsteht erst beim Zeigen des Messlauf-Ergebnisses im selben Behälter.
 OWN = {"einzelheiten"}
 
-PAGES = (("app.js", "index.html", OWN), ("ergebnis.js", "ergebnis.html", set()))
+PAGES = (("app.js", "index.html", OWN), ("ergebnis.js", "ergebnis.html", set()),
+         ("models.js", "models.html", set()))
 
 PATTERN = r'\$\("([a-z0-9-]+)"\)|getElementById\("([a-z0-9-]+)"\)'
 

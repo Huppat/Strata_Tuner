@@ -14,6 +14,7 @@
     <p class="short" data-key="ui.short">All the settings Strata knows — asked which of them work without a restart.</p>
   </div>
   <div class="head-right">
+    <span id="dl-chip" class="dl-chip hidden" title=""></span>
     <button id="engine-new" class="secondary" data-key="ui.engine_new"
             data-title-key="ui.engine_new.title"
             title="restart the config file you have open: first the running worker off the port, then the same file starts again">Restart the engine with the current config</button>
@@ -31,7 +32,8 @@
           title="open a config file with the file chooser">Choose file …</button>
   <input id="path" class="path" data-placeholder-key="ui.path_tip"
          placeholder="or the path to a strata-*.json">
-  <button id="open" data-key="ui.open">Open</button>
+  <button id="models" class="primary" data-key="ui.models.show"
+          data-title-key="ui.models.show.title">Manage models</button>
   <button id="engine-start" class="primary" data-key="ui.engine_start"
           data-title-key="ui.engine_start.title"
           title="start the engine with the config you have open: if an engine is already running the tuner stops it through the terminal profile and restarts the same file">Start engine</button>

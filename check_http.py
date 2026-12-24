@@ -62,7 +62,7 @@ def top_level_keys(literal: str) -> set[str]:
 
 def lese_quelltexte() -> dict[str, str]:
     files = {"app.js": PROJEKT / "ui/app.js", "ergebnis.js": PROJEKT / "ui/ergebnis.js",
-             "lan.js": PROJEKT / "ui/lan.js"}
+             "models.js": PROJEKT / "ui/models.js", "lan.js": PROJEKT / "ui/lan.js"}
     return {name: path.read_text(encoding="utf-8") for name, path in files.items()}
 
 

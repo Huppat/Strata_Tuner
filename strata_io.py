@@ -2048,3 +2048,372 @@ def _python(data: dict[str, Any], worker_dir: str) -> str:
         for candidate in sorted(p.glob("bin/python3*")):
             return str(candidate)
     return sys.executable
+
+
+# --------------------------------------------------------------- Modelle: Menü, Stand, Löschen
+
+#: Das Menü aus der Control-Fassung liest der Tuner mit dem mitgelieferten Python aus
+#: `setup.py` (nur importieren, kein setup-Lauf); so bleiben Familie, Baugrößen, RAM-Plan
+#: und Formate genau so, wie Strata sie ausliefert. Jede Baugröße trägt eine Quelle-Kategorie
+#: in `weg`: "strata" (Strata lädt sie), "strata_name" (Strata lädt sie, wenn man den Namen
+#: nennt — Glimmers erweiterte Quants), "datei" (die Person holt die Datei selbst, meist von
+#: Hugging Face, und fügt sie hinzu) und "alt" (ehemals angeboten; Strata lädt sie nicht mehr,
+#: eine installierte Kopft funktioniert weiter). Die `hf`-Liste nennt die Hugging-Face-Ordner
+#: der Familie, damit die Seite auf ihre Online-Quellen verlinken kann.
+_MENU_AUSWERTUNG = """
+import json
+import setup
+ALLEN = {}
+for tabelle in ("FAMILIES", "OWN_PATH_FAMILIES", "HY4_FAMILIES", "INKLING_FAMILIES",
+                "LING32_FAMILIES", "QWEN4_FAMILIES", "NEMOCHONK_FAMILIES",
+                "GLIMMER_FAMILIES", "DSV41_FAMILIES"):
+    ALLEN.update(getattr(setup, tabelle, {}) or {})
+FIT_MODULES = {"inkling-2-mini": getattr(setup, "inkling_fit", None),
+               "hy4-flash": getattr(setup, "hy4_fit", None)}
+#: what each family's legacy_models table really means (read at 0.1.93):
+#: glimmer lists its extended quants (setup fetch them when --model names them),
+#: nemochonk lists the sizes of the person's own community files, and inkling lists
+#: the 0.2.22 Unsloth quants — those are not in the interactive menu, but install_inkling2
+#: takes the --model name and sources_for() still has their pinned HF sources: downloadable.
+WEG_LEGACY = {"glimmer": "strata_name", "nemochonk": "datei", "inkling-2-mini": "strata_name"}
+#: the maker of each build (its own credit field, else the build name): the page groups by it,
+#: so 41 Glimmer rows read as Unsloth 16 · Kujirachan 16 · GSQ-RCO 8 · Meta 1 · Strata pack.
+def geber(bauname, credit, format, weg):
+    credit = str(credit or "")
+    if str(weg) == "datei":
+        return "community / own files"
+    if "Kujirachan" in credit:
+        return "Kujirachan (CHiPS-Abliterated)"
+    if "IST Austria DASLab" in credit:
+        return "GSQ-RCO · ISTA-DASLab"
+    if "Unsloth" in credit:
+        return "Unsloth"
+    if "Meta official" in credit:
+        return "Meta"
+    if credit.startswith("Strata quantization") or "Strata pack base" in credit:
+        return "Strata pack"
+    if credit.strip():
+        return credit[:48]
+    n = str(bauname)
+    if n.startswith("UkisAI"):
+        return "UkisAI (Swift fine-tune)"
+    if n.startswith("AD-Uncensored"):
+        return "AtomicChat Uncensored"
+    if n.endswith("-abliterated"):
+        return "Abiray (Uncensored)" if n == "GSQ-RCO-Q4_K_S-abliterated" else "SC117 (abliterated)"
+    if n.startswith("GSQ-RCO"):
+        return "GSQ-RCO · ISTA-DASLab"
+    if n.startswith("UD-"):
+        return "Unsloth"
+    if str(format) == "strata" or not str(format):
+        return "Strata pack"
+    return ""
+REPO_ATTR = {"inkling-2-mini": ("inkling_family", ("STRATA_REPO", "UNSLOTH_REPO", "GSQ_REPO")),
+             "glimmer": ("glimmer_family", ("ORIGINAL_REPO", "GSQ_REPO", "UNSLOTH_REPO",
+                                            "KUJIRACHAN_GSQ_REPO", "KUJIRACHAN_UNSLOTH_REPO")),
+             "nemochonk": ("nemochonk_family", ("HF_REPO", "ORIGINAL_REPO", "CHIPS_REPO")),
+             "deepseek41": ("dsv41_family", ("ORIGINAL_REPO", "GSQ_REPO")),
+             "hy4-flash": ("hy4_gguf", ("REPO",)),
+             "qwen4-35b-a3b": ("qwen4_family", ("HF_REPO", "GGUF_REPO", "KQ_REPO", "MTP_REPO"))}
+menu = {}
+for key, spec in ALLEN.items():
+    entry = {}
+    for feld in ("title", "by", "about", "name", "tag", "arch"):
+        wert = spec.get(feld)
+        if isinstance(wert, str):
+            entry[feld] = wert
+    hf = []
+    quell = spec.get("hf")
+    if isinstance(quell, str):
+        hf.append(quell.split("{")[0].rstrip("/"))
+    modul = REPO_ATTR.get(key)
+    if modul:
+        packet = getattr(setup, modul[0], None)
+        for attr in modul[1]:
+            repo = getattr(packet, attr, None) if packet else None
+            if isinstance(repo, str) and repo:
+                url = "https://huggingface.co/" + repo.strip("/")
+                if url not in hf:
+                    hf.append(url)
+    entry["hf"] = hf
+    fit = FIT_MODULES.get(key)
+    def groesse(bauspec, bauname):
+        baugroesse = bauspec.get("download_gb")
+        if baugroesse is None and fit is not None:
+            baudaten = (getattr(fit, "BUILDS", {}) or {}).get(bauname) or {}
+            baugroesse = baudaten.get("file_gb") or baudaten.get("footprint_gb")
+        if baugroesse is None:
+            vorlage = spec.get("file") or ""
+            name = vorlage.replace("{q}", bauname).replace("{i}", "1")
+            for schluessel, wert in (spec.get("sha256") or {}).items():
+                if isinstance(wert, (tuple, list)) and schluessel == name:
+                    gesamt = float(wert[0])
+                    mm = spec.get("mmproj")
+                    if mm and isinstance((spec.get("sha256") or {}).get(mm), (tuple, list)):
+                        gesamt += float(spec["sha256"][mm][0])
+                    baugroesse = gesamt / 1e9
+                    break
+        return baugroesse
+    bauten = []
+    for bauname, bauspec in (spec.get("models") or {}).items():
+        if isinstance(bauspec, dict):
+            eintrag = {"size": str(bauname), "about": str(bauspec.get("about") or ""),
+                       "ram_gb": bauspec.get("ram_gb"), "format": str(bauspec.get("format") or ""),
+                       "weg": "strata"}
+            gb = groesse(bauspec, bauname)
+            if gb is not None:
+                eintrag["download_gb"] = gb
+            eintrag["geber"] = geber(bauname, bauspec.get("credit"), eintrag["format"], "strata")
+            bauten.append(eintrag)
+    for bauname, bauspec in (spec.get("legacy_models") or {}).items():
+        if isinstance(bauspec, dict):
+            weg = WEG_LEGACY.get(key, "alt")
+            format = str(bauspec.get("format") or "gguf")
+            bauten.append({"size": str(bauname), "about": str(bauspec.get("about") or ""),
+                           "ram_gb": bauspec.get("ram_gb"),
+                           "format": format, "weg": weg,
+                           "geber": geber(bauname, bauspec.get("credit"), format, weg)})
+    if not bauten:  # the GGUF families: their sizes stand in setup.MODELS with a "families" tuple
+        for modellname, modspec in setup.MODELS.items():
+            famen = modspec.get("families", ("qwen", "swift"))   # same rule as setup.py itself
+            if key in famen:
+                bauten.append({"size": str(modellname), "about": str(modspec.get("about") or ""),
+                               "download_gb": modspec.get("download_gb"),
+                               "ram_gb": modspec.get("ram_gb"), "format": "gguf", "weg": "strata",
+                               "geber": geber(modellname, modspec.get("credit"), "gguf", "strata")})
+    if key == "hy4-flash":   # AngelSlim's GGUF builds carry no credit field
+        for b in bauten:
+            if not b.get("geber"):
+                b["geber"] = "AngelSlim (GGUF)"
+    entry["bauten"] = bauten
+    menu[key] = entry
+print(json.dumps({"ok": True, "menu": menu}))
+"""
+
+
+def models_menu(timeout: int = 60) -> dict[str, Any]:
+    """Das Installationsmenü der installierten Control-Fassung: Familien, Baugrößen, RAM-Plan.
+    Readend; `setup.py` wird nur importiert, kein setup-Lauf."""
+    control = _worker_folder({})
+    if not (Path(control) / "setup.py").is_file():
+        return {"fehler": "no control setup.py"}
+    python = Path(control) / "python"
+    Interpreter = sys.executable
+    if python.is_dir():
+        for candidate in sorted(python.glob("bin/python3*")):
+            Interpreter = str(candidate)
+            break
+    try:
+        proc = subprocess.run([Interpreter, "-c", _MENU_AUSWERTUNG], cwd=control,
+                              capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"fehler": f"{type(exc).__name__}: {exc}"}
+    for line in reversed((proc.stdout or "").splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                return json.loads(line).get("menu") or {}
+            except ValueError:
+                break
+    return {"fehler": "menu read empty"}
+
+
+def _install_records() -> dict[str, dict[str, Any]]:
+    """Die Installationsdatensätze: Modellname -> Dateiinhalt (install/strata-<name>.json)."""
+    records: dict[str, dict[str, Any]] = {}
+    if not INSTALL_FOLDER.is_dir():
+        return records
+    for p in sorted(INSTALL_FOLDER.glob("strata-*.json")):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        name = str(data.get("model_name") or p.name[len("strata-"):-len(".json")])
+        data["_datei"] = p.name[len("strata-"):-len(".json")]
+        records[name] = data
+    return records
+
+
+def _pfade_aus_args(args: list[str]) -> list[str]:
+    """Jede absolute Datei oder Ordner, die in den Startargumenten genannt wird (Modelldateien,
+    Packs, Vision-Scheibe, Zieher, tokenizer)."""
+    pfade = []
+    for token in args:
+        token = str(token)
+        if token.startswith("/") and len(token) > 1 and not token.startswith("-"):
+            pfade.append(token)
+    return pfade
+
+
+def models_installed() -> list[dict[str, Any]]:
+    """Was installiert ist: der Installordner mit Modellname, Baugrößen-Pfad und Dateigrößen.
+    Der `id` ist der Name der Installationsdatei — mit ihr fragt `models inspect` nach.
+    Laufzeit-Erzeugnisse (der Expert-Cache im Ordner cache/) zählen nicht als fehlend: Strata
+    schreibt sie beim Dienen selbst neu."""
+    out = []
+    for name, data in sorted(_install_records().items()):
+        pfade = _pfade_aus_args(list(data.get("args") or []))
+        tokenizer = str(data.get("tokenizer") or "")
+        if tokenizer:
+            pfade.append(tokenizer)
+        groessen, gesamt, fehlt, laufzeit = {}, 0, 0, 0
+        for pfad in dict.fromkeys(pfade):
+            p = Path(pfad)
+            try:
+                if p.is_dir():
+                    groeße = sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
+                elif p.is_file():
+                    groeße = p.stat().st_size
+                else:
+                    if p.parent.name == "cache":
+                        laufzeit += 1
+                    else:
+                        fehlt += 1
+                    continue
+            except OSError:
+                fehlt += 1
+                continue
+            groessen[pfad] = groeße
+            gesamt += groeße
+        datei = p.name[len("strata-"):-len(".json")]
+        out.append({"modellname": name, "id": str(data.get("_datei") or datei),
+                    "arch": str(data.get("arch") or ""),
+                    "pfade": sorted(groessen), "groessen": groessen, "gesamt_bytes": gesamt,
+                    "fehlend": fehlt, "laufzeit_cache": laufzeit})
+    return out
+
+
+def _dienende_modellnamen() -> set[str]:
+    """Die Modellnamen, die gerade dienen (Launch-Auskunft des Terminals oder eigener Worker)."""
+    namen = set()
+    for lauf in run_info():
+        name = str(lauf.get("name") or lauf.get("model_name") or "").strip()
+        if name:
+            namen.add(name)
+    return namen
+
+
+def models_inspect(name: str, timeout: int = 180) -> dict[str, Any]:
+    """Stratas eigene Gesundheitsauskunft zu einem installierten Modell: Komponenten,
+    Grunde fur fehlendes und ob es mit dieser Fassung laeuft (`execution_compatibility`).
+    Readend; das Terminal inspected nur."""
+    cmd = strata_command() + ["models", "inspect", name, "--output", "json"]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"fehler": f"{type(exc).__name__}: {exc}"}
+    for line in (proc.stdout or "").splitlines():
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                return json.loads(line)
+            except ValueError:
+                continue
+    return {"fehler": "inspect output empty"}
+
+
+def _launch_configs_fuer_den_model(model_pfade: set[str], name: str) -> list[str]:
+    """Die Launch-Config-Dateien, die genau diesem Modell gelten: sie nennen eine seiner Dateien
+    und tragen keinen anderen Modellnamen. Eine Config mit einem fremden Modellnamen bleibt
+    stehen, auch wenn sie dieselbe geteilte Datei (Vision, Zieher) nennt."""
+    out: list[str] = []
+    if not RUN_FOLDER.is_dir():
+        return out
+    model_namen = {Path(p).name for p in model_pfade if p}
+    if not model_namen:
+        return out
+    for p in sorted(RUN_FOLDER.glob("*.json")):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        genutzte = set(_pfade_aus_args(list(data.get("args") or [])))
+        genutzte.update(_pfade_aus_args(list(data.get("args_written") or [])))
+        if not model_namen & {Path(x).name for x in genutzte}:
+            continue
+        model_name = str(data.get("model_name") or "")
+        if model_name and model_name != name:
+            continue
+        out.append(str(p))
+    return out
+
+
+def model_loeschen(name: str, *, bestaetigt: bool = False) -> dict[str, Any]:
+    """Was das Löschen eines Modells wäre oder ist.
+
+    Geplant sind: die Dateien und Ordner aus den Startargumenten (nur die, die kein anderer
+    Installationsdatensatz mehr braucht), die Installationsdatei, das Protokoll, das Startskript
+    daneben und die Launch-Config-Dateien, die genau dieses Modell starten. Engine-Bestandteile
+    unter components/ bleiben immer stehen, weil sie mehreren Modellen dienen. Ein Modell, das
+    gerade dient, wird abgelehnt.
+    """
+    records = _install_records()
+    record = records.get(name)
+    if record is None:
+        return {"fehler": f"Model not installed: {name}"}
+    if name in _dienende_modellnamen():
+        return {"fehler": f"Model is serving now - stop it first: {name}"}
+    andere_pfade: set[str] = set()
+    for andere_name, andere in records.items():
+        if andere_name == name:
+            continue
+        andere_pfade.update(_pfade_aus_args(list(andere.get("args") or [])))
+        andere_pfade.update(_pfade_aus_args(list(andere.get("args_written") or [])))
+    model_pfade = [p for p in dict.fromkeys(_pfade_aus_args(list(record.get("args") or []))
+                                           + [str(record.get("tokenizer") or "")]) if p]
+    eigene_configs = _launch_configs_fuer_den_model(set(model_pfade), name)
+    komponenten = str(HOME / ".local/share/strata/components")
+    pfade: list[dict[str, Any]] = []
+    gesamt = 0
+    for pfad in model_pfade:
+        p = Path(pfad)
+        if not p.exists():
+            continue
+        if str(p).startswith(komponenten):
+            continue                                   # geteilte Engine bleibt immer stehen
+        if str(p) in andere_pfade or any(str(p) in andere for andere in andere_pfade):
+            pfade.append({"pfad": str(p), "bytes": 0, "bleibt": "shared"})
+            continue
+        try:
+            größe = (sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
+                     if p.is_dir() else p.stat().st_size)
+        except OSError:
+            continue
+        pfade.append({"pfad": str(p), "bytes": größe})
+        gesamt += größe
+    datei = str(record.get("_datei") or name)
+    zusatz = [INSTALL_FOLDER / f"strata-{datei}.json", INSTALL_FOLDER / f"strata-{datei}.log",
+              INSTALL_FOLDER / f"run-{datei}.sh"]
+    plan = {"modellname": name, "pfade": pfade, "gesamt_bytes": gesamt,
+            "configs": eigene_configs,
+            "zusatz": [str(p) for p in zusatz if p.exists()]}
+    if not bestaetigt:
+        return {"bestaetigung": plan}
+    protokoll = []
+    for eintrag in pfade:
+        p = Path(eintrag["pfad"])
+        try:
+            if p.is_dir():
+                shutil.rmtree(p)
+            else:
+                p.unlink()
+            done = Path(str(p) + ".done")
+            if done.is_file():
+                done.unlink()
+            protokoll.append({"pfad": str(p), "erg": "removed"})
+        except OSError as exc:
+            protokoll.append({"pfad": str(p), "erg": f"works not: {exc}"})
+    for p in zusatz:
+        try:
+            if p.exists():
+                p.unlink()
+                protokoll.append({"pfad": str(p), "erg": "removed"})
+        except OSError as exc:
+            protokoll.append({"pfad": str(p), "erg": f"works not: {exc}"})
+    for p in eigene_configs:
+        try:
+            Path(p).unlink()
+            protokoll.append({"pfad": p, "erg": "removed"})
+        except OSError as exc:
+            protokoll.append({"pfad": p, "erg": f"works not: {exc}"})
+    return {"geloescht": name, "protokoll": protokoll, "gesamt_bytes": gesamt}

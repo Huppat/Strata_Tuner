@@ -59,6 +59,27 @@ Two buttons sit at the top of the options page:
 
 That second button matters because the terminal does not see everything. A model that the tuner started (a restart after applying or measuring) is unknown to the terminal: `strata launch --stop` there reports “Nothing from `strata launch` is running” while the model is still serving. The tuner asks each known port directly and ends only processes it recognizes as a Strata server — a foreign process on a port is reported, not stopped. The helper on port 8790 is never stopped, and the same route works in the reduced LAN view (`aktion: "alle_stoppen"`).
 
+## Manage models
+
+The button **Manage models** (or the address `/models.html`) opens the models page. It shows
+every family the installed Strata Control can set up, grouped by the maker of each build
+(Unsloth, Kujirachan, ISTA-DASLab, …):
+
+- **Install button where Strata downloads.** Also for the extra quants that stand outside
+  Strata's own menu: they carry the badge “not in the menu — Strata downloads it on name”.
+  **your own file / community files** builds have no button: Strata does not download them;
+  the family's online folders (Hugging Face) are linked right at the family.
+- **Installed models** carry a green badge, the place they take on disk and a Delete button.
+- **Broken / incomplete:** the page asks Strata itself (`strata models inspect`) and collects
+  every install that is missing files or parts (a model that cannot serve) in one card at the
+  end. **Repair** re-downloads just what is missing — existing files stay untouched. Repair is
+  offered only where Strata can download the build.
+- **One download at a time:** the header on both pages shows the running setup with its
+  progress in percent.
+- Family and maker groups fold away; groups with installed or broken models open by
+  themselves. **Reload the list** reads menu, installs and health checks fresh without the
+  15-minute cache.
+
 ## The components
 
 | File | What it does |

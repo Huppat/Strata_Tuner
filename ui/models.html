@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strata Tuner — Models</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="bar" id="bar">
+<header class="head">
+  <div class="brand">
+    <h1 data-key="ui.models.title">Models</h1>
+    <p class="short" data-key="ui.models.short">Every model Strata can set up — installed ones are marked, the rest can be installed right here.</p>
+  </div>
+  <div class="head-right">
+    <span id="dl-chip" class="dl-chip hidden" title=""></span>
+    <div class="run" id="free-space"></div>
+  </div>
+</header>
+
+<section class="tool">
+  <a class="link" href="/" data-key="ui.models.back">back to the options</a>
+  <button id="refresh" class="secondary" data-key="ui.models.refresh">Reload the list</button>
+  <span class="note" id="models-note"></span>
+</section>
+</div>
+
+<main>
+  <section class="card" id="install-card">
+    <h2 data-key="ui.install.card">Install run</h2>
+    <p class="note" id="install-meldung"></p>
+    <div class="install-bar"><div id="install-bar" class="install-bar-fuellung"></div></div>
+    <div class="action">
+      <button id="install-abort" class="secondary danger hidden" data-key="ui.install.hide_log">Hide the log</button>
+    </div>
+    <pre class="result" id="install-log"></pre>
+  </section>
+
+  <div id="familien"></div>
+</main>
+
+<footer class="footer">
+  <span id="footer-links"></span>
+</footer>
+<script src="models.js"></script>
+</body>
+</html>
