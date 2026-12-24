@@ -23,6 +23,7 @@
  "apply.condition.draft_dflash2": "drafting (or --draft) has to be dflash2 or auto for this",
  "apply.condition.draft_on": "without a draft (drafting, --mtp, --suffix-draft or --draft) this value does nothing",
  "apply.condition.dspark_on": "--dspark has to be on or auto for this",
+ "apply.condition.expert_arena": "this needs the expert read from files (--mmap-experts) or the stay-in-memory mode (--resident-experts), which sets both",
  "apply.condition.expert_profile": "this needs an expert table (--expert-profile)",
  "apply.condition.io_prefetch": "reading ahead is turned off with STRATA_IO_PREFETCH=0",
  "apply.condition.layer_split": "this needs the split across cards turned on (--layer-split or --gpu-roles)",

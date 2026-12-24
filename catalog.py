@@ -249,6 +249,7 @@ ENGINE_OPTS: tuple[Opt, ...] = (
         result="option.resident_experts.result"),
     Opt("--resident-cpu-experts", "vram", "option.resident_cpu_experts.text",
         "bool", "engine", answer="placement", families=QWEN,
+        needs=("expert_arena", "expert_profile"),
         result="option.resident_cpu_experts.result"),
     Opt("--resident-budget-gib", "vram", "option.resident_budget_gib.text",
         "zahl", "engine", min=0, answer="placement", families=QWEN,

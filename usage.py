@@ -91,6 +91,12 @@ def conditions(u: Environment) -> dict[str, tuple[bool, str, dict[str, object]]]
     arena = "--mmap-experts" in a or "--resident-experts" in a or u.value("--resident-budget-gib") is not None
     set_value("resident_or_arena", "--resident-experts" in a or arena,
           "apply.condition.resident_or_arena")
+    # Die Engine selbst verlangt zu `--resident-cpu-experts` das mmap (oder die Kurzform
+    # `--resident-experts`) und eine stehende `--expert-profile`-Vorlage: ohne sie endet der Start
+    # (Engine 0.1.93 und 0.1.94 schreiben „--resident-cpu-experts requires --mmap-experts and a
+    # static --expert-profile“, am 24.12.2026 siebenmal in einem Engine-Protokoll gelesen).
+    set_value("expert_arena", "--mmap-experts" in a or "--resident-experts" in a,
+          "apply.condition.expert_arena")
     set_value("expert_profile", u.value("--expert-profile") is not None,
           "apply.condition.expert_profile")
     scaling = (u.value("--rope-scaling") or "").lower()
