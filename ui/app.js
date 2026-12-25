@@ -174,7 +174,6 @@ function configOptionBuild(k) {
   if (k.art === "run") extra.push(t("ui.config.not_saved"));
   if (k.art === "modell") extra.push(t("ui.config.model_without_start"));
   if (k.art === "zusatz") extra.push(t("ui.config.added"));
-  if (k.port_konflikt) extra.push(t("ui.config.port_conflict", { zahl: k.port_konflikt }));
   if (!k.schreibbar) extra.push(t("ui.config.not_loadable"));
   option.textContent = [k.anzeige, ...extra].filter(Boolean).join(" · ");
   option.title = [k.hinweis,
@@ -1367,7 +1366,7 @@ setInterval(downloadChipUpdate, 5000);
 // geänderter Port-Konflikt soll ohne Neuladen zu sehen sein. Gebaut wird nur, wenn sich etwas
 // geändert hat — sonst verschwindet mitten in der Auswahl der gerade offene Eintrag.
 function configListSign(configs) {
-  return (configs || []).map((k) => [k.pfad, k.anzeige, k.port, k.laeuft, k.port_konflikt,
+  return (configs || []).map((k) => [k.pfad, k.anzeige, k.port, k.laeuft,
     k.schreibbar].join("|")).join("\n");
 }
 async function configListCheck() {
@@ -1601,23 +1600,6 @@ function checkShow(bericht) {
       files.append(chip);
     }
     field.append(files);
-  }
-
-  if (bericht.konflikte && bericht.konflikte.length) {
-    const block = document.createElement("div");
-    block.className = "check-conflicts";
-    const note = document.createElement("span");
-    note.className = "chip warn";
-    note.textContent = t("helper.check.port_shared", { zahl: bericht.konflikte.length });
-    block.append(note);
-    for (const other of bericht.konflikte) {
-      const chip = document.createElement("span");
-      chip.className = "chip warn";
-      chip.textContent = `${other.anzeige} · ${t("ui.config.port_on", { port: other.port })}`;
-      chip.title = other.pfad;
-      block.append(chip);
-    }
-    field.append(block);
   }
 }
 

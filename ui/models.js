@@ -272,13 +272,6 @@ function modellCheckShow(bericht) {
       ok.textContent = t("ui.check.befund.startbar");
       card.append(ok);
     }
-    for (const other of einzel.konflikte || []) {
-      const chip = document.createElement("span");
-      chip.className = "chip warn";
-      chip.textContent = `${other.anzeige} · ${t("ui.config.port_on", { port: other.port })}`;
-      chip.title = other.pfad;
-      card.append(chip);
-    }
     field.append(card);
   }
 }

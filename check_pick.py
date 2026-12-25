@@ -280,22 +280,11 @@ def eigene_fassung() -> None:
             strata_io.EINSTELLUNGEN = einstellungen
 
 
-def konflikt_zaehler() -> None:
-    """Der Port-Zähler hängt an jeder Liste: `/api/folder` und `/api/beginning` müssen ihn beide
-    mitgeben, sonst verschwindet der Konfliktblick beim periodischen Nachsehen der Oberfläche."""
-    import tuner
-
-    erg = tuner.port_conflicts([{"port": 8080}, {"port": 8080}, {"port": 8090}, {}])
-    if [e["port_konflikt"] for e in erg] != [1, 1, 0, 0]:
-        fund(f"der Port-Zähler stimmt nicht: {[e.get('port_konflikt') for e in erg]}")
-
-
 def main() -> int:
     for name, probe in (("Haus-Regeln", haus_regeln), ("Rollen der Dateien", rollen),
                         ("eine fremde Config aufnehmen", aufnehmen), ("ohne Startdatei", stuck),
                         ("eine Datei ohne args", schutz), ("die eigene Fassung benutzen",
-                                                            eigene_fassung),
-                        ("der Port-Zähler der Liste", konflikt_zaehler)):
+                                                            eigene_fassung)):
         print(f"{name}:")
         probe()
     print("geprüft" if not FEHLER else f"{FEHLER} Fund")

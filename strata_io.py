@@ -1640,14 +1640,14 @@ def start_check(path: str) -> dict[str, Any]:
     if not p.is_file():
         punkt("datei", "fehler", language.t("helper.check.file_gone"), str(p))
         return {"pfad": path, "ok": False, "befund": "nicht_startbar", "prüfung": funde,
-                "dateien": [], "port": {}, "konflikte": []}
+                "dateien": [], "port": {}}
     try:
         data = read_config(path)
     except (OSError, ValueError) as exc:
         punkt("datei", "fehler", language.t("helper.check.file_unreadable",
                                             values={"exc": exc}), str(p))
         return {"pfad": path, "ok": False, "befund": "nicht_startbar", "prüfung": funde,
-                "dateien": [], "port": {}, "konflikte": []}
+                "dateien": [], "port": {}}
     punkt("datei", "ok", language.t("helper.check.file_here"), str(p))
 
     # 1. die Dateien derselben Konfiguration über alle Ordner
@@ -1752,10 +1752,11 @@ def start_check(path: str) -> dict[str, Any]:
     for doppel in _flag_dopplungen(data):
         punkt("regeln", "warnung", language.t("helper.check.flag_twice"), doppel)
 
-    # 6. der Port und die anderen Configs, die denselben Port nennen
+    # 6. der Port: frei, von dieser Config belegt oder von einem laufenden Modell belegt. Dass
+    # mehrere Configs denselben Port nennen, ist die Regel — es kann immer nur eine laufen — und
+    # wird deshalb nicht gemeldet.
     port = int(data.get("port") or 0)
     port_stand: dict[str, Any] = {}
-    konflikte: list[dict[str, Any]] = []
     if port:
         pid = worker_on_port(port)
         eigene = config_on_port(port)
@@ -1766,20 +1767,10 @@ def start_check(path: str) -> dict[str, Any]:
             port_stand = {"port": port, "zustand": "dieselbe", "wer": eigene}
             punkt("port", "ok", language.t("helper.check.port_itself"), eigene)
         else:
-            # Ein anderer Server auf dem Port hindert am Start nicht: der Tuner macht den Port frei
-            # und startet diese Datei. Aber er verdrängt den anderen — das muss als Konflikt da stehen.
+            # Der Tuner macht den Port frei und startet diese Datei; das laufende Modell geht aus.
             port_stand = {"port": port, "zustand": "fremd", "wer": eigene or f"pid {pid}"}
-            punkt("port", "warnung", language.t("helper.check.port_other"),
+            punkt("port", "hinweis", language.t("helper.check.port_other"),
                   eigene or f"pid {pid}")
-        for k in configs():
-            if k["pfad"] == str(p) or int(k.get("port") or 0) != port:
-                continue
-            konflikte.append({"pfad": k["pfad"], "anzeige": k["anzeige"], "port": port,
-                              "modell": k["modell"]})
-        if konflikte:
-            punkt("port", "warnung",
-                  language.t("helper.check.port_shared", values={"zahl": len(konflikte)}),
-                  port)
     else:
         punkt("port", "warnung", language.t("helper.check.port_missing"), "")
 
@@ -1807,7 +1798,7 @@ def start_check(path: str) -> dict[str, Any]:
     warnungen = [f for f in funde if f["befund"] == "warnung"]
     befund = "nicht_startbar" if fehler else ("startbar_mit_warnung" if warnungen else "startbar")
     return {"pfad": str(p), "ok": not fehler, "befund": befund, "prüfung": funde,
-            "dateien": dateien, "port": port_stand, "konflikte": konflikte,
+            "dateien": dateien, "port": port_stand,
             "engine": {"pfad": engine, "version": info["version"], "familie": info["familie"]},
             "modell": str(data.get("model_name") or ""), "speicher": speicher}
 

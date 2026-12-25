@@ -618,30 +618,12 @@ def last_sweep() -> dict:
     return state
 
 
-def port_conflicts(configs: list[dict]) -> list[dict]:
-    """Der Zähler, der auf jeder Config sitzt: wie viele andere denselben Port nennen.
-
-    Zwei Configs auf demselben Port sind ein Konflikt, den man ohne jede Engine-Befragung sieht:
-    startet eine, verdrängt sie die andere. Der Zähler hängt an der Liste, damit die Oberfläche ihn
-    zeigen kann, bevor jemand prüft.
-    """
-    anzahl: dict[int, int] = {}
-    for eintrag in configs:
-        port = int(eintrag.get("port") or 0)
-        if port:
-            anzahl[port] = anzahl.get(port, 0) + 1
-    for eintrag in configs:
-        port = int(eintrag.get("port") or 0)
-        eintrag["port_konflikt"] = max(0, anzahl.get(port, 0) - 1) if port else 0
-    return configs
-
-
 def beginning() -> dict:
     try:
         pending = strata_io.run_info()
     except Exception:                                        # noqa: BLE001 - die Seite soll auch ohne Terminal laden
         pending = []
-    configs = port_conflicts(strata_io.configs(EXTRA_FOLDER))
+    configs = strata_io.configs(EXTRA_FOLDER)
     return {"gruppen": catalog.groups_text(),
             "runden_vorgabe": sweep.ROUNDS_DEFAULT_VALUE,
             "rauschen_warnung": measure.NOISE_WARNING,
@@ -1367,13 +1349,13 @@ class Treatment(BaseHTTPRequestHandler):
                 answer = self._pick(body)
                 if answer.get("pfad"):
                     answer = datei_aufnehmen(answer["pfad"]) | {
-                        "configs": port_conflicts(strata_io.configs(EXTRA_FOLDER))}
+                        "configs": strata_io.configs(EXTRA_FOLDER)}
                 self._json(answer)
             elif path == "/api/plan":
                 self._json(plan_write(body.get("pfad", ""), body.get("plan") or {}))
             elif path == "/api/folder":
                 EXTRA_FOLDER.extend([p for p in body.get("pfade", []) if p])
-                self._json({"configs": port_conflicts(strata_io.configs(EXTRA_FOLDER))})
+                self._json({"configs": strata_io.configs(EXTRA_FOLDER)})
             else:
                 self._json({"fehler": language.t("helper.address_unknown")}, 404)
         except Exception as exc:                                       # noqa: BLE001 - der Grund gehört in den Bildschirm
