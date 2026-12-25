@@ -554,6 +554,29 @@ def _haus_ankern(wert: Any, haus: str) -> Any:
     return wert
 
 
+def _uebernahme_gemerkt(quell_pfad: str) -> str:
+    """Der eigene Name, unter dem diese Datei schon übernommen wurde — oder „“."""
+    notiert = str(((einstellungen_lesen().get("uebernommen") or {}).get(str(quell_pfad)) or ""))
+    if not notiert or not re.fullmatch(r"[A-Za-z0-9._-]+", notiert):
+        return ""
+    return notiert if (RUN_FOLDER / f"{notiert}.json").is_file() else ""
+
+
+def _uebernahme_merken(quell_pfad: str, ziel_name: str) -> None:
+    """Merken, welche eigene Konfiguration aus dieser Datei hervorgegangen ist.
+
+    Ohne dieses Merken wäre dieselbe Datei zweimal aufgenommen eine zweite Konfiguration mit
+    „-2“ daneben — in der Liste steht dann dieselbe Konfiguration zweimal."""
+    try:
+        werte = einstellungen_lesen()
+        notiert = werte.get("uebernommen") or {}
+        notiert[str(quell_pfad)] = str(ziel_name)
+        werte["uebernommen"] = notiert
+        einstellungen_schreiben(werte)
+    except OSError:
+        pass
+
+
 def config_importieren(pfad: str, *, reporter=None) -> dict[str, Any]:
     """Eine Konfiguration aus einem anderen Haus in die eigene Anlage übernehmen.
 
@@ -576,6 +599,10 @@ def config_importieren(pfad: str, *, reporter=None) -> dict[str, Any]:
                 "dateien": sorted(grund["dateien"].values())}
 
     slug = str(grund["slug"] or Path(str(pfad)).stem)
+    schon = _uebernahme_gemerkt(str(pfad))
+    if schon:
+        return {"ok": True, "pfad": str(RUN_FOLDER / f"{schon}.json"), "slug": schon,
+                "hinweis": language.t("helper.config_taken_over_before", values={"name": schon})}
     ziel = slug
     folge = 1
     while (RUN_FOLDER / f"{ziel}.json").is_file() or (DEFAULTS_FOLDER / f"{ziel}.json").is_file():
@@ -612,6 +639,7 @@ def config_importieren(pfad: str, *, reporter=None) -> dict[str, Any]:
         daten = read_config(lauf_pfad)
         if heal_paths(daten):
             write_config(daten, backup=False)
+    _uebernahme_merken(str(pfad), ziel)
     return {"ok": True, "pfad": lauf_pfad or geschrieben[0], "slug": ziel,
             "herkunft": haus, "dateien": geschrieben,
             "hinweis": language.t("helper.config_taken_over_note", values={"name": ziel})}

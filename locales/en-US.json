@@ -165,6 +165,7 @@
  "helper.config_shows_own": "the chosen file is on another drive — shown and saved is your own copy {datei}",
  "helper.config_shows_start": "the chosen file has no options of its own — shown and saved is its start file {datei}",
  "helper.config_taken_over": "taken over: {rolle} → {datei}",
+ "helper.config_taken_over_before": "this file was taken over before — {name} is the config in your own folders",
  "helper.config_taken_over_note": "the config {name} was copied into your own folders; the original stays untouched",
  "helper.count_unreadable": "the value Strata computes ({rechnung}) cannot be read from this config: {flag} is in neither list",
  "helper.dmtp5_missing": "no DMTP5 shard was found beside this .strata pack; install the drafting shard before turning drafting on",

@@ -127,9 +127,11 @@ def aufnehmen() -> None:
 
         # Die eigenen Ordner des Helfers zeigen in den Vorgabeordner des Prüfers.
         eigen, vorgaben = strata_io.RUN_FOLDER, strata_io.DEFAULTS_FOLDER
+        heimat = strata_io.EINSTELLUNGEN
         try:
             strata_io.RUN_FOLDER = basis / "eigen" / ".local/state/strata/launch"
             strata_io.DEFAULTS_FOLDER = basis / "eigen" / ".config/strata/launch-presets"
+            strata_io.EINSTELLUNGEN = basis / "einstellungen.json"
             hole = strata_io.config_importieren(str(profil))
             if not hole.get("ok"):
                 fund(f"die Übernahme misslingt: {hole.get('fehler')}")
@@ -156,14 +158,29 @@ def aufnehmen() -> None:
             if not str(unveraendert.get("cwd", "")).startswith(str(haus)):
                 fund("das Original auf dem anderen Laufwerk ist verändert")
 
-            # Namensstreit: dieselbe Datei noch einmal aufgenommen muß einen neuen Namen bekommen.
+            # Dieselbe Datei noch einmal aufgenommen: gemeint ist dieselbe Konfiguration, nicht
+            # eine zweite Kopie mit „-2“ daneben.
             zweite = strata_io.config_importieren(str(profil))
             if not zweite.get("ok"):
                 fund(f"die zweite Übernahme misslingt: {zweite.get('fehler')}")
-            elif Path(str(zweite["pfad"])).name == f"{slug}.json":
-                fund("ein Namensstreit wird nicht aufgelöst")
+            elif Path(str(zweite["pfad"])) != Path(str(hole["pfad"])):
+                fund(f"die zweite Übernahme legt eine zweite Config an: {zweite.get('pfad')}")
+            elif slug not in str(zweite.get("hinweis") or ""):
+                fund(f"die vorhandene Übernahme wird nicht genannt: {zweite.get('hinweis')}")
+
+            # Eine andere Datei mit demselben Namen ist noch nicht übernommen: die bekommt „-2“.
+            anderes = schreibe(basis / "mnt" / "Anderes" / "home" / "bo" /
+                               f".local/state/strata/launch/{slug}.json",
+                               {"model_name": "Andere Config", "family": "qwen", "port": 8090,
+                                "args": ["--model", "/sonst/eine/gguf"]})
+            dritte = strata_io.config_importieren(str(anderes))
+            if not dritte.get("ok"):
+                fund(f"die andere Datei wird nicht übernommen: {dritte.get('fehler')}")
+            elif Path(str(dritte["pfad"])).name == f"{slug}.json":
+                fund("ein Namensstreit mit einer anderen Quelle wird nicht aufgelöst")
         finally:
             strata_io.RUN_FOLDER, strata_io.DEFAULTS_FOLDER = eigen, vorgaben
+            strata_io.EINSTELLUNGEN = heimat
 
 
 def stuck() -> None:
@@ -227,10 +244,12 @@ def eigene_fassung() -> None:
         start = haus / f".local/state/strata/launch/{slug}.json"
         profil = haus / f".config/strata/profiles/launch-{slug}.json"
         eigen, vorgaben, heimat = strata_io.RUN_FOLDER, strata_io.DEFAULTS_FOLDER, strata_io.HOME
+        einstellungen = strata_io.EINSTELLUNGEN
         try:
             strata_io.HOME = basis / "eigen"
             strata_io.RUN_FOLDER = basis / "eigen" / ".local/state/strata/launch"
             strata_io.DEFAULTS_FOLDER = basis / "eigen" / ".config/strata/launch-presets"
+            strata_io.EINSTELLUNGEN = basis / "einstellungen.json"
             hole = strata_io.config_importieren(str(profil))
             if not hole.get("ok"):
                 fund(f"die Übernahme misslingt: {hole.get('fehler')}")
@@ -258,6 +277,7 @@ def eigene_fassung() -> None:
         finally:
             strata_io.RUN_FOLDER, strata_io.DEFAULTS_FOLDER = eigen, vorgaben
             strata_io.HOME = heimat
+            strata_io.EINSTELLUNGEN = einstellungen
 
 
 def main() -> int:
