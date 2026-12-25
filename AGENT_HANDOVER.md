@@ -46,14 +46,19 @@ Doku) und `README.de.md` (deutsch, inhaltlich gleich), `locales/en-US.json`
 ## 2. Aktueller Entwicklungsstand (aktualisiert am 25.12.2026, nacht)
 
 1. **Veröffentlicht und bei GitHub (origin/main): v0.1.18** (Tag `v0.1.18`,
-   GitHub-Release „Fassung 0.1.18“ mit `strata-tuner.zip`). Stand `f064340`.
+   GitHub-Release „Fassung 0.1.18“ mit `strata-tuner.zip`). Stand `1d31113`
+   (Installer ohne Nachfragen) und der Doku-Commit danach.
    Enthalten: der umgebaute Benchmark (Bench-Häkchen in der Optionsliste,
    rechte Karte nur mit Auswahl, Suchfeld über der Liste, Strata-Vorschläge
    als Zeilen), der Feldtyp „auto oder Zahl“ für `--expert-cache`, die
    Katalog-Korrekturen bei `--pool-affinity` (Engine-Ablehnung von `none`)
    und `--aux-cpus`, die Update-Heilung über alle Startordner, die
    Auswertung pro Option und pro Wert (`score.py`) und der Ausführbit
-   aller Skripte (43 Dateien). Prüfsuite 28 Prüfer, 0 Ausfälle.
+   Ausführbit aller Skripte (43 Dateien). Prüfsuite 28 Prüfer, 0 Ausfälle.
+   Dazu der Installer ohne jede Nachfrage (Benutzer, 25.12.2026 nacht): kein
+   Rückfrage-Dialog, keine Terminal-Frage, nur die Meldung am Ende
+   („Installation complete. The icon is on the desktop.“); `--yes` wird nur
+   noch hingenommen. `check_install.py` passt auf, dass keine Frage drinbleibt.
    Davor: v0.1.17 (Tag `v0.1.17`, Stand `c3a5010`: Installer ohne Sicherung,
    Heilung mit Vergleichslisten-Nachzug, Karte „Auswertung und Empfehlung“;
    Rechenkern `score.py`, Route `/api/auswertung`, Korb-Häkchen),
@@ -311,13 +316,13 @@ fehlerhaft lesbar) → jetzt fester Mosaik-Streifen über der Pfadspalte;
    `--aux-cpus` (statt Zahl 0–64: `off/auto`). Update-Heilung jetzt über alle
    Startordner (14 alte Paketpfade gefunden, u. a. control/0.1.67). Dazu der
    Ausführbit aller Skripte. Als **Fassung 0.1.18** released (Commit
-   `f064340`, Tag `v0.1.18`, `strata-tuner.zip` im GitHub-Release), hier
+   `1d31113`, Tag `v0.1.18`, `strata-tuner.zip` im GitHub-Release), hier
    installiert; Prüfsuite 28 Prüfer, 0 Ausfälle.
 
 ## 7. Git und Projektzustand (Stand 25.12.2026 nacht, dieses System)
 
 - Branch lokal: `f-english-code` == `origin/main` (Stand 25.12.2026 nacht:
-  `f064340`, Fassung 0.1.18; Tags `v0.1.16` bis `v0.1.18` sind bei GitHub,
+  `1d31113`, Fassung 0.1.18; Tags `v0.1.16` bis `v0.1.18` sind bei GitHub,
   Release-Assets jeweils `strata-tuner.zip`). Arbeitsbaum: sauber.
 - Auf diesem Rechner installiert: `~/Programme/strata-tuner` läuft auf 8790
   mit Fassung 0.1.18; 8080-Modellserver dabei durchgehend unberührt.
