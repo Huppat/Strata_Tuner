@@ -44,6 +44,11 @@
           data-title-key="ui.engine_stop.title"
           title="stop every Strata instance that is serving here — the tuner also stops models it started itself, which `strata launch --stop` does not know">Stop engine</button>
   <label class="field">
+    <input id="option-suche" type="search" data-placeholder-key="ui.option_search"
+           placeholder="search options by name" data-title-key="ui.option_search.title"
+           title="the search looks only through the option names, not through the explanations">
+  </label>
+  <label class="field">
     <span data-key="ui.group">Group</span>
     <select id="group"></select>
   </label>
@@ -83,6 +88,7 @@
       <span data-key="ui.column.test_value">Test value</span>
       <span data-key="ui.column.change">Change</span>
       <span data-key="ui.column.result">Result</span>
+      <span data-key="ui.column.bench">Bench</span>
     </div>
     <div id="options" class="options"></div>
   </section>
@@ -109,12 +115,12 @@
 
     <section class="card">
       <div class="cards-head">
-        <h2 data-key="ui.measure_run">Measurement run</h2>
+        <h2 data-key="ui.bench.title">Benchmark and measurement plan</h2>
         <button id="plan-clear" class="secondary" data-key="ui.measure_plan_empty"
                 data-title-key="ui.measure_plan_empty.title"
                 title="take every test value and range out of the measurement plan">Empty the plan</button>
       </div>
-      <p class="note" data-key="ui.measure_run.note">Run test values and ranges, measure and compare. Measured against the running model; the tuner stops the engine only for the candidates.</p>
+      <p class="note" data-key="ui.bench.note">Options appear here when you tick the Bench box in the option list: every ticked option shows its settings fields here, filled with the current value, else the default, else a sensible suggestion. “Measure one by one” measures every value on its own, one after the other, then the winners as a group. The number of measurements grows over the runs; the median in the evaluation stays the same for the same value. “Measure together”: one candidate with all changes at once. The tuner stops the engine only for the candidates.</p>
       <div id="plan" class="plan"></div>
       <div class="plan-control">
         <label class="field"><span data-key="ui.rounds_each_candidate">Rounds per candidate</span>
@@ -125,34 +131,27 @@
           <input id="threshold" type="number" min="0" max="20" step="0.5" value="3"
                  data-title-key="ui.swing.title"
                  title="compared against the larger of this value and the noise the baseline shows in this run"></label>
+        <label class="field"><span data-key="ui.bench.time">Time in minutes (one-by-one)</span>
+          <input id="bench-time" type="number" min="10" max="600" step="5" value="60"
+                 data-title-key="ui.bench.time.title"
+                 title="how long the one-by-one run may take; the last options that no longer fit are left out"></label>
       </div>
-      <div class="action">
-        <button id="sweep-start" class="primary" data-key="ui.measure_run_start">Start measurement run</button>
-        <button id="sweep-abort" class="secondary" data-key="ui.abort">Cancel</button>
-        <button id="fast" class="secondary" data-key="ui.fast_measure">Quick measurement</button>
-        <a class="link" href="/ergebnis.html"
-           data-key="ui.result_page">Open the result page</a>
-      </div>
-      <div id="sweep" class="sweep"></div>
-    </section>
-
-    <section class="card">
-      <h2 data-key="ui.auto_tune">Automatic tuning</h2>
-      <p class="note" data-key="ui.auto_tune.note">The speed options Strata measured are tested one after the other. When an option wins on both numbers (median and best round) and the three test requests still pass, it joins the group; at the end the group is measured again. Nothing is written — you apply it with “Save group”.</p>
-      <div id="options-listing" class="options-listing" data-key="ui.auto_tune.first_load">Load a config first.</div>
       <div class="plan-control">
-        <label class="field"><span data-key="ui.auto_time">Time in minutes</span>
-          <input id="auto-time" type="number" min="10" max="600" step="5" value="60"></label>
         <label class="field switch-field"><input id="auto-placement" type="checkbox" checked>
           <span data-key="ui.auto_placement">allow placement options</span></label>
         <label class="field switch-field"><input id="auto-non-repeatable" type="checkbox">
           <span data-key="ui.auto_non_repeatable">allow non-repeatable options</span></label>
       </div>
       <div class="action">
-        <button id="auto-start" class="primary" data-key="ui.auto_start">Start auto tuning</button>
-        <button id="auto-new" class="secondary" data-key="ui.options_new_load">Reload options</button>
-        <span class="note" id="auto-note"></span>
+        <button id="bench-einzeln" class="primary" data-key="ui.bench.einzel">Measure one by one</button>
+        <button id="bench-zusammen" class="secondary" data-key="ui.bench.zusammen">Measure together</button>
+        <button id="sweep-abort" class="secondary" data-key="ui.abort">Cancel</button>
+        <button id="fast" class="secondary" data-key="ui.fast_measure">Quick measurement</button>
+        <a class="link" href="/ergebnis.html"
+           data-key="ui.result_page">Open the result page</a>
       </div>
+      <span class="note" id="auto-note"></span>
+      <div id="sweep" class="sweep"></div>
     </section>
   </aside>
 </main>

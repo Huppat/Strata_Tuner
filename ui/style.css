@@ -214,7 +214,7 @@ main.view {
   /* Alles in Anteilen statt in festen Mindestbreiten: eine 7-Spalten-Zeile darf nie
    breiter werden als ihr Bereich (vorher 980 px Zwang, der rechts hinauslief). */
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 2.2fr) minmax(0, .95fr) minmax(0, .8fr)
-       minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1.25fr);
+       minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1.25fr) minmax(0, 42px);
   gap: 10px; align-items: center;
 }
 .line > * { min-width: 0; overflow-wrap: anywhere; }
@@ -343,9 +343,18 @@ details.events-block > summary::marker, details.scoring-history > summary::marke
 .vram-line input { flex: 1 1 70px; min-width: 0; padding: 4px 6px; font-size: 12px; }
 .vram-line button { padding: 3px 9px; font-size: 11.5px; }
 .plan { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
-.plan-line { display: grid; grid-template-columns: 1.4fr repeat(3, minmax(52px, .6fr)) 34px; gap: 6px; align-items: center; }
-.plan-line.test { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 34px minmax(88px, 104px); }
-.plan-line input { width: 100%; }
+.plan-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.plan-line .name { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
+.plan-line .values { font-size: .8rem; color: var(--text-mild); white-space: nowrap; }
+.plan-line input { flex: 1 1 90px; min-width: 90px; }
+.auto-int { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.auto-int input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--accent, #2563eb); cursor: pointer; }
+.auto-int input[type=number] { width: 100px; }
+.bench-cell { justify-self: center; text-align: center; }
+.bench-cell:empty::after { content: "·"; color: var(--text-mild); }
+.bench-cell input { width: 15px; height: 15px; accent-color: var(--accent, #2563eb); cursor: pointer; }
+.badge { font-size: .7rem; border: 1px solid var(--edge); border-radius: 999px; padding: 1px 7px;
+  margin-left: 6px; color: var(--text-mild); }
 .plan-control { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
 .sweep { margin-top: 12px; font-size: 12.5px; }
@@ -378,6 +387,7 @@ details.events.small summary { cursor: pointer; color: var(--text-mild); }
   .line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 10px; }
   .line .tun { grid-column: 1 / -1; }
   .line .verdict { grid-column: 1 / -1; }
+  .line .bench-cell { grid-column: 1 / -1; justify-self: start; }
   .plan-line { grid-template-columns: 1.2fr repeat(3, minmax(44px, .6fr)) 30px; }
   .plan-line.test { grid-template-columns: 1.2fr minmax(0, 1fr) 30px 84px; }
 }

@@ -1,7 +1,8 @@
 "use strict";
 
 const state = { beginning: {}, config: null, options: [], basket: new Map(), measurePlan: new Map(),
-                  ranges: new Map(), port: null, key: null };
+                  vorlagen: [], vorlagenInfo: null, vorlagenHinweis: "",
+                  port: null, key: null };
 
 // Jede Config-Aktion bekommt eine eigene Folge: geht eine ältere Anfrage zu spät ein, darf sie die
 // gerade geöffnete Config nicht mehr überschreiben (21.12.2026: die erste Config der Liste gewann).
@@ -248,7 +249,20 @@ async function planLoad(path) {
       return entry;
     };
     state.measurePlan = new Map(Object.entries(plan.messplan || {}).map(([k, v]) => [k, entries(v)]));
-    state.ranges = new Map(Object.entries(plan.bereiche || {}).map(([k, v]) => [k, entries(v)]));
+    // Ein gespeicherter Plan von vor dem 25.12.2026 konnte noch „bereiche“ mit Wertelisten
+    // enthalten: die Werte wandern in den Plan, mehr als zehn pro Option sind nicht vorgesehen.
+    for (const [name, bereich] of Object.entries(plan.bereiche || {})) {
+      const eintrag = entries(bereich);
+      if (state.measurePlan.has(name)) continue;
+      if (eintrag.text !== undefined) {
+        eintrag.werte = String(eintrag.text).split(/[;\n]+/).map((w) => w.trim()).filter((w) => w);
+        delete eintrag.text;
+      } else if (eintrag.von !== undefined) {
+        continue;                       // ein alter Bereich ohne Werteliste: neu ankreuzen statt schätzen
+      }
+      delete eintrag.von; delete eintrag.bis; delete eintrag.schritte;
+      if ((eintrag.werte || []).length) state.measurePlan.set(name, eintrag);
+    }
     if (!state.basket.size) state.basket = new Map(Object.entries(plan.korb || {}));
   } catch (errors) {
     // Ein leerer Plan ist der Normalfall; die Fehlermeldung bringt sonst nur durcheinander.
@@ -263,7 +277,6 @@ function planSecure() {
     try {
       await send("/api/plan", { pfad: state.config.pfad, plan: {
         messplan: Object.fromEntries(state.measurePlan),
-        bereiche: Object.fromEntries(state.ranges),
         korb: Object.fromEntries(state.basket),
       } });
     } catch (errors) {
@@ -295,7 +308,6 @@ async function configOpen(path) {
   if (state.config && state.config.pfad !== ziel) {
     // Andere Config = andere Optionen: der Messplan passt dann nicht mehr.
     state.measurePlan.clear();
-    state.ranges.clear();
   }
   state.config = payload;
   autoOptionsLoad(ziel, sequence);
@@ -340,6 +352,7 @@ function defaultText(opt) {
 
 function valuesPossible(opt) {
   if (opt.typ === "bool") return t("ui.values.on_off");
+  if (opt.typ === "auto_int") return t("ui.values.auto_number");
   if (opt.typ === "reasoning") return opt.werte.join(" · ") + " " + t("ui.values.reasoning_number");
   const nummerisch = opt.typ === "int" || opt.typ === "number";
   if (opt.werte && opt.werte.length && !nummerisch) return opt.werte.join(" · ");
@@ -378,6 +391,8 @@ function optionsShow() {
   const onlyPossible = $("only-possible").checked;
   const alsoDiagnosis = $("also-diagnosis").checked;
   const onlySpeed = $("only-speed").checked;
+  // Die Suche nennt nur die Optionsnamen: Beschreibungen mitzusuchen verwischt sonst die Gruppen.
+  const suche = String(($("option-suche") || {}).value || "").trim().toLowerCase();
   const container = $("options");
   container.innerHTML = "";
   let visible = 0;
@@ -400,7 +415,8 @@ function optionsShow() {
       if (groupFilter && groupId !== groupFilter) continue;
       if (!alsoDiagnosis && groupId === "developer") continue;
       const lines = inClass.filter((z) => z.opt.gruppe === groupId)
-        .filter((z) => !onlySpeed || z.opt.tempo);
+        .filter((z) => !onlySpeed || z.opt.tempo)
+        .filter((z) => !suche || String(z.opt.name).toLowerCase().includes(suche));
       const viable = lines.filter((z) => z.urteil.anwendbar)
         .sort((a, b) => a.opt.name.localeCompare(b.opt.name));
       const notViable = lines.filter((z) => !z.urteil.anwendbar)
@@ -411,7 +427,18 @@ function optionsShow() {
       for (const line of shown) { container.append(lineBuild(line)); visible += 1; }
     }
   }
-  if (!visible) container.innerHTML = `<p class="empty">${t("ui.no_option")}</p>`;
+  if (!visible && !state.vorlagen.some((vorlage) => istPaket(vorlage))) {
+    container.innerHTML = `<p class="empty">${t("ui.no_option")}</p>`;
+  }
+  // Strata-Vorschläge: Pakete und Optionen, die Strata selbst misst, erscheinen als Zeilen
+  // in der Liste — mit Bench-Häkchen; ein Klick setzt das ganze Paket in den Messplan.
+  const vorschlagsZeilen = state.vorlagen.filter((vorlage) => istPaket(vorlage) &&
+    ((vorlage.etikett || "") + " " + (vorlage.id || "") + " " +
+     (vorlage.aenderungen || []).map((a) => a.name).join(" ")).toLowerCase().includes(suche));
+  if (vorschlagsZeilen.length) {
+    container.append(trenner(t("ui.bench.vorschlaege"), "group", "group"));
+    for (const vorlage of vorschlagsZeilen) container.append(vorschlagZeile(vorlage));
+  }
 }
 
 function trenner(caption, classNames, art) {
@@ -515,8 +542,57 @@ function lineBuild(line) {
     }
   }
   nodes.append(verdictNode);
+
+  // Die Bench-Box in der letzten Spalte: nur messbare Zeit-Optionen kommen in den Messplan.
+  // Pfade (`--expert-profile`, `--draft-model`) sind im Benchmark wertlos — der Wert ist eine
+  // Datei, keine Zahl — und Einstellungen wie `api_monitor` gehören nicht dazu (tempo-Flag).
+  const bench = document.createElement("div");
+  bench.className = "bench-cell";
+  if (benchZulaessig(opt, verdict)) {
+    const haekchen = document.createElement("input");
+    haekchen.type = "checkbox";
+    haekchen.className = "bench-haekchen";
+    haekchen.dataset.name = opt.name;
+    haekchen.checked = state.measurePlan.has(opt.name);
+    haekchen.title = t("ui.column.bench.tip");
+    haekchen.addEventListener("change", () => {
+      if (haekchen.checked) planHinzufuegen(opt, line.aktuell);
+      else state.measurePlan.delete(opt.name);
+      planShow();
+    });
+    bench.append(haekchen);
+  }
+  nodes.append(bench);
   return nodes;
 }
+
+function benchZulaessig(opt, verdict) {
+  return verdict.anwendbar && opt.tempo && !["pfad", "pfadliste"].includes(opt.typ);
+}
+
+// Ein Häkchen setzt die Option in den Messplan — vorausgefüllt in der Reihenfolge:
+// aktuelle Einstellung, sonst Vorgabe aus dem Katalog, sonst ein sinnvoller Vorschlag.
+function planHinzufuegen(opt, current) {
+  if (opt.typ === "bool") {
+    const an = current === true || current === "an" || String(current).toLowerCase() === "true";
+    const aus = current === false || current === "aus" || String(current).toLowerCase() === "false";
+    if (an || aus) {
+      state.measurePlan.set(opt.name, { name: opt.name, klasse: opt.klasse, typ: opt.typ,
+                                        aktion: liveAction(opt), werte: an ? ["an"] : ["aus"] });
+      return;
+    }
+  }
+  const vorgabe = defaultValueValue(opt, current);
+  let wert = vorgabe === null || vorgabe === undefined ? "" : String(vorgabe);
+  if (wert === "" || wert === "null") {
+    const vorschlag = werteVorschlaege(opt.name);
+    if (vorschlag.length) wert = String(vorschlag[0]);
+    else if (opt.werte && opt.werte.length) wert = String(opt.werte[0]);
+  }
+  state.measurePlan.set(opt.name, { name: opt.name, klasse: opt.klasse, typ: opt.typ,
+                                    aktion: liveAction(opt), werte: wert === "" ? [] : [wert] });
+}
+
 
 function answerText(answer) {
   const cssClass = state.beginning.antwortklassen[answer];
@@ -543,8 +619,12 @@ function defaultValueValue(opt, current) {
     for (const t of texts) if (t === "an" || t === "aus") return t;
     return "aus";              // wie die Spalte Vorgabe: ein Schalter, den die Engine not nennt, steht aus
   }
+  if (opt.typ === "auto_int") {
+    // Das Schlüsselwort bleibt Schlüsselwort: „auto“ rechnet die Engine selbst, eine Zahl nicht.
+    for (const t of texts) if (/^auto$/i.test(t)) return "auto";
+  }
   for (const t of texts) {
-    if (opt.typ === "int" || opt.typ === "number") {
+    if (opt.typ === "int" || opt.typ === "number" || opt.typ === "auto_int") {
       const number = t.match(/^(-?\d+(?:[.,]\d+)?)/);
       if (number) {
         const n = Number(number[1].replace(",", "."));
@@ -572,6 +652,32 @@ function inputBuild(opt, current) {
                  (before ? ": " + display(before) : t("ui.input.default_column"));
     field.addEventListener("change", () => merke(opt, field.value === "an" ? true : field.value === "aus" ? null : undefined));
     return field;
+  }
+  if (opt.typ === "auto_int") {
+    // Zahl oder Schlüsselwort: „auto“ rechnet die größte passende Menge selbst. Das Häkchen
+    // vor dem Zahlenfeld macht das Feld dazu leer; beide zusammen ergeben immer einen Wert.
+    const frame = document.createElement("span");
+    frame.className = "auto-int";
+    const isAuto = (wert) => String(wert ?? "").toLowerCase() === "auto";
+    const feld = document.createElement("input");
+    feld.type = "number";
+    feld.step = "1";
+    feld.min = "0";
+    const haekchen = document.createElement("input");
+    haekchen.type = "checkbox";
+    haekchen.title = "auto";
+    haekchen.checked = isAuto(current);
+    if (!haekchen.checked) {
+      const vorgabe = defaultValueValue(opt, current);
+      if (vorgabe !== null && vorgabe !== undefined) feld.value = String(vorgabe);
+    }
+    feld.disabled = haekchen.checked;
+    feld.title = t("ui.input.auto_number_title");
+    const melden = () => merke(opt, haekchen.checked ? "auto" : (feld.value === "" ? undefined : feld.value));
+    haekchen.addEventListener("change", () => { feld.disabled = haekchen.checked; melden(); });
+    feld.addEventListener("change", melden);
+    frame.append(haekchen, feld);
+    return frame;
   }
   if (opt.typ === "reasoning") {
     // Inkling hat benannte Stufen und zusätzlich einen Zahlenbereich. Wer eine Stufe wählt,
@@ -709,7 +815,6 @@ function merke(opt, value) {
   // Ein eingetragener Wert ist ein Kandidat für den Messlauf, noch keine Änderung an der Config.
   if (value === undefined) { state.measurePlan.delete(opt.name); planShow(); return; }
   const shown = value === true ? "an" : (value === null || value === "aus") ? "aus" : String(value);
-  state.ranges.delete(opt.name);   // dieselbe Option: entweder Testwert oder Bereich
   state.measurePlan.set(opt.name, {
     name: opt.name, klasse: opt.klasse, typ: opt.typ, aktion: liveAction(opt), werte: [shown],
   });
@@ -917,7 +1022,6 @@ function scoreMerkeGruppe() {
     const treffer = (state.options.find((z) => z.opt.name === opt.name) || {}).opt;
     const shown = opt.wert === true ? "an"
       : (opt.wert === null || opt.wert === false || opt.wert === "aus") ? "aus" : String(opt.wert);
-    state.ranges.delete(opt.name);
     state.measurePlan.set(opt.name, {
       name: opt.name,
       klasse: opt.klasse || (treffer ? treffer.klasse : "engine"),
@@ -959,173 +1063,304 @@ function vramLineBuild() {
   return series;
 }
 
-// --------------------------------------------------------------------------- Messlauf
+// --------------------------------------------------------------- Benchmark und Messplan
 
-// Der Messplan ist Zustand: Testwerte und Wertebereiche bleiben einen Neuaufbau
-// über erhalten. Beide Karten werden aus dem Zustand neu aufgebaut.
-//   zustand.messplan  Name -> {name, klasse, typ, aktion, werte: […]}
-//   zustand.bereiche  Name -> {name, klasse, typ, aktion, text} oder {von, bis, schritte}
+// Die rechte Karte ist seit dem 25.12.2026 die einzige Stelle, an der ausgewählt wird: Alle
+// messbaren Optionen und alle Strata-Vorschläge stehen hier mit einem Häkchen, daneben ihre
+// Testwerte (pro Wert ein Kandidat, einer nach dem anderen). Was links in der Spalte „Testwert“
+// eingetragen wird, landet in derselben Karte — sie zeigt den Zustand, nicht die Liste links.
+//   zustand.messplan  Schlüssel -> Options-Eintrag {name, klasse, typ, aktion, werte: […]}
+//   zustand.messplan  Schlüssel -> Paket-Eintrag   {bund, name, etikett, flaggen: […]}
+// Options-Einträge misst jeder Wert allein, Paket-Einträge werden als Ganzes gemessen.
+
+const anzeigeWert = (value) =>
+  (value === true ? "an" : (value === false || value === null) ? "aus" : String(value));
+
+function optZeile(name) {
+  const treffer = state.options.find((z) => z.opt.name === name);
+  return treffer && treffer.urteil.anwendbar ? treffer.opt : null;
+}
+
+// Die Werte, die für diese Option bekannt sind: die Vorschläge der Strata-Tabelle zuerst,
+// danach die Werteliste des Katalogs. Sie stehen in den Wertefeldern als Auswahl bereit.
+function werteVorschlaege(name) {
+  const vorschlag = [];
+  const aufnehmen = (wert) => {
+    const geordnet = anzeigeWert(wert);
+    if (geordnet !== "" && !vorschlag.includes(geordnet)) vorschlag.push(geordnet);
+  };
+  for (const vorlage of state.vorlagen) {
+    for (const variante of (vorlage.varianten || []))
+      for (const a of variante) if (a.name === name) aufnehmen(a.wert);
+    for (const a of (vorlage.aenderungen || [])) if (a.name === name) aufnehmen(a.wert);
+  }
+  const opt = optZeile(name);
+  if (opt) for (const w of (opt.werte || [])) aufnehmen(w);
+  return vorschlag;
+}
+
+// Ein Vorschlag, der genau eine Option setzt, erscheint als Zeile dieser Option in der Liste —
+// seine Werte sind dann die Vorschläge des Wertefelds. Alles andere (ein Satz mehrerer Flaggen,
+// eine Option, die es hier nicht als Zeile gibt) bleibt eine eigene Vorschlags-Zeile.
+function istPaket(vorlage) {
+  const varianten = (vorlage.varianten || []).filter((v) => (v || []).length);
+  if (!varianten.length) return true;
+  if (!varianten.every((v) => v.length === 1)) return true;
+  const erste = varianten[0][0];
+  if (!varianten.every((v) => v[0].name === erste.name && v[0].klasse === erste.klasse)) return true;
+  return optZeile(erste.name) === null;
+}
 
 function planShow() {
   const container = $("plan");
   container.innerHTML = "";
   planSecure();
-  const note = document.createElement("p");
-  note.className = "note";
-  note.textContent = t("ui.plan.note");
-  container.append(note);
+  benchHaekchenSynchronisieren();
 
-  for (const entry of state.measurePlan.values()) container.append(planLineTest(entry));
-  for (const entry of state.ranges.values()) container.append(planLineRange(entry));
-  if (!state.measurePlan.size && !state.ranges.size) {
-    const empty = document.createElement("p");
-    empty.className = "empty";
-    empty.textContent = t("ui.plan.empty");
-    container.append(empty);
+  for (const eintrag of state.measurePlan.values()) container.append(planZeile(eintrag));
+  if (!state.measurePlan.size) {
+    const leer = document.createElement("p");
+    leer.className = "empty";
+    leer.textContent = t("ui.plan.empty");
+    container.append(leer);
   }
 
-  const fit = state.options.filter((z) =>
-    z.urteil.anwendbar && ["int", "number", "enum", "enums", "reasoning"].includes(z.opt.typ));
-  const choice = document.createElement("select");
-  choice.id = "plan-auswahl";
-  choice.disabled = !fit.length;
-  choice.innerHTML = `<option value="">${t("ui.plan.choice")}</option>` +
-    fit.map((z) => `<option value="${z.opt.name}">${z.opt.name} — ${z.opt.deutsch.slice(0, 60)}</option>`).join("");
-  choice.addEventListener("change", () => {
-    if (!choice.value) return;
-    rangeBuild(choice.value);
-    choice.value = "";
-  });
-  container.append(choice);
-}
-
-const nameSpan = (name) => `<span class="name">${name}</span>`;
-
-function routeButton(entry, collection) {
-  const route = document.createElement("button");
-  route.className = "secondary";
-  route.textContent = "✕";
-  route.title = t("ui.plan.path_title");
-  route.addEventListener("click", () => { collection.delete(entry.name); planShow(); });
-  return route;
-}
-
-function planLineTest(entry) {
-  const series = document.createElement("div");
-  series.className = "plan-line test";
-  series.innerHTML = nameSpan(entry.name);
-  const values = document.createElement("span");
-  values.className = "values";
-  values.textContent = "= " + entry.werte.join(", ");
-  series.append(values, routeButton(entry, state.measurePlan));
-  const hit = state.options.find((z) => z.opt.name === entry.name && z.urteil.anwendbar);
-  const canApply = hit ? hit.opt.uebernehmbar !== false : true;
-  if (!canApply) {
-    // Diese Option steht nicht in der Config: sie kommt vom laufenden Server oder aus der Anfrage.
-    // Zum Messen taugt sie, zum Hinschreiben nicht.
-    const merk = document.createElement("small");
-    merk.className = "values";
-    merk.textContent = t("ui.plan.only_measure");
-    merk.title = t("ui.plan.only_measure_title");
-    series.append(merk);
-    return series;
+  // Strata-Vorschläge stehen in der Liste links (Zeilen mit Bench-Häkchen), nicht mehr auf der Karte.
+  if (!state.options.length) {
+    const leer = document.createElement("p");
+    leer.className = "empty";
+    leer.textContent = t("ui.first_config");
+    container.append(leer);
   }
-  const direkt = document.createElement("button");
-  direkt.className = "secondary";
-  direkt.textContent = t("ui.plan.over_take");
-  direkt.title = t("ui.plan.over_take_title") +
-                 (entry.klasse === "engine" ? " " + t("ui.plan.over_take_engine_restart") : "");
-  direkt.addEventListener("click", () => {
-    const value = entry.werte[0];
-    direktUebernehmen(entry.name, value === "an" ? true : value === "aus" ? null : value);
-  });
-  series.append(direkt);
-  return series;
+  benchNotiz();
 }
 
-function rangeBuild(name) {
-  if (state.ranges.has(name)) { planShow(); return; }
-  const hit = state.options.find((z) => z.opt.name === name && z.urteil.anwendbar);
-  if (!hit) return;
-  const opt = hit.opt;
-  const entry = { name, klasse: opt.klasse, typ: opt.typ, aktion: liveAction(opt) };
-  // Der Tuner nimmt den Messvorschlag des Katalogs, sonst die harte Grenze der Engine.
-  const spread = (opt.vorschlag && opt.vorschlag.length === 2) ? opt.vorschlag : null;
-  const von = spread ? spread[0] : opt.min;
-  const to = spread ? spread[1] : opt.max;
-  const withoutRange = von === null || von === undefined || to === null || to === undefined;
-  if (["enum", "enums", "reasoning"].includes(opt.typ) || withoutRange) {
-    // Aufzählung oder kein bekannter Bereich: die Werte stehen als Liste da. Semikolon und neue
-    // Zeile trennen die Werte, damit ein Dezimalkomma innerhalb einer Zahl erhalten bleibt.
-    const listUp = ["enum", "enums", "reasoning"].includes(opt.typ);
-    entry.text = listUp ? (opt.werte || []).join("; ") : "";
-    entry.tipp = listUp ? t("ui.plan.values_separate")
-        : (rangeText(opt) || t("ui.plan.no_range")) + " — " + t("ui.plan.values_entry");
+// Die Bench-Häkchen links spiegeln den Messplan: auch wenn Testwert-Feld oder Planzeile
+// etwas ändern, bleibt der Haken der betroffenen Zeile richtig gesetzt.
+function benchHaekchenSynchronisieren() {
+  for (const haekchen of document.querySelectorAll(".bench-haekchen")) {
+    haekchen.checked = state.measurePlan.has(haekchen.dataset.name);
+  }
+}
+
+function planZeile(eintrag) {
+  const zeile = document.createElement("div");
+  zeile.className = "plan-line";
+  const titel = document.createElement("span");
+  titel.className = "name";
+  titel.textContent = eintrag.flaggen ? (eintrag.etikett || eintrag.name) : eintrag.name;
+  titel.title = eintrag.flaggen
+    ? (eintrag.flaggen.map((f) => f.name + " = " + f.wert).join(", ")) : "";
+  zeile.append(titel);
+
+  if (eintrag.flaggen) {
+    // Ein Paket aus Stratas Tabelle: jede Flagge mit ihrem Wert, alles zusammen veränderbar.
+    for (const flag of eintrag.flaggen) {
+      const beschriftung = document.createElement("span");
+      beschriftung.className = "values";
+      beschriftung.textContent = flag.name + " =";
+      const treffer = state.options.find((z) => z.opt.name === flag.name);
+      const feld = planWertFeld(treffer ? treffer.opt : null, flag.wert,
+                                (neu) => { flag.wert = neu; });
+      zeile.append(beschriftung, feld);
+    }
   } else {
-    entry.von = von;
-    entry.bis = to;
-    entry.schritte = 4;
-    entry.schritt = stepSize(opt) || "any";
-    entry.tipp = rangeText(opt) || "";
-  }
-  state.measurePlan.delete(name);   // dieselbe Option: entweder Testwert oder Bereich
-  state.ranges.set(name, entry);
-  planShow();
-}
-
-function planLineRange(entry) {
-  const series = document.createElement("div");
-  series.className = "plan-line area";
-  series.innerHTML = nameSpan(entry.name);
-  if (entry.text !== undefined) {
-    const field = document.createElement("input");
-    field.type = "text";
-    field.value = entry.text;
-    field.title = entry.tipp || t("ui.plan.values_separate");
-    field.placeholder = t("ui.plan.placeholder_values");
-    field.style.gridColumn = "2 / 5";
-    field.addEventListener("change", () => { entry.text = field.value; });
-    series.append(field);
-  } else {
-    for (const caption of ["von", "bis", "schritte"]) {
-      const field = document.createElement("input");
-      field.type = "number";
-      field.value = entry[caption];
-      field.title = caption === "schritte" ? t("ui.plan.steps_title") : (entry.tipp || t(`ui.plan.${caption}`));
-      if (caption === "schritte") { field.min = 2; field.max = 24; field.step = "1"; }
-      else if (entry.typ === "int") field.step = "1";
-      else { field.step = entry.schritt || "any"; field.setAttribute("inputmode", "decimal"); }
-      field.addEventListener("change", () => { entry[caption] = field.value; });
-      series.append(field);
+    const treffer = state.options.find((z) => z.opt.name === eintrag.name);
+    (eintrag.werte || []).forEach((wert, stelle) => {
+      const feld = planWertFeld(treffer ? treffer.opt : null, wert,
+                                (neu) => { eintrag.werte[stelle] = neu; planSecure(); });
+      const raus = document.createElement("button");
+      raus.className = "secondary";
+      raus.textContent = "✕";
+      raus.title = t("ui.plan.path_title");
+      raus.addEventListener("click", () => {
+        eintrag.werte.splice(stelle, 1);
+        if (!eintrag.werte.length) state.measurePlan.delete(eintrag.name);
+        planShow();
+      });
+      zeile.append(feld, raus);
+    });
+    if ((eintrag.werte || []).length < 10) {
+      const dazu = document.createElement("button");
+      dazu.className = "secondary";
+      dazu.textContent = t("ui.plan.wert_hinzu");
+      dazu.title = t("ui.plan.wert_hinzu.title");
+      dazu.addEventListener("click", () => {
+        const vorschlag = werteVorschlaege(eintrag.name);
+        const neueStelle = eintrag.werte.length;
+        eintrag.werte.push(vorschlag[neueStelle] !== undefined ? vorschlag[neueStelle] : "");
+        planShow();
+      });
+      zeile.append(dazu);
     }
   }
-  series.append(routeButton(entry, state.ranges));
-  return series;
+  const weg = document.createElement("button");
+  weg.className = "secondary";
+  weg.textContent = "✕";
+  weg.title = t("ui.plan.path_title");
+  weg.addEventListener("click", () => { state.measurePlan.delete(eintrag.name); planShow(); });
+  zeile.append(weg);
+  return zeile;
 }
 
-async function sweepStart() {
+// Das Einstellfeld einer Planzeile, passend zum Katalogtyp: Schalter als Dropdown (an/aus),
+// Auswahloptionen als Dropdown mit den Kandidaten, Zahlen mit Pfeilen (Ganze Schritt 1,
+// Kommas nach Katalog-Schrittweite, sonst 0,1), Text mit Vorschlagsliste.
+function planWertFeld(katalog, wert, beimWechsel) {
+  const typ = katalog ? katalog.typ : "text";
+  if (typ === "auto_int") {
+    // Wie in der Liste: Häkchen = „auto“, sonst Zahl mit Pfeilen.
+    const frame = document.createElement("span");
+    frame.className = "auto-int";
+    const feld = document.createElement("input");
+    feld.type = "number";
+    feld.step = "1";
+    feld.min = "0";
+    const haekchen = document.createElement("input");
+    haekchen.type = "checkbox";
+    haekchen.title = "auto";
+    haekchen.checked = String(wert).toLowerCase() === "auto";
+    if (!haekchen.checked) feld.value = wert;
+    feld.disabled = haekchen.checked;
+    haekchen.addEventListener("change", () => {
+      feld.disabled = haekchen.checked;
+      beimWechsel(haekchen.checked ? "auto" : (feld.value === "" ? "auto" : feld.value));
+    });
+    feld.addEventListener("change", () => beimWechsel(feld.value === "" ? "auto" : feld.value));
+    frame.append(haekchen, feld);
+    return frame;
+  }
+  if (typ === "bool") {
+    const feld = document.createElement("select");
+    const wahlen = [["an", t("ui.input.on")], ["aus", t("ui.input.off")]];
+    for (const [wert, text] of wahlen) {
+      const option = document.createElement("option");
+      option.value = wert; option.textContent = text;
+      feld.append(option);
+    }
+    feld.value = wert === "aus" ? "aus" : "an";
+    feld.addEventListener("change", () => beimWechsel(feld.value));
+    return feld;
+  }
+  if (["enum", "reasoning"].includes(typ) && katalog.werte && katalog.werte.length) {
+    const feld = document.createElement("select");
+    feld.innerHTML = katalog.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
+    if (!katalog.werte.map(String).includes(String(wert))) {
+      const option = document.createElement("option");
+      option.value = wert; option.textContent = wert === "" ? "—" : wert;
+      feld.append(option);
+    }
+    feld.value = String(wert);
+    feld.addEventListener("change", () => beimWechsel(feld.value));
+    return feld;
+  }
+  const feld = document.createElement("input");
+  if (["int", "zahl", "number"].includes(typ)) {
+    feld.type = "number";
+    let schritt = katalog ? stepSize(katalog) : "any";
+    if (!schritt || schritt === "any") schritt = "0.1";
+    feld.step = typ === "int" ? "1" : schritt;
+    if (katalog.min !== null && katalog.min !== undefined) feld.min = katalog.min;
+    if (katalog.max !== null && katalog.max !== undefined) feld.max = katalog.max;
+  } else {
+    feld.type = "text";
+  }
+  feld.value = wert;
+  feld.addEventListener("change", () => beimWechsel(feld.value));
+  if (katalog.werte && katalog.werte.length) {
+    const listing = document.createElement("datalist");
+    listing.id = `plan-vorschlaege-${String(katalog.name).replace(/[^a-z0-9_-]/gi, "-")}-${Math.random().toString(36).slice(2, 7)}`;
+    for (const w of katalog.werte) {
+      const option = document.createElement("option");
+      option.value = w;
+      listing.append(option);
+    }
+    feld.setAttribute("list", listing.id);
+    const fragment = document.createDocumentFragment();
+    fragment.append(feld, listing);
+    return fragment;
+  }
+  return feld;
+}
+
+function vorschlagZeile(vorlage) {
+  const zeile = document.createElement("label");
+  zeile.className = "option";
+  const haekchen = document.createElement("input");
+  haekchen.type = "checkbox";
+  haekchen.className = "bench-haekchen";
+  haekchen.dataset.name = vorlage.id;
+  haekchen.checked = state.measurePlan.has(vorlage.id);
+  haekchen.addEventListener("change", () => {
+    if (haekchen.checked) state.measurePlan.set(vorlage.id, vorlageEintrag(vorlage));
+    else state.measurePlan.delete(vorlage.id);
+    planShow();
+  });
+  const kopf = document.createElement("span");
+  kopf.className = "option-head";
+  
+  kopf.innerHTML = `<b></b> <span class="badge"></span> <span class="small antwort"></span>`;
+  kopf.querySelector("b").textContent = vorlage.etikett || vorlage.id;
+  kopf.querySelector(".badge").textContent = t("ui.plan.vorschlag");
+  kopf.querySelector(".antwort").textContent = "(" + text(vorlage.antwort) + ")";
+  const aenderung = document.createElement("span");
+  aenderung.className = "small";
+  aenderung.textContent = (vorlage.aenderungen || [])
+    .map((a) => `${a.name} = ${anzeigeWert(a.wert)}`).join(", ");
+  const herkunft = document.createElement("span");
+  herkunft.className = "small option-source";
+  herkunft.textContent = vorlage.herkunft || "";
+  zeile.append(haekchen, kopf, aenderung, herkunft);
+  return zeile;
+}
+
+function vorlageEintrag(vorlage) {
+  // Eine Einzel-Flaggen-Vorlage wird zum Options-Eintrag: jeder Kandidat ist ein eigener Wert.
+  const varianten = (vorlage.varianten || []).filter((v) => (v || []).length);
+  if (!istPaket(vorlage) && varianten.length && varianten.every((v) => v.length === 1)) {
+    const erste = varianten[0][0];
+    const opt = optZeile(erste.name);
+    const werte = [];
+    for (const variante of varianten.slice(0, 10)) {
+      const geordnet = anzeigeWert(variante[0].wert);
+      if (!werte.includes(geordnet)) werte.push(geordnet);
+    }
+    return { name: erste.name, klasse: erste.klasse, typ: opt ? opt.typ : "text",
+             aktion: erste.aktion || (opt ? liveAction(opt) : ""), werte };
+  }
+  return { bund: vorlage.id, name: vorlage.id, etikett: vorlage.etikett || vorlage.id,
+           flaggen: (vorlage.aenderungen || []).map((a) => ({ name: a.name, wert: anzeigeWert(a.wert),
+                                                              klasse: a.klasse || "engine",
+                                                              aktion: a.aktion || "" })) };
+}
+
+function benchNotiz() {
+  const notiz = $("auto-note");
+  if (!notiz) return;
+  const information = state.vorlagenInfo || {};
+  notiz.textContent = (state.vorlagen.length
+    ? t("ui.auto.note", { anzahl: state.vorlagen.length, familie: information.familie || "?",
+                          backend: information.backend ? " / " + information.backend : "",
+                          fassung: information.fassung || "?" })
+    : "") + (state.vorlagenHinweis || "");
+}
+
+async function benchZusammen() {
   const knopfe = [];
-  for (const entry of state.measurePlan.values()) {
-    if ((entry.werte || []).length) {
-      knopfe.push({ name: entry.name, klasse: entry.klasse, typ: entry.typ,
-                    aktion: entry.aktion || "", werte: entry.werte });
+  for (const eintrag of state.measurePlan.values()) {
+    if (eintrag.flaggen) {
+      for (const flag of eintrag.flaggen)
+        knopfe.push({ name: flag.name, klasse: flag.klasse, typ: "",
+                      aktion: flag.aktion || "", werte: String(flag.wert) });
+    } else if ((eintrag.werte || []).length) {
+      // Mehrere Werte derselben Option: ein Bereich, jeder Wert ein Kandidat.
+      knopfe.push({ name: eintrag.name, klasse: eintrag.klasse, typ: eintrag.typ,
+                    aktion: eintrag.aktion || "", werte: eintrag.werte.join("; ") });
     }
-  }
-  for (const entry of state.ranges.values()) {
-    const grundlage = { name: entry.name, klasse: entry.klasse, typ: entry.typ, aktion: entry.aktion || "" };
-    if (entry.text !== undefined) {
-      // Der Server parse den Text anhand des Katalogtyps; Dezimalkommas bleiben dabei erhalten.
-      grundlage.werte = String(entry.text || "");
-    } else {
-      grundlage.von = entry.von;
-      grundlage.bis = entry.bis;
-      grundlage.schritte = entry.schritte;
-    }
-    knopfe.push(grundlage);
   }
   if (!knopfe.length) { $("sweep").textContent = t("ui.sweep.first_value"); return; }
-  if (!state.config) { $("sweep").textContent = "Erst eine Config laden."; return; }
-  $("sweep-start").disabled = true;
+  if (!state.config) { $("sweep").textContent = t("ui.first_config"); return; }
+  $("bench-zusammen").disabled = true;
   try {
     const answer = await send("/api/sweep", {
       pfad: state.config.pfad,
@@ -1135,103 +1370,77 @@ async function sweepStart() {
       schluessel: state.key,
     });
     if (answer.fehler) { $("sweep").textContent = t("ui.sweep.start_works_not", { grund: answer.fehler }); return; }
-    const groupText = (answer.gruppe || []).join(", ") || t("ui.sweep.no_change");
+    const gruppenText = (answer.gruppe || []).join(", ") || t("ui.sweep.no_change");
     $("sweep").textContent = t("ui.sweep.started",
-      { anzahl: answer.kandidaten || 1, gruppe: groupText }) +
+      { anzahl: answer.kandidaten || 1, gruppe: gruppenText }) +
       ((answer.variiere || []).length ? ", " + t("ui.sweep.varies", { werte: (answer.variiere || []).join(", ") }) : "");
     pollingStart();
   } catch (errors) {
     $("sweep").textContent = t("ui.sweep.start_works_not", { grund: errors.message });
   } finally {
-    $("sweep-start").disabled = false;
+    $("bench-zusammen").disabled = false;
   }
 }
 
-// --------------------------------------------------------------- das automatische Tunen
+// ------------------------------------------------- Strata-Vorschläge und der Einzeln-Lauf
 
-const autoOptions = { markiert: new Set() };
-
-function autoOptionsShow(templates) {
-  const field = $("options-listing");
-  if (templates.fehler) { field.textContent = t("ui.auto.options_missing", { grund: templates.fehler }); return; }
-  const line = (entry) => {
-    const candidates = (entry.kandidaten || []).join(", ");
-    const small = (text) => `<span class="small">${text}</span>`;
-    return `<label class="option">
-      <input type="checkbox" data-options="${entry.id}" ${autoOptions.markiert.has(entry.id) ? "checked" : ""}>
-      <span class="option-head"><b>${entry.etikett}</b> <span class="small">(${entry.antwort})</span></span>
-      ${small((entry.aenderungen || []).map((a) => a.name + " = " + a.wert).join(", "))}
-      ${candidates ? small(t("ui.auto.measurements", { werte: candidates })) : ""}
-      ${(entry.ungeprueft || []).length ? small(t("ui.auto.condition_unchecked", { bedingungen: entry.ungeprueft.join(", ") })) : ""}
-      ${small(entry.herkunft || "")}
-    </label>`;
-  };
-  const series = (templates.optionen || []).map(line).join("");
-  const leftOut = (templates.ausgelassen || []).length
-    ? `<p class="small">${t("ui.auto.not_in_offer")}: ${templates.ausgelassen
-        .map((a) => a.id + " — " + a.grund).join(", ")}</p>` : "";
-  field.innerHTML = series + leftOut;
-  $("auto-note").textContent = t("ui.auto.note", {
-      anzahl: (templates.optionen || []).length,
-      familie: templates.familie || "?",
-      backend: templates.backend ? " / " + templates.backend : "",
-      fassung: templates.fassung || "?",
-    }) +
-    (templates.tabelle_unpassend
-      ? " — " + t("ui.auto.table_unfit", {
-          fassung: templates.fassung, control_fassung: templates.control_fassung || "?" })
-      : "");
-}
+// Stratas Tuning-Tabelle (die 16 Hebel) hat keine eigene Karte mehr: die Vorschläge kommen in
+// die rechte Karte, als Zeilen mit Badge. Ein Häkchen setzt das Paket (oder die Einzel-Flaggen)
+// in den Messplan — dort sind die Werte veränderbar; der Lauf misst jeden Eintrag einzeln.
 
 async function autoOptionsLoad(path = state.config?.pfad, sequence = configLoadSequence) {
-  if (!path) { $("options-listing").textContent = t("ui.first_config"); return; }
+  if (!path) { state.vorlagen = []; benchNotiz(); return; }
+  const schalter = "erlaubt_platzierung=" + ($("auto-placement").checked ? "1" : "0") +
+                   "&erlaubt_nicht_wiederholbar=" + ($("auto-non-repeatable").checked ? "1" : "0");
   try {
-    const templates = await frage("/api/options?pfad=" + encodeURIComponent(path));
+    const vorlagenbericht = await frage("/api/options?pfad=" + encodeURIComponent(path) + "&" + schalter);
     if (sequence !== configLoadSequence) return;
-    autoOptionsShow(templates);
+    state.vorlagen = vorlagenbericht.optionen || [];
+    state.vorlagenInfo = vorlagenbericht;
+    state.vorlagenHinweis = vorlagenbericht.tabelle_unpassend
+      ? t("ui.auto.table_unfit", { fassung: vorlagenbericht.fassung,
+                                   control_fassung: vorlagenbericht.control_fassung || "?" }) : "";
+    planShow();
   } catch (errors) {
-    if (sequence === configLoadSequence)
-      $("options-listing").textContent = t("ui.auto.options_missing", { grund: errors.message });
+    state.vorlagen = [];
+    state.vorlagenInfo = null;
+    state.vorlagenHinweis = t("ui.auto.options_missing", { grund: errors.message });
+    if ($("plan")) planShow();
   }
 }
 
-async function autoStart() {
-  const checked = [...document.querySelectorAll("#options-listing input[data-options]:checked")]
-    .map((knopf) => knopf.dataset.options);
-  if (!checked.length) { $("auto-note").textContent = t("ui.auto.first_check"); return; }
-  if (!state.config) { $("auto-note").textContent = t("ui.first_config"); return; }
-  $("auto-start").disabled = true;
+async function benchEinzel() {
+  const plan = [];
+  for (const eintrag of state.measurePlan.values()) {
+    if (eintrag.flaggen) {
+      plan.push({ name: eintrag.name, etikett: eintrag.etikett || "",
+                  flaggen: eintrag.flaggen });
+    } else if ((eintrag.werte || []).length) {
+      plan.push({ name: eintrag.name, klasse: eintrag.klasse, typ: eintrag.typ,
+                  aktion: eintrag.aktion || "", werte: eintrag.werte });
+    }
+  }
+  if (!plan.length) { $("sweep").textContent = t("ui.sweep.first_value"); return; }
+  if (!state.config) { $("sweep").textContent = t("ui.first_config"); return; }
+  $("bench-einzeln").disabled = true;
   try {
     const answer = await send("/api/auto", {
-      pfad: state.config.pfad, optionen: checked,
-      zeit_min: Number($("auto-time").value || 60),
+      pfad: state.config.pfad, plan,
+      zeit_min: Number($("bench-time").value || 60),
       runden: Number($("rounds").value || state.beginning.runden_vorgabe || 5),
       schwelle: Number($("threshold").value || 3),
-      erlaubt_platzierung: $("auto-placement").checked,
-      erlaubt_nicht_wiederholbar: $("auto-non-repeatable").checked,
       schluessel: state.key,
     });
-    if (answer.fehler) { $("auto-note").textContent = t("ui.auto.run_works_not", { grund: answer.fehler }); return; }
-    $("auto-note").textContent = t("ui.auto.running", {
+    if (answer.fehler) { $("sweep").textContent = t("ui.auto.run_works_not", { grund: answer.fehler }); return; }
+    $("sweep").textContent = t("ui.auto.running", {
       optionen: answer.optionen.length, kandidaten: answer.kandidaten, zeit: answer.zeit_min });
     pollingStart();
   } catch (errors) {
-    $("auto-note").textContent = t("ui.auto.run_works_not", { grund: errors.message });
+    $("sweep").textContent = t("ui.auto.run_works_not", { grund: errors.message });
   } finally {
-    $("auto-start").disabled = false;
+    $("bench-einzeln").disabled = false;
   }
 }
-
-document.getElementById("options-listing").addEventListener("change", (event) => {
-  const knopf = event.target.closest("input[data-options]");
-  if (!knopf) return;
-  if (knopf.checked) autoOptions.markiert.add(knopf.dataset.options);
-  else autoOptions.markiert.delete(knopf.dataset.options);
-});
-document.getElementById("auto-new").addEventListener("click", () => autoOptionsLoad());
-document.getElementById("auto-start").addEventListener("click", autoStart);
-
-
 let poller = null;
 // Wie oft die Options-Seite den Stand des Messlaufes holt — derselbe Wert wie auf der
 // Ergebnisseite (10 Sekunden).
@@ -1569,12 +1778,15 @@ $("choose").addEventListener("click", async () => {
 });
 $("apply").addEventListener("click", apply);
 $("clear").addEventListener("click", () => { state.basket.clear(); bodyShow(); });
-$("sweep-start").addEventListener("click", sweepStart);
+$("bench-einzeln").addEventListener("click", benchEinzel);
+$("bench-zusammen").addEventListener("click", benchZusammen);
+$("option-suche").addEventListener("input", optionsShow);
+$("auto-placement").addEventListener("change", () => { autoOptionsLoad(); planShow(); });
+$("auto-non-repeatable").addEventListener("change", () => { autoOptionsLoad(); planShow(); });
 $("sweep-abort").addEventListener("click", async () => { await send("/api/sweep/abort", {}); });
 $("fast").addEventListener("click", fastMeasure);
 $("plan-clear").addEventListener("click", () => {
   state.measurePlan.clear();
-  state.ranges.clear();
   planShow();
   $("sweep").textContent = t("ui.plan.emptied");
 });

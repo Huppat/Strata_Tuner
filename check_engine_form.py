@@ -203,7 +203,7 @@ def heilung_nach_dem_holen() -> None:
     gemeldet: list[str] = []
     try:
         strata_io.engine_holen = lambda form, **kwargs: (0, {"ok": True, "note": "engine installed"})
-        strata_io.update_fix_configs = lambda: ["ukisai.json: shapes/q4_lite/engine/0.1.89-… gesetzt"]
+        strata_io.update_fix_configs = lambda *args: ["ukisai.json: shapes/q4_lite/engine/0.1.89-… gesetzt"]
         strata_io.engine_vorrat_vergessen = lambda: None
         tuner._form_holen("q4_lite")
     finally:

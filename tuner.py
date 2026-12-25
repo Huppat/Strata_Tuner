@@ -41,7 +41,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.17"
+FASSUNG = "0.1.18"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -191,7 +191,7 @@ def _update_run(*, model_stop: bool, port: int | None) -> None:
             # stehen deshalb die Startdateien auf Pakten, die es wirklich gibt (23.12.2026:
             # das cwd einer Nemochonk-Datei zeigte auf control/0.1.90 — der Helfer von 0.1.93
             # fand den Ordner nicht und begann nicht).
-            for pfad in strata_io.update_fix_configs():
+            for pfad in strata_io.update_fix_configs(EXTRA_FOLDER):
                 notify(pfad)
         if stopped and path:
             # Strata kann den Server beim Update selbst wieder starten. Dieser eigene Neustart
@@ -861,6 +861,15 @@ def _cards(data: dict) -> int:
     return max(1, n)
 
 
+def _flag(frage: dict, name: str, standard: bool = True) -> bool:
+    """Ein Query-Schalter: „1“/„an“/„true“ ist an, „0“/„aus“/„false“ ist aus; fehlt er, gilt die Vorgabe.
+    """
+    rohtext = (frage.get(name) or [""])[0]
+    if rohtext == "":
+        return standard
+    return str(rohtext).lower() in ("1", "an", "true", "ja")
+
+
 _ChatDefaults: dict[str, dict] = {}
 
 
@@ -1232,7 +1241,7 @@ def _form_holen(form: str) -> None:
         # einen Bau derselben Form zeigte, den es hier nie gab, zeigt jetzt auf das neue Paket.
         # Am 25.12.2026 hielt eine q4_lite-Config an shapes/q4_lite/engine/0.1.89-…/strata-vision
         # fest, die Prüfung meldete ein fehlendes Bildprogramm, und nichts wurde übernommen.
-        for pfad in strata_io.update_fix_configs():
+        for pfad in strata_io.update_fix_configs(EXTRA_FOLDER):
             melden(pfad)
     # Die Steuerung sagt in ihrem eigenen Satz, was sie getan hat — der steht da, wo es hingeht.
     FORMHOLUNG["meldung"] = FORMHOLUNG["text"] or language.t(
@@ -1315,8 +1324,12 @@ class Treatment(BaseHTTPRequestHandler):
             self._json({"holung": dict(FORMHOLUNG)})
         elif path == "/api/options":
             oneself = frage.get("pfad", [""])[0]
-            self._json(self._options_lay_out(oneself) if oneself else {"fehler": language.t("helper.no_config")},
-                       200 if oneself else 400)
+            grund = self._options_lay_out(
+                    oneself,
+                    erlaubt_platzierung=_flag(frage, "erlaubt_platzierung"),
+                    erlaubt_nicht_wiederholbar=_flag(frage, "erlaubt_nicht_wiederholbar")) \
+                if oneself else {"fehler": language.t("helper.no_config")}
+            self._json(grund, 200 if oneself else 400)
         else:
             self._json({"fehler": language.t("helper.address_unknown")}, 404)
 
@@ -1556,20 +1569,9 @@ class Treatment(BaseHTTPRequestHandler):
             verdict = check(opt, environment, action=action)
             if not verdict.applicable:
                 return {"fehler": f"{name}: {verdict.text()}"}
-            if "werte" in knopf and knopf.get("werte") is not None:
-                values = sweep.values_from_text(knopf.get("werte"), opt.typ)
-            else:
-                try:
-                    source, errors = strata_io.normalize_value(opt, knopf["von"])
-                    if errors:
-                        return {"fehler": f"{name}: {errors}"}
-                    to, errors = strata_io.normalize_value(opt, knopf["bis"])
-                    if errors:
-                        return {"fehler": f"{name}: {errors}"}
-                    values = sweep.values_range(float(source), float(to), int(knopf.get("schritte", 4)),
-                                                ganzzahlig=opt.typ == "int")
-                except (KeyError, TypeError, ValueError) as exc:
-                    return {"fehler": language.t("helper.range_invalid", values={"name": name, "fehler": exc})}
+            if knopf.get("werte") is None:
+                return {"fehler": language.t("helper.no_values", values={"name": name})}
+            values = sweep.values_from_text(knopf.get("werte"), opt.typ)
             normalisierte = []
             for value in values:
                 value, errors = strata_io.normalize_value(opt, value)
@@ -1606,13 +1608,17 @@ class Treatment(BaseHTTPRequestHandler):
                 "variiere": [x.description() for x in vary],
                 "knopfe": [x.description() for x in vary] + [a.description() for a in group]}
 
-    def _options_lay_out(self, path: str) -> dict:
+    def _options_lay_out(self, path: str, erlaubt_platzierung: bool = True,
+                         erlaubt_nicht_wiederholbar: bool = True) -> dict:
         """Die ankreuzbaren Tempo-Optionen dieser Config, mit dem Grund für jeden, der nicht geht."""
         try:
             data = strata_io.read_config(path)
         except (OSError, ValueError) as exc:
             return {"fehler": f"{path}: {exc}"}
-        chosen, left_out = auto_tune.tips(data, extras=auto_tune.extra_option(data))
+        chosen, left_out = auto_tune.tips(
+            data, allowed_placement=erlaubt_platzierung,
+            allowed_not_repeatable=erlaubt_nicht_wiederholbar,
+            extras=auto_tune.extra_option(data))
         table = options_extract.load()
         control_version = strata_io.engine_info(data).get("version") or ""
         return {"fassung": table.get("fassung", ""),
@@ -1628,28 +1634,96 @@ class Treatment(BaseHTTPRequestHandler):
         return {"id": tip.options_id, "etikett": tip.etikett,
                 "antwort": auto_tune.ANSWER_TXT.get(tip.answer, tip.answer),
                 "herkunft": tip.origin,
-                "aenderungen": [{"name": a.name, "wert": a.value} for a in tip.changes],
+                "aenderungen": [{"name": a.name, "wert": a.value,
+                                 "klasse": a.class_name, "aktion": a.action}
+                                for a in tip.changes],
+                "varianten": [[{"name": a.name, "wert": a.value,
+                                 "klasse": a.class_name, "aktion": a.action}
+                               for a in variant]
+                              for variant in tip.candidates()],
                 "kandidaten": [", ".join(str(a.value) for a in variant)
                                for variant in tip.candidates()],
                 "bedingungen": list(tip.conditions), "ungeprueft": list(tip.unchecked)}
 
     def _auto_start(self, k: dict) -> dict:
-        """Der automatische Lauf: die angekreuzten Optionen einzeln durchmessen, am Ende die Gewinne
-        gemeinsam. Die Zeit ist das Maß, nicht die Kandidatenzahl."""
+        """Der Einzeln-Lauf: jeder Wert aus dem Messplan für sich, am Ende die Gewinne gemeinsam.
+
+        Der Messplan kommt seit dem Umbau am 25.12.2026 von der rechten Karte: Ein Eintrag mit
+        `werte` gehört zu einer Katalog-Option (pro Wert ein Kandidat, einer nach dem anderen);
+        ein Eintrag mit `flaggen` ist ein Paket aus der Strata-Tabelle (ein Kandidat, alle
+        Flaggen zusammen). Die Zeit ist das Maß, nicht die Kandidatenzahl."""
         path = k.get("pfad") or ""
-        checked = [str(x) for x in (k.get("optionen") or [])]
-        if not path or not checked:
+        plan = list(k.get("plan") or [])
+        if not path or not plan:
             return {"fehler": language.t("helper.no_config_no_option")}
         try:
             data = strata_io.read_config(path)
         except (OSError, ValueError) as exc:
             return {"fehler": f"{path}: {exc}"}
         time = float(k.get("zeit_min") or 60.0)
-        all_items, left_out = auto_tune.tips(
-            data, allowed_placement=bool(k.get("erlaubt_platzierung", True)),
-            allowed_not_repeatable=bool(k.get("erlaubt_nicht_wiederholbar", True)),
-            extras=auto_tune.extra_option(data))
-        chosen = [v for v in all_items if v.options_id in checked]
+        info = strata_io.engine_info(data)
+        environment = Environment(family=info["familie"], model_family=info.get("modellfamilie", ""),
+                                  backend=info["backend"], cards=_cards(data),
+                                  engine_path=info["pfad"], engine_version=info["version"],
+                                  vision_program=info["vision_programm"],
+                                  flags_of_engine=strata_io.flags_of_engine(info["pfad"]),
+                                  args=info["args"], env=info["env"], konfig=data)
+        chosen = []
+        for eintrag in plan:
+            if eintrag.get("flaggen"):
+                # Ein Paket: die Flaggen gehören zusammen und werden als ein Kandidat gemessen.
+                # Der Katalog prüft jede Flagge mit, was er über sie weiß; er kennt sie nicht,
+                # kommt das Paket aus Stratas eigener Tabelle und darf trotzdem messen.
+                changes = []
+                for flag in eintrag["flaggen"]:
+                    name = str(flag.get("name") or "")
+                    class_name = str(flag.get("klasse") or "engine")
+                    action = str(flag.get("aktion") or "")
+                    opt = catalog.option_for(name, class_name, family=environment.family,
+                                             model_family=environment.model_family)
+                    if opt is not None:
+                        verdict = check(opt, environment, action=action)
+                        if not verdict.applicable:
+                            return {"fehler": f"{name}: {verdict.text()}"}
+                    else:
+                        opt = catalog.option_for(name, class_name)
+                    try:
+                        wert, errors = strata_io.normalize_value(opt, flag.get("wert")) if opt \
+                            else (flag.get("wert"), "")
+                    except Exception:
+                        wert, errors = flag.get("wert"), ""
+                    if errors:
+                        return {"fehler": f"{name}: {errors}"}
+                    changes.append(sweep.Change(name=name, class_name=class_name, value=wert,
+                                                action=action))
+                chosen.append(auto_tune.Optionsvorschlag(
+                    options_id=str(eintrag.get("name") or "paket"),
+                    etikett=str(eintrag.get("etikett") or eintrag.get("name") or ""),
+                    answer="exact", changes=changes, mehrere=[],
+                    origin=language.t("auto.answer.measured")))
+                continue
+            name = str(eintrag.get("name") or "")
+            class_name = str(eintrag.get("klasse") or "engine")
+            action = str(eintrag.get("aktion") or "")
+            opt = catalog.option_for(name, class_name, family=environment.family,
+                                     model_family=environment.model_family)
+            if opt is None:
+                return {"fehler": language.t("helper.family_unknown", values={"name": name})}
+            verdict = check(opt, environment, action=action)
+            if not verdict.applicable:
+                return {"fehler": f"{name}: {verdict.text()}"}
+            mehrere = []
+            for wert in eintrag.get("werte") or []:
+                wert, errors = strata_io.normalize_value(opt, wert)
+                if errors:
+                    return {"fehler": f"{name}: {errors}"}
+                mehrere.append([sweep.Change(name=name, class_name=class_name, value=wert,
+                                             action=action)])
+            if not mehrere:
+                return {"fehler": language.t("helper.no_values", values={"name": name})}
+            chosen.append(auto_tune.Optionsvorschlag(
+                options_id=name, etikett=name, answer="exact", changes=[], mehrere=mehrere,
+                origin=language.t("auto.answer.measured")))
         if not chosen:
             return {"fehler": language.t("helper.chosen_options_none")}
         run = auto_tune.AutoRun(
@@ -1661,8 +1735,7 @@ class Treatment(BaseHTTPRequestHandler):
         faden = threading.Thread(target=run.durchlauf, daemon=True)
         faden.start()
         return {"ok": True, "optionen": [v.options_id for v in chosen], "zeit_min": time,
-                "kandidaten": run.candidates_whole,
-                "uebrig": [v.options_id for v in all_items if v.options_id not in checked]}
+                "kandidaten": run.candidates_whole}
 
     def _engine(self, k: dict) -> dict:
         action = k.get("aktion")

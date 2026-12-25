@@ -391,13 +391,14 @@ braucht keinen Neustart — die Engine hält der Tuner erst für die Kandidaten 
 
 ## Automatisches Tunen
 
-Der Knopf **„Auto-Tuning starten“** misst die Tempo-Optionen von selbst durch: erst jede Option allein
-gegen die Basis, dann die Gruppe aller gewonnenen Optionen noch einmal. Angekreuzt wird in der Karte
-„Automatisches Tunen“, und zwar aus einer Liste, die der Tuner aus der **Optionstabelle des
-mitgelieferten Tuners** holt — `ARMS` in `strata_control/tune_knobs.py` der installierten Fassung
+Der Knopf **„Einzeln messen“** auf der Benchmark-Karte misst die Tempo-Optionen von selbst durch: erst jede Option allein
+gegen die Basis, dann die Gruppe aller gewonnenen Optionen noch einmal. Ausgewählt wird über die
+Bench-Häkchen in der Optionsliste; die Vorschläge aus Stratas **Optionstabelle des
+mitgelieferten Tuners** stehen dort als eigene Zeilen — geholt hat sie der Tuner aus
+`ARMS` in `strata_control/tune_knobs.py` der installierten Fassung
 (`options_extract.py` legt sie nach `data/optionen-<Fassung>.json` ab, Stand 21.12.2026: 16 Optionen,
 12 für flash-next, 4 für qwen36, **keiner für DeepSeek V4.1**). Was für dieses Modell, dieses
-Backend und diese Rechnerbedingungen nicht passt, steht mit Grund darunter.
+Backend und diese Rechnerbedingungen nicht passt, steht in der Liste mit Grund dabei.
 
 Stellt Strata auf eine neue Control-Fassung um (21.12.2026, 00:17 Uhr: 0.1.85 → 0.1.87), gibt es für
 diese Fassung zunächst keine Tabelle. Der Tuner bleibt nicht ohne Angebot: `options_extract.laden()`
@@ -637,7 +638,28 @@ Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.co
   gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
   Fassungen“).
 
-### v0.1.17
+### v0.1.18
+
+Der Benchmark wurde umgebaut und zwei Felder im Katalog waren falsch. [Version v0.1.18](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.18)
+
+- Die Optionsliste hat eine neue Spalte **Bench**: Ein Häkchen dort setzt die Option in den
+  Messplan — die rechte Karte zeigt nur noch, was gehakt ist, mit den Feldern, die zur Option
+  passen: Schalter als Auswahlliste, Zahlen mit Pfeiltasten, bekannte Werte als Liste, und bis zu
+  zehn Testwerte pro Option über „Wert hinzufügen“. Stratas eigene Vorschläge (die 16 Hebel,
+  Sätze mit mehreren Flaggen) stehen jetzt ebenfalls als Zeilen in der Liste, mit Häkchen wie
+  jede Option. Die Suche steht oben über der Liste und nennt nur die Optionsnamen.
+- Neuer Feldtyp „auto oder Zahl“: `--expert-cache` bekommt ein Zahlenfeld mit Pfeilen und ein
+  Häkchen für `auto`. Der Text sagt jetzt, was die Zahl bedeutet: ein Slot ist ein Experte einer
+  Layer, Qwen3.8-Flash-Next hat 24.576 Slots, und ein Slot ist 1,3 bis 2,4 MiB groß.
+- Zwei Felder im Katalog waren falsch und sind berichtigt: `--pool-affinity` bot `none`, das die
+  Engine ablehnt — jetzt `all`, `auto`, `p-cores`; `--aux-cpus` verlangte eine Zahl, wo die Engine
+  nur `off`, `auto` oder eine CPU-Liste annimmt.
+- Die Heilung nach dem Update geht jetzt alle Startordner durch: alte Läufe ohne gespeicherten
+  Startvorgang, Kopien und Nebendateien wandern ebenfalls auf die installierten Pakete — vier
+  Configs standen noch auf Engine-Bauten aus November 2026.
+- Jedes Skript hat wieder seinen Ausführbarkeits-Recht (755): `start.sh` ließ sich aus kopierten
+  Installationen nicht direkt starten.
+
 
 Der Installer ohne Sicherung: Der Programmordner wird einfach überschrieben (Laufdaten wie `laeufe/`
 bleiben stehen), und ein neues `--yes` nimmt Skripten die Rückfragen ab. Die Heilung verdoppelter

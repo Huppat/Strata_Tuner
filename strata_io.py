@@ -1212,7 +1212,7 @@ def heal_dopplungen(data: dict[str, Any]) -> list[str]:
     return meldungen
 
 
-def update_fix_configs() -> list[str]:
+def update_fix_configs(zusatz_ordner: list[str] | None = None) -> list[str]:
     """Nach dem Update: alle bekannten Startdateien auf die jetzigen Paketordner stellen.
     Nicht nur die Lauf-Config: auch Startvorgabe, gewählte Werte, Serving-Profil,
     Modellinstallation und Tuning-Ergebnis gehören zur selben Konfiguration und können
@@ -1220,29 +1220,61 @@ def update_fix_configs() -> list[str]:
     die Vision-Engine 0.1.73 fest, und die Modelle-Seite ließ sich beim --help-Prüfen
     genau diesen Kern schreiben). Meldet einen Satz pro geändertem Pfad; eine Config, die
     keine toten oder veralteten Verweise hat, bleibt unberührt. Die alte Datei bleibt je
-    Config als .vor-tuner erhalten."""
+    Config als .vor-tuner erhalten.
+
+    Seit dem 25.12.2026 gehen die Dateien auch über die Startordner direkt durch: eine
+    Lauf-Config ohne gespeicherte Startvorgabe (eine Witwen-Datei) fehlte bisher in
+    `configs()` immer — so zeigten `dsv41-131k`, `ornith-122b-131k`, `iq3_s-200k` und
+    `ud-iq4_xs-v31-314k` nach dem Update auf 0.1.96 weiterhin control/0.1.92 und die
+Engine 0.1.93, obwohl die Heilung das gekonnt hätte."""
     meldungen: list[str] = []
     gesehen: set[str] = set()
+
+    def heilen(pfad: str) -> None:
+        if not pfad or pfad in gesehen:
+            return
+        gesehen.add(pfad)
+        try:
+            daten = read_config(pfad)
+        except (OSError, ValueError):
+            return
+        geändert = heal_paths(daten)
+        geändert += heal_dopplungen(daten)
+        if not geändert:
+            return
+        try:
+            write_config(daten)
+        except OSError:
+            return
+        meldungen.extend(f"{Path(pfad).name}: {f} für die Datei gesetzt" for f in geändert)
+
     for eintrag in configs():
-        pfade = [str(eintrag.get("pfad") or "")]
-        pfade += [str(p) for p in (eintrag.get("dateien") or {}).values() if str(p).endswith(".json")]
-        for pfad in pfade:
-            if not pfad or pfad in gesehen:
-                continue
-            gesehen.add(pfad)
-            try:
-                daten = read_config(pfad)
-            except (OSError, ValueError):
-                continue
-            geändert = heal_paths(daten)
-            geändert += heal_dopplungen(daten)
-            if not geändert:
-                continue
-            try:
-                write_config(daten)
-            except OSError:
-                continue
-            meldungen.extend(f"{Path(pfad).name}: {f} für die Datei gesetzt" for f in geändert)
+        heilen(str(eintrag.get("pfad") or ""))
+        for nebendatei in (eintrag.get("dateien") or {}).values():
+            if str(nebendatei).endswith(".json"):
+                heilen(str(nebendatei))
+    # Alles, was `configs()` ausspart (Witwen-Läufe, Kopien, fremde Slugs): dieselben Ordner,
+    # die Strata selbst mit Startdateien füllt. Hier heilt jede JSON: auch Witwen- und
+    # Neben dateien (.tune, .choices) und Kopien können tote Paketpfade tragen — die Datei-
+    # filter von `configs()` gelten hier nicht, nur Backups (.bak, .vor-) bleiben unberührt.
+    def heilbar(datei: Path) -> bool:
+        name = datei.name.lower()
+        return (name.endswith(".json") and not name.startswith(".")
+                and ".bak" not in name and ".vor-" not in name)
+
+    for ordner in (RUN_FOLDER, DEFAULTS_FOLDER, INSTALL_FOLDER):
+        if not ordner.is_dir():
+            continue
+        for datei in sorted(ordner.glob("*.json")):
+            if heilbar(datei):
+                heilen(str(datei))
+    for ordner_text in (zusatz_ordner or []):
+        ordner = Path(ordner_text)
+        if not ordner.is_dir():
+            continue
+        for datei in sorted(ordner.glob("*.json")):
+            if heilbar(datei):
+                heilen(str(datei))
     return meldungen
 
 

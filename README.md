@@ -251,7 +251,7 @@ Measurement is against the running model on its port; there is no longer a selec
 
 ## Automatic tuning
 
-The **“Start auto-tuning”** button measures the speed options by itself: first each option alone against the baseline, then the group of all winning options once more. Checked in the “Automatic tuning” card, namely from a list that the tuner gets from the **option table of the bundled tuner** — `ARMS` in `strata_control/tune_knobs.py` of the installed version (`options_extract.py` stores them in `data/optionen-<Fassung>.json`, as of 21.12.2026: 16 options, 12 for flash-next, 4 for qwen36, **none for DeepSeek V4.1**). What does not fit this model, this backend, and these computer conditions is listed with a reason underneath.
+The **“Measure one by one”** button on the benchmark card measures the speed options by itself: first each option alone against the baseline, then the group of all winning options once more. What it measures comes from the **option table of the bundled tuner** — `ARMS` in `strata_control/tune_knobs.py` of the installed version (`options_extract.py` stores them in `data/optionen-<Fassung>.json`, as of 21.12.2026: 16 options, 12 for flash-next, 4 for qwen36, **none for DeepSeek V4.1**); the Strata proposals stand as rows in the option list, everything else you select with the Bench box there. What does not fit this model, this backend, and these computer conditions is listed with a reason in the list.
 
 When Strata switches to a new Control version (21.12.2026, 00:17: 0.1.85 → 0.1.87), there is initially no table for this version. The tuner is not left without an offering: `options_extract.laden()` takes the newest existing table and reports `tabelle_unpassend`. The card then says which version the list comes from and which version Strata is running, and names the command to read it again. Comparing two tables shows what actually changed about the options:
 `python3 compare_versions.py` — for 0.1.85 against 0.1.87 there were **no** differences.
@@ -399,6 +399,28 @@ One new button and one tidy-up: [Version v0.1.5](https://github.com/Huppat/Strat
   8790 stays up.
 - The readmes no longer list every older version on top: the notes now sit together in one area near
   the end (“Changes in past versions” and “Änderungen früherer Fassungen”).
+
+### v0.1.18
+
+The benchmark was rebuilt and two fields in the catalog had to go. [Version v0.1.18](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.18)
+
+- The option list has a new column **Bench**: a tick there puts the option into the measurement
+  plan — the right card now only shows what was ticked, with the settings fields that fit the
+  option: switch as a dropdown, numbers with up/down keys, known values as a list, and up to ten
+  test values per option via “add value”. Strata’s own proposals (16 levers, sets with several
+  flags) are now rows in the list as well, with a tick like any option. The search stands above
+  the list and only names option names.
+- New field type “auto or number”: `--expert-cache` keeps a number with arrows and a tick for
+  `auto`. Its text now says what the number means: one slot is one expert of one layer,
+  Qwen3.8-Flash-Next has 24,576 slots, and a slot is 1.3 to 2.4 MiB big.
+- Two fields in the catalog were wrong and are corrected: `--pool-affinity` offered `none`, which
+  the engine refuses — it now offers `all`, `auto`, `p-cores`; `--aux-cpus` asked for a number
+  where the engine only takes `off`, `auto` or a CPU list.
+- After an update the repair now walks every start folder: old runs without a saved start, copies
+  and side files move onto the installed packages too — four configs had still been pointing at
+  engine builds from 2026-11.
+- Every script carries its executable bit again (755): `start.sh` could not be started directly
+  from copied installations.
 
 ### v0.1.17
 

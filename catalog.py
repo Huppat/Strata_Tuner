@@ -92,7 +92,7 @@ class Opt:
     name: str                       # --flag, ENV-Name oder Konfigurations-Schlüssel
     group: str
     deutsch: str                    # ein Satz in einfachen Worten
-    typ: str                        # bool | int | zahl | text | pfad | enums | pfadliste
+    typ: str                        # bool | int | zahl | auto_int | text | pfad | enums | pfadliste
     class_name: str                     # live | anfrage | server | engine
     values: tuple[str, ...] = ()     # feste Werte (enum); bei int/zahl nur Vorschläge
     min: float | None = None
@@ -171,7 +171,7 @@ DETAIL_FAMILIES = frozenset(("qwen3", "qwen4", "nemochonk", "inkling2", "dsv41",
 ENGINE_OPTS: tuple[Opt, ...] = (
     # ---------------------------------------------------------------- Grafikspeicher und Experten
     Opt("--expert-cache", "vram", "option.expert_cache.text",
-        "text", "engine", default="auto", answer="placement", families=QWEN,  # dsv41 only takes --no-expert-cache
+        "auto_int", "engine", default="auto", answer="placement", families=QWEN,  # dsv41 only takes --no-expert-cache
         result="option.expert_cache.result",
         result_long="option.expert_cache.result_long",
         outside="option.expert_cache.outside"),
@@ -412,7 +412,7 @@ ENGINE_OPTS: tuple[Opt, ...] = (
         result="option.pool_workers.result",
         outside="option.pool_workers.outside"),
     Opt("--pool-affinity", "cpu", "option.pool_affinity.text",
-        "enum", "engine", values=("auto", "p-cores", "none"), answer="exact", families=QWEN,
+        "enum", "engine", values=("all", "auto", "p-cores"), default="all", answer="exact", families=QWEN,
         result="option.pool_affinity.result",
         outside="option.pool_affinity.outside"),
     Opt("--pool-cores", "cpu", "option.pool_cores.text",
@@ -423,7 +423,7 @@ ENGINE_OPTS: tuple[Opt, ...] = (
         default="option.pool_tasks.default", origin="option.pool_tasks.origin",
         result="option.pool_tasks.result"),
     Opt("--aux-cpus", "cpu", "option.aux_cpus.text",
-        "int", "engine", min=0, max=64, answer="exact", families=QWEN,
+        "enum", "engine", values=("off", "auto"), default="off", answer="exact", families=QWEN,
         result="option.aux_cpus.result"),
     Opt("--no-pool", "cpu", "option.no_pool.text",
         "bool", "engine", answer="placement", families=QWEN,
