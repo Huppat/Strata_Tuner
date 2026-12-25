@@ -53,7 +53,7 @@ Doku) und `README.de.md` (deutsch, inhaltlich gleich), `locales/en-US.json`
    (per `git fetch` + Rebase; das Original bleibt auf Hubix: HEAD `7ef2835` in
    `/run/media/hubi/c7604aab-44bb-48c4-b828-bf46cba28b92/home/hubi/projekte/strata-tuner`).
    Commit-Liste siehe Abschnitt 7.
-3. **Der eigene Prüfsatz von diesem Rechner ist commot** (`e3279da`, obenauf):
+3. **Der eigene Prüfsatz von diesem Rechner ist committet** (`e3279da`, obenauf):
    `catalog.py` (Grenzen für `--max-ckpts`, `--eos`), `check_nemochonk_pack.py`
    (Control-Fassung aus `active.json` statt starr 0.1.90), `check_update.py`
    (`config_on_port`-Antwortvorrat vor/nach dem Update), `extract_flags.py`
@@ -62,14 +62,14 @@ Doku) und `README.de.md` (deutsch, inhaltlich gleich), `locales/en-US.json`
    Der Benutzer hat bestätigt: das war **eigene Arbeit** dieses Rechners
    („das war eine Kontrolle und ich habe die Dateien selbst geändert“).
    Beim Rebase gaben `check_update.py` und `locales/en-US.json`
-   Kon reibungskonflikte: `check_update.py` absichtlich auf unserer Fassung
+   Konflikte: `check_update.py` absichtlich auf unserer Fassung
    behalten; `locales/en-US.json` zusammengeführt (Hubix-Fassung plus 25 neue
    Schlüssel, keine Kollision der Texte, 1582 Schlüssel gesamt).
 
-**Stand jetzt:** Branch `f-english-code` = `origin/main` + 24 Commits
-(23 Hubix + der Prüfsatz; die Readme-Bild-Zeile mitgezählt nicht).
-**Noch nicht gepusht** (Warten auf Benutzerwort, Regel in 5).
-Arbeitsbaum sauber; `AGENT_HANDOVER.md` ist mit commot.
+**Stand jetzt:** alles ist **gepusht und released** (25.12.2026): `origin/main`
+steht auf `7629bd0` (23 Hubix-Commits + Prüfsatz `e3279da` + der Satz
+„Readme/Version“). Tag `v0.1.16`, GitHub-Release „Fassung 0.1.16“ mit
+`strata-tuner.zip`. Arbeitsbaum sauber; `AGENT_HANDOVER.md` ist mit drin.
 Die komplette Prüfer-Suite (alle `check_*.py`) läuft auf diesem Rechner
 grün: **0 Ausfälle** (geprüft am 25.12.2026, nach dem Rebase).
 `data/inventur.json` und `data/optionen-0.1.94.json` liegen im mit `data/`
@@ -243,11 +243,10 @@ fehlerhaft lesbar) → jetzt fester Mosaik-Streifen über der Pfadspalte;
 
 ## 6. Offene Aufgaben und Roadmap (priorisiert)
 
-1. **Push auf GitHub (warten auf Benutzerwort):** Die 23 Hubix-Commits und der
-   eigene Prüfsatz sind seit dem 25.12. abend hier übernommen und commot
-   (siehe 2); die Historie ist linear, `f-english-code` ist 24 Commits voraus.
-   Ein Push (`git push origin HEAD:main`) ist **noch nicht** erfolgt und soll
-   nur nach ausdrücklichem Wort geschehen (Regel 5).
+1. **Erledigt am 25.12.2026:** Push auf GitHub und Release: `origin/main`
+   steht auf `7629bd0` (alle 24 Commits plus Readme/Version), Tag `v0.1.16`,
+   Release “Fassung 0.1.16” mit `strata-tuner.zip` bei
+   https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.16
 2. **Erledigt am 25.12.2026 (Herkunft der WIP-Dateien und Prüfung):** Der
    Benutzer hat bestätigt: die 5 Dateien waren eigene Arbeit dieses Rechners
    („das war eine Kontrolle und ich habe die Dateien selbst geändert“). Sie
@@ -268,18 +267,20 @@ fehlerhaft lesbar) → jetzt fester Mosaik-Streifen über der Pfadspalte;
    suchte 0.1.90 statt der aktiven Fassung — behoben durch `active.json`-
    Lesung. Beide Prüfer laufen wieder mit. Die fehlende Hebel-Tabelle für
    `check_run.py` (Fassung 0.1.94) ist ebenfalls drin.
-5. Fassung entscheiden: Die 23 Commits + der Prüfsatz brauchen eine Version/
-   Release (z. B. 0.1.16) — Vorgehen Release: Tag, `git archive` →
-   `strata-tuner.zip`, `gh release create … -R …`, Readme-Changelog +
-   Vorstellung, immer deutsch/englisch.
+5. **Erledigt:** Fassung 0.1.16 ist released (siehe 6.1). Vorgehen fürs
+   nächste Mal: `FASSUNG` in `tuner.py` herauf, Readme-Changelog (beide
+   Sprachen), commit, `git tag v0.1.x && git push origin v0.1.x`,
+   `git archive --format=zip -o strata-tuner.zip v0.1.x`,
+   `gh release create v0.1.x -R Huppat/Strata_Tuner --title „Fassung 0.1.x“
+   --notes-file … strata-tuner.zip`.
 6. Wenn die Git-Lage bei GitHub gesichert ist: Auf den Test-Systemen weiter am
    Modell-Verwalten debuggen (Fehlerbilder dort entstehen lassen).
 ## 7. Git und Projektzustand (Stand 25.12.2026 abend, dieses System)
 
-- Branch lokal: `f-english-code`, **`origin/main` + 24 Commits voraus**
+- Branch lokal: `f-english-code` == `origin/main` (Push vom 25.12.2026:
+  `7629bd0` mit 24 Commits + Readme/Version; Tag `v0.1.16` ist bei GitHub
   (23 Hubix-Commits + `e3279da` Prüfsatz; Basis ist `4130932` == v0.1.15 +
-  Readme-Bild-Fix). **Noch nicht gepusht.**
-- Arbeitsbaum: sauber (nichts Uncomittes; `AGENT_HANDOVER.md` ist mit commot).
+  Readme-Bild-Fix). - Arbeitsbaum: sauber (nichts Offenes; `AGENT_HANDOVER.md` ist mit drin).
 - Die 23 Hubix-Commits sind per Rebase hier (Original-HEAD auf Hubix:
   `7ef2835`, dort weiterhin sauber und unverändert). Commits (älteste zuerst):
   `a29c1a3` Startdatei-Heilung Paketpfade, `37ef647` alle Dateien einer Config,
@@ -343,11 +344,9 @@ fehlerhaft lesbar) → jetzt fester Mosaik-Streifen über der Pfadspalte;
    Tabellen `session_message`, `session_part` (Spalte `type='text'`, `data` = JSON),
    `session_id = 'ses_d56230d10ffeAQDTplWlwb94YS'`. (Rollen stehen dort nicht
    im Rollen-Feld; die Textteile enthalten die Aussagen beider Seiten.)
-4. **Push und Fassung sind die einzigen offenen Punkte:**
-   a) Darfst du `git push origin HEAD:main` ausführen? (Nur nach ausdrücklichem
-   Wort des Benutzers.)
-   b) Fassung 0.1.16 freigeben lassen und als Release bringen (siehe 6.5).
-5. **Danach:** die offenen Punkte aus Abschnitt 6 angehen (zuerst:
+4. **Erledigt am 25.12.2026:** `git push origin HEAD:main` ist gelaufen,
+   Fassung 0.1.16 ist released (siehe 6.1/6.5).
+5. **Jetzt offen:** die Punkte aus Abschnitt 6 angehen (zuerst:
    „in use“-Markierung; Neustart-nach-Update-Problem) und auf den
    Test-Systemen das Modell-Verwalten weiter testen.
 
