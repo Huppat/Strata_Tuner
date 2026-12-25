@@ -174,6 +174,12 @@ function configOptionBuild(k) {
   if (k.art === "run") extra.push(t("ui.config.not_saved"));
   if (k.art === "modell") extra.push(t("ui.config.model_without_start"));
   if (k.art === "zusatz") extra.push(t("ui.config.added"));
+  // Eine fehlende Engine soll in der Liste stehen, bevor jemand prüft: die Config ist da, aber
+  // ihre Engine liegt nicht auf diesem Rechner.
+  if (k.engine_da === false) {
+    extra.push(k.engine_form ? t("ui.config.engine_missing", { name: k.engine_form })
+                             : t("ui.config.engine_missing_nameless"));
+  }
   if (!k.schreibbar) extra.push(t("ui.config.not_loadable"));
   option.textContent = [k.anzeige, ...extra].filter(Boolean).join(" · ");
   option.title = [k.hinweis,
@@ -290,7 +296,9 @@ async function configOpen(path) {
   const e = payload.engine;
   $("profile").innerHTML = [
     [t("ui.profile.model"), payload.config.model_name || payload.config.model || "—"],
-    [t("ui.profile.engine"), e.version || "—"],
+    // Die Engine ist die erste Frage jeder Config: fehlt sie, steht das hier und nicht irgendwo
+    // im Prüfbericht unten.
+    [t("ui.profile.engine"), e.version || (e.pfad === "" ? t("ui.engine.not_here") : "—")],
     [t("ui.profile.family"), e.familie === "dsv41" ? t("ui.profile.family_deepseek") : t("ui.profile.family_qwen")],
     [t("ui.profile.backend"), e.backend || t("ui.profile.unknown")],
     [t("ui.profile.cards"), payload.karten],
@@ -302,6 +310,9 @@ async function configOpen(path) {
   planShow();
   bodyShow();
   $("path").value = payload.pfad;
+  // Gleich beim Laden nachsehen, was am Start hindert: eine fehlende Engine soll da stehen,
+  // wo die Config geöffnet wird, und nicht erst nach zwei Klicks. Derselbe Bericht wie unten.
+  configCheck();
 }
 
 const CLASSES_ORDER = ["live", "server", "engine", "request"];
@@ -1366,7 +1377,7 @@ setInterval(downloadChipUpdate, 5000);
 // geänderter Port-Konflikt soll ohne Neuladen zu sehen sein. Gebaut wird nur, wenn sich etwas
 // geändert hat — sonst verschwindet mitten in der Auswahl der gerade offene Eintrag.
 function configListSign(configs) {
-  return (configs || []).map((k) => [k.pfad, k.anzeige, k.port, k.laeuft,
+  return (configs || []).map((k) => [k.pfad, k.anzeige, k.port, k.laeuft, k.engine_da,
     k.schreibbar].join("|")).join("\n");
 }
 async function configListCheck() {
@@ -1693,10 +1704,16 @@ async function engineBlock(field, bericht) {
   await sehen();
 }
 
+// Der Prüfbericht zu einer Config: er wird beim Laden mitgeholt und auf Knopfdruck neu geholt.
+// Welche Antwort zählt, entscheidet die Folge — sonst überschreibt ein langsamer Bericht einer
+// zuvor geöffneten Config den gerade offenen.
+let checkFolge = 0;
+
 async function configCheck() {
   const path = state.config?.pfad || $("path").value.trim();
   const field = $("check");
   if (!path) { notice(t("helper.no_config")); return; }
+  const folge = ++checkFolge;
   const knopf = $("check-config");
   if (knopf) knopf.disabled = true;
   if (field) {
@@ -1704,13 +1721,16 @@ async function configCheck() {
     field.innerHTML = `<div class="cards-head"><h2>${text(t("helper.check.running"))}</h2></div>`;
   }
   try {
-    checkShow(await send("/api/check", { pfad: path }));
+    const bericht = await send("/api/check", { pfad: path });
+    if (folge === checkFolge) checkShow(bericht);
   } catch (errors) {
     // Der Bericht ist die Antwort des Helfers: ein Fehler gehört in das Feld, nicht über die Seite.
-    if (field) field.innerHTML = `<div class="cards-head"><h2>${text(t("helper.check.running"))}</h2>` +
-      `<span class="chip warn">${text(errors.message)}</span></div>`;
+    if (folge === checkFolge && field) {
+      field.innerHTML = `<div class="cards-head"><h2>${text(t("helper.check.running"))}</h2>` +
+        `<span class="chip warn">${text(errors.message)}</span></div>`;
+    }
   } finally {
-    if (knopf) knopf.disabled = false;
+    if (folge === checkFolge && knopf) knopf.disabled = false;
   }
 }
 

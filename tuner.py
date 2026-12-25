@@ -1223,6 +1223,7 @@ def _form_holen(form: str) -> None:
     FORMHOLUNG["text"] = str(ergebnis.get("note") or "")
     if ergebnis.get("ok"):
         FORMHOLUNG["prozent"] = 100
+        strata_io.engine_vorrat_vergessen()      # die neue Engine liegt jetzt auf der Platte
     # Die Steuerung sagt in ihrem eigenen Satz, was sie getan hat — der steht da, wo es hingeht.
     FORMHOLUNG["meldung"] = FORMHOLUNG["text"] or language.t(
         "helper.engine_fetch_done" if ergebnis.get("ok") else "helper.engine_fetch_failed",

@@ -354,10 +354,15 @@ def configs(additional: list[str] | None = None) -> list[dict[str, Any]]:
                 tuning = {"name": str(result.get("name") or identifier),
                           "gewinn": (result.get("measured") or {}).get("gain_decode_pct"),
                           "seit": str(result.get("created") or "")[:16]}
+        quellwert = run or default_value or (_load(source) if source and source.is_file() else {})
         return {
             "slug": slug,
             "pfad": str(source) if source else "",
             "art": art,
+            "engine_form": engine_form(quellwert),
+            # braucht diese Config eine eigene Engine, die hier nicht liegt? Die Liste zeigt es,
+            # bevor jemand prüft — gefragt wird sonst nichts, nur nachgesehen.
+            "engine_da": bool(_engine_path(str(quellwert.get("exe") or ""))),
             "anzeige": str((default_value or {}).get("name") or slug),
             "modell": model or str((default_value or {}).get("model") or ""),
             "familie": _familien_name(model or str((default_value or {}).get("model") or ""))
@@ -1257,16 +1262,33 @@ def _version_key(path: Path) -> tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"\d+", version))
 
 
+#: Der Engine-Vorrat wird kurz gemerkt: beim Nachsehen über alle Configs wird er mehrfach gebraucht
+#: (jede Config fragt nach ihrer Engine), und zwei Sekunden später ist er meist noch derselbe.
+_ENGINE_VORRAT: tuple[float, list[Path]] = (0.0, [])
+
+
+def engine_vorrat_vergessen() -> None:
+    """Nach einem Download oder einer Löschung von Engine-Pakten: der Vorrat ist neu zu lesen,
+    und mit ihm die Flag-Kenntnis dieser Engine."""
+    global _ENGINE_VORRAT
+    _ENGINE_VORRAT = (0.0, [])
+    _FLAG_KENNTNIS.clear()
+
+
 def _engine_built() -> list[Path]:
     """Die Engine-Bauten auf der Platte, neueste zuerst. Frueher lag jeder in einem Ordner
     (components/engine/<Bau>), seit den Familien-Bauten in components/shapes/<Familie>/engine/<Bau>
     — deshalb werden beide Stellen gesammelt und zusammen sortiert."""
-    built: list[Path] = []
-    if ENGINE_ROOT.is_dir():
-        built += [b for b in ENGINE_ROOT.glob("*") if b.is_dir()]
-    if SHAPE_ROOT.is_dir():
-        built += [b for b in SHAPE_ROOT.glob("*/engine/*") if b.is_dir()]
-    return sorted(built, key=lambda b: (_version_key(b), b.name), reverse=True)
+    global _ENGINE_VORRAT
+    if time.time() - _ENGINE_VORRAT[0] > 5:
+        built: list[Path] = []
+        if ENGINE_ROOT.is_dir():
+            built += [b for b in ENGINE_ROOT.glob("*") if b.is_dir()]
+        if SHAPE_ROOT.is_dir():
+            built += [b for b in SHAPE_ROOT.glob("*/engine/*") if b.is_dir()]
+        _ENGINE_VORRAT = (time.time(), sorted(built, key=lambda b: (_version_key(b), b.name),
+                                              reverse=True))
+    return _ENGINE_VORRAT[1]
 
 
 def _engine_path(exe: str) -> str:
@@ -1419,11 +1441,23 @@ def _core_sperren():
     return kind
 
 
+#: Die Flag-Kenntnis je Engine bleibt stehen: der Hilfetext-Probelauf kostet Sekunden, und eine
+#: Engine tauscht sich höchstens bei einem Update. engine_vorrat_vergessen() wirft sie weg.
+_FLAG_KENNTNIS: dict[str, tuple[float, frozenset[str]]] = {}
+FLAG_ALT = 300.0
+
+
 def flags_of_engine(path: str) -> frozenset[str]:
     """Die Flags, die diese Engine annimmt. Der Hilfetext bricht bei der Qwen-Engine mit einem
     Segfault ab und nennt längst nicht alles, deshalb wird er mit der Inventur aus dem Quelltext
     zusammengeführt, wenn sie vorhanden ist. Der Absturz schreibt keinen Kern mehr: eine
-    128-MB-Core-Datei je Seitenaufruf warre die Protokollseite mit systemd-Meldungen zu."""
+    128-MB-Core-Datei je Seitenaufruf warre die Protokollseite mit systemd-Meldungen zu.
+    Gefragt wird die Engine höchstens einmal je Viertelstunde."""
+    global _FLAG_KENNTNIS
+    merke = str(path or "")
+    vorrat = _FLAG_KENNTNIS.get(merke)
+    if vorrat and time.time() - vorrat[0] < FLAG_ALT:
+        return vorrat[1]
     off_help: set[str] = set()
     if path and Path(path).is_file():
         try:
@@ -1446,7 +1480,9 @@ def flags_of_engine(path: str) -> frozenset[str]:
                         extra.add(flag)
         except (OSError, ValueError):
             extra = set()
-    return frozenset(off_help | extra) if (off_help or extra) else frozenset()
+    ergebnis = frozenset(off_help | extra) if (off_help | extra) else frozenset()
+    _FLAG_KENNTNIS[merke] = (time.time(), ergebnis)
+    return ergebnis
 
 
 # ------------------------------------------------------------------- Startbarkeits-Prüfung

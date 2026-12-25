@@ -60,7 +60,7 @@ def formen_lesen() -> None:
 
 def bericht_mit_form() -> None:
     """Der Prüfbericht nennt die Form mit, damit der Bildschirm danach fragen kann."""
-    pfad = startdatei()
+    pfad = startdatei(exe="component:strata-glimmer")     # eine Form ohne Engine auf diesem Rechner
     bericht = strata_io.start_check(str(pfad))
     engine = next((f for f in bericht["prüfung"] if f["punkt"] == "engine"), None)
     if not engine:
@@ -68,7 +68,7 @@ def bericht_mit_form() -> None:
         return
     if engine["befund"] != "fehler":
         fund(f"eine fehlende Formen-Engine wird als {engine['befund']} gemeldet")
-    if engine.get("form") != "nemochonk":
+    if engine.get("form") != "glimmer":
         fund(f"die Form fehlt im Prüfbefund: {engine.get('form')!r}")
     if not engine["text"]:
         fund("der Engine-Fund hat keinen Text")
@@ -160,9 +160,45 @@ def schnipsel_gueltig() -> None:
         fund("der Holt-Schnipsel meldet kein Ergebnis")
 
 
+def listen_mit_engine() -> None:
+    """Die Konfigurationsliste kennt die Engine ihrer Configs schon beim Aufzählen: eine fehlende
+    wird gemeldet, eine vorhandene nicht. Die Liste fragt nichts, sie sieht nur nach."""
+    eigen, vorgaben = strata_io.RUN_FOLDER, strata_io.DEFAULTS_FOLDER
+    heimat = strata_io.HOME
+    basis = Path(tempfile.mkdtemp(prefix="strata-tuner-liste-"))
+    try:
+        strata_io.HOME = basis / "eigen"
+        strata_io.RUN_FOLDER = strata_io.HOME / ".local/state/strata/launch"
+        strata_io.DEFAULTS_FOLDER = strata_io.HOME / ".config/strata/launch-presets"
+        strata_io.EINSTELLUNGEN = basis / "einstellungen.json"
+        strata_io.RUN_FOLDER.mkdir(parents=True, exist_ok=True)
+        strata_io.DEFAULTS_FOLDER.mkdir(parents=True, exist_ok=True)
+        for slug, exe in (("fehlende-form", "component:strata-glimmer"),
+                          ("allgemeine-engine", "component:strata-engine")):
+            (strata_io.RUN_FOLDER / f"{slug}.json").write_text(json.dumps(
+                {"exe": exe, "port": 59998, "args": ["--ctx", "1024"]}), encoding="utf-8")
+            (strata_io.DEFAULTS_FOLDER / f"{slug}.json").write_text(
+                json.dumps({"name": slug}), encoding="utf-8")
+        punkte = {k["slug"]: k for k in strata_io.configs()}
+        fehlend = punkte.get("fehlende-form") or {}
+        da = punkte.get("allgemeine-engine") or {}
+        if fehlend.get("engine_da") is not False:
+            fund(f"eine fehlende Formen-Engine wird in der Liste nicht gemeldet: {fehlend}")
+        if fehlend.get("engine_form") != "glimmer":
+            fund(f"die Liste nennt die Form nicht: {fehlend.get('engine_form')!r}")
+        if da.get("engine_da") is not True:
+            fund(f"eine vorhandene Engine wird in der Liste als fehlend gemeldet: {da}")
+        if da.get("engine_form"):
+            fund("die allgemeine Engine nennt in der Liste eine Form")
+    finally:
+        strata_io.RUN_FOLDER, strata_io.DEFAULTS_FOLDER = eigen, vorgaben
+        strata_io.HOME = heimat
+
+
 def main() -> int:
     for name, probe in (("die Form einer Config", formen_lesen),
                         ("der Prüfbericht mit Form", bericht_mit_form),
+                        ("die Liste der Configs", listen_mit_engine),
                         ("die Nachfrage vor dem Download", nachfrage),
                         ("Steuerung und Feed", steuerung_und_futter),
                         ("die Snipsel der Steuerung", schnipsel_gueltig),
