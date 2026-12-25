@@ -61,7 +61,11 @@ def prüffamilie() -> list[str]:
     if u.family != FAMILY:
         finding.append(f"die Config heisst Familie {u.family}, erwartet {FAMILY}")
     if not u.engine_path:
-        finding.append("der Pfad der Engine bleibt leer")
+        # Diese Form braucht eine eigene Engine (strata_control/shape_engine.py: „{model} needs its
+        # own engine, which is not installed or does not fit this PC“). Fehlt sie auf diesem
+        # Rechner, ist an dieser Config nichts zu lesen: keine Flag-Kenntnis, keine Engine-Fassung.
+        finding.append("die Engine dieser Form fehlt auf diesem Rechner — `strata components "
+                        "engines` zeigt sie nicht; ohne sie ist die Flag-Kenntnis leer")
     elif "nemochonk" not in u.engine_path:
         finding.append(f"die Engine heisst {u.engine_path}, erwartet eine zu nemochonk")
     if strata_io.is_nemochonk_pack(u.konfig) and strata_io.is_nemochonk_metal(u.konfig):

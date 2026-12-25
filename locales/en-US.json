@@ -116,7 +116,7 @@
  "helper.check.engine_gone": "the engine file this config names is gone",
  "helper.check.engine_here": "the engine is there ({fassung})",
  "helper.check.engine_missing": "the engine this config names is not installed on this PC",
- "helper.check.engine_shape_missing": "{name} is not installed on this PC: this family needs its own engine, and starting a model never downloads one — run `strata launch` (or Download / repair in the app) to fetch it",
+ "helper.check.engine_shape_missing": "{name} is not installed on this PC: this family needs its own engine, and starting a model never downloads one. The download stands below — it asks first, and it reads the same signed feed as `strata update`.",
  "helper.check.file_gone": "the config file is gone",
  "helper.check.file_here": "the config file is there and can be read",
  "helper.check.file_unreadable": "the config file cannot be read: {exc}",

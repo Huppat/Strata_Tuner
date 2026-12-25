@@ -343,14 +343,13 @@ async function engineBlock(field, einzel) {
     if (mitgelaufen && holung.form === fund.form) {
       // Der Lauf ist fertig: der Bericht wird neu geholt, dann steht die Engine da oder der Grund.
       mitgelaufen = false;
-      if (lastCheck) {
-        try {
-          modellCheckShow(await frage("/api/models/check", {
-            method: "POST", headers: { "content-type": "application/json" },
-            body: JSON.stringify({ modellname: lastCheck }) });
-          );
-        } catch (errors) { notice(errors.message); }
-      }
+      if (!lastCheck) return;
+      try {
+        const anfrage = await frage("/api/models/check", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ modellname: lastCheck }) });
+        modellCheckShow(anfrage);
+      } catch (errors) { notice(errors.message); }
       return;
     }
     await groesse();
