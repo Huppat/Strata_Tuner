@@ -161,6 +161,10 @@ button:where(:focus-visible, .focus) { outline: 2px solid var(--accent); outline
   align-items: center; padding-top: 8px; border-top: 1px dashed var(--edge);
 }
 .check-one { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--edge); }
+/* Was nichts zu melden hat, bleibt eingeklapt: der Knopf davor zeigt die Zeilen erst dahinter. */
+.check-rest { display: none; }
+.check-rest.offen { display: block; }
+.check-umschalter { margin-top: 8px; font-size: 11.5px; padding: 4px 9px; }
 
 /* Der Update-Hinweis: verschwindet ganz, wenn es nichts zu melden gibt. */
 .update {

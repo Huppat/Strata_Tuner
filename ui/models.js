@@ -249,33 +249,62 @@ function modellCheckShow(bericht) {
     start.append(stand);
     card.append(start);
 
-    const lines = document.createElement("ul");
-    lines.className = "check-lines";
-    for (const fund of einzel.prüfung || []) {
-      if (fund.befund === "ok") continue;              // the list names what is wrong, not everything
-      const line = document.createElement("li");
-      line.className = "check-" + fund.befund;
-      const label = document.createElement("b");
-      label.textContent = t("ui.check.punkt." + fund.punkt);
-      line.append(label);
-      line.append(document.createTextNode(" " + (fund.text || "")));
-      if (fund.wert !== "" && fund.wert !== null && fund.wert !== undefined) {
-        const value = document.createElement("code");
-        value.textContent = String(fund.wert);
-        line.append(value);
-      }
-      lines.append(line);
-    }
-    if (lines.children.length) card.append(lines);
-    else {
+    const wichtig = (einzel.prüfung || []).filter((f) => f.befund === "fehler"
+      || f.befund === "warnung");
+    const weiche = (einzel.prüfung || []).filter((f) => f.befund === "hinweis");
+    if (wichtig.length) {
+      const lines = document.createElement("ul");
+      lines.className = "check-lines";
+      for (const fund of wichtig) lines.append(checkZeile(fund));
+      card.append(lines);
+    } else if (!weiche.length) {
       const ok = document.createElement("p");
       ok.className = "note";
       ok.textContent = t("ui.check.befund.startbar");
       card.append(ok);
     }
+    if (weiche.length) card.append(...checkRest(weiche, []));
     field.append(card);
     engineBlock(card, einzel);
   }
+}
+
+function checkZeile(fund) {
+  const line = document.createElement("li");
+  line.className = "check-" + fund.befund;
+  const label = document.createElement("b");
+  label.textContent = t("ui.check.punkt." + fund.punkt);
+  line.append(label);
+  line.append(document.createTextNode(" " + (fund.text || "")));
+  if (fund.wert !== "" && fund.wert !== null && fund.wert !== undefined) {
+    const value = document.createElement("code");
+    value.textContent = String(fund.wert);
+    line.append(value);
+  }
+  return line;
+}
+
+function checkRest(weiche, elemente) {
+  // Was nichts zu melden hat, bleibt eingeklapt: erst auf Klappen kommen die Zeilen zum Vorschein,
+  // die etwas bestätigt haben oder einen Stand nennen.
+  const ruhe = document.createElement("div");
+  ruhe.className = "check-rest";
+  for (const element of elemente) ruhe.append(element);
+  if (weiche.length) {
+    const zeilen = document.createElement("ul");
+    zeilen.className = "check-lines";
+    for (const fund of weiche) zeilen.append(checkZeile(fund));
+    ruhe.append(zeilen);
+  }
+  const umschalter = document.createElement("button");
+  umschalter.className = "secondary check-umschalter";
+  const zahl = weiche.length + (elemente.length ? 1 : 0);
+  umschalter.onclick = () => {
+    const offen = ruhe.classList.toggle("offen");
+    umschalter.textContent = t(offen ? "ui.check.rest_hide" : "ui.check.rest_show", { zahl });
+  };
+  umschalter.textContent = t("ui.check.rest_show", { zahl });
+  return [umschalter, ruhe];
 }
 
 // --------------------------------------------------------------------------- die fehlende Formen-Engine
@@ -293,6 +322,9 @@ async function engineBlock(field, einzel) {
   if (!fund) return;
   const wrap = document.createElement("div");
   wrap.className = "check-engine";
+  const hinweis = document.createElement("span");
+  hinweis.className = "chip warn";
+  hinweis.textContent = t("ui.engine.block_missing", { name: fund.form });
   const zeile = document.createElement("span");
   zeile.className = "note";
   zeile.textContent = t("ui.engine.reading");
@@ -300,7 +332,7 @@ async function engineBlock(field, einzel) {
   knopf.className = "secondary";
   knopf.textContent = t("ui.engine.download");
   knopf.hidden = true;
-  wrap.append(zeile, knopf);
+  wrap.append(hinweis, zeile, knopf);
   field.append(wrap);
 
   const groesse = async () => {

@@ -1562,8 +1562,47 @@ function updateShow(snap) {
 
 // --------------------------------------------------------------------------- Startbarkeit prüfen
 
-// Der Prüfbericht zu einer Startdatei: jede Prüfung eine Zeile, in der Farbe nach dem Befund.
-// Der Bericht kommt vom Helfer, der die Engine selbst fragt — die Seite erfindet keine Regel.
+// Der Prüfbericht zu einer Startdatei: was einen Start blockiert, steht offen da — die Zeilen, die
+// nur etwas bestätigen oder einen Stand nennen, bleiben eingeklapt. Der Bericht kommt vom Helfer,
+// der die Engine selbst fragt; die Seite erfindet keine Regel.
+function checkZeile(fund) {
+  const line = document.createElement("li");
+  line.className = "check-" + fund.befund;
+  const label = document.createElement("b");
+  label.textContent = t("ui.check.punkt." + fund.punkt);
+  line.append(label);
+  line.append(document.createTextNode(" " + (fund.text || "")));
+  if (fund.wert !== "" && fund.wert !== null && fund.wert !== undefined) {
+    const value = document.createElement("code");
+    value.textContent = String(fund.wert);
+    line.append(value);
+  }
+  return line;
+}
+
+function checkRest(weiche, elemente) {
+  // Was nichts zu melden hat — die Zeilen, die etwas bestätigt haben, einen Stand nennen oder die
+  // Dateien derselben Konfiguration — bleibt eingeklapt und kommt erst auf Klappen zum Vorschein.
+  const ruhe = document.createElement("div");
+  ruhe.className = "check-rest";
+  for (const element of elemente) ruhe.append(element);
+  if (weiche.length) {
+    const zeilen = document.createElement("ul");
+    zeilen.className = "check-lines";
+    for (const fund of weiche) zeilen.append(checkZeile(fund));
+    ruhe.append(zeilen);
+  }
+  const umschalter = document.createElement("button");
+  umschalter.className = "secondary check-umschalter";
+  const zahl = weiche.length + (elemente.length ? 1 : 0);
+  umschalter.onclick = () => {
+    const offen = ruhe.classList.toggle("offen");
+    umschalter.textContent = t(offen ? "ui.check.rest_hide" : "ui.check.rest_show", { zahl });
+  };
+  umschalter.textContent = t("ui.check.rest_show", { zahl });
+  return [umschalter, ruhe];
+}
+
 function checkShow(bericht) {
   const field = $("check");
   if (!field) return;
@@ -1582,37 +1621,42 @@ function checkShow(bericht) {
   head.append(badge);
   field.append(head);
 
-  const lines = document.createElement("ul");
-  lines.className = "check-lines";
-  for (const fund of bericht.prüfung || []) {
-    const line = document.createElement("li");
-    line.className = "check-" + fund.befund;
-    const label = document.createElement("b");
-    label.textContent = t("ui.check.punkt." + fund.punkt);
-    line.append(label);
-    line.append(document.createTextNode(" " + (fund.text || "")));
-    if (fund.wert !== "" && fund.wert !== null && fund.wert !== undefined) {
-      const value = document.createElement("code");
-      value.textContent = String(fund.wert);
-      line.append(value);
-    }
-    lines.append(line);
+  const wichtig = (bericht.prüfung || []).filter((f) => f.befund === "fehler"
+    || f.befund === "warnung");
+  const weiche = (bericht.prüfung || []).filter((f) => f.befund !== "fehler"
+    && f.befund !== "warnung");
+  if (wichtig.length) {
+    const lines = document.createElement("ul");
+    lines.className = "check-lines";
+    for (const fund of wichtig) lines.append(checkZeile(fund));
+    field.append(lines);
+  } else {
+    const ok = document.createElement("p");
+    ok.className = "note";
+    ok.textContent = t("ui.check.alles_ok");
+    field.append(ok);
   }
-  field.append(lines);
 
-  if (bericht.dateien && bericht.dateien.length) {
-    const files = document.createElement("div");
-    files.className = "check-files";
-    for (const datei of bericht.dateien) {
-      const chip = document.createElement("span");
-      chip.className = "chip" + (datei.da ? "" : " warn");
-      chip.textContent = datei.art + ": " + String(datei.pfad).split("/").pop();
-      chip.title = datei.pfad;
-      files.append(chip);
-    }
-    field.append(files);
-  }
+  const dateien = (bericht.dateien || []).slice();
+  const dateienWarnung = dateien.some((datei) => !datei.da);
+  if (dateien.length && dateienWarnung) field.append(checkChips(dateien));
+  const verbergen = [];
+  if (dateien.length && !dateienWarnung) verbergen.push(checkChips(dateien));
+  if (weiche.length || verbergen.length) field.append(...checkRest(weiche, verbergen));
   engineBlock(field, bericht);
+}
+
+function checkChips(dateien) {
+  const files = document.createElement("div");
+  files.className = "check-files";
+  for (const datei of dateien) {
+    const chip = document.createElement("span");
+    chip.className = "chip" + (datei.da ? "" : " warn");
+    chip.textContent = datei.art + ": " + String(datei.pfad).split("/").pop();
+    chip.title = datei.pfad;
+    files.append(chip);
+  }
+  return files;
 }
 
 // --------------------------------------------------------------------------- die fehlende Formen-Engine
@@ -1634,6 +1678,9 @@ async function engineBlock(field, bericht) {
   if (!fund) return;
   const wrap = document.createElement("div");
   wrap.className = "check-engine";
+  const hinweis = document.createElement("span");
+  hinweis.className = "chip warn";
+  hinweis.textContent = t("ui.engine.block_missing", { name: fund.form });
   const zeile = document.createElement("span");
   zeile.className = "note";
   zeile.textContent = t("ui.engine.reading");
@@ -1641,7 +1688,7 @@ async function engineBlock(field, bericht) {
   knopf.className = "secondary";
   knopf.textContent = t("ui.engine.download");
   knopf.hidden = true;
-  wrap.append(zeile, knopf);
+  wrap.append(hinweis, zeile, knopf);
   field.append(wrap);
 
   const groesse = async () => {

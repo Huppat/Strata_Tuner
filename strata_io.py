@@ -1939,14 +1939,21 @@ def start_check(path: str) -> dict[str, Any]:
                                                 values={"flag": feld}), wert)
     vision = data.get("vision")
     if isinstance(vision, dict):
+        # Die Felder des Bildprogramms heißen exe, mmproj und model — auf dem Bildschirm liest man
+        # darunter, was gemeint ist: das Bildprogramm selbst, sein Modellteil und sein Modell.
+        namen = {"exe": "picture reader program", "mmproj": "picture reader model file",
+                 "model": "picture reader model"}
         for feld in ("exe", "mmproj", "model"):
             wert = str(vision.get(feld) or "")
-            if wert and not Path(wert).exists():
+            if not wert:
+                continue
+            grund = namen.get(feld, feld)
+            if not Path(wert).exists():
                 punkt("vision", "fehler", language.t("helper.check.path_gone",
-                                                     values={"flag": feld}), wert)
-            elif wert:
+                                                     values={"flag": grund}), wert)
+            else:
                 punkt("vision", "ok", language.t("helper.check.path_here",
-                                                 values={"flag": feld}), wert)
+                                                 values={"flag": grund}), wert)
 
     # 5. Flags, die diese Engine nicht annimmt, und Flag-Kombinationen, die sie ablehnt
     annimmt = flags_of_engine(engine) if engine else frozenset()
