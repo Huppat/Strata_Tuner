@@ -104,6 +104,28 @@ def main() -> int:
         finally:
             strata_io.KOMPONENTEN = eigene
 
+    # 5. Eine Flag, die mit zwei verschiedenen Werten an zwei Stellen steht, bleibt einmal stehen:
+    # die Gruppe in args fällt, der Wert in user_args gewinnt — dieselbe Reihenfolge wie
+    # strata_control/user_args.py (merge) vor dem Start.
+    daten = {"_pfad": "probe", "args": ["--kv", "q4_0", "--kv-resident", "16384"],
+             "user_args": ["--kv-resident", "32768"]}
+    vorher = strata_io.arguments(daten)["--kv-resident"]
+    gemeldet = strata_io.heal_dopplungen(daten)
+    if not gemeldet:
+        fund("eine Flag mit zwei Werten wurde nicht aufgeräumt")
+    if daten["args"] != ["--kv", "q4_0"]:
+        fund(f"die Flag steht noch in args: {daten['args']}")
+    if strata_io.arguments(daten)["--kv-resident"] != vorher:
+        fund(f"der Gewinnwert hat sich geändert: {vorher}")
+    if not any("16384" in m and "32768" in m for m in gemeldet):
+        fund(f"die Meldung nennt nicht beide Werte: {gemeldet}")
+
+    # 6. Derselbe Wert an beiden Stellen ist nichts zu übernehmen: die Datei bleibt, wie sie ist.
+    gleich = {"_pfad": "probe", "args": ["--kv", "q4_0", "--spec", "2"],
+              "user_args": ["--spec", "2"]}
+    if strata_io.heal_dopplungen(gleich) or gleich["args"] != ["--kv", "q4_0", "--spec", "2"]:
+        fund(f"eine gleiche Flag an beiden Stellen wurde trotzdem umgeschrieben: {gleich}")
+
     print(f"Fehler: {FEHLER}")
     return FEHLER
 

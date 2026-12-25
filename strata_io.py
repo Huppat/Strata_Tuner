@@ -1166,6 +1166,29 @@ def form_eines_paketpfads(wert: str) -> str:
     return artalt.split("/")[1]
 
 
+def heal_dopplungen(data: dict[str, Any]) -> list[str]:
+    """Eine Flag, die mit verschiedenen Werten in args und user_args steht, einmal stehen lassen.
+
+    user_args gewinnt: strata_control/user_args.py, `merge` ersetzt jede Gruppe in `args`, deren
+    Flag der Mensch gesetzt hat, durch die seine. Fällt also die Gruppe in `args` weg, bleibt der
+    Wert derselbe, und die Meldung „the same flag stands twice with different values" endet.
+    Nur verschiedene Werte werden angerührt: steht derselbe Wert an beiden Stellen, ist nichts
+    zu übernehmen, und die Datei bleibt, wie sie ist."""
+    args, mine = data.get("args"), data.get("user_args")
+    if not isinstance(args, list) or not isinstance(mine, list):
+        return []
+    werte = arguments(data)
+    alle = groups(args)
+    fallen = [g for g in alle if g and str(g[0]) in {str(m[0]) for m in groups(mine) if m}
+              and werte.get(str(g[0])) != " ".join(g[1:])]
+    if not fallen:
+        return []
+    behalten = [g for g in alle if g not in fallen]
+    data["args"] = [t for g in behalten for t in g]
+    return [f"{g[0]}: der Wert {str(g[1]) if len(g) > 1 else ''} in args fiel weg, "
+            f"user_args gewinnt ({werte.get(str(g[0]))})" for g in fallen]
+
+
 def update_fix_configs() -> list[str]:
     """Nach dem Update: alle bekannten Startdateien auf die jetzigen Paketordner stellen.
     Nicht nur die Lauf-Config: auch Startvorgabe, gewählte Werte, Serving-Profil,
@@ -1189,6 +1212,7 @@ def update_fix_configs() -> list[str]:
             except (OSError, ValueError):
                 continue
             geändert = heal_paths(daten)
+            geändert += heal_dopplungen(daten)
             if not geändert:
                 continue
             try:
@@ -2541,11 +2565,12 @@ def new_start(profil: str | None = None, config: str | None = None, port: int | 
         # sonst wieder den gelöschten Ordner).
         try:
             daten = read_config(config)
-            if heal_paths(daten):
+            geaendert = heal_paths(daten) + heal_dopplungen(daten)
+            if geaendert:
                 write_config(daten)
                 if reporter:
-                    reporter(f"die Pfade der Datei {Path(config).name} wurden auf die "
-                             f"jetzigen Pakete gesetzt")
+                    reporter(f"die Pfade und Flags der Datei {Path(config).name} wurden "
+                             f"auf die jetzigen Pakete und Werte gesetzt")
         except (OSError, ValueError):
             pass                                   # Startversuch läuft mit der alten Datei weiter
         # Die Datei ist die Stelle, in der die abgestimmten Werte stehen: das Preset kennt sie nicht
