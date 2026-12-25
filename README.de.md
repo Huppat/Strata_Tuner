@@ -29,8 +29,9 @@ python3 install.py
 ```
 
 Für eine Installation ohne Dialog ist `--directory /gewuenschter/ordner` möglich;
-`--no-desktop` lässt den Desktop-Starter weg, `--yes` beantwortet die Nachfrage für einen Ordner,
-der schon dasteht.
+`--no-desktop` lässt den Desktop-Starter weg. Die Installation fragt nichts mehr: Ein vorhandener
+Ordner wird einfach überschrieben (die Laufzeitdaten bleiben am Platz), und die letzte Zeile sagt,
+was geschehen ist.
 
 **Ein Update einer vorhandenen Installation geht immer so: den Installer noch einmal über denselben
 Ordner laufen lassen.** Er tauscht die Dateien direkt an Ort und Stelle **ohne Sicherungsordner** —
@@ -659,6 +660,9 @@ Der Benchmark wurde umgebaut und zwei Felder im Katalog waren falsch. [Version v
   Configs standen noch auf Engine-Bauten aus November 2026.
 - Jedes Skript hat wieder seinen Ausführbarkeits-Recht (755): `start.sh` ließ sich aus kopierten
   Installationen nicht direkt starten.
+- Die Installation fragt nichts mehr: Ein vorhandener Ordner wird ohne Nachfrage überschrieben,
+  der Desktop-Starter ohne gleiche Frage ersetzt. Die einzige Meldung steht jetzt am Ende —
+  „Installation complete. The icon is on the desktop.“
 
 
 Der Installer ohne Sicherung: Der Programmordner wird einfach überschrieben (Laufdaten wie `laeufe/`

@@ -37,7 +37,7 @@ Alternatively, after extracting the ZIP package:
 python3 install.py
 ```
 
-A dialog-free installation is possible with `--directory /install/folder/` (replace the path with your desired folder); `--no-desktop` omits the desktop launcher and `--yes` answers the replacement prompt for a folder that already stands there.
+A dialog-free installation is possible with `--directory /install/folder/` (replace the path with your desired folder); `--no-desktop` omits the desktop launcher. The installer never asks anything: an existing folder is simply overwritten (runtime data stays where it is), and the last line reports what happened.
 
 **An update of an existing installation always works the same: run the installer again over the
 same folder.** It replaces the files in place with **no** backup — moving a backup away would
@@ -421,6 +421,9 @@ The benchmark was rebuilt and two fields in the catalog had to go. [Version v0.1
   engine builds from 2026-11.
 - Every script carries its executable bit again (755): `start.sh` could not be started directly
   from copied installations.
+- The installer asks nothing any more: an existing folder is overwritten without a prompt and the
+  desktop launcher is replaced without one too. The only message is now at the end — “Installation
+  complete. The icon is on the desktop.”
 
 ### v0.1.17
 

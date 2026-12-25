@@ -11,7 +11,12 @@ beenden; der alte Server blieb stehen und die neue Fassung kam nie an. Die Insta
 überschreibt den Ordner deshalb direkt ohne Sicherung: die Laufzeitdaten bleiben am Platz, der
 Arbeitsordner des laufenden Helfers bleibt identisch, und das Icon startet ihn danach neu.
 
-Der Prüfer arbeitet in Tempordordnern; echte Installationen werden nicht angefasst."""
+Der Prüfer arbeitet in Tempordordnern; echte Installationen werden nicht angefasst.
+
+Seit 25.12.2026 (Benutzer): Die Installation fragt nirgends mehr nach — höchstens eine Meldung
+danach („Installation complete. The icon is on the desktop.“). Der Prüfer schaut im Quelltext nach,
+dass keine Frage mehr drinsteht.
+"""
 from __future__ import annotations
 
 import configparser
@@ -32,6 +37,16 @@ Icon=x
 
 def main() -> int:
     funde: list[str] = []
+
+    # 0. Die Installation stellt keine Fragen mehr: kein input, kein Frage-Dialog, und die
+    #    Meldung am Ende heißt auf Englisch „Installation complete. The icon is on the desktop.“
+    quelltext = Path(install.__file__).read_text(encoding="utf-8")
+    for verbot in ("input(", "warningyesno", "--question", "confirm("):
+        if verbot in quelltext:
+            funde.append(f"die Installation fragt noch: {verbot}")
+    if "Installation complete. The icon is on the desktop." not in quelltext:
+        funde.append("die Meldung nach der Installation fehlt")
+
     with tempfile.TemporaryDirectory() as temporary:
         ordner = Path(temporary)
 

@@ -52,7 +52,7 @@ def run_gui(command: list[str]) -> subprocess.CompletedProcess[str] | None:
 
 
 def choose_directory() -> Path | None:
-    """Öffnet die Ordnerauswahl; ohne grafische Oberfläche fragt das Skript nach."""
+    """Öffnet die Ordnerauswahl; ohne grafische Oberfläche nimmt der Installer den Standardordner."""
     home = str(Path.home())
     result = run_gui(["kdialog", "--getexistingdirectory", home, "Strata Tuner installieren"])
     if result is None:
@@ -64,25 +64,9 @@ def choose_directory() -> Path | None:
         return Path(result.stdout.strip()).expanduser()
     if result is not None and result.returncode != 0:
         return None
-    try:
-        answer = input(f"Zielordner für {APP_FOLDER} [Standard: {Path.home()}]: ").strip()
-    except (EOFError, KeyboardInterrupt):
-        return None
-    return Path(answer or str(Path.home())).expanduser()
-
-
-def confirm(text: str) -> bool:
-    """Fragt grafisch nach; ohne Dialog bleibt die Antwort sicher bei Nein."""
-    result = run_gui(["kdialog", "--warningyesno", text, "Strata Tuner"])
-    if result is None:
-        result = run_gui(["zenity", "--question", "--title=Strata Tuner", f"--text={text}"])
-    if result is not None:
-        return result.returncode == 0
-    try:
-        answer = input(text + " [j/N]: ").strip().lower()
-    except (EOFError, KeyboardInterrupt):
-        return False
-    return answer in {"j", "ja", "y", "yes"}
+    # Keine Frage im Terminal (Benutzerweg, 25.12.2026): ohne Dialog-Programm ist der
+    # Standardordner der Zielordner; --directory nennt einen anderen.
+    return Path.home()
 
 
 def ignore_files(_directory: str, names: list[str]) -> set[str]:
@@ -174,15 +158,12 @@ StartupNotify=false
 """
     if desktop_file.exists():
         # Ein Update schreibt den Starter nur, wenn etwas anders ist: beim Überschreiben desselben
-        # Ordner bleibt der Inhalt gleich, und eine Nachfrage pro Update wäre nur Ärger.
+        # Ordners bleibt der Inhalt gleich, und eine Nachfrage pro Update wäre nur Ärger.
         try:
             if desktop_file.read_text(encoding="utf-8") == content:
-                say(f"Desktop-Starter bleibt unverändert: {desktop_file}")
                 return
         except OSError:
             pass
-        if not confirm(f"{desktop_file} existiert bereits. Soll der Starter ersetzt werden?"):
-            raise ValueError("Desktop-Starter wurde nicht ersetzt")
     desktop_file.write_text(content, encoding="utf-8")
     desktop_file.chmod(0o755)
     say(f"Desktop-Starter: {desktop_file}")
@@ -192,7 +173,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Installiert den Strata Tuner")
     parser.add_argument("--directory", help="Zielordner ohne Dialog (für Tests und Skripte)")
     parser.add_argument("--yes", action="store_true",
-                        help="einen vorhandenen Ordner ohne Nachfrage überschreiben")
+                        help="angenommen; die Installation fragt nichts mehr")
     parser.add_argument("--no-desktop", action="store_true", help="keinen Desktop-Starter installieren")
     args = parser.parse_args()
 
@@ -208,13 +189,10 @@ def main() -> int:
             source = source.resolve()
             if source == target or source in target.parents:
                 return fail("Der Zielordner darf nicht der Quellordner oder ein Unterordner davon sein.")
-            if target.exists() and not args.yes:
-                if not confirm(f"{target} existiert bereits. Alle Dateien werden überschrieben; "
-                               "Messläufe, Inventur und Sitzungen bleiben unverändert am Platz. "
-                               "Fortfahren?"):
-                    say("Installation abgebrochen; die vorhandene Installation blieb unverändert.")
-                    return 0
-            say(f"Kopiere den Tuner über {target} …")
+            if target.exists():
+                say(f"Kopiere den Tuner über {target} …")
+            else:
+                say(f"Kopiere den Tuner nach {target} …")
             # Kein Backup, kein Verschieben: der Ordner bleibt, wo der laufende Helfer ihn hat —
             # so erkennt das Start-Icon den alten Helfer danach wieder und kann ihn neu starten.
             shutil.copytree(source, target, ignore=ignore_files, dirs_exist_ok=True)
@@ -224,10 +202,11 @@ def main() -> int:
     except (OSError, ValueError, zipfile.BadZipFile, urllib.error.URLError) as exc:
         return fail(str(exc))
 
-    say(f"Fertig: {target}")
-    say("Strata und Python 3 werden weiterhin vorausgesetzt.")
-    if not args.no_desktop:
-        say("Der Desktop-Starter heißt „Strata Tuner“.")
+    # Eine Meldung nach der Installation: auf Englisch, wie vom Benutzer gewünscht (25.12.2026).
+    if args.no_desktop:
+        say("Installation complete.")
+    else:
+        say("Installation complete. The icon is on the desktop.")
     return 0
 
 
