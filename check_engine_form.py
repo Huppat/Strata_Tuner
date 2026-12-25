@@ -195,14 +195,69 @@ def listen_mit_engine() -> None:
         strata_io.HOME = heimat
 
 
+def heilung_nach_dem_holen() -> None:
+    """Nach dem Download stellt der Helfer die Pfade der Configs auf das neue Paket um: ein Build,
+    den es hier nie gab, bleibt sonst als Bildprogramm- und Startpfad stehen, und die Prüfung
+    meldet ein fehlendes Bildprogramm, bis jemand von Hand schreibt."""
+    echt = (strata_io.engine_holen, strata_io.update_fix_configs, strata_io.engine_vorrat_vergessen)
+    gemeldet: list[str] = []
+    try:
+        strata_io.engine_holen = lambda form, **kwargs: (0, {"ok": True, "note": "engine installed"})
+        strata_io.update_fix_configs = lambda: ["ukisai.json: shapes/q4_lite/engine/0.1.89-… gesetzt"]
+        strata_io.engine_vorrat_vergessen = lambda: None
+        tuner._form_holen("q4_lite")
+    finally:
+        strata_io.engine_holen, strata_io.update_fix_configs, strata_io.engine_vorrat_vergessen = echt
+    if tuner.FORMHOLUNG["status"] != 0:
+        fund(f"der geübte Download meldet keinen Erfolg: {tuner.FORMHOLUNG['status']}")
+    if "gesetzt" not in tuner.FORMHOLUNG["protokoll"]:
+        fund("der Helfer sagt nicht, welche Config-Pfade er nach dem Download gesetzt hat")
+    if tuner.FORMHOLUNG["laufend"]:
+        fund("der geübte Download läuft noch")
+
+
+def bildprogramm_und_form() -> None:
+    """Das Bildprogramm einer Formen-Config liegt im Engine-Paket dieser Form: fehlt das Paket,
+    meldet die Prüfung dasselbe wie oben (die fehlende Engine) und nicht noch einen eigenen
+    Fehler. Ist das Paket da und die Datei fehlt, bleibt es ein Fehler."""
+    basis = Path(tempfile.mkdtemp(prefix="strata-tuner-bildprogramm-"))
+    eigene = strata_io.KOMPONENTEN
+    tot = ("components/shapes/q4_lite/engine/0.1.89-linux-x86_64-cuda-cuda13/strata-vision")
+    try:
+        # 1. das Paket dieser Form fehlt hier: derselbe Grund, nur einmal als Hinweis
+        strata_io.KOMPONENTEN = basis / "leer"
+        pfad = startdatei(exe="component:strata-q4-lite", vision={"exe": str(basis / tot)})
+        bericht = strata_io.start_check(str(pfad))
+        stelle = next((f for f in bericht["prüfung"] if f["punkt"] == "vision"), None)
+        if stelle is None:
+            fund("der Prüfbericht meldet kein Bildprogramm")
+        elif stelle["befund"] == "fehler":
+            fund("ein Bildprogramm ohne Paket der Form wird als eigener Fehler gemeldet")
+        elif stelle.get("form") != "q4_lite":
+            fund(f"das Bildprogramm nennt seine Form nicht: {stelle}")
+
+        # 2. das Paket ist da, die Datei darin nicht: ein echter Fehler
+        bauteil = strata_io.KOMPONENTEN / "shapes/q4_lite/engine/0.1.93-linux-x86_64-cuda-cuda13"
+        bauteil.mkdir(parents=True)
+        pfad = startdatei(exe="component:strata-q4-lite", vision={"exe": str(basis / tot)})
+        bericht = strata_io.start_check(str(pfad))
+        stelle = next((f for f in bericht["prüfung"] if f["punkt"] == "vision"), None)
+        if stelle is None or stelle["befund"] != "fehler":
+            fund(f"das fehlende Bildprogramm im Paket wird nicht als Fehler gemeldet: {stelle}")
+    finally:
+        strata_io.KOMPONENTEN = eigene
+
+
 def main() -> int:
     for name, probe in (("die Form einer Config", formen_lesen),
                         ("der Prüfbericht mit Form", bericht_mit_form),
+                        ("das Bildprogramm einer Form", bildprogramm_und_form),
                         ("die Liste der Configs", listen_mit_engine),
                         ("die Nachfrage vor dem Download", nachfrage),
                         ("Steuerung und Feed", steuerung_und_futter),
                         ("die Snipsel der Steuerung", schnipsel_gueltig),
-                        ("der Weg, der die Engine holt", holen_ohne_paket)):
+                        ("der Weg, der die Engine holt", holen_ohne_paket),
+                        ("die Heilung nach dem Download", heilung_nach_dem_holen)):
         print(name + ":")
         probe()
     print("Fundstellen:", FEHLER)

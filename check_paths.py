@@ -72,6 +72,38 @@ def main() -> int:
     if strata_io.heal_paths(daten):
         fund("Modellpfad unter components wurde umgeschrieben")
 
+    # 4. Das Bildprogramm einer Modellform: ein Pfad auf einen nicht mehr vorhandenen Bau dieser
+    # Form muss auf den nächsten Bau derselben Form gehen (25.12.2026: eine q4_lite-Config hielt
+    # an shapes/q4_lite/engine/0.1.89-…/strata-vision fest, während 0.1.93 schon da war). Der
+    # Prüfer tut so, als läge das Paket im eigenen Komponentenordner — ein temporärer Baum mit
+    # demselben Muster, weil die Heilung nur Pfade unter „components/“ ansieht.
+    eigene = strata_io.KOMPONENTEN
+    with tempfile.TemporaryDirectory() as bauteile:
+        try:
+            haus = Path(bauteile) / "components"
+            strata_io.KOMPONENTEN = haus
+            form = haus / "shapes" / "q4_lite" / "engine"
+            bau = form / "0.1.93-linux-x86_64-cuda-cuda13"
+            bau.mkdir(parents=True)
+            (bau / "strata-vision").write_text("#", encoding="utf-8")
+            tot = form / "0.1.89-linux-x86_64-cuda-cuda13" / "strata-vision"
+            daten = {"_pfad": "probe", "cwd": str(form / "0.1.89-linux-x86_64-cuda-cuda13"),
+                     "vision": {"exe": str(tot), "mmproj": "/sonst/wo"}}
+            geändert = strata_io.heal_paths(daten)
+            nach = str(daten["vision"]["exe"])
+            if not geändert:
+                fund("Bildprogramm einer Modellform wurde nicht geheilt")
+            elif not Path(nach).is_file():
+                fund(f"das Bildprogramm zeigt auf keine Datei: {nach}")
+            elif "0.1.89" in nach:
+                fund(f"das Bildprogramm bleibt auf dem toten Bau: {nach}")
+            if "0.1.89" in str(daten["cwd"]):
+                fund(f"das Startverzeichnis bleibt auf dem toten Bau: {daten['cwd']}")
+            if str(daten["vision"]["mmproj"]) != "/sonst/wo":
+                fund("ein Modellpfad im Bildprogramm wurde verschoben")
+        finally:
+            strata_io.KOMPONENTEN = eigene
+
     print(f"Fehler: {FEHLER}")
     return FEHLER
 

@@ -1224,6 +1224,12 @@ def _form_holen(form: str) -> None:
     if ergebnis.get("ok"):
         FORMHOLUNG["prozent"] = 100
         strata_io.engine_vorrat_vergessen()      # die neue Engine liegt jetzt auf der Platte
+        # Ein Paket, das gerade erst da ist, zieht die Pfade nach: eine Config, die noch auf
+        # einen Bau derselben Form zeigte, den es hier nie gab, zeigt jetzt auf das neue Paket.
+        # Am 25.12.2026 hielt eine q4_lite-Config an shapes/q4_lite/engine/0.1.89-…/strata-vision
+        # fest, die Prüfung meldete ein fehlendes Bildprogramm, und nichts wurde übernommen.
+        for pfad in strata_io.update_fix_configs():
+            melden(pfad)
     # Die Steuerung sagt in ihrem eigenen Satz, was sie getan hat — der steht da, wo es hingeht.
     FORMHOLUNG["meldung"] = FORMHOLUNG["text"] or language.t(
         "helper.engine_fetch_done" if ergebnis.get("ok") else "helper.engine_fetch_failed",

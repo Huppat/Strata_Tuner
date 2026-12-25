@@ -1148,6 +1148,24 @@ def _neuster_ordner(order: Path, bisher: str) -> str | None:
     return max(pool, key=lambda n: [int(z) for z in re.findall(r"\d+", n.split("-")[0])])
 
 
+def form_eines_paketpfads(wert: str) -> str:
+    """Der Name einer Modellform, wenn ein Pfad auf den Bau ihres Engine-Pakets zeigt und dieser
+    Bau hier fehlt; sonst leer. Eine Datei in so einem Ordner gehört zum Paket und nicht zum
+    Modell: was dort fehlt, ist mit dem Paket zu holen (strata_control/qwen4_move.py setzt das
+    Bildprogramm auf `Path(engine ordner) / VEXE`), und heal_paths zieht den Pfad um, sobald
+    das Paket da ist."""
+    treffer = _PFADART.search(str(wert or ""))
+    if not treffer or not treffer.group(1).startswith("shapes/"):
+        return ""
+    artalt, name = treffer.group(1), treffer.group(2)
+    ordner = KOMPONENTEN / artalt
+    if (ordner / name).is_dir() or _neuster_ordner(ordner, name):
+        # Der genannte Bau ist da, oder ein anderer Bau derselben Form ist installiert — dann ist
+        # die Datei wirklich weg, und heal_paths stellt den Pfad vor dem nächsten Start um.
+        return ""
+    return artalt.split("/")[1]
+
+
 def update_fix_configs() -> list[str]:
     """Nach dem Update: alle bekannten Startdateien auf die jetzigen Paketordner stellen.
     Nicht nur die Lauf-Config: auch Startvorgabe, gewählte Werte, Serving-Profil,
@@ -1950,7 +1968,16 @@ def start_check(path: str) -> dict[str, Any]:
             if not wert:
                 continue
             grund = namen.get(feld, feld)
-            if not Path(wert).exists():
+            form_fehlt = form_eines_paketpfads(wert)
+            if form_fehlt and not Path(wert).exists():
+                # Diese Datei gehört zum Paket der Modellform, und dieses Paket ist hier nicht
+                # installiert — die Engine-Prüfung oben sagt das schon. Als eigener Fehler wäre
+                # es derselbe Grund zweimal, und im Modellordner ist es zu suchen ist falsch.
+                punkt("vision", "hinweis",
+                      language.t("helper.check.vision_shape_missing", values={"name": form_fehlt})
+                      + " (strata_control/qwen4_move.py: the picture reader comes from the "
+                        "engine package of this shape)", wert, form=form_fehlt)
+            elif not Path(wert).exists():
                 punkt("vision", "fehler", language.t("helper.check.path_gone",
                                                      values={"flag": grund}), wert)
             else:

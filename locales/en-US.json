@@ -117,6 +117,7 @@
  "helper.check.engine_here": "the engine is there ({fassung})",
  "helper.check.engine_missing": "the engine this config names is not installed on this PC",
  "helper.check.engine_shape_missing": "{name} is not installed on this PC: this family needs its own engine, and starting a model never downloads one. The download stands below — it asks first, and it reads the same signed feed as `strata update`.",
+ "helper.check.vision_shape_missing": "the picture reader of this start belongs to the {name} engine package and is fetched with it; the tuner sets this path as soon as the package is on the disk",
  "helper.check.file_gone": "the config file is gone",
  "helper.check.file_here": "the config file is there and can be read",
  "helper.check.file_unreadable": "the config file cannot be read: {exc}",
