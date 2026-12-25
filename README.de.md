@@ -82,6 +82,8 @@ der Baugrößen (Unsloth, Kujirachan, ISTA-DASLab, …):
   nichts nach, wenn sie passen, und schreibt die Start-Config — die lässt sich danach auf der
   Optionsseite prüfen und testen wie jede andere. Ordner, die die Installationsdatensätze
   nennen, werden still miterfasst; der freie Platz rechnet über die gewählten Modellordner.
+   Auch Pakete, die nur aus einer einzelnen `.strata`-Datei bestehen (NemoChonk), findet
+   der Fund auf diesem Weg.
 
 ![Anfang der Modellseite: der grüne Knopf „Add Model Folder“ mit dem gewählten Ordner daneben,
 rechts der freie Modell-Platz; darunter Familien mit grünen (installiert) und roten
@@ -601,6 +603,18 @@ Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.co
 - Die Readmen nennen die früheren Fassungen nicht mehr einzeln oben: Die Hinweise stehen jetzt
   gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
   Fassungen“).
+
+### v0.1.16
+
+Eine Runde Verbesserungen rund um Modellseite und Config-Liste: Die Seite findet die
+`.strata`-Pakete der NemoChonk-Bauer jetzt auch auf der Platte; eine fehlende Formen-Engine
+wird nachgefragt und geholt, und das geholte Paket stellt die Pfade in den Configs um; eine
+Flag, die zweimal in einer Config stand, steht jetzt nur noch einmal; tote Engine-Pfade
+wandern zur neuesten Fassung und werden schon beim Helfer-Start geprüft; Hauspfade heißen
+auf den Bildschirmen `~/.…` (nie in den Config-Dateien); der Prüfbericht nennt zuerst, was
+blockiert, und klappt den Rest ein; Config-Liste und Modellseite prüfen sich beim Laden
+selbst; die Engine-Sonden schreiben keine Kernel-Dateien mehr; und das Update startet das
+Modell nicht mehr doppelt: [Version v0.1.16](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.16)
 
 ### v0.1.15
 

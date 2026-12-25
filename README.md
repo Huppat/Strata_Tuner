@@ -89,7 +89,8 @@ every family the installed Strata Control can set up, grouped by the maker of ea
   --gguf-dir` for the find: Strata checks the files against their pins, downloads nothing when
   they fit and writes the run settings — which you can then check and test on the options page
   like any other config. Folders the install records name are searched in silently; the free
-  disk space shows for the model folders you chose.
+  disk space shows for the model folders you chose; packs that come as one single `.strata`
+  file (NemoChonk) are found the same way.
 
 ![Top of the models page: the green button „Add Model Folder“ with the chosen folder beside
 it, the free model disk on the right, and below it families with installed (green) and broken
@@ -381,6 +382,17 @@ One new button and one tidy-up: [Version v0.1.5](https://github.com/Huppat/Strat
   8790 stays up.
 - The readmes no longer list every older version on top: the notes now sit together in one area near
   the end (“Changes in past versions” and “Änderungen früherer Fassungen”).
+
+### v0.1.16
+
+A round of fixes around the models page and the config list: the page now finds NemoChonk's
+`.strata` packs on disk too; a missing shape engine is asked for and fetched, and the fetched
+pack fixes the paths inside the configs; a flag that stood twice in a config now stands once;
+dead engine paths move to the newest build and are checked at the helper's start; home paths
+read `~/.…` on the screens (never inside the config files); the check report names what
+blocks first and folds the rest away; the config list and the models page check themselves
+when they load; the engine probes write no core files any more; and the update starts the
+model no longer twice: [Version v0.1.16](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.16)
 
 ### v0.1.15
 
