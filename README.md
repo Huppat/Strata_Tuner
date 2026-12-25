@@ -4,7 +4,7 @@
 this machine.** The tuning tool for [Strata](https://github.com/Niko1221/Strata).
 The German version is in [README.de.md](README.de.md).
 
-<img src="social-preview.png" alt="Strata Tuner: the Strata word mark above the tuner icon (a speedometer)" width="430">
+<img src="social-preview.png" alt="Strata Tuner: the Strata word mark above the tuner icon (a speedometer)" width="500">
 
 ## Install directly
 
@@ -33,7 +33,7 @@ settings stay where they are, the installer asks nothing.
   best options; one click and they stand in the test group.
 
 <img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp1.png"
-     alt="Configs grouped by families, options with the Bench column, the measurement plan on the right" width="640">
+     alt="Configs grouped by families, options with the Bench column, the measurement plan on the right" width="720">
 
 - **Any model, even from your own files.** The models page installs everything Strata
   offers, repairs broken installations, and builds the config from model files that already
@@ -47,15 +47,15 @@ The top line shows what is running — model, engine, family, backend, cards, po
 update check for this card and model:
 
 <img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp2.png"
-     alt="The engine line (model, engine, family, backend, cards, port, pictures) and the update line" width="430">
+     alt="The engine line (model, engine, family, backend, cards, port, pictures) and the update line" width="720">
 
 The models page with its folders and the found files:
 
 <img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp4.png"
-     alt="Top of the models page: the green button „Add Model Folder“, the free model disk, families with installed (green) and broken (red) rows" width="430">
+     alt="Top of the models page: the green button „Add Model Folder“, the free model disk, families with installed (green) and broken (red) rows" width="720">
 
 <img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp3.png"
-     alt="Model files from your own folders with the green button „Setup (uses your files)“" width="430">
+     alt="Model files from your own folders with the green button „Setup (uses your files)“" width="720">
 
 The tuner works with every model family Strata has — the option list is read from the Strata
 on your own machine, not from a fixed table. Nothing is applied without your click, and every
