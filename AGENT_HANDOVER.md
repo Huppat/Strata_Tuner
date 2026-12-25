@@ -45,10 +45,11 @@ Doku) und `README.de.md` (deutsch, inhaltlich gleich), `locales/en-US.json`
 
 ## 2. Aktueller Entwicklungsstand (aktualisiert am 25.12.2026, abends)
 
-1. **Veröffentlicht und bei GitHub (origin/main): v0.1.15** (Tag `v0.1.15`,
-   GitHub-Release „Fassung 0.1.15“ mit `strata-tuner.zip`). Stand `4130932`.
-   Modelle-Seite mit Modellordner-Wahl, Funden auf der Platte, „Setup (uses
-   your files)“, Installieren/Löschen/Reparieren, Defekt-Karte.
+1. **Veröffentlicht und bei GitHub (origin/main): v0.1.16** (Tag `v0.1.16`,
+   GitHub-Release „Fassung 0.1.16“ mit `strata-tuner.zip`). Stand `7629bd0`.
+   Enthalten sind v0.1.15 (Modellordner-Wahl, Fundkarte, „Setup (uses your
+   files)“) plus die 23 Hubix-Verbesserungen und der hiesige Prüfsatz.
+   Vorher im Einsatz: v0.1.15 (Tag `v0.1.15`, Stand `4130932`).
 2. **Die 23 Hubix-Commits sind inzwischen auf diesem Rechner übernommen**
    (per `git fetch` + Rebase; das Original bleibt auf Hubix: HEAD `7ef2835` in
    `/run/media/hubi/c7604aab-44bb-48c4-b828-bf46cba28b92/home/hubi/projekte/strata-tuner`).
