@@ -10,6 +10,18 @@ let configLoadSequence = 0;
 const $ = (id) => document.getElementById(id);
 const text = (value) => (value === null || value === undefined || value === "" ? "—" : String(value));
 
+// Ein Pfad im Haus dieses Rechners wird als `~/.…` gezeigt, nicht mit dem ganzen Haus davor:
+// `~` ist auf jedem System dasselbe Haus, der ganze Pfad aber nur auf diesem. Der Helfer sagt
+// das Haus in `heim`; geschrieben wird in den Dateien weiter der ganze Pfad — Strata und die
+// Engine lesen `args`, `cwd` und `vision.exe` wortwörtlich (strata_control: serve/server.py
+// `args = list(cfg["args"])`, drafting.py `Path(cfg.get("cwd") or ".")`, kein expanduser).
+function hausKurz(wert) {
+  if (wert === null || wert === undefined) return "";
+  const heim = String(state.beginning.heim || "");
+  const zeichen = String(wert);
+  return heim && zeichen.startsWith(heim + "/") ? "~" + zeichen.slice(heim.length) : zeichen;
+}
+
 // --------------------------------------------------------------------------- die Texte
 
 // Die Texte stehen in den Sprachdateien des Helfers; die Seite holt sie sich dort ab.
@@ -309,7 +321,7 @@ async function configOpen(path) {
   optionsShow();
   planShow();
   bodyShow();
-  $("path").value = payload.pfad;
+  $("path").value = hausKurz(payload.pfad);
   // Gleich beim Laden nachsehen, was am Start hindert: eine fehlende Engine soll da stehen,
   // wo die Config geöffnet wird, und nicht erst nach zwei Klicks. Derselbe Bericht wie unten.
   configCheck();
@@ -1574,7 +1586,7 @@ function checkZeile(fund) {
   line.append(document.createTextNode(" " + (fund.text || "")));
   if (fund.wert !== "" && fund.wert !== null && fund.wert !== undefined) {
     const value = document.createElement("code");
-    value.textContent = String(fund.wert);
+    value.textContent = hausKurz(fund.wert);
     line.append(value);
   }
   return line;
@@ -1653,7 +1665,7 @@ function checkChips(dateien) {
     const chip = document.createElement("span");
     chip.className = "chip" + (datei.da ? "" : " warn");
     chip.textContent = datei.art + ": " + String(datei.pfad).split("/").pop();
-    chip.title = datei.pfad;
+    chip.title = hausKurz(datei.pfad);
     files.append(chip);
   }
   return files;
@@ -1785,7 +1797,7 @@ lexiconLoad().then(() => {
   pageTextsAdjust();
   beginningLoad().then(() => {
     $("footer-links").textContent = t("ui.footer.helper",
-                                      { terminal: state.beginning.terminal || "",
+                                      { terminal: hausKurz(state.beginning.terminal || ""),
                                         fassung: state.beginning.fassung || "" });
   });
   updateFetch();

@@ -6,6 +6,18 @@
 const $ = (id) => document.getElementById(id);
 const text = (value) => (value === null || value === undefined || value === "" ? "—" : String(value));
 
+// Das Haus dieses Rechners, damit ein Hauspfad als `~/.…` statt mit dem ganzen Pfad davor zeigt.
+// Der Helfer sagt es in `heim`; in den Dateien bleibt der ganze Pfad stehen, weil Strata und die
+// Engine `args`, `cwd` und `vision.exe` wortwörtlich lesen (strata_control: serve/server.py
+// `args = list(cfg["args"])`, drafting.py `Path(cfg.get("cwd") or ".")`, kein expanduser).
+let HEIM = "";
+
+function hausKurz(wert) {
+  if (wert === null || wert === undefined) return "";
+  const zeichen = String(wert);
+  return HEIM && zeichen.startsWith(HEIM + "/") ? "~" + zeichen.slice(HEIM.length) : zeichen;
+}
+
 // --------------------------------------------------------------------------- the texts
 
 const LEXICON = { words: {}, missing: [] };
@@ -241,7 +253,7 @@ function modellCheckShow(bericht) {
     start.className = "cards-head";
     const name = document.createElement("h3");
     name.textContent = String(einzel.pfad).split("/").pop();
-    name.title = einzel.pfad;
+    name.title = hausKurz(einzel.pfad);
     start.append(name);
     const stand = document.createElement("span");
     stand.className = "chip" + (einzel.ok ? "" : " warn");
@@ -443,7 +455,7 @@ function rowButton(bau, family, report) {
     const ausDerDatei = document.createElement("button");
     ausDerDatei.className = "primary gruen";
     ausDerDatei.textContent = t("ui.model.setup");
-    ausDerDatei.title = bau.gefunden.ordner;
+    ausDerDatei.title = hausKurz(bau.gefunden.ordner);
     ausDerDatei.disabled = laufend;
     ausDerDatei.addEventListener("click", async () => {
       await modelSetup(bau.gefunden.ordner, family.schlussel, bau.size,
@@ -470,7 +482,7 @@ function rowBadge(bau) {
   } else if (bau.gefunden) {
     badge.className = "model-badge gefunden";
     badge.textContent = t("ui.model.found_badge");
-    badge.title = bau.gefunden.ordner + " · " + gb(bau.gefunden.bytes);
+    badge.title = hausKurz(bau.gefunden.ordner) + " · " + gb(bau.gefunden.bytes);
   } else if (weger === "datei") {
     badge.className = "model-badge nicht-vorhanden";
     badge.textContent = t("ui.model.weg_datei");
@@ -730,8 +742,8 @@ function fundeCard(report) {
     zeile.appendChild(badge);
     const beschreibung = document.createElement("span");
     beschreibung.className = "model-about";
-    beschreibung.textContent = fond.ordner;
-    beschreibung.title = (fond.dateien || []).join("\n");
+    beschreibung.textContent = hausKurz(fond.ordner);
+    beschreibung.title = (fond.dateien || []).map(hausKurz).join("\n");
     zeile.appendChild(beschreibung);
     const mass = document.createElement("span");
     mass.className = "model-sizes";
@@ -797,6 +809,7 @@ function folderRender(report) {
 
 function render(report) {
   lastReport = report;
+  HEIM = String(report.heim || HEIM);
   downloadChipRender(report);
   installCardRender(report);
   folderRender(report);

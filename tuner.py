@@ -472,6 +472,7 @@ def models_state() -> dict:
         except OSError:
             continue
     return {"familien": familien, "andere": andere, "defekt": defekte, "freier_platz": frei,
+            "heim": str(strata_io.HOME),
             "modell_ordner": strata_io.modell_ordner_lesen(), "funde": funde,
             "scan_uebersprungen": int(scan.get("uebersprungen") or 0),
             "install": {feld: INSTALL[feld] for feld in
@@ -632,6 +633,8 @@ def beginning() -> dict:
             "klassen": {class_name: language.t(f"ui.class.{class_name}.long")
                         for class_name in catalog.CLASSES_VALUES},
             "configs": configs,
+            #: das Haus dieses Rechners, damit die Seite einen Hauspfad als `~/.…` zeigen kann
+            "heim": str(strata_io.HOME),
             "laufende": pending,
             "terminal": " ".join(strata_io.strata_command()),
             "fassung": FASSUNG,

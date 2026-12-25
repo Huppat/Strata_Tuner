@@ -232,7 +232,7 @@ async function groupSave(index, message) {
     const result = await answer.json();
     if (result.fehler) { message.textContent = t("ui.result.works_not", { grund: result.fehler }); return; }
     const protokoll = (result.protokoll || []).map((p) => `${p.name}: ${p.erg}`).join(", ");
-    message.textContent = t("ui.result.written", { pfad: result.pfad, protokoll }) +
+    message.textContent = t("ui.result.written", { pfad: hausKurz(result.pfad), protokoll }) +
       (result.neustart ? (result.neustart.ok ? t("ui.result.new_started") : t("ui.result.restart_works_not")) : "");
   } catch (errors) {
     message.textContent = t("ui.result.works_not", { grund: errors });
@@ -553,11 +553,23 @@ document.getElementById("auto").addEventListener("change", () => {
 });
 window.addEventListener("pageshow", redraw);
 
+// Ein Pfad im Haus dieses Rechners wird als `~/.…` gezeigt (derselbe Grund wie in app.js und
+// models.js: in den Dateien steht der ganze Pfad, weil Strata und die Engine ihn wortwörtlich
+// lesen). Der Helfer sagt das Haus in `heim`.
+let HEIM = "";
+
+function hausKurz(wert) {
+  if (wert === null || wert === undefined) return "";
+  const zeichen = String(wert);
+  return HEIM && zeichen.startsWith(HEIM + "/") ? "~" + zeichen.slice(HEIM.length) : zeichen;
+}
+
 lexiconLoad().then(() => {
   pageTextsAdjust();
   frage("/api/beginning").then((beginning) => {
+    HEIM = String(beginning.heim || HEIM);
     document.getElementById("footer-links").textContent = t("ui.footer.helper",
-                                                            { terminal: beginning.terminal || "",
+                                                            { terminal: hausKurz(beginning.terminal),
                                                               fassung: beginning.fassung || "" });
   }).catch(() => {});
   redraw();

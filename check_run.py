@@ -300,6 +300,29 @@ def lever_table_and_translator_same_field() -> list[str]:
     return findings
 
 
+def heim_zeigt_als_welle() -> list[str]:
+    """Das Haus dieses Rechners steht dem Bildschirm als `heim` zur Verfügung, damit er einen
+    Hauspfad als `~/.…` zeigt (`~` ist auf jedem System dasselbe Haus). In den Dateien bleibt der
+    ganze Pfad stehen: Strata und die Engine lesen `args`, `cwd` und `vision.exe` wortwörtlich
+    (strata_control 0.1.94: serve/server.py `args = list(cfg["args"])`, drafting.py
+    `Path(cfg.get("cwd") or ".")`, kein expanduser in server.py)."""
+    import strata_io
+    import tuner
+
+    findings: list[str] = []
+    heim = str(strata_io.HOME)
+    stand = tuner.beginning()
+    if stand.get("heim") != heim:
+        findings.append(f"der Helfer meldet der Seite kein Haus: {stand.get('heim')!r}")
+    if tuner.models_state().get("heim") != heim:
+        findings.append("die Modellseite bekommt kein Haus")
+    for eintrag in stand.get("configs") or []:
+        pfad = str(eintrag.get("pfad") or "")
+        if pfad.startswith("~"):
+            findings.append(f"die Config-Liste schreibt einen Pfad mit ~: {pfad}")
+    return findings
+
+
 def main() -> int:
     _Import_prepare(sys.argv[1] if len(sys.argv) > 1 else None)
     findings = 0
@@ -309,6 +332,7 @@ def main() -> int:
                        ("Runden-Vorgabe und Rauschwarnung", rounds_default_value_and_noise_warn),
                        ("Lauf-Stände wie auf der Ergebnisseite", run_state_and_screen_same_names),
                        ("Hebeltabelle und Übersetzer gleich Feld", lever_table_and_translator_same_field),
+                       ("Das Haus zeigt als ~", heim_zeigt_als_welle),
                        ("Aufräumen: Config zurück, Modell hoch", clean_returns_the_config),
                        ("Gewinner werden Gruppe", winners_end_up_in_the_group)):
         try:
