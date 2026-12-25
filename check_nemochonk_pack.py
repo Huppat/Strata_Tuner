@@ -13,6 +13,7 @@ Aufruf: python3 check_nemochonk_pack.py
 from __future__ import annotations
 
 import copy
+import json
 import shutil
 import sys
 import tempfile
@@ -26,7 +27,30 @@ import tuner
 import usage
 
 
-CONTROL = Path.home() / ".local/share/strata/components/control/0.1.90"
+CONTROL_ROOT = Path.home() / ".local/share/strata/components/control"
+
+
+def control_fassung() -> Path:
+    """Die Control-Fassung, die Strata gerade nutzt (active.json), sonst die neueste auf der Platte.
+
+    Eine fest eingetragene Fassung wäre mit jedem Strata-Update weg — dann laeuft der Test einfach
+    nicht mehr, statt etwas zu pruefen (24.12.2026: der Test suchte 0.1.90, installiert war 0.1.94)."""
+    zeiger = CONTROL_ROOT / "active.json"
+    if zeiger.is_file():
+        try:
+            ordner = str(json.loads(zeiger.read_text(encoding="utf-8")).get("folder") or "")
+        except (OSError, ValueError):
+            ordner = ""
+    else:
+        ordner = ""
+    if (CONTROL_ROOT / ordner / "serve" / "nemochonk_kind.py").is_file():
+        return CONTROL_ROOT / ordner
+    candidates = sorted((p.name for p in CONTROL_ROOT.iterdir()
+                   if (p / "serve" / "nemochonk_kind.py").is_file()), reverse=True)
+    return CONTROL_ROOT / candidates[0] if candidates else CONTROL_ROOT
+
+
+CONTROL = control_fassung()
 REAL_CONFIG = Path.home() / ".local/state/strata/launch/mistral-5-nano-ultra-200k-2.json"
 
 

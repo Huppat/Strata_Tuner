@@ -633,7 +633,7 @@ ENGINE_OPTS: tuple[Opt, ...] = (
         result_long="option.prefix_cache.result_long",
         origin="option.prefix_cache.origin"),
     Opt("--max-ckpts", "cache", "option.max_ckpts.text",
-        "int", "engine", default="12", answer="neutral", families=NEMO,
+        "int", "engine", min=0, max=64, default="12", answer="neutral", families=NEMO, tip=(8, 16),
         result="option.max_ckpts.result",
         result_long="option.max_ckpts.result_long",
         origin="option.max_ckpts.origin"),
@@ -784,7 +784,7 @@ DSV41_OPTS: tuple[Opt, ...] = (
         result="option.vision.engine.qwen_dsv41.result"),
     Opt("--verbose", "developer", "option.verbose.text", "bool", "engine", families=("dsv41",), answer="neutral",
         result="option.verbose.result"),
-    Opt("--eos", "developer", "option.eos.text", "int", "engine", families=("dsv41",), answer="neutral",
+    Opt("--eos", "developer", "option.eos.text", "int", "engine", min=0, families=("dsv41",), answer="neutral",
         result="option.eos.result"),
 )
 

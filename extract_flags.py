@@ -242,6 +242,12 @@ def parse_help(text: str) -> dict[str, dict]:
                 current = None
                 continue
             flag, meta, desc = m.group(1), m.group(2), m.group(3).strip()
+            if meta and not meta.startswith("--") and re.match(r"^[a-z]+:", desc or ""):
+                # Description, not metavar: "--no-ple-prefetch  A/B arm: read ..." – the word after
+                # the token has a colon, so the token belongs to the text (in "A/B arm", A/B is not
+                # a metavar). Real metavars (N, F, PATH, A,B) appear before a capitalized description.
+                desc = f"{meta} {desc}".strip()
+                meta = ""
             entry = found.get(flag)
             if entry is None:
                 entry = found[flag] = {"help": [], "metavars": [], "help_default": None}
