@@ -5,6 +5,8 @@ Rechner wirklich schneller wird.** Das Tuning-Werkzeug für
 [Strata](https://github.com/Niko1221/Strata). Die englische Version steht in
 [README.md](README.md).
 
+<img src="social-preview.png" alt="Strata Tuner: das Strata-Wortzeichen über dem Tuner-Symbol (ein Tacho)" width="430">
+
 ## Direkt installieren
 
 Ein installiertes [Strata](https://github.com/Niko1221/Strata) und Python 3, dann:
@@ -44,6 +46,17 @@ lassen — Läufe und Einstellungen bleiben stehen, der Installer fragt nichts.
   bestanden hat.
 - **LAN-Seite (optional).** Mit `sh start.sh --lan` steuert ein anderer Rechner im Netz den
   Tuner.
+
+Die Zeile oben zeigt, was läuft — Modell, Engine, Familie, Backend, Karten, Port — und die
+Update-Prüfung für diese Karte und dieses Modell:
+
+<img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp2.png"
+     alt="Die Engine-Zeile (Modell, Engine, Familie, Backend, Karten, Port, Bilder) und die Update-Zeile" width="430">
+
+Die Modell-Seite mit ihren Ordnern und den gefundenen Dateien:
+
+<img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp4.png"
+     alt="Anfang der Modell-Seite: der grüne Knopf „Add Model Folder“, der freie Modell-Platz, Familien mit installierten (grün) und kaputten (rot) Zeilen" width="430">
 
 <img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp3.png"
      alt="Modelldateien aus eigenen Ordnern mit dem grünen Knopf „Setup (uses your files)“" width="430">

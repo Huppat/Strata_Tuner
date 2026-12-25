@@ -4,6 +4,8 @@
 this machine.** The tuning tool for [Strata](https://github.com/Niko1221/Strata).
 The German version is in [README.de.md](README.de.md).
 
+<img src="social-preview.png" alt="Strata Tuner: the Strata word mark above the tuner icon (a speedometer)" width="430">
+
 ## Install directly
 
 An installed [Strata](https://github.com/Niko1221/Strata) and Python 3, then:
@@ -40,6 +42,17 @@ settings stay where they are, the installer asks nothing.
   model, and only switches over once the new build passes its test start.
 - **LAN page (optional).** `sh start.sh --lan` lets another machine in the network drive
   the tuner.
+
+The top line shows what is running — model, engine, family, backend, cards, port — and the
+update check for this card and model:
+
+<img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp2.png"
+     alt="The engine line (model, engine, family, backend, cards, port, pictures) and the update line" width="430">
+
+The models page with its folders and the found files:
+
+<img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp4.png"
+     alt="Top of the models page: the green button „Add Model Folder“, the free model disk, families with installed (green) and broken (red) rows" width="430">
 
 <img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp3.png"
      alt="Model files from your own folders with the green button „Setup (uses your files)“" width="430">
