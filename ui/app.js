@@ -167,7 +167,9 @@ function configOptionBuild(k) {
   // Der Modellname bringt die Genauigkeit und den Modellzweig mit — der Anzeiname allein
   // heißt bei mehreren Familien gleich („UD-Q6_K_XL 128K" ist Qwen3.6 oder Qwen4).
   if (k.modell && k.modell !== k.anzeige) extra.push(k.modell);
-  if (k.port && !k.laeuft) extra.push(t("ui.config.port_on", { port: k.port }));
+  // Der Port steht nicht mehr als eigener Punkt in der Liste: was hier nicht läuft, läuft auf
+  // keinem Port, und bei mehreren Konfigurationen auf demselben Port sagt der Konfliktblick mehr
+  // als die Zahl, die ohnehin alle nennen. Für einen laufenden Server ist der Port die Adresse.
   if (k.laeuft) extra.push(t("ui.config.running_on", { port: k.port }));
   if (k.art === "run") extra.push(t("ui.config.not_saved"));
   if (k.art === "modell") extra.push(t("ui.config.model_without_start"));
@@ -176,6 +178,7 @@ function configOptionBuild(k) {
   if (!k.schreibbar) extra.push(t("ui.config.not_loadable"));
   option.textContent = [k.anzeige, ...extra].filter(Boolean).join(" · ");
   option.title = [k.hinweis,
+    k.port ? t("ui.config.port_on", { port: k.port }) : "",
     ...(k.tuning && k.tuning.name
       ? [t("ui.config.tuning", { name: k.tuning.name, seit: k.tuning.seit || "" })] : []),
     ...Object.entries(k.dateien || {}).map(([rolle, path]) => rolle + ": " + String(path).split("/").pop()),
