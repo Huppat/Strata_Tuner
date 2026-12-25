@@ -1555,7 +1555,9 @@ START_GRENZEN: tuple[dict[str, Any], ...] = (
         "flag": "--kv-resident",
         "prüfung": lambda value: value > 0 and value < 20480,
         "text": "--kv-resident takes 0 or at least 20480 cells",
-        "quelle": "--help of engine 0.1.94: '--kv-resident N ... (min 20480)'",
+        "quelle": "--help of engine 0.1.94 and of the q4_lite builds 0.1.89 and 0.1.93 on the "
+                  "mounted install (read 25.12.2026): '--kv-resident N ... (min 20480)'; this "
+                  "PC's four other configs all serve with 32768",
     },
     {
         "flag": "--logits-stride",
