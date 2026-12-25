@@ -45,11 +45,14 @@ Doku) und `README.de.md` (deutsch, inhaltlich gleich), `locales/en-US.json`
 
 ## 2. Aktueller Entwicklungsstand (aktualisiert am 25.12.2026, abends)
 
-1. **Veröffentlicht und bei GitHub (origin/main): v0.1.16** (Tag `v0.1.16`,
-   GitHub-Release „Fassung 0.1.16“ mit `strata-tuner.zip`). Stand `7629bd0`.
-   Enthalten sind v0.1.15 (Modellordner-Wahl, Fundkarte, „Setup (uses your
-   files)“) plus die 23 Hubix-Verbesserungen und der hiesige Prüfsatz.
-   Vorher im Einsatz: v0.1.15 (Tag `v0.1.15`, Stand `4130932`).
+1. **Veröffentlicht und bei GitHub (origin/main): v0.1.17** (Tag `v0.1.17`,
+   GitHub-Release „Fassung 0.1.17“ mit `strata-tuner.zip`). Stand `c3a5010`.
+   Enthalten: der Installer ohne Sicherung (überschreibt, `--yes`), die
+   Heilung mit Vergleichslisten-Nachzug (Strata Control verliert dadurch
+   keine eigene Argumentgruppe mehr) und die neue Karte „Auswertung und
+   Empfehlung“ (Rechenkern `score.py`, Route `/api/auswertung`, Korb-Häkchen).
+   Davor: v0.1.16 (Tag `v0.1.16`, Stand `7629bd0`) und v0.1.15 (Tag
+   `v0.1.15`, Stand `4130932`).
 2. **Die 23 Hubix-Commits sind inzwischen auf diesem Rechner übernommen**
    (per `git fetch` + Rebase; das Original bleibt auf Hubix: HEAD `7ef2835` in
    `/run/media/hubi/c7604aab-44bb-48c4-b828-bf46cba28b92/home/hubi/projekte/strata-tuner`).
@@ -85,12 +88,18 @@ nur auf der Platte, nicht im Git (gewollt so, siehe `.gitignore`).
   Helfer lief, Modellserver auf 8080 lief durchgehend unverändert (Protokoll
   in Abschnitt 8).
 - Auf diesem Rechner nach dem Rebase: die ganze Prüfer-Suite grün (0 Ausfälle),
-  locale-Datei gültig (1582 Schlüssel), Syntax aller Dateien geprüft.
+  locale-Datei gültig (1599 Schlüssel), Syntax aller Dateien geprüft.
 
 **Was teilweise/fehlerhaft ist:** siehe Abschnitt 6 (offene Liste).
 
-**Nächste Aufgabe (vorrangig):** Push auf GitHub erfragen und Fassung 0.1.16
-beschließen (Abschnitt 6.1/6.5). Danach die offenen Punkte aus Abschnitt 6.
+**Nächste Aufgabe (vorrangig:** Die frischen Testsysteme (mint-a/mint-b,
+linux3, Hubix) bleiben für das Debuggen von Modellverwaltung in Betrieb; der
+Benutzer meldet die Fehler von dort. **Erledigt am 25.12.2026 (abends):**
+Auswertung und Empfehlung (Aufgabe des Benutzers: Pro-Option-Wirkung der
+Messläufe, automatische Empfehlung mit Korb-Häkchen) — Rechenkern `score.py`
++ Prüfer `check_score.py`, Karte auf der Options-Seite, Route
+`/api/auswertung`; als Fassung 0.1.17 released und auf diesem Rechner
+installiert (`~/Programme/strata-tuner`, Helfer auf 8790).
 
 ## 3. Technische Details
 
@@ -276,12 +285,20 @@ fehlerhaft lesbar) → jetzt fester Mosaik-Streifen über der Pfadspalte;
    --notes-file … strata-tuner.zip`.
 6. Wenn die Git-Lage bei GitHub gesichert ist: Auf den Test-Systemen weiter am
    Modell-Verwalten debuggen (Fehlerbilder dort entstehen lassen).
+7. **Erledigt am 25.12.2026 (abends):** Auswertung und Umsetzung der
+   Benutzer-Aufgabe: `score.py` rechnet die Läufe pro Option zurück
+   (Einzeltests zählen, Kombi nur als Notiz, Qualität schlägt
+   Geschwindigkeit, nur dieselbe Config), die Karte „Auswertung und
+   Empfehlung“ mit Korb-Häkchen liegt auf der Options-Seite, neu ist die
+   Nur-lese-Route `/api/auswertung`. Als **Fassung 0.1.17** released
+   (Commit `c3a5010`, Tag `v0.1.17`, `strata-tuner.zip` im GitHub-Release),
+   auf diesem Rechner installiert und Helfer neu gestartet; Prüfer
+   `check_score.py` und `check_install.py` laufen mit (Suite 0 Ausfälle).
 ## 7. Git und Projektzustand (Stand 25.12.2026 abend, dieses System)
 
-- Branch lokal: `f-english-code` == `origin/main` (Push vom 25.12.2026:
-  `7629bd0` mit 24 Commits + Readme/Version; Tag `v0.1.16` ist bei GitHub
-  (23 Hubix-Commits + `e3279da` Prüfsatz; Basis ist `4130932` == v0.1.15 +
-  Readme-Bild-Fix). - Arbeitsbaum: sauber (nichts Offenes; `AGENT_HANDOVER.md` ist mit drin).
+- Branch lokal: `f-english-code` == `origin/main` (Stand 25.12.2026 abend:
+  `c3a5010`, Fassung 0.1.17; Tags `v0.1.16` und `v0.1.17` sind bei GitHub).
+  Arbeitsbaum: sauber (nichts Offenes).
 - Die 23 Hubix-Commits sind per Rebase hier (Original-HEAD auf Hubix:
   `7ef2835`, dort weiterhin sauber und unverändert). Commits (älteste zuerst):
   `a29c1a3` Startdatei-Heilung Paketpfade, `37ef647` alle Dateien einer Config,
