@@ -217,12 +217,15 @@ def worker_on_port_recognizes_the_terminal() -> list[str]:
     import strata_io
 
     findings: list[str] = []
-    worker_form = ("/usr/bin/python3 /home/hubi/.local/share/strata/install/serve/server.py "
-                     "--engine strata --config /home/hubi/.local/state/strata/launch/a.json "
-                     "--host 0.0.0.0 --port 8080")
-    control_form = ("/home/hubi/.local/share/strata/components/control/0.1.87/python/bin/python3.12 "
-                    "-m serve.server --engine strata --config /home/hubi/.local/state/strata/launch/"
-                    "iq3_s-256k-dflash2.json --host 0.0.0.0 --port 8080 --ready-file /tmp/x.ready.json "
+    # Der Hausordner wird nicht wörtlich geschrieben: der Prüflauf gilt auf jeder Installation.
+    haus = str(strata_io.HOME)
+    worker_form = (f"/usr/bin/python3 {haus}/.local/share/strata/install/serve/server.py "
+                   f"--engine strata --config {haus}/.local/state/strata/launch/a.json "
+                   "--host 0.0.0.0 --port 8080")
+    control_form = (f"{haus}/.local/share/strata/components/control/0.1.87/python/bin/python3.12 "
+                    "-m serve.server --engine strata --config "
+                    f"{haus}/.local/state/strata/launch/iq3_s-256k-dflash2.json "
+                    "--host 0.0.0.0 --port 8080 --ready-file /tmp/x.ready.json "
                     "--shutdown-timeout 30.0 --owner-fd 18")
     for name, command_line in ((" Arbeiterform", worker_form), ("Controlform des Terminals", control_form)):
         if not strata_io.server_command_recognized(command_line, 8080):

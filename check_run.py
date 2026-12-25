@@ -161,6 +161,21 @@ def run_without_path_names_the_Config() -> list[str]:
     present = sweep.path_after_carry({"name": "anderer", "pfad": "/sonst/eine/Config.json"})
     if present.get("pfad") != "/sonst/eine/Config.json":
         findings.append(f"ein vorhandener Pfad wird überschrieben: {present}")
+    # Der Pfad in der Ablage ist home-relativ (`~/.…`): ein wörtlicher Hausordner wäre nach einem
+    # Umzug falsch. Beim Lesen muß wieder ein benutzbarer Pfad herauskommen.
+    with tempfile.TemporaryDirectory() as ordner:
+        ablage, ordner_alt = Path(ordner), sweep.WORK_FOLDER
+        try:
+            sweep.WORK_FOLDER = ablage
+            sweep.Run(config_path=str(REAL_CONFIG), group=[])._write_state()
+            abgelegt = json.loads((ablage / "letzter-lauf.json").read_text(encoding="utf-8"))
+            zurueck = sweep.last_state()
+        finally:
+            sweep.WORK_FOLDER = ordner_alt
+    if not str(abgelegt.get("pfad") or "").startswith("~/"):
+        findings.append(f"der Pfad in der Ablage ist nicht home-relativ: {abgelegt.get('pfad')}")
+    if zurueck.get("pfad") != str(REAL_CONFIG):
+        findings.append(f"der Ablage-Pfad löst nicht auf die Config auf: {zurueck.get('pfad')}")
     return findings
 
 

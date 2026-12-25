@@ -635,9 +635,15 @@ class Run:
 
     def _write_state(self) -> None:
         """Den laufenden Stand zweimal ablegen: einmal für die Steuerseite (überschrieben) und einmal
-        unter seiner eigenen Kennung (für die Ergebnisseite, die alle Läufe nebeneinander zeigt)."""
+        unter seiner eigenen Kennung (für die Ergebnisseite, die alle Läufe nebeneinander zeigt).
+
+        Der Pfad in der Ablage ist home-relativ (`~/.local/state/…`): ein wörtlicher Hausordner wäre
+        nach einem Umzug oder auf einem anderen Rechner falsch. `path_after_carry` macht daraus
+        wieder einen echten Pfad, wenn ein gespeicherter Lauf gelesen wird."""
         WORK_FOLDER.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(self.state(), indent=1, ensure_ascii=False)
+        abgelegt = dict(self.state())
+        abgelegt["pfad"] = strata_io.heim_relative(abgelegt.get("pfad") or self.config_path)
+        text = json.dumps(abgelegt, indent=1, ensure_ascii=False)
         (WORK_FOLDER / "letzter-lauf.json").write_text(text, encoding="utf-8")
         (WORK_FOLDER / f"lauf-{self.run_id}.json").write_text(text, encoding="utf-8")
 
@@ -781,14 +787,18 @@ def _run_short(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def path_after_carry(state: dict[str, Any]) -> dict[str, Any]:
-    """Der Name eines gespeicherten Laufes ist der Stamm seiner Config-Datei. Läuft ein alter Stand
-    ohne das Pfad-Feld ein, wird die Datei darüber nachgetragen; ohne sie kann die Ergebnisseite
-    gewonnene Werte nicht übernehmen."""
-    if state.get("pfad") or not state.get("name"):
-        return state
-    found = strata_io.config_for_name(str(state["name"]))
-    if found:
-        state["pfad"] = found
+    """Den Pfad eines gespeicherten Laufes wieder benutzbar machen.
+
+    In der Ablage steht er home-relativ (`~/.local/state/…`), damit ein wörtlicher Hausordner nach
+    einem Umzug nicht falsch bleibt. Der Name eines gespeicherten Laufes ist der Stamm seiner
+    Config-Datei; läuft ein Stand ohne das Pfad-Feld ein, wird die Datei über den Namen
+    nachgetragen. Ohne Pfad kann die Ergebnisseite gewonnene Werte nicht übernehmen."""
+    if state.get("pfad"):
+        state["pfad"] = strata_io.heim_lesen(str(state["pfad"]))
+    elif state.get("name"):
+        found = strata_io.config_for_name(str(state["name"]))
+        if found:
+            state["pfad"] = found
     return state
 
 

@@ -22,11 +22,16 @@ import subprocess
 import sys
 from pathlib import Path
 
+import strata_io
+
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "data" / "inventur.json"
 
-# Der Quelltext-Checkout und die installierten Engines. Beides wird gesucht, nichts wird vorausgesetzt.
-SOURCE_CANDIDATES = [Path("/home/hubi"), Path.home()]
+#: Der Quelltext-Checkout wird gesucht, nichts wird vorausgesetzt. Der Hausordner wird dabei nie
+#: wörtlich geschrieben: ab dem Home ist der Ordnerstrang auf jeder Installation gleich, also
+#: reichen das Home, die Eltern des Tuners (ein Entwickler-Checkout daneben) und das aktuelle
+#: Verzeichnis.
+SOURCE_CANDIDATES = [Path.home(), ROOT.parent, Path.cwd()]
 ENGINE_ROOTS = [Path.home() / ".local/share/strata/components/engine"]
 
 HELP_FLAG = re.compile(r"^\s+(--[a-z0-9][a-z0-9-]*)\s*(\S*)\s*(.*)$")
@@ -324,7 +329,10 @@ def main() -> int:
         text, rc = run_help(binary)
         flags = parse_help(text)
         inventur["engines"].append({
-            "path": str(binary),
+            # Der Pfad wird home-relativ gemerkt (`~/.local/share/...`): ein wörtlicher Hausordner
+            # wäre auf jeder anderen Installation falsch. `build` ist der Bauordner selbst.
+            "path": strata_io.heim_relative(binary),
+            "build": Path(binary).parent.name,
             "family": familie,
             "help_returncode": rc,
             "help_lines": len(text.splitlines()),

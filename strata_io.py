@@ -48,6 +48,70 @@ ENGINE_ROOT = HOME / ".local/share/strata/components/engine"
 SHAPE_ROOT = HOME / ".local/share/strata/components/shapes"
 TERMINAL_ROOT = HOME / ".local/share/strata/terminal"
 
+# --------------------------------------------------------------------------- Pfade im Haus
+
+#: Die Ordner, an denen ein Pfad sein Haus zeigt. Ab dem Hausordner ist der Strang bei Strata und
+#: beim Tuner auf jeder Installation gleich — ob das Haus `/home/anna` heißt oder auf einem
+#: anderen Laufwerk als `/mnt/media/System/home/anna` eingehängt ist. Der Tuner schreibt deshalb
+#: keinen Hausordner wörtlich in eine Datei: er merkt sich den Strang und setzt ihn ins aktuelle
+#: Haus. Ein Pfad, den eine andere Installation geschrieben hat, wird über diese Ordner in das
+#: eigene Haus zurückgeholt; Pfade auf anderen Laufwerken bleiben, wie sie sind.
+HAUS_ORDNER: tuple[str, ...] = (
+    ".config/strata/launch-presets",
+    ".config/strata/profiles",
+    ".config/strata/presets",
+    ".local/state/strata/launch",
+    ".local/share/strata/install",
+    ".local/share/strata/components",
+    ".local/share/strata/terminal",
+)
+
+
+def haus_wurzel(pfad: str | Path) -> str:
+    """Der Hausordner zu einem Pfad: alles vor einem der Hausordner, sonst leer."""
+    teile = list(Path(str(pfad)).expanduser().parts)
+    for hausteil in HAUS_ORDNER:
+        muster = Path(hausteil).parts
+        groesse = len(muster)
+        for stelle in range(len(teile) - groesse, -1, -1):
+            if tuple(teile[stelle:stelle + groesse]) == muster:
+                return str(Path(*teile[:stelle])) if stelle else ""
+    return ""
+
+
+def heim_relative(pfad: str | Path) -> str:
+    """Ein Pfad im aktuellen Haus wird als `~/.…` gemerkt; alles andere bleibt, wie es ist."""
+    p = Path(str(pfad)).expanduser()
+    try:
+        return "~/" + str(p.relative_to(HOME))
+    except ValueError:
+        return str(p)
+
+
+def heim_lesen(text: str) -> str:
+    """Ein gemerkter Pfad, wieder aufgelöst: `~/.…` zeigt immer ins aktuelle Haus."""
+    text = str(text or "")
+    if text == "~":
+        return str(HOME)
+    if text.startswith("~/") or text.startswith("~" + os.sep):
+        return str(HOME / text[2:])
+    return text
+
+
+def neu_verankern(text: str, haus: str) -> str:
+    """Einen Pfad aus dem Haus einer anderen Installation in dieses Haus setzen.
+
+    Nur was wirklich in jenem Haus liegt, wandert; ein Modellordner auf einem anderen Laufwerk
+    bleibt, wo er ist. Ein Hausordner, der hier nicht existiert, bleibt ebenfalls stehen — die
+    Prüfung sagt, was fehlt."""
+    p = str(text or "")
+    if not p or not haus or haus == str(HOME):
+        return p
+    vorher = str(haus)
+    if not p.startswith(vorher + os.sep):
+        return p
+    return str(HOME / p[len(vorher) + 1:])
+
 #: Optionen, die mehr als einen Wert brauchen (--control-vector-layer-range 4 44)
 MEHRWERT = {"--control-vector-layer-range": 2}
 #: Optionen ohne Wert (da = an, weg = aus)
@@ -361,6 +425,196 @@ def configs(additional: list[str] | None = None) -> list[dict[str, Any]]:
     off.sort(key=lambda e: (not e["laeuft"], -_time_value(e["zuletzt"] or e["geaendert"]),
                             e["anzeige"].lower()))
     return off
+
+
+def in_haus(text: str, haus: str) -> str:
+    """Einen Pfad in ein bestimmtes Haus setzen: der Strang ab dem Hausordner bleibt gleich."""
+    p = str(text or "")
+    grund = haus_wurzel(p)
+    if not grund or not haus:
+        return p
+    return str(Path(haus) / p[len(grund):].lstrip(os.sep))
+
+
+# --------------------------------------------------- die Dateien einer Konfiguration zusammenfinden
+
+#: Die Rollen der Dateien, aus denen eine Konfiguration besteht — dieselben Namen, die die
+#: Oberfläche in der Konfigurationsliste zeigt.
+ROLLEN: tuple[str, ...] = ("Lauf-Config", "Startvorgabe", "gewählte Werte", "Serving-Profil",
+                           "Modellinstallation", "Startskript", "Tuning-Ergebnis")
+
+
+def _haus_ordner(haus: str) -> dict[str, Path]:
+    """Die Ordner eines Hauses, in denen die Rollen liegen."""
+    grund = Path(haus)
+    return {"Lauf-Config": grund / ".local/state/strata/launch",
+            "Startvorgabe": grund / ".config/strata/launch-presets",
+            "Serving-Profil": grund / ".config/strata/profiles",
+            "Modellinstallation": grund / ".local/share/strata/install"}
+
+
+def _datei_rolle(pfad: Path) -> tuple[str, str]:
+    """Die Rolle einer Datei und der Slug, nach dem ihre Geschwister zu suchen sind."""
+    name, ordner = pfad.name, pfad.parent.name
+    if name.endswith(".choices.json"):
+        return "gewählte Werte", name[: -len(".choices.json")]
+    if name.startswith("run-") and name.endswith(".sh"):
+        return "Startskript", name[len("run-"): -len(".sh")]
+    if ordner == "profiles" and name.startswith("launch-") and name.endswith(".json"):
+        return "Serving-Profil", name[len("launch-"): -len(".json")]
+    if name.startswith("strata-") and name.endswith(".json"):
+        return "Modellinstallation", name[len("strata-"): -len(".json")]
+    if ordner == "launch-presets" and name.endswith(".json"):
+        return "Startvorgabe", name[: -len(".json")]
+    if ordner == "launch" and name.endswith(".json"):
+        return "Lauf-Config", name[: -len(".json")]
+    if ordner == "presets" and name.endswith(".json"):
+        return "Tuning-Ergebnis", ""
+    return "", ""
+
+
+def config_aus_datei(pfad: str) -> dict[str, Any]:
+    """Die Konfiguration zu einer beliebigen Datei, die zu ihr gehört.
+
+    Eine Startdatei, eine Startvorgabe, gewählte Werte, ein Serving-Profil, eine
+    Modellinstallation oder ein Startskript führen zur selben Konfiguration: alle diese Dateien
+    tragen denselben Namen, und die Ordner gehören zu einem Haus. Steht die gewählte Datei auf
+    einem anderen Laufwerk, werden ihre Geschwister in diesem Haus gesucht — nicht im aktuellen.
+    Ein Serving-Profil nennt in `source_config` seine Startdatei: zuerst wird dieser Pfad
+    versucht, und wenn er in einem anderen Haus steht, wandert er in das Haus der gewählten Datei.
+    """
+    p = Path(str(pfad)).expanduser()
+    if not p.is_file():
+        return {"fehler": language.t("helper.no_file", values={"datei": p.name}), "pfad": str(p)}
+    haus = haus_wurzel(p)
+    if not haus:
+        return {"fehler": language.t("helper.config_no_house", values={"datei": p.name}),
+                "pfad": str(p)}
+    rolle, slug = _datei_rolle(p)
+    if not slug:
+        # Ein Serving-Profil weiß, wo seine Startdatei lag; der Name dort gilt, auch wenn der
+        # gemerkte Pfad aus einem anderen Haus kommt.
+        zeiger = str(_load(p).get("source_config") or "")
+        for kandidat in (zeiger, in_haus(zeiger, haus)) if zeiger else ():
+            ziel = Path(heim_lesen(kandidat))
+            if ziel.is_file():
+                rolle, slug = _datei_rolle(ziel)
+                if slug:
+                    p = ziel
+                    break
+    if not slug:
+        return {"fehler": language.t("helper.config_no_sibling", values={"datei": p.name}),
+                "pfad": str(p)}
+
+    dateien: dict[str, str] = {rolle: str(p)} if rolle else {}
+    ordner = _haus_ordner(haus)
+    lauf = ordner["Lauf-Config"] / f"{slug}.json"
+    if lauf.is_file():
+        dateien["Lauf-Config"] = str(lauf)
+    vorgabe = ordner["Startvorgabe"] / f"{slug}.json"
+    if vorgabe.is_file():
+        dateien["Startvorgabe"] = str(vorgabe)
+    werte = ordner["Lauf-Config"] / f"{slug}.choices.json"
+    if werte.is_file():
+        dateien["gewählte Werte"] = str(werte)
+    profil = ordner["Serving-Profil"] / f"launch-{slug}.json"
+    if profil.is_file():
+        dateien["Serving-Profil"] = str(profil)
+
+    # Die Modellinstallation gehört zur Konfiguration, wenn diese Startdatei ihr Modell startet.
+    laufdaten = _load(lauf) if lauf.is_file() else {}
+    modell = str(laufdaten.get("model_name") or "")
+    for name, eintrag in _install_records().items():
+        if str(eintrag.get("model_name") or "") != modell or not modell:
+            continue
+        ort = Path(str(eintrag.get("_datei") or ""))
+        if ort.is_file():
+            dateien["Modellinstallation"] = str(ort)
+            skript = ort.parent / f"run-{ort.name[len('strata-'):-len('.json')]}.sh"
+            if skript.is_file():
+                dateien["Startskript"] = str(skript)
+        break
+
+    if not dateien.get("Lauf-Config") and not dateien.get("Startvorgabe"):
+        return {"fehler": language.t("helper.config_no_sibling", values={"datei": p.name}),
+                "pfad": str(p)}
+    return {"ok": True, "slug": slug, "haus": haus, "rolle": rolle, "dateien": dateien,
+            "lauf_config": dateien.get("Lauf-Config", ""),
+            "startvorgabe": dateien.get("Startvorgabe", ""), "modell": modell}
+
+
+def _haus_ankern(wert: Any, haus: str) -> Any:
+    """Jeden Pfad in einer übernommenen Datei in das eigene Haus setzen; anderes bleibt stehen."""
+    if isinstance(wert, str):
+        return neu_verankern(wert, haus)
+    if isinstance(wert, dict):
+        return {schluessel: _haus_ankern(wert[schluessel], haus) for schluessel in wert}
+    if isinstance(wert, list):
+        return [_haus_ankern(einzel, haus) for einzel in wert]
+    return wert
+
+
+def config_importieren(pfad: str, *, reporter=None) -> dict[str, Any]:
+    """Eine Konfiguration aus einem anderen Haus in die eigene Anlage übernehmen.
+
+    Startdatei, Startvorgabe und gewählte Werte kommen als Kopie in die eigenen Ordner. Jeder Pfad,
+    der in dem anderen Haus liegt, zeigt danach in dieses Haus; jeder Pfad auf einem anderen
+    Laufwerk bleibt, wo er ist, und tote Paketordner heilt `heal_paths` auf die Fassung, die hier
+    installiert ist. Das Original auf dem anderen Laufwerk wird nicht angefasst.
+
+    Der Name bleibt, wo er frei ist; sonst hängt der Tuner -2, -3 … an, wie Strata es selbst
+    macht. Ohne diese Übernahme wäre die Datei nicht speicherbar: die Konfigurationsliste kennt
+    nur, was in den eigenen Ordnern liegt.
+    """
+    grund = config_aus_datei(pfad)
+    if not grund.get("ok"):
+        return grund
+    haus = grund["haus"]
+    if haus == str(HOME):
+        return {"ok": True, "pfad": grund["lauf_config"] or grund["startvorgabe"],
+                "slug": grund["slug"], "hinweis": language.t("helper.config_already_own"),
+                "dateien": sorted(grund["dateien"].values())}
+
+    slug = str(grund["slug"] or Path(str(pfad)).stem)
+    ziel = slug
+    folge = 1
+    while (RUN_FOLDER / f"{ziel}.json").is_file() or (DEFAULTS_FOLDER / f"{ziel}.json").is_file():
+        folge += 1
+        ziel = f"{slug}-{folge}"
+
+    geschrieben: list[str] = []
+    lauf_pfad = ""
+    for rolle, ort in ((r, grund["dateien"].get(r)) for r in
+                       ("Lauf-Config", "Startvorgabe", "gewählte Werte")):
+        if not ort:
+            continue
+        daten = _haus_ankern(_load(Path(ort)), haus)
+        if rolle == "Lauf-Config":
+            bestimmung = RUN_FOLDER / f"{ziel}.json"
+            daten["log"] = str(RUN_FOLDER / f"{ziel}.engine.log")
+            lauf_pfad = str(bestimmung)
+        elif rolle == "Startvorgabe":
+            bestimmung = DEFAULTS_FOLDER / f"{ziel}.json"
+            daten["name"] = str(daten.get("name") or ziel)
+        else:
+            bestimmung = RUN_FOLDER / f"{ziel}.choices.json"
+        bestimmung.parent.mkdir(parents=True, exist_ok=True)
+        tmp = bestimmung.with_name(bestimmung.name + ".tmp-tuner")
+        tmp.write_text(json.dumps(daten, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, bestimmung)
+        geschrieben.append(str(bestimmung))
+        if reporter:
+            reporter(language.t("helper.config_taken_over",
+                                values={"rolle": rolle, "datei": bestimmung.name}))
+
+    # Tote Paketordner der alten Installation auf die Fassung hier herüberziehen.
+    if lauf_pfad:
+        daten = read_config(lauf_pfad)
+        if heal_paths(daten):
+            write_config(daten, backup=False)
+    return {"ok": True, "pfad": lauf_pfad or geschrieben[0], "slug": ziel,
+            "herkunft": haus, "dateien": geschrieben,
+            "hinweis": language.t("helper.config_taken_over_note", values={"name": ziel})}
 
 
 def read_config(path: str | Path) -> dict[str, Any]:
