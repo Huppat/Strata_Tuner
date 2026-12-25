@@ -33,7 +33,7 @@ settings stay where they are, the installer asks nothing.
   best options; one click and they stand in the test group.
 
 <img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp1.png"
-     alt="Configs grouped by families, options with the Bench column, the measurement plan on the right" width="430">
+     alt="Configs grouped by families, options with the Bench column, the measurement plan on the right" width="640">
 
 - **Any model, even from your own files.** The models page installs everything Strata
   offers, repairs broken installations, and builds the config from model files that already
