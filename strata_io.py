@@ -3455,7 +3455,10 @@ def model_loeschen(name: str, *, bestaetigt: bool = False) -> dict[str, Any]:
 
 EINSTELLUNGEN = HOME / ".config/strata-tuner/einstellungen.json"
 
-MODELL_ENDUNGEN = (".gguf", ".safetensors")
+#: Die NemoChonk-Pakete sind eine Datei (`.strata`) plus ein Tokenizer-Ordner — ohne sie wäre das
+#: Modell, aus dem der Server gerade dient, für die Modellseite unsichtbar (25.12.2026: die Seite
+#: nannte „Ultra“ nicht installiert, obwohl die Datei im gewählten Modellordner liegt).
+MODELL_ENDUNGEN = (".gguf", ".safetensors", ".strata")
 #: folders we never walk into (caches, VCS, hidden)
 _GEHE_TIEFER = ("cache", ".cache", ".git", ".svn", "__pycache__", "node_modules", ".venv", "venv")
 
@@ -3560,7 +3563,7 @@ def _stamm_datei(name: str) -> str:
     """The name of one model file without extension, shard number and its quant part — used to
     put shards, mmproj and MTP sidecars of one model under a single label."""
     stamm = name
-    for end in MODELL_ENDUNGEN + (".mmproj", ".bin", ".model"):
+    for end in MODELL_ENDUNGEN + (".mmproj", ".bin", ".model", ".strata.done"):
         if stamm.lower().endswith(end):
             stamm = stamm[: -len(end)]
             break
