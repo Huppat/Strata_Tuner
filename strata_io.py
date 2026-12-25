@@ -1666,9 +1666,19 @@ def start_check(path: str) -> dict[str, Any]:
     # 2. die Engine
     info = engine_info(data)
     engine = info["pfad"]
+    exe = str(data.get("exe") or "")
     if not engine:
-        punkt("engine", "fehler", language.t("helper.check.engine_missing"),
-              str(data.get("exe") or ""))
+        # strata_control/shape_engine.py, WORDS["missing"]: „{model} needs its own engine, which is
+        # not installed or does not fit this PC … Starting a model never downloads an engine.“
+        # Eine Config mit component:strata-nemochonk startet auf einem Rechner ohne
+        # components/shapes/nemochonk deshalb nicht, auch wenn alle Modelldateien da sind.
+        baustein = exe[len("component:"):].partition("/")[0] if exe.startswith("component:") else ""
+        if baustein.startswith("strata-") and baustein not in ("strata-engine", "strata-dsv41"):
+            punkt("engine", "fehler", language.t("helper.check.engine_shape_missing",
+                                                 values={"name": exe}),
+                  "strata_control/shape_engine.py: needs its own engine, not installed here")
+        else:
+            punkt("engine", "fehler", language.t("helper.check.engine_missing"), exe)
     elif not Path(engine).is_file():
         punkt("engine", "fehler", language.t("helper.check.engine_gone"), engine)
     else:
