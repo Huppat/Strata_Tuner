@@ -1601,6 +1601,95 @@ function checkShow(bericht) {
     }
     field.append(files);
   }
+  engineBlock(field, bericht);
+}
+
+// --------------------------------------------------------------------------- die fehlende Formen-Engine
+
+// Eine Config mit component:strata-<form> braucht eine eigene Engine, und ein Start holt sie nie
+// nach (strata_control/shape_engine.py: „Starting a model never downloads an engine“). Was der Feed
+// für diese Form bereithält, fragt die Seite ab und zeigt sie, bevor sie nach dem Download fragt;
+// geholt wird die Engine danach über Strata selbst (shape_engine.refresh).
+const engineInfo = {};
+let engineTimer = null;
+
+function engineGroesse(bytes) {
+  if (bytes === null || bytes === undefined) return "—";
+  return (bytes / 1e9).toLocaleString("en-US", { maximumFractionDigits: 1 }) + " GB";
+}
+
+async function engineBlock(field, bericht) {
+  const fund = (bericht.prüfung || []).find((f) => f.punkt === "engine" && f.form);
+  if (!fund) return;
+  const wrap = document.createElement("div");
+  wrap.className = "check-engine";
+  const zeile = document.createElement("span");
+  zeile.className = "note";
+  zeile.textContent = t("ui.engine.reading");
+  const knopf = document.createElement("button");
+  knopf.className = "secondary";
+  knopf.textContent = t("ui.engine.download");
+  knopf.hidden = true;
+  wrap.append(zeile, knopf);
+  field.append(wrap);
+
+  const groesse = async () => {
+    if (!engineInfo[fund.form]) {
+      try { engineInfo[fund.form] = await send("/api/engine/info", { form: fund.form }); }
+      catch (errors) { engineInfo[fund.form] = { fehler: errors.message }; }
+    }
+    const stand = engineInfo[fund.form] || {};
+    const paket = stand.paket || {};
+    if (stand.hier) {
+      zeile.textContent = t("ui.engine.hier", { fassung: stand.hier });
+      knopf.hidden = true;
+    } else if (paket.download) {
+      zeile.textContent = t("ui.engine.paket", { fassung: paket.fassung,
+                                                 download: engineGroesse(paket.download),
+                                                 platte: engineGroesse(paket.platte) });
+      zeile.title = paket.datei || "";
+      knopf.hidden = false;
+    } else {
+      zeile.textContent = t("ui.engine.kein_paket", { grund: stand.fehler || "" });
+      knopf.hidden = true;
+    }
+  };
+
+  let mitgelaufen = false;
+  const sehen = async () => {
+    let holung = {};
+    try { holung = (await frage("/api/engine/run")).holung || {}; } catch (errors) { return; }
+    if (holung.laufend && holung.form === fund.form) {
+      mitgelaufen = true;
+      zeile.textContent = t("ui.engine.running",
+                            { prozent: holung.prozent >= 0 ? " " + holung.prozent + "%" : "" });
+      zeile.title = holung.meldung || "";
+      knopf.hidden = true;
+      if (!engineTimer) engineTimer = setInterval(sehen, 2000);
+      return;
+    }
+    if (engineTimer) { clearInterval(engineTimer); engineTimer = null; }
+    if (mitgelaufen && holung.form === fund.form) {
+      // Der Lauf ist fertig: der Bericht wird neu geholt, dann steht die Engine da oder der Grund.
+      mitgelaufen = false;
+      configCheck();
+      return;
+    }
+    await groesse();
+  };
+
+  knopf.onclick = async () => {
+    const paket = (engineInfo[fund.form] || {}).paket || {};
+    const frageText = t("ui.engine.ask", { name: fund.form, download: engineGroesse(paket.download),
+                                           platte: engineGroesse(paket.platte) });
+    if (!window.confirm(frageText)) return;
+    knopf.disabled = true;
+    try { await send("/api/engine/fetch", { form: fund.form, bestaetigt: true }); }
+    catch (errors) { zeile.textContent = errors.message; }
+    knopf.disabled = false;
+    await sehen();
+  };
+  await sehen();
 }
 
 async function configCheck() {

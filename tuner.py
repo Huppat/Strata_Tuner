@@ -1151,6 +1151,86 @@ def check_model(name: str) -> dict:
     return strata_io.model_start_check(name)
 
 
+# ------------------------------------------------------------------ die Engine einer Modellform
+
+#: Stand des Nachholens einer Formen-Engine. Es läuft immer nur einer: Stratas update-Lock sitzt im
+#: Komponentenordner, und zwei Läufe würden einander ins Protokoll schreiben. `prozent` ist -1,
+#: solange der Download keine Prozent kennt (eine Form, die gerade geprüft wird).
+FORMHOLUNG: dict[str, Any] = {"laufend": False, "form": "", "prozent": -1, "meldung": "",
+                              "status": None, "text": "", "protokoll": "", "fertig_am": 0.0}
+
+
+def form_info(form: str) -> dict:
+    """Was für eine Form hier installiert ist und was der Feed für sie bereit hält — das ist die
+    Information, die vor dem Download fragt („0.9 GB herunterladen?“). Geladen wird dabei nichts."""
+    if not form:
+        return {"fehler": language.t("helper.engine_no_shape")}
+    stand = strata_io.engine_form_info(form)
+    stand["form"] = form
+    stand["holung"] = dict(FORMHOLUNG)
+    return stand
+
+
+def form_start(form: str, *, bestaetigt: bool = False) -> dict:
+    """Die Formen-Engine nachholen, im eigenen Thread; der Stand dazu steht in FORMHOLUNG.
+
+    Geladen wird nur, wenn der Bildschirm ausdrücklich zugesagt hat: der Schirm holt sich zuerst
+    die Größe des Pakets (`form_info`) und fragt, ob heruntergeladen werden soll.
+    """
+    if not form:
+        return {"fehler": language.t("helper.engine_no_shape")}
+    if not bestaetigt:
+        return {"fehler": language.t("helper.engine_needs_yes")}
+    if FORMHOLUNG["laufend"]:
+        return {"fehler": language.t("helper.engine_fetch_running",
+                                     values={"form": FORMHOLUNG["form"]})}
+    if not strata_io.steuerung_ordner().is_dir():
+        return {"fehler": language.t("helper.engine_no_control")}
+    FORMHOLUNG.update({"laufend": True, "form": form, "prozent": -1, "meldung": "", "status": None,
+                       "text": "", "fertig_am": 0.0,
+                       "protokoll": language.t("helper.engine_fetch_started",
+                                               values={"form": form})})
+    try:
+        threading.Thread(target=_form_holen, args=(form,), daemon=True).start()
+    except Exception as exc:  # noqa: BLE001 - ein fehlgeschlagener Start darf keinen Lauf stehen lassen
+        FORMHOLUNG.update({"laufend": False, "status": -1, "text": f"{type(exc).__name__}: {exc}"})
+        return {"fehler": FORMHOLUNG["text"]}
+    return {"ok": True, "laufend": True}
+
+
+def _form_holen(form: str) -> None:
+    """Stratas eigenen Weg laufen lassen (`shape_engine.refresh`): jede Zeile der Steuerung ins
+    Protokoll, die Prozent des Downloads in FORMHOLUNG, am Ende der Grundtext der Steuerung."""
+    zeilen: list[str] = []
+
+    def melden(text: str) -> None:
+        text = str(text).strip()
+        if not text:
+            return
+        zeilen.append(text)
+        FORMHOLUNG["meldung"] = text
+        FORMHOLUNG["protokoll"] = "\n".join(zeilen[-40:])
+
+    def fortschritt(haben: int, sind: int) -> None:
+        FORMHOLUNG["prozent"] = int(haben * 100 / sind) if sind > 0 else -1
+
+    try:
+        rueckgabe, ergebnis = strata_io.engine_holen(form, reporter=melden,
+                                                     fortschritt=fortschritt)
+    except Exception as exc:                                   # noqa: BLE001 - der Lauf endet immer
+        rueckgabe, ergebnis = -1, {"ok": False, "note": f"{type(exc).__name__}: {exc}"}
+    FORMHOLUNG["status"] = rueckgabe
+    FORMHOLUNG["text"] = str(ergebnis.get("note") or "")
+    if ergebnis.get("ok"):
+        FORMHOLUNG["prozent"] = 100
+    # Die Steuerung sagt in ihrem eigenen Satz, was sie getan hat — der steht da, wo es hingeht.
+    FORMHOLUNG["meldung"] = FORMHOLUNG["text"] or language.t(
+        "helper.engine_fetch_done" if ergebnis.get("ok") else "helper.engine_fetch_failed",
+        values={"form": form})
+    FORMHOLUNG["laufend"] = False
+    FORMHOLUNG["fertig_am"] = time.time()
+
+
 # --------------------------------------------------------------------------- der Server
 
 class Treatment(BaseHTTPRequestHandler):
@@ -1213,6 +1293,8 @@ class Treatment(BaseHTTPRequestHandler):
             self._json(helper_state())
         elif path == "/api/update":
             self._json(update_state())
+        elif path == "/api/engine/run":
+            self._json({"holung": dict(FORMHOLUNG)})
         elif path == "/api/options":
             oneself = frage.get("pfad", [""])[0]
             self._json(self._options_lay_out(oneself) if oneself else {"fehler": language.t("helper.no_config")},
@@ -1315,6 +1397,11 @@ class Treatment(BaseHTTPRequestHandler):
                 self._json(check_model(str(body.get("modellname", ""))))
             elif path == "/api/check":
                 self._json(check_config(str(body.get("pfad", ""))))
+            elif path == "/api/engine/info":
+                self._json(form_info(str(body.get("form", ""))))
+            elif path == "/api/engine/fetch":
+                self._json(form_start(str(body.get("form", "")),
+                                      bestaetigt=body.get("bestaetigt") is True))
             elif path == "/api/update":
                 action = body.get("aktion")
                 if action == "pruefen":

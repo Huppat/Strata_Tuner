@@ -156,7 +156,10 @@ button:where(:focus-visible, .focus) { outline: 2px solid var(--accent); outline
 .check-fehler { color: var(--warn, #b42318); }
 .check-warnung { color: var(--warn-text); }
 .check-hinweis, .check-ok { color: var(--text-mild); }
-.check-files, .check-conflicts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.check-files, .check-engine { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; }
+.check-engine {
+  align-items: center; padding-top: 8px; border-top: 1px dashed var(--edge);
+}
 .check-one { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--edge); }
 
 /* Der Update-Hinweis: verschwindet ganz, wenn es nichts zu melden gibt. */

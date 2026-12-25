@@ -1615,6 +1615,192 @@ def _speicher_stand() -> dict[str, Any]:
     return stand
 
 
+def steuerung_ordner() -> Path:
+    """Der Ordner der aktiven Steuerung (control/active.json), sonst die neueste Steuerung."""
+    ordner = KOMPONENTEN / "control"
+    gewaehlt = str(_load(ordner / "active.json").get("folder") or "")
+    if gewaehlt and (ordner / gewaehlt).is_dir():
+        return ordner / gewaehlt
+    moeglich = [p for p in sorted(ordner.glob("*")) if p.is_dir() and re.match(r"\d+\.", p.name)]
+    return moeglich[-1] if moeglich else ordner
+
+
+def _steuerung_python() -> str:
+    """Die Python der Steuerung: sie kennt `strata_control` mitsamt ihrer Pakete."""
+    ordner = steuerung_ordner()
+    eingebaute = sorted((ordner / "python" / "bin").glob("python3*")) if (ordner / "python").is_dir() else []
+    if eingebaute:
+        return str(eingebaute[0])
+    return sys.executable
+
+
+#: Der Name einer Form, so wie die Engine ihn in ihrem Geometrie-Header führt
+#: (strata_control/shape_engine.py: SHAPE_RE)
+FORM_NAME = re.compile(r"[a-z][a-z0-9_]{1,21}[a-z0-9]")
+
+
+def engine_form(data: dict[str, Any]) -> str:
+    """Der Formen-Name einer Config, die eine eigene Engine braucht — „“ für die allgemeine Engine.
+
+    Eine Config nennt `exe` als `component:strata-<form>`; nur die allgemeine Engine läuft ohne
+    eigene Form, alle anderen liegen in components/shapes/<form>/engine. Umgebrochen wird wie in
+    Strata (`shape_engine.component_id` / `shape_of_component`): `q4_lite` -> `strata-q4-lite`,
+    `inkling2` -> `strata-inkling`."""
+    exe = str(data.get("exe") or "")
+    if not exe.startswith("component:"):
+        return ""
+    baustein = exe[len("component:"):].partition("/")[0].strip()
+    if baustein in ("", "strata-engine"):
+        return ""
+    if baustein == "strata-inkling":
+        return "inkling2"
+    if not baustein.startswith("strata-"):
+        return ""
+    form = baustein[len("strata-"):].replace("-", "_")
+    return form if FORM_NAME.fullmatch(form) else ""
+
+
+#: Liest in der Steuerung, was der Feed für eine Form bietet: die hier installierte Fassung, das
+#: passende Paket mit Größe und den Grund, wenn nichts paßt. Geladen wird dabei nichts.
+def _feed_quelle() -> str:
+    """Wo Strata seine Pakete liest: die Quelle, die zuletzt benutzt wurde (state.json der
+    Steuerung), wie `strata update` sie ohne Angabe nimmt. Die Umgebungsvariable
+    `STRATA_UPDATE_FEED` sagt ihr den Vorrang. Leer: die Steuerung nennt den Grund selbst."""
+    umgebung = str(os.environ.get("STRATA_UPDATE_FEED") or "").strip()
+    if umgebung:
+        return umgebung
+    return str((_load(KOMPONENTEN / ".updates" / "state.json").get("feed") or {}).get("source") or "")
+
+
+_FORM_LESEN = '''
+import json, sys
+from pathlib import Path
+sys.path.insert(0, {steuerung!r})
+from strata_control import feed as feedmod, shape_engine, signing, updater
+bauteile = Path({bauteile!r})
+form = {form!r}
+quelle = {quelle!r}
+zustand = updater.State(bauteile)
+kwargs = {{"components": bauteile, "source": quelle, "trusted": signing.load_trusted_keys(),
+          "hardware": updater.detect_hardware(), "feed_timeout": 40.0, "emit": lambda e: None}}
+try:
+    ctx = updater.Context(channel=(zustand.data.get("feed") or {{}}).get("channel") or "stable",
+                          **kwargs)
+except TypeError:
+    ctx = updater.Context(**kwargs)
+ausgabe = {{"form": form, "hier": shape_engine.newest_version(form, bauteile), "paket": None, "fehler": ""}}
+try:
+    speis = updater.open_feed(ctx, zustand)
+except Exception as exc:
+    ausgabe["fehler"] = str(exc)
+else:
+    bestes = None
+    for p in speis.shape_engines:
+        if p.shape != form or feedmod.engine_fit_reasons(p, ctx.hardware):
+            continue
+        if bestes is None or str(p.version) > str(bestes.version):
+            bestes = p
+    if bestes is None:
+        ausgabe["fehler"] = "no engine of this shape is offered for this PC"
+    else:
+        ausgabe["paket"] = {{"fassung": str(bestes.version), "datei": str(bestes.url),
+                            "download": int(bestes.size or 0), "platte": int(bestes.installed_bytes or 0)}}
+print(json.dumps(ausgabe))
+'''
+
+#: Holt die Formen-Engine über Stratas eigenen Weg: shape_engine.refresh() liest denselben
+#: unterschriebenen Feed, prüft Signatur und Datei-Hashes, startet die Engine einmal zur Probe und
+#: legt sie erst dann neben die alten. Die allgemeine Engine wird dabei nicht angefaßt.
+_FORM_HOLEN = '''
+import json, sys
+from pathlib import Path
+sys.path.insert(0, {steuerung!r})
+from strata_control import shape_engine, updater
+bauteile = Path({bauteile!r})
+form = {form!r}
+quelle = {quelle!r}
+def meldung(text):
+    print(text, flush=True)
+def fortschritt(an, ganz):
+    print("PROZENT {{}} {{}}".format(int(an), int(ganz)), flush=True)
+ergebnis = shape_engine.refresh(form, quelle, components=bauteile, emit=meldung, progress=fortschritt)
+print("ERGEBNIS " + json.dumps(ergebnis), flush=True)
+sys.exit(0 if ergebnis.get("ok") else 1)
+'''
+
+
+def engine_form_info(form: str, quelle: str = "") -> dict[str, Any]:
+    """Was für eine Form hier installiert ist und was der Feed für sie anbietet (nichts wird geladen).
+
+    `quelle` ist der Feed, so wie `strata update` ihn nimmt; ohne Angabe wird er aus dem Stand der
+    Steuerung geholt (`_feed_quelle`).
+    """
+    if not form:
+        return {"fehler": language.t("helper.engine_no_shape")}
+    steuerung = steuerung_ordner()
+    if not steuerung.is_dir():
+        return {"fehler": language.t("helper.engine_no_control")}
+    schnitt = _FORM_LESEN.format(steuerung=str(steuerung), bauteile=str(KOMPONENTEN), form=form,
+                                 quelle=quelle or _feed_quelle())
+    try:
+        proc = subprocess.run([_steuerung_python(), "-c", schnitt], capture_output=True, text=True,
+                              timeout=120)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"fehler": f"{type(exc).__name__}: {exc}"}
+    zeile = (proc.stdout or "").strip().splitlines()
+    if proc.returncode != 0 or not zeile:
+        return {"fehler": (proc.stderr or proc.stdout or "").strip()[:300] or
+                language.t("helper.engine_feed_refused")}
+    try:
+        return json.loads(zeile[-1])
+    except ValueError:
+        return {"fehler": language.t("helper.engine_feed_refused")}
+
+
+def engine_holen(form: str, reporter=None, fortschritt=None,
+                 quelle: str = "") -> tuple[int, dict[str, Any]]:
+    """Die Formen-Engine nachholen, so wie Strata es selbst tut; meldet jede Zeile mit.
+
+    Gibt (Rückgabe, Ergebnis) zurück. Ergebnis ist die letzte Zeile `ERGEBNIS …` als Wörterbuch —
+    mit `status` (installed, updated, current, none-for-this-pc) und `note` als Grundtext.
+    `fortschritt(haben, sind)` bekommt die Prozentzeile des Downloads, haben/sind in Bytes.
+    `quelle` ist der Feed, ohne Angabe der, wie `strata update` ihn ohne Angabe nimmt.
+    """
+    steuerung = steuerung_ordner()
+    if not form or not steuerung.is_dir():
+        return 2, {"ok": False, "note": language.t("helper.engine_no_control")}
+    schnitt = _FORM_HOLEN.format(steuerung=str(steuerung), bauteile=str(KOMPONENTEN), form=form,
+                                 quelle=quelle or _feed_quelle())
+    try:
+        proc = subprocess.Popen([_steuerung_python(), "-c", schnitt], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, bufsize=1)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return 2, {"ok": False, "note": f"{type(exc).__name__}: {exc}"}
+    ergebnis: dict[str, Any] = {}
+    for zeile in proc.stdout:
+        zeile = zeile.strip()
+        if not zeile:
+            continue
+        if zeile.startswith("ERGEBNIS "):
+            try:
+                ergebnis = json.loads(zeile[len("ERGEBNIS "):])
+            except ValueError:
+                pass
+            continue
+        if zeile.startswith("PROZENT "):
+            _, _, paar = zeile.partition(" ")
+            haben, _, sind = paar.partition(" ")
+            try:
+                if fortschritt:
+                    fortschritt(int(haben), int(sind))
+            except (ValueError, TypeError):
+                pass
+            continue
+        if reporter:
+            reporter(zeile)
+    return int(proc.wait(timeout=4 * 3600)), ergebnis
+
+
 def start_check(path: str) -> dict[str, Any]:
     """Ist diese Startdatei startbar? Geprüft wird, was die Engine beim Start selbst prüft:
 
@@ -1633,8 +1819,8 @@ def start_check(path: str) -> dict[str, Any]:
     """
     funde: list[dict[str, Any]] = []
 
-    def punkt(art: str, befund: str, text: str, wert: Any = "") -> None:
-        funde.append({"punkt": art, "befund": befund, "text": text, "wert": wert})
+    def punkt(art: str, befund: str, text: str, wert: Any = "", **felder: Any) -> None:
+        funde.append({"punkt": art, "befund": befund, "text": text, "wert": wert, **felder})
 
     p = Path(path)
     if not p.is_file():
@@ -1667,16 +1853,17 @@ def start_check(path: str) -> dict[str, Any]:
     info = engine_info(data)
     engine = info["pfad"]
     exe = str(data.get("exe") or "")
+    form = engine_form(data)
     if not engine:
         # strata_control/shape_engine.py, WORDS["missing"]: „{model} needs its own engine, which is
         # not installed or does not fit this PC … Starting a model never downloads an engine.“
         # Eine Config mit component:strata-nemochonk startet auf einem Rechner ohne
         # components/shapes/nemochonk deshalb nicht, auch wenn alle Modelldateien da sind.
-        baustein = exe[len("component:"):].partition("/")[0] if exe.startswith("component:") else ""
-        if baustein.startswith("strata-") and baustein not in ("strata-engine", "strata-dsv41"):
+        if form:
             punkt("engine", "fehler", language.t("helper.check.engine_shape_missing",
                                                  values={"name": exe}),
-                  "strata_control/shape_engine.py: needs its own engine, not installed here")
+                  "strata_control/shape_engine.py: needs its own engine, not installed here",
+                  form=form)
         else:
             punkt("engine", "fehler", language.t("helper.check.engine_missing"), exe)
     elif not Path(engine).is_file():
