@@ -32,6 +32,7 @@ import strata_io
 import lan_discovery
 import auto_tune
 import options_extract
+import score
 import sweep
 from usage import Environment, check
 
@@ -40,7 +41,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.16"
+FASSUNG = "0.1.17"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -1294,6 +1295,13 @@ class Treatment(BaseHTTPRequestHandler):
                        200 if oneself else 400)
         elif path == "/api/sweep":
             self._json(last_sweep())
+        elif path == "/api/auswertung":
+            # Read-only: rechnet nur die gespeicherten Läufe einer Config zusammen.
+            oneself = frage.get("pfad", [""])[0]
+            if not oneself:
+                self._json({"fehler": language.t("helper.no_config")}, 400)
+            else:
+                self._json(score.auswertung(oneself))
         elif path == "/api/lexicon":
             # Die Seite holt sich ihre Texte; fehlende Schlüssel bleiben sichtbar.
             self._json({"sprache": language.LANGUAGE,

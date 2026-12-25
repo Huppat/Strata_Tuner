@@ -4,6 +4,12 @@
 Direkt aus GitHub aufrufen:
     curl -fsSL https://raw.githubusercontent.com/Huppat/Strata_Tuner/main/install.py | python3 -
 
+Ein vorhandener Ordner wird ohne Sicherung überschrieben: Die Laufzeitdaten (data, daten, laeufe,
+sessions) bleiben am Platz, weil das Paket sie nicht berührt. Der laufenden Helfer muss nach dem
+Überschreiben nur das Start-Icon (oder start.sh) klicken — es beendet den alten Helfer und startet
+den neuen; ein Backup-Ordner würde das zerstören, weil dann der Arbeitsordner des laufenden
+Helfers wegwandert und das Icon ihn nicht mehr als seinen erkennt (Benutzerweg, 25.12.2026).
+
 Das Skript benutzt nur die Python-Standardbibliothek. Strata und Python 3 werden vorausgesetzt.
 """
 from __future__ import annotations
@@ -18,7 +24,6 @@ import urllib.error
 import urllib.request
 import zipfile
 from contextlib import contextmanager
-from datetime import datetime
 from pathlib import Path
 
 REPOSITORY = "Huppat/Strata_Tuner"
@@ -26,9 +31,8 @@ ARCHIVE_URL = f"https://github.com/{REPOSITORY}/archive/refs/heads/main.zip"
 APP_FOLDER = "strata-tuner"
 DESKTOP_NAME = "strata-tuner.desktop"
 EXCLUDED_FOLDERS = {".git", "__pycache__", "tmp", "data", "daten", "laeufe", "sessions"}
-# Die Ordner mit den Laufzeitdaten des Nutzers: Messläufe, Inventur, Sitzungen. Beim Ersetzen einer
-# Installation wandern sie in die neue Installation hinüber, sonst sind die Messläufe weg.
-RUNTIME_FOLDERS = ("data", "daten", "laeufe", "sessions")
+# Die Ordner mit den Laufzeitdaten des Nutzers bleiben beim Überschreiben unverändert am Platz:
+# das Paket enthält sie nie (siehe ignore_files), und copytree lässt bestehende Ordner in Ruhe.
 
 
 def say(text: str) -> None:
@@ -149,22 +153,6 @@ def desktop_path(path: Path) -> str:
     return str(path).replace("\\", "\\\\").replace(" ", "\\ ")
 
 
-def carry_runtime(backup: Path, target: Path) -> list[str]:
-    """Die Laufzeitdaten der gesicherten Installation in die neue hinübernehmen.
-
-    Der Programmordner wird bei einem Austausch gesichert und neu gefüllt; die Messläufe,
-    die Inventur und die Sitzungen liegen aber in eben diesem Ordner. Ohne dieses Hinüberwandern
-    wäre ein Austausch ein Verlust: die Ergebnisseite fände keine Läufe mehr."""
-    moved = []
-    for name in RUNTIME_FOLDERS:
-        old = backup / name
-        new = target / name
-        if old.is_dir() and not new.exists():
-            shutil.move(str(old), str(new))
-            moved.append(name)
-    return moved
-
-
 def install_desktop(target: Path) -> None:
     start = target / "start.sh"
     icon = target / "icon.png"
@@ -174,9 +162,6 @@ def install_desktop(target: Path) -> None:
     folder = desktop_folder()
     folder.mkdir(parents=True, exist_ok=True)
     desktop_file = folder / DESKTOP_NAME
-    if desktop_file.exists():
-        if not confirm(f"{desktop_file} existiert bereits. Soll der Starter ersetzt werden?"):
-            raise ValueError("Desktop-Starter wurde nicht ersetzt")
     content = f"""[Desktop Entry]
 Type=Application
 Name=Strata Tuner
@@ -187,6 +172,17 @@ Terminal=false
 Categories=Development;Utility;
 StartupNotify=false
 """
+    if desktop_file.exists():
+        # Ein Update schreibt den Starter nur, wenn etwas anders ist: beim Überschreiben desselben
+        # Ordner bleibt der Inhalt gleich, und eine Nachfrage pro Update wäre nur Ärger.
+        try:
+            if desktop_file.read_text(encoding="utf-8") == content:
+                say(f"Desktop-Starter bleibt unverändert: {desktop_file}")
+                return
+        except OSError:
+            pass
+        if not confirm(f"{desktop_file} existiert bereits. Soll der Starter ersetzt werden?"):
+            raise ValueError("Desktop-Starter wurde nicht ersetzt")
     desktop_file.write_text(content, encoding="utf-8")
     desktop_file.chmod(0o755)
     say(f"Desktop-Starter: {desktop_file}")
@@ -195,6 +191,8 @@ StartupNotify=false
 def main() -> int:
     parser = argparse.ArgumentParser(description="Installiert den Strata Tuner")
     parser.add_argument("--directory", help="Zielordner ohne Dialog (für Tests und Skripte)")
+    parser.add_argument("--yes", action="store_true",
+                        help="einen vorhandenen Ordner ohne Nachfrage überschreiben")
     parser.add_argument("--no-desktop", action="store_true", help="keinen Desktop-Starter installieren")
     args = parser.parse_args()
 
@@ -204,27 +202,23 @@ def main() -> int:
         return 0
     chosen = chosen.resolve()
     target = chosen / APP_FOLDER
-    backup: Path | None = None
 
     try:
         with payload_source() as source:
             source = source.resolve()
             if source == target or source in target.parents:
                 return fail("Der Zielordner darf nicht der Quellordner oder ein Unterordner davon sein.")
-            if target.exists():
-                if not confirm(f"{target} existiert bereits. Soll er gesichert und ersetzt werden?"):
+            if target.exists() and not args.yes:
+                if not confirm(f"{target} existiert bereits. Alle Dateien werden überschrieben; "
+                               "Messläufe, Inventur und Sitzungen bleiben unverändert am Platz. "
+                               "Fortfahren?"):
                     say("Installation abgebrochen; die vorhandene Installation blieb unverändert.")
                     return 0
-                backup = chosen / f"{APP_FOLDER}.backup-{datetime.now():%Y%m%d-%H%M%S}"
-                shutil.move(str(target), str(backup))
-                say(f"Vorherige Installation gesichert: {backup}")
-            say(f"Kopiere den Tuner nach {target} …")
-            shutil.copytree(source, target, ignore=ignore_files)
+            say(f"Kopiere den Tuner über {target} …")
+            # Kein Backup, kein Verschieben: der Ordner bleibt, wo der laufende Helfer ihn hat —
+            # so erkennt das Start-Icon den alten Helfer danach wieder und kann ihn neu starten.
+            shutil.copytree(source, target, ignore=ignore_files, dirs_exist_ok=True)
             (target / "start.sh").chmod(0o755)
-            if backup is not None:
-                carried = carry_runtime(backup, target)
-                if carried:
-                    say("Laufzeitdaten übernommen: " + ", ".join(carried))
             if not args.no_desktop:
                 install_desktop(target)
     except (OSError, ValueError, zipfile.BadZipFile, urllib.error.URLError) as exc:

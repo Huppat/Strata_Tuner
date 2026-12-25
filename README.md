@@ -37,7 +37,14 @@ Alternatively, after extracting the ZIP package:
 python3 install.py
 ```
 
-A dialog-free installation is possible with `--directory /install/folder/` (replace the path with your desired folder); `--no-desktop` omits the desktop launcher.
+A dialog-free installation is possible with `--directory /install/folder/` (replace the path with your desired folder); `--no-desktop` omits the desktop launcher and `--yes` answers the replacement prompt for a folder that already stands there.
+
+**An update of an existing installation always works the same: run the installer again over the
+same folder.** It replaces the files in place with **no** backup — moving a backup away would
+leave the running helper without its folder, so the desktop icon could no longer recognize and
+end it; the old server would stay up and the new code would never arrive. The runs (`laeufe/`),
+the inventory (`data/`) and the sessions stay exactly where they are. After the replacement,
+click the desktop icon (or run `start.sh`): it stops the old helper and starts the new version.
 
 ## Start
 
@@ -115,7 +122,7 @@ and Delete.](https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp3.p
 | `check_auto_options.py` | Checks the automatic-tuning labels: language keys are resolved before display and never remain visible as raw keys. |
 | `check_ergebnis_flow.py` | Runs the results page in Node with a screen stub: “write into config”, “measure together” and “delete visible runs” must send name/wert/klasse/aktion in pfad/aenderungen, and ids for the deletion. Skipped when Node is missing. |
 | `check_run_delete.py` | Deletes runs in a temporary run folder: one run by itself, several at once, the last shown state falls away with them, and a running measurement is skipped. No real run and no model is touched. |
-| `check_install.py` | Checks the desktop starter: the `Exec` value names the path plainly (spaces escaped), and `data/`, `daten/`, `laeufe/` and `sessions/` move from the old installation into the new one. Works in temporary folders only. |
+| `check_install.py` | Checks the desktop starter and an update run in temporary folders: the `Exec` value names the path plainly (spaces escaped), the installer overwrites without a backup folder, and `data/`, `daten/`, `laeufe/` and `sessions/` stay exactly where they are. Works in temporary folders only. |
 | `check_start.py` | Checks the controlled helper restart with mock processes: own helper, foreign server and free port. No real process is stopped. |
 | `check_catalog_gaps.py` | Read-only; reports gaps in the catalog: missing sentence, inappropriate type, no range, no default. |
 | `check_families.py` | Read-only; checks the families themselves: every launch file that the installed Control package names has a template here, every engine program it names belongs to a catalog family, every catalog family has an entry in the inventory and its own options, and every reasoning level a template admits is quoted in a module of that family. Four deliberately broken tables run against it. Starts nothing, writes nothing. |
@@ -258,6 +265,16 @@ When Strata switches to a new Control version (21.12.2026, 00:17: 0.1.85 → 0.1
 
 To read before a run starts: `python3 auto_check.py` names the options of this config, the omissions with reasons, and the number of candidates.
 
+## Evaluation and recommendation
+
+The card at the top right reads the stored runs of this config and says for every option what it did here: faster, slower, lost quality, or nothing. The calculation is in `score.py`, the helper offers it under `/api/auswertung` — reading only, no new measurement step.
+
+- **Every option gets its own numbers.** Candidates with exactly one change count for that one option directly — that is the way of automatic tuning. Candidates with several changes together never count as proof for any of them; the card notes “measured together with …”. Otherwise a group gain would write a success to an option that nobody ever measured alone.
+- **One valid measurement recommends already**, without any confirmation note. From two valid good measurements the option joins **„confirmed faster“** and is listed first. Over or below the threshold is each run's own noise-adjusted value („Deviation in %“ and the noise of the baseline together, as in the run).
+- **Quality beats speed.** Once a test riddle passed in the baseline and the candidate makes it wrong, the option turns red — no matter how fast the candidate was. In the recommendation, red options never join.
+- **Only the runs of the same config count.** Entries from other dropdown files never join the numbers, not even as a side note.
+- **The recommendation lands in the basket through a checkbox** — per line or with „Put recommendation into the basket“. The button „Save recommendation as test group“ puts the same options into the measurement plan above, so the next run measures them together. Written is nothing by itself: applied stays only on your own click.
+
 ## Greyed-out options
 
 An option does not disappear silently; it is listed with a reason:
@@ -382,6 +399,17 @@ One new button and one tidy-up: [Version v0.1.5](https://github.com/Huppat/Strat
   8790 stays up.
 - The readmes no longer list every older version on top: the notes now sit together in one area near
   the end (“Changes in past versions” and “Änderungen früherer Fassungen”).
+
+### v0.1.17
+
+Installer without backup: the program folder is simply overwritten (runtime data like `laeufe/` stays
+where it is), and a new `--yes` answers the installer's questions for scripts. The repair of doubled
+flags now keeps Strata Control's snapshot in step too — previously Control could read a healed flag
+as “removed by hand” and dropped the user's own argument group. And the options page has a new card
+**Evaluation and recommendation**: it reads the stored runs of this config, says per option what it
+did here (faster, slower, quality lost), recommends the best options, and the recommendation can go
+into the basket by checkbox — see “Evaluation and recommendation”:
+[Version v0.1.17](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.17)
 
 ### v0.1.16
 

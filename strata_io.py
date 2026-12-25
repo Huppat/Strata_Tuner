@@ -1173,20 +1173,43 @@ def heal_dopplungen(data: dict[str, Any]) -> list[str]:
     Flag der Mensch gesetzt hat, durch die seine. Fällt also die Gruppe in `args` weg, bleibt der
     Wert derselbe, und die Meldung „the same flag stands twice with different values" endet.
     Nur verschiedene Werte werden angerührt: steht derselbe Wert an beiden Stellen, ist nichts
-    zu übernehmen, und die Datei bleibt, wie sie ist."""
+    zu übernehmen, und die Datei bleibt, wie sie ist. Zu jeder Heilung paßt der Snapshot:
+    Control vergleicht die args mit args_written; fehlt dort dieselbe Flag noch, aber nicht
+    mehr in den args, liest Control „der Mensch hat sie entfernt“ und wirft sogar die
+    user_args-Gruppe des Menschen weg — die eigene Angabe ginge beim nächsten Start verloren
+    (25.12.2026: die Kontrolle fand --ctx 32768 nach der Heilung nicht mehr im Engine-argv).
+    Darum verliert der Snapshot die Gruppe immer dann, wenn eine Flag nur noch in user_args
+    steht — auch ohne frische Heilung; eine alte, un-synced hinterlassene Datei repariert
+    das so beim nächsten Helfer-Start."""
     args, mine = data.get("args"), data.get("user_args")
     if not isinstance(args, list) or not isinstance(mine, list):
         return []
     werte = arguments(data)
     alle = groups(args)
-    fallen = [g for g in alle if g and str(g[0]) in {str(m[0]) for m in groups(mine) if m}
+    flaggen = {str(g[0]) for g in groups(mine) if g}
+    fallen = [g for g in alle if g and str(g[0]) in flaggen
               and werte.get(str(g[0])) != " ".join(g[1:])]
-    if not fallen:
-        return []
-    behalten = [g for g in alle if g not in fallen]
-    data["args"] = [t for g in behalten for t in g]
-    return [f"{g[0]}: der Wert {str(g[1]) if len(g) > 1 else ''} in args fiel weg, "
-            f"user_args gewinnt ({werte.get(str(g[0]))})" for g in fallen]
+    meldungen = [f"{g[0]}: der Wert {str(g[1]) if len(g) > 1 else ''} in args fiel weg, "
+                 f"user_args gewinnt ({werte.get(str(g[0]))})" for g in fallen]
+    if fallen:
+        behalten = [g for g in alle if g not in fallen]
+        data["args"] = [t for g in behalten for t in g]
+        alle = behalten
+    nur_user = {str(g[0]) for g in groups(mine) if g} - {str(g[0]) for g in alle}
+    if nur_user:
+        for schluessel in ("args_written", "args_derived"):
+            schnapp = data.get(schluessel)
+            if isinstance(schnapp, list):
+                gehaltene = [g for g in groups(schnapp)
+                             if not g or str(g[0]) not in nur_user]
+                neu = [t for g in gehaltene for t in g]
+                if neu != [str(t) for t in schnapp]:
+                    data[schluessel] = neu
+                    meldungen.extend(f"{g[0]}: der Snapshot {schluessel} nannte die Flag noch — "
+                                     f"user_args behält sie, die Datei steht jetzt richtig"
+                                     for g in groups(schnapp)
+                                     if g and str(g[0]) in nur_user)
+    return meldungen
 
 
 def update_fix_configs() -> list[str]:

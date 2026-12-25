@@ -503,3 +503,15 @@ button.gruen { background: var(--ok); border-color: var(--ok); color: #fff; }
 /* The progress line of the install run: one bar under the headline of the card. */
 .install-bar { height: 8px; border-radius: 5px; background: var(--surface-raised, var(--edge)); overflow: hidden; margin: 6px 0; }
 .install-bar-fuellung { height: 100%; width: 0; background: var(--ok); transition: width .4s; }
+
+/* The evaluation card: one line per measured option — chip, name, number, checkbox. */
+.score-line { display: flex; align-items: center; gap: 8px; padding: 4px 0;
+  border-bottom: 1px solid var(--edge); font-size: 13px; }
+.score-line:last-child { border-bottom: 0; }
+.score-chip { flex: none; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--edge);
+  font-size: 12px; white-space: nowrap; }
+.score-chip.ok { border-color: var(--ok); color: var(--ok); background: var(--ok-surface); }
+.score-chip.warn { border-color: #b42318; color: #b42318; }
+.score-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score-num { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
+.score-line input[type="checkbox"] { flex: none; }

@@ -29,7 +29,16 @@ python3 install.py
 ```
 
 Für eine Installation ohne Dialog ist `--directory /gewuenschter/ordner` möglich;
-`--no-desktop` lässt den Desktop-Starter weg.
+`--no-desktop` lässt den Desktop-Starter weg, `--yes` beantwortet die Nachfrage für einen Ordner,
+der schon dasteht.
+
+**Ein Update einer vorhandenen Installation geht immer so: den Installer noch einmal über denselben
+Ordner laufen lassen.** Er tauscht die Dateien direkt an Ort und Stelle **ohne Sicherungsordner** —
+ein beiseite geschobenes Backup würde dem laufenden Helfer seinen Ordner wegnehmen, und das
+Start-Icon könnte ihn nicht mehr erkennen und beenden; der alte Server bliebe stehen und die neue
+Fassung käme nie an. Messläufe (`laeufe/`), Inventur (`data/`) und Sitzungen bleiben genau dort,
+wo sie sind. Nach dem Austausch das Start-Icon klicken (oder `start.sh` laufen lassen): Es beendet
+den alten Helfer und startet die neue Fassung.
 
 ## Starten
 
@@ -108,7 +117,7 @@ Reparieren und Löschen.](https://raw.githubusercontent.com/Huppat/Strata_Tuner/
 | `check_auto_options.py` | Prüft die Beschriftungen im Automatis-Tuning: Sprachschlüssel werden vor der Anzeige aufgelöst und bleiben nie als roher Schlüssel sichtbar. |
 | `check_ergebnis_flow.py` | Führt die Ergebnisseite mit Node und Bildschirm-Attrat aus: „in die Config schreiben“, „zusammen messen“ und „delete visible runs“ müssen name/wert/klasse/aktion in pfad/aenderungen schicken, fürs Löschen die ids. Ohne Node wird der Prüfauftrag übersprungen. |
 | `check_run_delete.py` | Löscht Läufe in einem eigenen Tempordner der Ablage: ein Lauf allein, mehrere auf einmal, der zuletzt gezeigte Stand fällt mit weg, ein laufender Messlauf bleibt. Es wird kein echter Lauf und kein Modell angefasst. |
-| `check_install.py` | Prüft den Desktop-Starter: der `Exec`-Wert nennt den Pfad ohne Anführungszeichen (Leerzeichen mit Rückstrich), und `data/`, `daten/`, `laeufe/` und `sessions/` wandern aus der alten Installation in die neue. Der Prüfer arbeitet in Tempordnern. |
+| `check_install.py` | Prüft den Desktop-Starter und einen echten Update-Lauf: der `Exec`-Wert nennt den Pfad ohne Anführungszeichen (Leerzeichen mit Rückstrich), der Installer überschreibt ohne Sicherungsordner, und `data/`, `daten/`, `laeufe/` und `sessions/` bleiben unverändert am Platz. Der Prüfer arbeitet in Tempordordordordnerordnern. |
 | `check_start.py` | Prüft den kontrollierten Helfer-Neustart mit Mock-Prozessen: eigener Helfer, fremder Server und freier Port. Es wird kein echter Prozess beendet. |
 | `check_catalog_gaps.py` | Liest nur und meldet Lücken im Katalog: fehlender Satz, unpassender Typ, kein Bereich, keine Vorgabe. |
 | `check_families.py` | Liest nur und prüft die Familien selbst: jede Startdatei, die die installierte Steuerung nennt, hat eine Vorlage; jedes Engine-Programm, das sie nennt, gehört zu einer Katalogfamilie; jede Katalogfamilie hat einen Inventur-Eintrag und eigene Optionen; und jede Reasoning-Stufe einer Vorlage steht wörtlich in einem Modul dieser Familie. Vier absichtlich falsche Proben laufen dagegen an. Startet nichts, schreibt nichts. |
@@ -432,6 +441,30 @@ Der Vergleich zweier Tabellen zeigt, was sich an den Optionen tatsächlich geän
 Nachzulesen, bevor ein Lauf startet: `python3 auto_check.py` nennt die Optionen dieser Config, die
 Auslassungen mit Grund und die Zahl der Kandidaten.
 
+## Auswertung und Empfehlung
+
+Die Karte oben rechts liest die gespeicherten Läufe dieser Config und sagt zu jeder Option, was sie
+hier getan hat: schneller, langsamer, Qualität verloren oder nichts. Gerechnet hat das `score.py`,
+der Helfer bietet es unter `/api/auswertung` an — rein lesend, kein neuer Messschritt.
+
+- **Jede Option bekommt eigene Zahlen.** Kandidaten mit genau einer Änderung zählen direkt für
+  diese eine Option — so macht es das automatische Tunen. Kandidaten mit mehreren Änderungen
+  zusammen zählen für keine davon als Beweis; die Karte notiert „zusammen gemessen mit …“. Sonst
+  schriebe ein Gruppengewinn einer Option einen Erfolg zu, die nie jemand allein gemessen hat.
+- **Eine einzige gültige Messung empfiehlt schon**, ohne jeden Bestätigungszusatz. Ab zwei gültigen,
+  guten Läufen heißt die Einstufung **„gesichert schneller“**, und die Option steht weiter oben.
+  Oben oder unter der Schwelle entscheidet jeweils die rauschangepasste Schwelle des Laufes
+  („Ausschlag in %“ und das Rauschen der Basis zusammen, wie im Lauf).
+- **Qualität schlägt Geschwindigkeit.** Sobald ein Rätsel in der Basis bestand und der Kandidat
+  macht es falsch, wird die Option rot — egal, wie schnell der Kandidat war. In die Empfehlung
+  kommen rote Optionen nie.
+- **Es zählen nur die Läufe derselben Config.** Einträge aus anderen Dropdown-Dateien rechnen nie
+  mit, auch nicht am Rand.
+- **Die Empfehlung wandert mit dem Häkchen in den Korb** — pro Zeile oder mit „Empfehlung in den
+  Korb legen“. Der Knopf „Empfehlung als Messgruppe vormerken“ setzt dieselben Optionen in den
+  Messplan oben, damit der nächste Lauf sie zusammen misst. Geschrieben wird von allein nichts:
+  Angewendet bleibt es erst beim eigenen Klick.
+
 ## Ausgegraute Optionen
 
 Eine Option verschwindet nicht still, sie steht mit Grund da:
@@ -603,6 +636,18 @@ Ein neuer Knopf und eine aufgeräumte Readme: [Version v0.1.5](https://github.co
 - Die Readmen nennen die früheren Fassungen nicht mehr einzeln oben: Die Hinweise stehen jetzt
   gesammelt in einem Bereich nahe am Ende („Changes in past versions“ bzw. „Änderungen früherer
   Fassungen“).
+
+### v0.1.17
+
+Der Installer ohne Sicherung: Der Programmordner wird einfach überschrieben (Laufdaten wie `laeufe/`
+bleiben stehen), und ein neues `--yes` nimmt Skripten die Rückfragen ab. Die Heilung verdoppelter
+Flaggen hält jetzt auch die gespeicherte Vergleichsliste von Strata Control nach — vorher konnte Control eine
+geheilte
+Flagge als „von Hand entfernt“ lesen und die eigene Argumentgruppe des Benutzers verlieren. Und die
+Options-Seite hat eine neue Karte **Auswertung und Empfehlung**: Sie liest die gespeicherten Läufe
+dieser Config, sagt zu jeder Option, was sie hier getan hat (schneller, langsamer, Qualität
+verloren), empfiehlt die besten Optionen, und die Empfehlung kann per Häkchen in den Korb — siehe
+„Auswertung und Empfehlung“: [Version v0.1.17](https://github.com/Huppat/Strata_Tuner/releases/tag/v0.1.17)
 
 ### v0.1.16
 

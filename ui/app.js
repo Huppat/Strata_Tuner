@@ -299,6 +299,7 @@ async function configOpen(path) {
   }
   state.config = payload;
   autoOptionsLoad(ziel, sequence);
+  auswertungLoad(ziel);
   state.options = payload.optionen;
   state.basket.clear();
   runShow(payload.laufende, (payload.config || {}).model_name);
@@ -501,8 +502,17 @@ function lineBuild(line) {
   else if (verdict.warnung) verdictNode.innerHTML = `<span class="warn">${t("ui.verdict.note", { warnung: verdict.warnung })}</span>`;
   else {
     // Kein Vorwort und keine Klasse: die Spalte sagt je Option selbst, was sie mit den Antworten macht.
-    verdictNode.innerHTML = `<span class="ok">${opt.ergebnis || answerText(opt.antwort)}</span>`;
-    verdictNode.title = opt.ergebnis_lang || ((state.beginning.antwortklassen || {})[opt.antwort] || {}).text || "";
+    const gemessen = ((scoreStand.daten || {}).optionen || []).find(o => o.name === opt.name);
+    if (gemessen) {
+      // Hier ist schon gemessen: das Mess-Urteil ersetzt den Katalogtext, der Katalog steht im Tooltip.
+      const [klasse, wahltext] = scoreWahl(gemessen.status);
+      verdictNode.innerHTML = `<span class="score-chip ${klasse}">${text(wahltext)}</span>` +
+        ` <small>${gemessen.median === null ? "—" : (gemessen.median > 0 ? "+" : "") + gemessen.median + " %"} · n=${gemessen.n}</small>`;
+      verdictNode.title = [t("ui.score.tip.single", { n: gemessen.n, gut: gemessen.n_gut })];
+    } else {
+      verdictNode.innerHTML = `<span class="ok">${opt.ergebnis || answerText(opt.antwort)}</span>`;
+      verdictNode.title = opt.ergebnis_lang || ((state.beginning.antwortklassen || {})[opt.antwort] || {}).text || "";
+    }
   }
   nodes.append(verdictNode);
   return nodes;
@@ -785,6 +795,139 @@ async function apply() {
   $("apply").parentElement.append(badge);
   setTimeout(entfernen, 4000);
   await configOpen(state.config.pfad);
+}
+
+// --------------------------------------------------------------------------- Auswertung & Empfehlung
+
+// Karte oberhalb des Korbes: der Rechner liest nur die gespeicherten Läufe ein.
+// Angewendet wird hier nichts — die Häkchen und Knöpfe füllen nur Korb und Messplan.
+
+let scoreStand = { geld: 0, daten: null };
+
+async function auswertungLoad(pfad) {
+  const container = $("auswertung");
+  if (!container) return;
+  const laufNr = (scoreStand.geld += 1);
+  let daten;
+  try {
+    daten = await frage("/api/auswertung?pfad=" + encodeURIComponent(pfad));
+  } catch (errors) {
+    if (laufNr === scoreStand.geld) {
+      container.innerHTML = `<p class="empty">${text(t("ui.score.loads_not", { grund: errors.message }))}</p>`;
+    }
+    return;
+  }
+  if (laufNr !== scoreStand.geld) return;
+  scoreStand.daten = daten;
+  scoreZeige(daten);
+}
+
+function scoreWahl(status) {
+  if (status === "bestaetigt_schneller") return ["ok", t("ui.score.status.confirmed")];
+  if (status === "schneller") return ["ok", t("ui.score.status.faster")];
+  if (status === "qualitaet_verloren") return ["warn", t("ui.score.status.quality")];
+  if (status === "langsamer") return ["warn", t("ui.score.status.slower")];
+  return ["neutral", t("ui.score.status.neutral")];
+}
+
+function scoreNehme(opt, an) {
+  // Das Häkchen legt eine Option in den Korb (oder wieder heraus) — wie der Korb selbst.
+  if (an) {
+    state.basket.set(opt.name, { name: opt.name, wert: opt.wert,
+                                 klasse: opt.klasse || "engine", aktion: opt.aktion || "" });
+  } else {
+    state.basket.delete(opt.name);
+  }
+  bodyShow();
+  scoreZeige(scoreStand.daten || { optionen: [], empfehlung: [] });
+}
+
+function scoreZeige(daten) {
+  const container = $("auswertung");
+  container.innerHTML = "";
+  const optionen = daten.optionen || [];
+  const empfehlung = daten.empfehlung || [];
+  if (!optionen.length) {
+    container.innerHTML = `<p class="empty">${t("ui.score.no_runs")}</p>`;
+    return;
+  }
+  const feld = document.createElement("div");
+  if (empfehlung.length) {
+    const zeile = document.createElement("p");
+    zeile.className = "note";
+    zeile.textContent = t("ui.score.recommendation", { anzahl: empfehlung.length });
+    feld.append(zeile);
+  }
+  for (const opt of optionen) {
+    const [klasse, wahltext] = scoreWahl(opt.status);
+    const zeile = document.createElement("div");
+    zeile.className = "score-line";
+    const zug = opt.median === null ? "—" : (opt.median > 0 ? "+" : "") + opt.median + " %";
+    const tips = [wahltext, t("ui.score.tip.single", { n: opt.n, gut: opt.n_gut })];
+    if ((opt.kombi_mit || []).length) {
+      tips.push(t("ui.score.tip.kombi", { optionen: opt.kombi_mit.join(", ") }));
+    }
+    zeile.title = tips.join(" · ");
+    zeile.innerHTML = `<span class="score-chip ${klasse}">${text(wahltext)}</span>` +
+      `<span class="score-name" title="${text(opt.name)}">${text(opt.name)}</span>` +
+      `<span class="score-num">${text(zug)} <small>n=${opt.n}</small></span>`;
+    if (opt.wert !== null && opt.wert !== undefined) {
+      const haekchen = document.createElement("input");
+      haekchen.type = "checkbox";
+      haekchen.checked = state.basket.has(opt.name);
+      haekchen.title = t("ui.score.take");
+      haekchen.addEventListener("change", () => scoreNehme(opt, haekchen.checked));
+      zeile.append(haekchen);
+    }
+    feld.append(zeile);
+  }
+  if (empfehlung.length) {
+    const tat = document.createElement("div");
+    tat.className = "action";
+    const knopf = document.createElement("button");
+    knopf.className = "primary";
+    knopf.textContent = t("ui.score.take_all");
+    knopf.addEventListener("click", () => {
+      empfehlung.forEach((opt) => state.basket.set(opt.name, {
+        name: opt.name, wert: opt.wert, klasse: opt.klasse || "engine", aktion: opt.aktion || "" }));
+      bodyShow();
+      scoreZeige(daten);
+    });
+    const merker = document.createElement("button");
+    merker.className = "secondary";
+    merker.title = t("ui.score.plan.tip");
+    merker.textContent = t("ui.score.plan");
+    merker.addEventListener("click", scoreMerkeGruppe);
+    tat.append(knopf, merker);
+    feld.append(tat);
+  }
+  const fuss = document.createElement("p");
+  fuss.className = "note";
+  fuss.textContent = t("ui.score.used_runs", { anzahl: (daten.laeufe || []).length });
+  feld.append(fuss);
+  container.append(feld);
+  // Die Liste malt den Mess-Badge in der Ergebnis-Spalte: erst mit den Daten hierher.
+  if (state.options && state.options.length) optionsShow();
+}
+
+function scoreMerkeGruppe() {
+  // Die Empfehlung als Messgruppe vormerken: der „zusammen messen“-Knopf kann sofort los.
+  const empfehlung = (scoreStand.daten && scoreStand.daten.empfehlung) || [];
+  empfehlung.forEach((opt) => {
+    const treffer = (state.options.find((z) => z.opt.name === opt.name) || {}).opt;
+    const shown = opt.wert === true ? "an"
+      : (opt.wert === null || opt.wert === false || opt.wert === "aus") ? "aus" : String(opt.wert);
+    state.ranges.delete(opt.name);
+    state.measurePlan.set(opt.name, {
+      name: opt.name,
+      klasse: opt.klasse || (treffer ? treffer.klasse : "engine"),
+      typ: treffer ? treffer.typ : "string",
+      aktion: opt.aktion || (treffer ? liveAction(treffer) : ""),
+      werte: [shown],
+    });
+  });
+  planShow();
+  planSecure();
 }
 
 // --------------------------------------------------------------------------- sofort ohne Neustart
@@ -1101,6 +1244,8 @@ function pollingStart() {
     if (snap.status_code || ["done", "aborted"].includes(String(snap.status))) {
       clearInterval(poller);
       poller = null;
+      // Die gerade gemessenen Kandidaten stehen in der Ablage: Auswertung neu laden.
+      if (state.config) auswertungLoad(state.config.pfad);
     }
   }, AKTUAL_INTERVALL_S * 1000);
 }
