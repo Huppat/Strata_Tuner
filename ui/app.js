@@ -123,8 +123,28 @@ async function beginningLoad() {
 // Eine Zeile pro Konfiguration im Dropdown: der Anzeiname aus Strata, die Familie als Gruppenkopf,
 // im Tooltip die Dateien, die zu dieser einen Konfiguration gehören. Was keine Lauf-Config hat,
 // ist nicht anwählbar — ohne sie kann der Tuner nichts schreiben.
-function configChoiceBuild() {
+// Das Dropdown zeigt, was die Seite bearbeitet: fehlt für die geladene Datei ein Eintrag, wird er
+// nachgebaut. Ein stilles Behalten des alten Eintrags wäre die falsche Config, die dann gespeichert
+// wird (24.12.2026: eine gewählte Datei von einem anderen Laufwerk hatte keinen Eintrag).
+function configChoiceSelect(path) {
   const choice = $("config");
+  const direct = [...choice.options].find((option) => option.value === path);
+  if (direct) { choice.value = path; return direct; }
+  const eintrag = (state.beginning.configs || []).find((k) => k.pfad === path);
+  if (eintrag) {
+    configChoiceBuild();
+    const again = [...choice.options].find((option) => option.value === path);
+    if (again) { choice.value = path; return again; }
+  }
+  const option = configOptionBuild(eintrag || {
+    pfad: path, anzeige: String(path).split("/").pop(), schreibbar: true,
+  });
+  choice.append(option);
+  choice.value = path;
+  return option;
+}
+
+function configChoiceBuild() {  const choice = $("config");
   choice.innerHTML = "";
   const groups = new Map();
   for (const k of state.beginning.configs || []) {
@@ -235,8 +255,7 @@ function planSecure() {
 async function configOpen(path) {
   if (!path) { notice(t("ui.config_first_choose")); return; }
   const sequence = ++configLoadSequence;
-  const choice = [...$("config").options];
-  if (choice.some((option) => option.value === path)) $("config").value = path;
+  configChoiceSelect(path);
   let payload;
   try {
     payload = await frage("/api/config?pfad=" + encodeURIComponent(path));
@@ -245,17 +264,25 @@ async function configOpen(path) {
     return;
   }
   if (sequence !== configLoadSequence) return;
-  if (state.config && state.config.pfad !== path) {
+  const ziel = payload.pfad || path;
+  if (ziel !== path) {
+    // Der Helfer hat eine andere Datei geladen: eine Datei ohne args (Serving-Profil und
+    // desgleichen) zeigt die Startdatei derselben Konfiguration. Das Dropdown muß das mitmachen,
+    // sonst zeigt es eine andere Config an, als die Seite bearbeitet.
+    configChoiceSelect(ziel);
+    if (payload.hinweis) notice(payload.hinweis);
+  }
+  if (state.config && state.config.pfad !== ziel) {
     // Andere Config = andere Optionen: der Messplan passt dann nicht mehr.
     state.measurePlan.clear();
     state.ranges.clear();
   }
   state.config = payload;
-  autoOptionsLoad(path, sequence);
+  autoOptionsLoad(ziel, sequence);
   state.options = payload.optionen;
   state.basket.clear();
   runShow(payload.laufende, (payload.config || {}).model_name);
-  await planLoad(path);
+  await planLoad(ziel);
   if (sequence !== configLoadSequence) return;
 
   const e = payload.engine;
@@ -1336,8 +1363,16 @@ $("choose").addEventListener("click", async () => {
   $("choose").textContent = t("ui.choose.open");
   try {
     const answer = await send("/api/pick", { anfang: $("path").value || "" });
-    if (answer.pfad) { $("path").value = answer.pfad; await configOpen(answer.pfad); }
-    else if (answer.fehler) $("result").textContent = answer.fehler;
+    if (answer.pfad) {
+      // Der Helfer hat aus der gewählten Datei die Konfiguration gemacht (bei einer Datei von
+      // einem anderen Laufwerk: eine Kopie in den eigenen Ordnern). Danach gehört sie in die Liste.
+      if (answer.configs) {
+        state.beginning = { ...state.beginning, configs: answer.configs };
+        configChoiceBuild();
+      }
+      await configOpen(answer.pfad);
+      if (answer.hinweis) notice(answer.hinweis);
+    } else if (answer.fehler) $("result").textContent = answer.fehler;
   } finally {
     $("choose").textContent = t("ui.choose.ready");
   }

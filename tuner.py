@@ -652,6 +652,31 @@ def beginning() -> dict:
 
 def options_for(path: str) -> dict:
     data = strata_io.read_config(path)
+    if not isinstance(data.get("args"), list) and not isinstance(data.get("user_args"), list):
+        # Eine Datei ohne args ist keine Startdatei: sie hat keine Optionen, und der Tuner darf
+        # sie nicht beschreiben (24.12.2026: ein Serving-Profil zeigte 259 leere Zeilen, und
+        # Anwenden hätte die Optionen in die Profildatei geschrieben). Gezeigt und geschrieben
+        # wird die Startdatei derselben Konfiguration.
+        grund = strata_io.config_aus_datei(path)
+        ziel = str(grund.get("lauf_config") or "")
+        if ziel and ziel != str(path):
+            haus = str(grund.get("haus") or "")
+            eigen = strata_io.config_for_name(str(grund.get("slug") or "")) if haus and haus != str(strata_io.HOME) else ""
+            if eigen:
+                # Die gewählte Datei liegt auf einem anderen Laufwerk, aber dieselbe Konfiguration
+                # ist hier übernommen: geschrieben wird die eigene Fassung, nie die dort.
+                antwort = options_for(eigen)
+                antwort["grund_datei"] = str(path)
+                antwort["hinweis"] = language.t("helper.config_shows_own",
+                                                values={"datei": Path(eigen).name})
+                return antwort
+            antwort = options_for(ziel)
+            antwort["grund_datei"] = str(path)
+            antwort["hinweis"] = language.t("helper.config_shows_start",
+                                            values={"datei": Path(ziel).name})
+            return antwort
+        raise ValueError(language.t("helper.config_no_run_file",
+                                    values={"datei": Path(str(path)).name}))
     info = strata_io.engine_info(data)
     environment = Environment(family=info["familie"], model_family=info.get("modellfamilie", ""),
                         backend=info["backend"], cards=_cards(data),
@@ -941,6 +966,25 @@ def settings_values(path: str, data: dict) -> tuple[dict, list[dict]]:
 
 def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
     data = strata_io.read_config(path)
+    if not isinstance(data.get("args"), list) and not isinstance(data.get("user_args"), list):
+        # Derselbe Schutz wie in options_for: eine Datei ohne args ist keine Startdatei und
+        # bekommt keine Optionen geschrieben.
+        grund = strata_io.config_aus_datei(path)
+        ziel = str(grund.get("lauf_config") or "")
+        if ziel and ziel != str(path):
+            return apply(ziel, änderungen, new_start=new_start) | {"grund_datei": str(path)}
+        return {"fehler": language.t("helper.config_no_run_file",
+                                     values={"datei": Path(str(path)).name})}
+    haus = strata_io.haus_wurzel(path)
+    if haus and haus != str(strata_io.HOME):
+        # Eine Konfiguration auf einem anderen Laufwerk wird übernommen, aber nicht dort
+        # beschrieben: ihre Dateien nennen die Ordner der Installation, die sie geschrieben hat.
+        grund = language.t("helper.config_foreign_write", values={"datei": Path(str(path)).name})
+        eigen = strata_io.config_for_name(Path(str(path)).stem)
+        if eigen:
+            grund += ", " + language.t("helper.config_foreign_use",
+                                       values={"datei": Path(eigen).name})
+        return {"fehler": grund}
     info = strata_io.engine_info(data)
     environment = Environment(family=info["familie"], model_family=info.get("modellfamilie", ""),
                         backend=info["backend"], cards=_cards(data),
@@ -1071,6 +1115,34 @@ def helper_state() -> dict:
 
 
 # --------------------------------------------------------------------------- prüfen
+
+def datei_aufnehmen(pfad: str) -> dict:
+    """Eine gewählte Datei zu einer Konfiguration machen, die die Liste zeigen und speichern kann.
+
+    Der Dateidialog zeigt oft eine Datei, die nicht die Startdatei ist: ein Serving-Profil, eine
+    Startvorgabe, gewählte Werte oder eine Modellinstallation. Diese Dateien tragen keine Optionen —
+    die Seite zeigte sie bisher als leere Optionswand, und die Konfigurationsliste behielt ihren
+    alten Eintrag. Der Helfer sucht deshalb die zugehörige Startdatei und holt sie, wenn sie in
+    einem anderen Haus liegt (anderes Laufwerk, alte Installation), als Kopie in die eigenen
+    Ordner. Das Original bleibt dabei unangetastet.
+    """
+    if not pfad:
+        return {"fehler": language.t("helper.no_config")}
+    grund = strata_io.config_aus_datei(pfad)
+    if not grund.get("ok"):
+        return grund
+    if str(grund.get("haus") or "") == str(strata_io.HOME):
+        ziel = grund.get("lauf_config") or ""
+        if not ziel:
+            return {"fehler": language.t("helper.config_no_run_file",
+                                         values={"datei": Path(str(pfad)).name}),
+                    "pfad": str(pfad)}
+        return {"pfad": ziel, "slug": grund["slug"], "dateien": sorted(grund["dateien"].values()),
+                "hinweis": (language.t("helper.config_from_file",
+                                       values={"datei": Path(str(pfad)).name})
+                            if ziel != str(pfad) else "")}
+    return strata_io.config_importieren(pfad)
+
 
 def check_config(path: str) -> dict:
     """Der Prüfbericht zu einer Startdatei: derselbe Stand, den `start_check` meldet, mit dem
@@ -1285,7 +1357,11 @@ class Treatment(BaseHTTPRequestHandler):
             elif path == "/api/engine":
                 self._json(self._engine(body))
             elif path == "/api/pick":
-                self._json(self._pick(body))
+                answer = self._pick(body)
+                if answer.get("pfad"):
+                    answer = datei_aufnehmen(answer["pfad"]) | {
+                        "configs": strata_io.configs(EXTRA_FOLDER)}
+                self._json(answer)
             elif path == "/api/plan":
                 self._json(plan_write(body.get("pfad", ""), body.get("plan") or {}))
             elif path == "/api/folder":
