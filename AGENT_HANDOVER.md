@@ -43,32 +43,38 @@ Doku) und `README.de.md` (deutsch, inhaltlich gleich), `locales/en-US.json`
 (Seiten, `style.css`, `models.js`), `AGENTS.md` im **Home**
 `/home/hubi/AGENTS.md` (Regeln des Hauses Strata, **nicht** dieses Projekt).
 
-## 2. Aktueller Entwicklungsstand — ACHTUNG: drei Stände!
+## 2. Aktueller Entwicklungsstand (aktualisiert am 25.12.2026, abends)
 
 1. **Veröffentlicht und bei GitHub (origin/main): v0.1.15** (Tag `v0.1.15`,
    GitHub-Release „Fassung 0.1.15“ mit `strata-tuner.zip`). Stand `4130932`.
    Modelle-Seite mit Modellordner-Wahl, Funden auf der Platte, „Setup (uses
    your files)“, Installieren/Löschen/Reparieren, Defekt-Karte.
-2. **23 weitere, fertige Commits NUR auf System „Hubix“**
-   (`/run/media/hubi/c7604aab-44bb-48c4-b828-bf46cba28b92/home/hubi/projekte/strata-tuner`,
-   HEAD `7ef2835`, Arbeitsverzeichnis sauber, **nichts gepusht**).
-   Von 4130932 aus gezählt, unten in Abschnitt 7 aufgelistet:
-   Fehlerbehebungen an Modellseite, Config-Liste, Prüfbericht,
-   Engine-Nachholen, Dopplungen, `~`-Anzeige, `.strata`-Modelle u. a.
-   **Diese Arbeit ist bei GitHub nicht enthalten** — das ist der wichtigste
-   Grund für diese Übergabe.
-3. **Uncomittierter Arbeitsstand (WIP) auf diesem System hier**
-   (`/home/hubi/projekte/strata-tuner`, 5 Dateien, Stand des Arbeitsbaums vom
-   Abend des 25.12.2026, 14:21–16:32 Uhr): `catalog.py` (Grenzen für
-   `--max-ckpts`, `--eos`), `check_nemochonk_pack.py` (Control-Fassung
-   dynamisch aus `active.json` statt starr 0.1.90), `check_update.py`
-   (`config_on_port`-Antwortvorrat + `update_fix_config` ausgemimt),
-   `extract_flags.py` (Metavar-Fehler bei „A/B arm“-Texten),
-   `locales/en-US.json` (einmal neu sortiert + neue Schlüssel).
-   **Herkunft unbestätigt (nicht überprüfbar):** tauchte nach
-   Server-Neustarts dieser Sitzung hier auf; vermutlich ein anderer
-   OpenCode-Lauf auf diesem Rechner. Nicht als abgeschlossen ansehen, erst
-   gegen Prüfläufe bestätigen.
+2. **Die 23 Hubix-Commits sind inzwischen auf diesem Rechner übernommen**
+   (per `git fetch` + Rebase; das Original bleibt auf Hubix: HEAD `7ef2835` in
+   `/run/media/hubi/c7604aab-44bb-48c4-b828-bf46cba28b92/home/hubi/projekte/strata-tuner`).
+   Commit-Liste siehe Abschnitt 7.
+3. **Der eigene Prüfsatz von diesem Rechner ist commot** (`e3279da`, obenauf):
+   `catalog.py` (Grenzen für `--max-ckpts`, `--eos`), `check_nemochonk_pack.py`
+   (Control-Fassung aus `active.json` statt starr 0.1.90), `check_update.py`
+   (`config_on_port`-Antwortvorrat vor/nach dem Update), `extract_flags.py`
+   (Metvar-Leseregel: kein Metvar mehr bei „A/B arm: …“) und
+   `locales/en-US.json` (neu sortiert + 25 Schlüssel aus der Inventur).
+   Der Benutzer hat bestätigt: das war **eigene Arbeit** dieses Rechners
+   („das war eine Kontrolle und ich habe die Dateien selbst geändert“).
+   Beim Rebase gaben `check_update.py` und `locales/en-US.json`
+   Kon reibungskonflikte: `check_update.py` absichtlich auf unserer Fassung
+   behalten; `locales/en-US.json` zusammengeführt (Hubix-Fassung plus 25 neue
+   Schlüssel, keine Kollision der Texte, 1582 Schlüssel gesamt).
+
+**Stand jetzt:** Branch `f-english-code` = `origin/main` + 24 Commits
+(23 Hubix + der Prüfsatz; die Readme-Bild-Zeile mitgezählt nicht).
+**Noch nicht gepusht** (Warten auf Benutzerwort, Regel in 5).
+Arbeitsbaum sauber; `AGENT_HANDOVER.md` ist mit commot.
+Die komplette Prüfer-Suite (alle `check_*.py`) läuft auf diesem Rechner
+grün: **0 Ausfälle** (geprüft am 25.12.2026, nach dem Rebase).
+`data/inventur.json` und `data/optionen-0.1.94.json` liegen im mit `data/`
+ignierten Ordner — die A/B-Korrektur und die neue Optionen-Datei sind daher
+nur auf der Platte, nicht im Git (gewollt so, siehe `.gitignore`).
 
 **Was funktioniert (bestätigt gemessen/genutzt):**
 - v0.1.15: alles aus dem README-Abschnitt „Manage models“ (Modellordner
@@ -77,13 +83,13 @@ Doku) und `README.de.md` (deutsch, inhaltlich gleich), `locales/en-US.json`
 - Auf Hubix: die 23 Commits sind durch, alle Prüfer grün (Ausnahmen siehe 4/6),
   Helfer lief, Modellserver auf 8080 lief durchgehend unverändert (Protokoll
   in Abschnitt 8).
+- Auf diesem Rechner nach dem Rebase: die ganze Prüfer-Suite grün (0 Ausfälle),
+  locale-Datei gültig (1582 Schlüssel), Syntax aller Dateien geprüft.
 
 **Was teilweise/fehlerhaft ist:** siehe Abschnitt 6 (offene Liste).
-Die WIP-Dateien sind **nicht** verifiziert.
 
-**Nächste Aufgabe (vorrangig):** Git-Lage klären und die 23 Hubix-Commits
-sicher ans Ziel bringen — siehe Abschnitt 9, Schritt für Schritt. Danach die
-offenen Punkte aus Abschnitt 6.
+**Nächste Aufgabe (vorrangig):** Push auf GitHub erfragen und Fassung 0.1.16
+beschließen (Abschnitt 6.1/6.5). Danach die offenen Punkte aus Abschnitt 6.
 
 ## 3. Technische Details
 
@@ -178,7 +184,7 @@ verwenden, wenn das aktuelle Verzeichnis kein Git-Ordner ist.
   nicht), und **Ordnernamen/Pfade werden im Bild unlesbar gemacht**
   (Mosaik-Streifen über der Textspalte; Seiten-URL `http://127.0.0.1:8790/models`).
 
-**Aus der Hubix-Sitzung (23 Commits, Details im Log-Abschnitt 8):**
+**Aus der Hubix-Sitzung (23 Commits, Details in Abschnitt 7):**
 - Startdatei-Heilung: Tote Paketpfade wandern zur neuesten Fassung
   (`a29c1a3`), jetzt für **alle** Dateien einer Config (`37ef647`), Prüfung
   schon beim Helfer-Start (`2e95540`).
@@ -237,40 +243,45 @@ fehlerhaft lesbar) → jetzt fester Mosaik-Streifen über der Pfadspalte;
 
 ## 6. Offene Aufgaben und Roadmap (priorisiert)
 
-1. **Git-Lage klären + Hubix-Arbeit sichern (pushen):** 23 Commits sind nur auf
-   Hubix, die WIP-Dateien hier sind ungeklärt — Ablauf in Abschnitt 9, und
-   dafür **erst** das Benutzerwort abwarten.
-2. **WIP-Herkunft klären:** die 5 Dateien von hier (Abschnitt 2.3) stammen
-   wahrscheinlich aus einem anderen OpenCode-Lauf dieses Rechners — erst
-   gegen die Prüfer laufen lassen und dem Benutzer nennen, dann entscheiden
-   (weiter so oder verwerfen). Nicht als fertig annehmen (nicht überprüft).
+1. **Push auf GitHub (warten auf Benutzerwort):** Die 23 Hubix-Commits und der
+   eigene Prüfsatz sind seit dem 25.12. abend hier übernommen und commot
+   (siehe 2); die Historie ist linear, `f-english-code` ist 24 Commits voraus.
+   Ein Push (`git push origin HEAD:main`) ist **noch nicht** erfolgt und soll
+   nur nach ausdrücklichem Wort geschehen (Regel 5).
+2. **Erledigt am 25.12.2026 (Herkunft der WIP-Dateien und Prüfung):** Der
+   Benutzer hat bestätigt: die 5 Dateien waren eigene Arbeit dieses Rechners
+   („das war eine Kontrolle und ich habe die Dateien selbst geändert“). Sie
+   sind als Commit `e3279da` gesichert, und die komplette Prüfer-Suite läuft
+   danach grün (0 Ausfälle, Suite-Namen siehe README „The components“).
 3. Hubix offen (dort angesagt, Umsetzung bisher **nicht** beauftragt):
    - „in use“-Markierung auf der Modellseite (welches Modell dient gerade,
    Port/Config) — angeboten, offen.
    - Neustart nach Update öffnet weiter die Port-Config statt der offenen Config.
    - 4 Installations-Sicherungen auf Hubix `~/programme/strata-tuner.backup-20261224-200017` …
    `…-20261225-014911` — Löschen bisher nicht erlaubt (nur nach Wort).
-4. **Bekannte Prüfausnahmen:** `check_catalog_gaps.py` meldet Katalog-Lücken
-   der Familien qwen/dsv41 (seit älterem Stand, nicht neu);
-  `check_nemochonk_pack.py` suchte 0.1.90 statt der aktiven Fassung — der
-   WIP-Fix hier (dynamisch über `active.json`) wäre die Lösung, aber
-   **unbestätigt** (siehe 2.3).
-5. Fassung entscheiden: Die 23 Commits brauchen eine Version/Release
-   (z. B. 0.1.16) — Vorgehen Release: Tag, `git archive` → `strata-tuner.zip`,
-   `gh release create … -R …`, Readme-Changelog + Vorstellung, immer deutsch/englisch.
-6. Wenn Hubix-Arbeit gesichert ist: Auf den Test-Systemen weiter am
+4. **Erledigt am 25.12.2026 (Prüfausnahmen):** `check_catalog_gaps.py` meldete
+   Katalog-Lücken (Typ-Streit `--no-ple-prefetch`, fehlende Bereiche
+   `--max-ckpts`/`--eos`) — behoben: `data/inventur.json` korrigiert (A/B-
+   Metvar raus, Platte, ignürt), `catalog.py` mit Bereichen, `catalog.py`
+   und `data/optionen-0.1.94.json` neu erzeugt (`options_extract.py`), dazu
+   die Dauer-Leseregel in `extract_flags.py`. `check_nemochonk_pack.py`
+   suchte 0.1.90 statt der aktiven Fassung — behoben durch `active.json`-
+   Lesung. Beide Prüfer laufen wieder mit. Die fehlende Hebel-Tabelle für
+   `check_run.py` (Fassung 0.1.94) ist ebenfalls drin.
+5. Fassung entscheiden: Die 23 Commits + der Prüfsatz brauchen eine Version/
+   Release (z. B. 0.1.16) — Vorgehen Release: Tag, `git archive` →
+   `strata-tuner.zip`, `gh release create … -R …`, Readme-Changelog +
+   Vorstellung, immer deutsch/englisch.
+6. Wenn die Git-Lage bei GitHub gesichert ist: Auf den Test-Systemen weiter am
    Modell-Verwalten debuggen (Fehlerbilder dort entstehen lassen).
+## 7. Git und Projektzustand (Stand 25.12.2026 abend, dieses System)
 
-## 7. Git und Projektzustand (Stand 25.12.2026, dieses System)
-
-- Branch lokal: `f-english-code` @ `4130932` == `origin/main` == v0.1.15 +
-  Readme-Bild-Fix („Bild-Links wieder einsetzen“).
-- Arbeitsverzeichnis hier: **nicht committet, 5 Dateien** (`catalog.py`,
-  `check_nemochonk_pack.py`, `check_update.py`, `extract_flags.py`,
-  `locales/en-US.json`) — Inhalt siehe Abschnitt 2.3; **nicht** committen,
-  bis Herkunft/Geprüft geklärt ist.
-- Hubix: `f-english-code` @ `7ef2835`, **23 Commits voraus** (gegenüber 4130932),
-  Arbeitsverzeichnis sauber, nichts gepusht. Commits (älteste zuerst):
+- Branch lokal: `f-english-code`, **`origin/main` + 24 Commits voraus**
+  (23 Hubix-Commits + `e3279da` Prüfsatz; Basis ist `4130932` == v0.1.15 +
+  Readme-Bild-Fix). **Noch nicht gepusht.**
+- Arbeitsbaum: sauber (nichts Uncomittes; `AGENT_HANDOVER.md` ist mit commot).
+- Die 23 Hubix-Commits sind per Rebase hier (Original-HEAD auf Hubix:
+  `7ef2835`, dort weiterhin sauber und unverändert). Commits (älteste zuerst):
   `a29c1a3` Startdatei-Heilung Paketpfade, `37ef647` alle Dateien einer Config,
   `d1e551c` Doppel-Start nach Update, `941c6fb` mmap-Regel,
   `2e95540` Prüfkopf je Startdatei/Modell, `816c43f` `~`-Anzeige,
@@ -283,11 +294,16 @@ fehlerhaft lesbar) → jetzt fester Mosaik-Streifen über der Pfadspalte;
   `ea0a259` Paket zieht Pfade + Bildprogramm nicht doppelt,
   `0b9390e` Dopplung args/user_args, `7a29a45` `~/.…`-Anzeige alle,
   `7ef2835` `.strata`-Pakete finden (+`check_model_funde.py`).
+  Beim Rebase dieses Satzes auf den eigenen Prüfsatz gab es zwei Konflikte:
+  `check_update.py` (wir behalten unsere Antwortvorrat-Fassung von `e3279da`)
+  und `locales/en-US.json` (zusammengeführt: Hubix-Fassung + 25 eigene
+  Schlüssel, keine Wert-Kollision). Der Hubix-`check_update.py`-Block
+  (Antwortvorrat-Ausbau, 53 Zeilen) ist dadurch **nicht** übernommen —
+  unser Stand war weiter entwickelt und erfüllt denselben Zweck.
 - Besondere Hinweise: Die Historie wurde einmal umgebaut (Filter-Branch,
   frühere Adapter-Commits sind verloren — nichts zurückerwarten). Einmal
   fielen uncomittete Dateien eines Worktrees einfach weg — `git ls-tree HEAD`
   prüfen, bevor du Vermutungen aufstellst.
-
 ## 8. Wichtige Informationen aus den Gesprächen
 
 - **Diese Sitzung** (hier): Modellordner-Funktion gebaut und v0.1.15
@@ -313,10 +329,11 @@ fehlerhaft lesbar) → jetzt fester Mosaik-Streifen über der Pfadspalte;
 
 **So fängst du an (in dieser Reihenfolge):**
 
-1. **Nur lesen:** `git status` und `git diff` in
-   `~/projekte/strata-tuner` (dieses System: 5 WIP-Dateien), dann
-   `git -C /run/media/hubi/c7604aab-44bb-48c4-b828-bf46cba28b92/home/hubi/projekte/strata-tuner log --oneline -30`.
-   Die 23 Commits sind die neue Arbeit, nicht dein Ziel zum Anfassen.
+1. **Nur lesen:** `git status -sb` und `git log --oneline -30` in
+   `~/projekte/strata-tuner`. Der Stand ist geklärt: 24 Commits voraus,
+   Baum sauber, Suite grün. Das Original auf Hubix zum Vergleichen:
+   `git -C /run/media/hubi/c7604aab-44bb-48c4-b828-bf46cba28b92/home/hubi/projekte/strata-tuner log --oneline -30`
+   (dort `7ef2835`, unverändert).
 2. `README.md` (und `README.de.md`) lesen für Verhalten der Modellseite und
    der Prüfregeln; `/home/hubi/AGENTS.md` für die Hausregeln (Strata-Seite,
    NICHT dieses Projekt).
@@ -326,18 +343,13 @@ fehlerhaft lesbar) → jetzt fester Mosaik-Streifen über der Pfadspalte;
    Tabellen `session_message`, `session_part` (Spalte `type='text'`, `data` = JSON),
    `session_id = 'ses_d56230d10ffeAQDTplWlwb94YS'`. (Rollen stehen dort nicht
    im Rollen-Feld; die Textteile enthalten die Aussagen beider Seiten.)
-4. **Lage dem Benutzer nennen und erst dessen Wort abwarten:**
-   a) Wohin sollen die 5 WIP-Dateien hier (Herkunft unklar)?
-   b) Darfst du die 23 Hubix-Commits nach GitHub pushen? (Wenn ja:
-   `git fetch /run/media/…/projekte/strata-tuner f-english-code` →
-   `git merge --ff-only FETCH_HEAD` klappt erst, wenn die WIP-Dateien geordnet
-   sind (stash/commit/verwerfen — nur mit Benutzerentscheidung), und dann
-   `git push origin HEAD:main`.)
-   c) Fassung 0.1.16 freigeben lassen.
-5. **Erst wenn die Git-Lage geklärt ist:** Hubix-Commits lokal prüfen lassen
-   (`./check*`-Aufrufe siehe README „The components“) und die offenen Punkte
-   aus Abschnitt 6 angehen (zuerst: „in use“-Markierung;
-   Neustart-nach-Update-Problem).
+4. **Push und Fassung sind die einzigen offenen Punkte:**
+   a) Darfst du `git push origin HEAD:main` ausführen? (Nur nach ausdrücklichem
+   Wort des Benutzers.)
+   b) Fassung 0.1.16 freigeben lassen und als Release bringen (siehe 6.5).
+5. **Danach:** die offenen Punkte aus Abschnitt 6 angehen (zuerst:
+   „in use“-Markierung; Neustart-nach-Update-Problem) und auf den
+   Test-Systemen das Modell-Verwalten weiter testen.
 
 **Unbedingt ungeprüft lassen (lieber nicht anfassen ohne Wort:**
 1. Alles unter `~/Programme/strata-tuner` und `~/programme/…` auf allen
@@ -348,15 +360,13 @@ fehlerhaft lesbar) → jetzt fester Mosaik-Streifen über der Pfadspalte;
 3. `einstellungen.json` auf den Testsystemen (bewusst jungfräulich halten).
 4. Alle Readme-Bild-Linkzeilen `…](…)` — die URL-Zeile ist heilbar (siehe Abschnitt 8).
 
-**Stand, wo die Arbeit steht:** Entwicklung ist auf Hubix beim Stand
-`7ef2835` (sauber) und soll von dort geholt und gepusht werden, sobald die
-Git-Lage hier geklärt ist (siehe 9/4). Die WIP-Dateien auf diesem Rechner sind
-derweil ungeklärt — bitte nicht als fertige Arbeit betrachten.
+**Stand, wo die Arbeit steht:** Entwicklung ist auf diesem Rechner beim Stand
+`e3279da` (alle 24 Commits, Prüfer-Suite grün, Arbeitsbaum sauber) und wartet
+nur noch auf das Wort zum Push (9/4). Das Original bleibt unverändert auf Hubix.
 
-**Konkrete Fortsetzung nach der Klärung:** Hubix-Commits übernehmen, grünen
-Prüflauf auf diesem Rechner zeigen, Version 0.1.16 beschließen und als Release
-bringen, dann auf den Testsystemen das Modell-Verwalten weiter testen und
-Fehler von dort sammeln.
+**Konkrete Fortsetzung:** Auf GitHub pushen (wenn erlaubt), Version 0.1.16
+beschließen und als Release bringen (Vorgehen in 6.5), dann auf den
+Testsystemen das Modell-Verwalten weiter testen und Fehler von dort sammeln.
 
 ---
 
