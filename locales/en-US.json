@@ -1185,7 +1185,7 @@
  "ui.engine.reading": "the update feed is being read …",
  "ui.engine.hier": "engine {fassung} is installed on this PC",
  "ui.engine.paket": "the feed offers engine {fassung}: {download} to download, {platte} on the disk",
- "ui.engine.kein_paket": "the feed offers no engine of this family for this PC{grund}",
+ "ui.engine.kein_paket": "the feed offers no engine of this family for this PC: {grund}",
  "ui.engine.running": "the engine is being downloaded — do not close the page{prozent}",
  "ui.engine.ask": "{name} needs its own engine, and that engine is not installed on this PC.\n\nDownload it? {download} come from the network, {platte} land on the disk. Nothing else is changed, and the model that is serving keeps serving.",
  "ui.column.change": "Change",

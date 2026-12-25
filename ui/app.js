@@ -1650,7 +1650,8 @@ async function engineBlock(field, bericht) {
       zeile.title = paket.datei || "";
       knopf.hidden = false;
     } else {
-      zeile.textContent = t("ui.engine.kein_paket", { grund: stand.fehler || "" });
+      zeile.textContent = t("ui.engine.kein_paket",
+                            { grund: stand.fehler || t("helper.engine_feed_refused") });
       knopf.hidden = true;
     }
   };
