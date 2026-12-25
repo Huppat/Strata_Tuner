@@ -1362,6 +1362,26 @@ async function downloadChipUpdate() {
 }
 downloadChipUpdate();
 setInterval(downloadChipUpdate, 5000);
+
+// Der Konfigurationsliste hinterhersehen: eine aufgenommene Config, ein Start von außen oder ein
+// geänderter Port-Konflikt soll ohne Neuladen zu sehen sein. Gebaut wird nur, wenn sich etwas
+// geändert hat — sonst verschwindet mitten in der Auswahl der gerade offene Eintrag.
+function configListSign(configs) {
+  return (configs || []).map((k) => [k.pfad, k.anzeige, k.port, k.laeuft, k.port_konflikt,
+    k.schreibbar].join("|")).join("\n");
+}
+async function configListCheck() {
+  try {
+    const answer = await send("/api/folder", { pfade: [] });
+    const alt = state.beginning.configs || [], neu = answer.configs || [];
+    if (configListSign(alt) === configListSign(neu)) return;
+    state.beginning = { ...state.beginning, configs: neu };
+    configChoiceBuild();
+    if (state.config) configChoiceSelect(state.config.pfad);
+  } catch (errors) { /* der nächste Blick ändert es */ }
+}
+setInterval(configListCheck, 20000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) configListCheck(); });
 $("choose").addEventListener("click", async () => {
   $("choose").textContent = t("ui.choose.open");
   try {
