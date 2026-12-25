@@ -43,15 +43,21 @@ Doku) und `README.de.md` (deutsch, inhaltlich gleich), `locales/en-US.json`
 (Seiten, `style.css`, `models.js`), `AGENTS.md` im **Home**
 `/home/hubi/AGENTS.md` (Regeln des Hauses Strata, **nicht** dieses Projekt).
 
-## 2. Aktueller Entwicklungsstand (aktualisiert am 25.12.2026, abends)
+## 2. Aktueller Entwicklungsstand (aktualisiert am 25.12.2026, nacht)
 
-1. **Veröffentlicht und bei GitHub (origin/main): v0.1.17** (Tag `v0.1.17`,
-   GitHub-Release „Fassung 0.1.17“ mit `strata-tuner.zip`). Stand `c3a5010`.
-   Enthalten: der Installer ohne Sicherung (überschreibt, `--yes`), die
-   Heilung mit Vergleichslisten-Nachzug (Strata Control verliert dadurch
-   keine eigene Argumentgruppe mehr) und die neue Karte „Auswertung und
-   Empfehlung“ (Rechenkern `score.py`, Route `/api/auswertung`, Korb-Häkchen).
-   Davor: v0.1.16 (Tag `v0.1.16`, Stand `7629bd0`) und v0.1.15 (Tag
+1. **Veröffentlicht und bei GitHub (origin/main): v0.1.18** (Tag `v0.1.18`,
+   GitHub-Release „Fassung 0.1.18“ mit `strata-tuner.zip`). Stand `f064340`.
+   Enthalten: der umgebaute Benchmark (Bench-Häkchen in der Optionsliste,
+   rechte Karte nur mit Auswahl, Suchfeld über der Liste, Strata-Vorschläge
+   als Zeilen), der Feldtyp „auto oder Zahl“ für `--expert-cache`, die
+   Katalog-Korrekturen bei `--pool-affinity` (Engine-Ablehnung von `none`)
+   und `--aux-cpus`, die Update-Heilung über alle Startordner, die
+   Auswertung pro Option und pro Wert (`score.py`) und der Ausführbit
+   aller Skripte (43 Dateien). Prüfsuite 28 Prüfer, 0 Ausfälle.
+   Davor: v0.1.17 (Tag `v0.1.17`, Stand `c3a5010`: Installer ohne Sicherung,
+   Heilung mit Vergleichslisten-Nachzug, Karte „Auswertung und Empfehlung“;
+   Rechenkern `score.py`, Route `/api/auswertung`, Korb-Häkchen),
+   v0.1.16 (Tag `v0.1.16`, Stand `7629bd0`) und v0.1.15 (Tag
    `v0.1.15`, Stand `4130932`).
 2. **Die 23 Hubix-Commits sind inzwischen auf diesem Rechner übernommen**
    (per `git fetch` + Rebase; das Original bleibt auf Hubix: HEAD `7ef2835` in
@@ -98,7 +104,7 @@ Benutzer meldet die Fehler von dort. **Erledigt am 25.12.2026 (abends):**
 Auswertung und Empfehlung (Aufgabe des Benutzers: Pro-Option-Wirkung der
 Messläufe, automatische Empfehlung mit Korb-Häkchen) — Rechenkern `score.py`
 + Prüfer `check_score.py`, Karte auf der Options-Seite, Route
-`/api/auswertung`; als Fassung 0.1.17 released und auf diesem Rechner
+`/api/auswertung`; seit Fassung 0.1.18 released und auf diesem Rechner
 installiert (`~/Programme/strata-tuner`, Helfer auf 8790).
 
 ## 3. Technische Details
@@ -294,11 +300,27 @@ fehlerhaft lesbar) → jetzt fester Mosaik-Streifen über der Pfadspalte;
    (Commit `c3a5010`, Tag `v0.1.17`, `strata-tuner.zip` im GitHub-Release),
    auf diesem Rechner installiert und Helfer neu gestartet; Prüfer
    `check_score.py` und `check_install.py` laufen mit (Suite 0 Ausfälle).
-## 7. Git und Projektzustand (Stand 25.12.2026 abend, dieses System)
+8. **Erledigt am 25.12.2026 (nacht):** Umbau des Benchmarks: die Optionsliste
+   bekam die Spalte „Bench“ (Häkchen setzt die Option in den Messplan; nur
+   messbare Tempo-Optionen, keine Datei-Pfade), rechts steht nur noch der
+   Plan mit den passenden Feldern (Schalter-Liste, Zahlen mit Pfeilen, bis
+   10 Werte), die Suche filtert links nur Optionsnamen, die Strata-Vorschläge
+   wanderten als Zeilen in die Liste. Neu: Feldtyp „auto oder Zahl“ für
+   `--expert-cache` (Slot-Größen im Text erklärt); Katalog-Korrekturen
+   `--pool-affinity` (statt Engine-abgelehntem `none`: `all/auto/p-cores`) und
+   `--aux-cpus` (statt Zahl 0–64: `off/auto`). Update-Heilung jetzt über alle
+   Startordner (14 alte Paketpfade gefunden, u. a. control/0.1.67). Dazu der
+   Ausführbit aller Skripte. Als **Fassung 0.1.18** released (Commit
+   `f064340`, Tag `v0.1.18`, `strata-tuner.zip` im GitHub-Release), hier
+   installiert; Prüfsuite 28 Prüfer, 0 Ausfälle.
 
-- Branch lokal: `f-english-code` == `origin/main` (Stand 25.12.2026 abend:
-  `c3a5010`, Fassung 0.1.17; Tags `v0.1.16` und `v0.1.17` sind bei GitHub).
-  Arbeitsbaum: sauber (nichts Offenes).
+## 7. Git und Projektzustand (Stand 25.12.2026 nacht, dieses System)
+
+- Branch lokal: `f-english-code` == `origin/main` (Stand 25.12.2026 nacht:
+  `f064340`, Fassung 0.1.18; Tags `v0.1.16` bis `v0.1.18` sind bei GitHub,
+  Release-Assets jeweils `strata-tuner.zip`). Arbeitsbaum: sauber.
+- Auf diesem Rechner installiert: `~/Programme/strata-tuner` läuft auf 8790
+  mit Fassung 0.1.18; 8080-Modellserver dabei durchgehend unberührt.
 - Die 23 Hubix-Commits sind per Rebase hier (Original-HEAD auf Hubix:
   `7ef2835`, dort weiterhin sauber und unverändert). Commits (älteste zuerst):
   `a29c1a3` Startdatei-Heilung Paketpfade, `37ef647` alle Dateien einer Config,
