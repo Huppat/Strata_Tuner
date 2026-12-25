@@ -330,6 +330,15 @@ fehlerhaft lesbar) → jetzt fester Mosaik-Streifen über der Pfadspalte;
   des Benutzers löschte die `](url)`-Zeile der Bilder (Grund für „kein Bild“),
   mit Commit 4130932 gefixt; Projekt/OpenCode/Sessions auf die 4 Zielsysteme
   geklont (Auftrag, ohne Tuner-Konfig — Testsysteme sollen jungfräulich bleiben).
+- **Benutzerweg für die Testsysteme (25.12.2026, abends):** Der Benutzer
+  installiert auf den anderen Systemen die neueste Fassung **immer selbst über
+  GitHub** (`install.py` von `main`). Kein Rüberspielen von diesem Rechner.
+  Achtung beim Zielordner: Der Installer schreibt immer nach
+  `<Ziel>/strata-tuner`; auf Rechnern, in denen schon eine alte Installation
+  direkt in `~/Programme/strata-tuner` lag, durfte deshalb das Ziel
+  `~/Programme` heißen — sonst entsteht die Doppelung
+  `strata-tuner/strata-tuner` (so am 25.12. auf diesem Rechner geschehen und
+  bereinigt).
 - **Hubix-Sitzung `ses_d56230d10ffeAQDTplWlwb94YS`** (24.12 22:02 → 25.12
   04:11) — vollständiger Wortlaut in `/tmp/opencode/hubix-sitzung.txt`.
   Kurzfassung: Suche der Sessions auf den Laufwerken; 23 Fehlerbehebungen der
