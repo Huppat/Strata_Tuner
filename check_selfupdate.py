@@ -93,6 +93,7 @@ def main() -> int:
         quell = ziel / "tuner-paket"
         quell.mkdir()
         (quell / "tuner.py").write_text("neu", encoding="utf-8")
+        (quell / "start.sh").write_text("#!/bin/sh\n", encoding="utf-8")
         return quell
 
     tuner.install.extract_archive = auspacken
@@ -103,6 +104,8 @@ def main() -> int:
         fund("der Lauf meldet keinen Erfolg: %r" % tuner.TUNER_UPDATE["meldung"])
     if (wurzel / "tuner.py").read_text(encoding="utf-8") != "neu":
         fund("das Paket wurde nicht in den eigenen Ordner gebaut")
+    if not (wurzel / "start.sh").stat().st_mode & 0o111:
+        fund("das Starter-Skript behielt kein Ausführungsrecht")
     stand = json.loads((wurzel / "daten" / "selbstupdate.json").read_text(encoding="utf-8"))
     if stand.get("commit") != "neu1":
         fund("der neue Zweigpunkt blieb nicht stehen: %r" % stand)

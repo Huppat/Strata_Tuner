@@ -30,7 +30,7 @@ def desktop_inhalt(start: Path) -> str:
     return f"""[Desktop Entry]
 Type=Application
 Name=Strata Tuner
-Exec={install.desktop_path(start)}
+Exec=sh {install.desktop_path(start)}
 Icon=x
 """
 
@@ -60,13 +60,17 @@ def main() -> int:
         if "Meine\\ Programme" not in install.desktop_path(mit_leer):
             funde.append(f"Leerzeichen im Exec-Wert nicht geschützt: {install.desktop_path(mit_leer)}")
 
-        # 2. Der Desktop-Entry ist lesbar und Exec nennt das Startskript ohne Anführungszeichen.
+        # 2. Der Desktop-Entry ist lesbar und Exec ruft das Startskript mit sh und ohne
+        #    Anführungszeichen auf — so macht ein verlorenes Ausführungsrecht das Icon nicht
+        #    mehr kaputt (26.12.2026).
         text = desktop_inhalt(normal)
         section = configparser.RawConfigParser()
         section.read_string(text)
         exec_wert = section["Desktop Entry"]["Exec"]
-        if exec_wert.strip('"') != str(normal):
+        if exec_wert != "sh " + str(normal):
             funde.append(f"Desktop-Entry Exec: {exec_wert!r}")
+        if "Exec=sh {desktop_path(start)}" not in Path(install.__file__).read_text(encoding="utf-8"):
+            funde.append("der Desktop-Starter ruft start.sh ohne sh auf")
 
         # 3. Das Update: ein echter Durchlauf in Tempordordnern. Der Zielordner ist da wie im
         #    Leben — alte Dateien, Laufzeitdaten, Protokoll und Startskript; danach muss gelten:

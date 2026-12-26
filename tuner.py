@@ -387,6 +387,11 @@ def tuner_update_run(fern: str) -> None:
             # Dieselbe Regel wie beim Installer: Laufzeitdaten bleiben am Platz, das Paket
             # berührt sie nie — und der Ordner bleibt, wo der laufende Helfer ihn hat.
             shutil.copytree(quell, WURZEL, ignore=install.ignore_files, dirs_exist_ok=True)
+            # Beim Übersiedeln geht gern mal das Ausführungsrecht verloren: Das Starter-Skript
+            # behält es mindestens, sonst steht am Ordner kein Weg mehr zum Neustart.
+            start_skript = WURZEL / "start.sh"
+            if start_skript.is_file():
+                start_skript.chmod(0o755)
         SELBSTUPDATE_DATEN.parent.mkdir(parents=True, exist_ok=True)
         SELBSTUPDATE_DATEN.write_text(json.dumps({"commit": fern}), encoding="utf-8")
         TUNER_UPDATE["commit_fern"] = fern
@@ -2109,6 +2114,14 @@ def hauptlauf() -> int:
         # klickt — die Heilung darf nicht am Update-Lauf hängen (24.12.2026).
         for nachricht in strata_io.update_fix_configs():
             print(f"Startdateien: {nachricht}")
+        # Das Start-Icon heilt sich selbst: ein übergeschiebener Ordner verliert gern die
+        # Ausführungsrechte, und ein altes Icon zeigte schon mal auf einen anderen Ordner.
+        # Der Helfer schreibt beim Start denselben Starter, den der Installer schreibt —
+        # mit `sh` vor dem Pfad, damit die Rechtefrage dem Icon egal ist.
+        try:
+            install.install_desktop(WURZEL)
+        except Exception as exc:  # noqa: BLE001 - die Icon-Heilung darf den Helfer nicht aufhalten
+            print(f"Start-Icon: {exc}")
         # Beim Start nach einem Strata-Update fragen: die Auskunft nennt auch die Startdatei je
         # Modellform, und neue Startdateien ohne Vorlage fallen erst hier auf. Der Start wartet
         # nicht darauf — die Seite zeigt den Stand, sobald die Prüfung da ist.

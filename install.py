@@ -150,11 +150,15 @@ def install_desktop(target: Path) -> None:
     folder = desktop_folder()
     folder.mkdir(parents=True, exist_ok=True)
     desktop_file = folder / DESKTOP_NAME
+    # Der Starter ruft das Skript mit `sh` auf — dann ist es egal, ob die Datei ihr
+    # Ausführungsrecht behält: ein Übersiedeln ohne Rechte (Kopieren, Rüberschieben) machte
+    # das Icon sonst wieder kaputt (Benutzerweg, 26.12.2026: „Das Programm … hat keine
+    # Ausführungsrechte“).
     content = f"""[Desktop Entry]
 Type=Application
 Name=Strata Tuner
 Comment=Strata-Optionen, Auto-Tuning und Messungen
-Exec={desktop_path(start)}
+Exec=sh {desktop_path(start)}
 Icon={icon}
 Terminal=false
 Categories=Development;Utility;
