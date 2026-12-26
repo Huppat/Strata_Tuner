@@ -364,7 +364,7 @@ function valuesPossible(opt) {
   }
   if (limit) return limit;
   if (opt.typ === "path") return t("ui.values.path");
-  if (opt.typ === "pfadliste") return t("ui.values.path_list");
+  if (opt.typ === "path_list") return t("ui.values.path_list");
   if (opt.typ === "text") return t("ui.values.text");
   if (opt.typ === "int" || opt.typ === "number") return t("ui.values.range_unknown");
   return "";
@@ -584,7 +584,7 @@ function lineBuild(line) {
 }
 
 function benchZulaessig(opt, verdict) {
-  return verdict.anwendbar && opt.tempo && !["pfad", "pfadliste"].includes(opt.typ);
+  return verdict.anwendbar && opt.tempo && !["path", "path_list"].includes(opt.typ);
 }
 
 // Ein Häkchen setzt die Option in den Messplan — vorausgefüllt in der Reihenfolge:
@@ -617,12 +617,14 @@ function answerText(answer) {
 }
 
 // Die Schrittweite kommt aus dem Katalog, nicht aus einer Heuristik über min und max.
-// Integer nutzt Schritt 1; jede Kommazahl hat ihre eigene, im Katalog eingetragene Schrittweite.
+// Integer nutzt Schritt 1; jede Kommazahl hat ihre eigene, im Katalog eingetragene Schrittweite —
+// ohne Eintrag gilt 0,01 (zwei Nachkommastellen, ein Pfeilklick = 0,01).
 function stepSize(opt) {
-  if (opt.schritt) return String(opt.schritt);
+  if (opt.schritt && opt.schritt !== "any") return String(opt.schritt);
   if (opt.typ === "int") return "1";
   if (opt.typ === "reasoning") return "0.01";
-  return opt.typ === "number" ? "any" : undefined;
+  if (opt.typ === "number") return "0.01";
+  return undefined;
 }
 
 // Die Felder der Spalte „Testwert“ sind mit der aktuellen Einstellung vorbelegt: man sieht, was
@@ -788,6 +790,65 @@ function inputBuild(opt, current) {
       merke(opt, field.value);
     });
     return mitFeld(field, () => field.value);
+  }
+  if (opt.typ === "number") {
+    // Kommawerte: das Textfeld nimmt „0,25" und „0.25" an, die Pfeile (Knopf oder Pfeiltaste)
+    // schreiten in der Katalog-Schrittweite — standardmäßig 0,01, also zwei Nachkommastellen —
+    // und bleiben in min/max. Beim Bestätigen rundet das Feld auf zwei Stellen und zeigt Komma.
+    const frame = document.createElement("span");
+    frame.className = "zahl-feld";
+    const feld = document.createElement("input");
+    feld.type = "text";
+    feld.setAttribute("inputmode", "decimal");
+    const schritt = Number(stepSize(opt)) || 0.01;
+    const deute = (text) => {
+      const roh = String(text).trim();
+      if (roh === "") return null;
+      const zahl = Number(roh.replace(",", "."));
+      return Number.isFinite(zahl) ? zahl : null;
+    };
+    const zeige = (zahl) => String(Math.round(zahl * 100) / 100).replace(".", ",");
+    const pfeil = (richtung) => {
+      const grund = deute(feld.value);
+      let neu = (grund !== null ? grund : Number(defaultValueValue(opt, current) ?? 0))
+        + richtung * schritt;
+      if (opt.min !== null && opt.min !== undefined) neu = Math.max(Number(opt.min), neu);
+      if (opt.max !== null && opt.max !== undefined) neu = Math.min(Number(opt.max), neu);
+      feld.value = zeige(neu);
+      merke(opt, feld.value);
+    };
+    const before = defaultValueValue(opt, current);
+    if (before !== null && before !== undefined && before !== "") feld.value = zeige(Number(before));
+    feld.placeholder = t("ui.input.test_value");
+    feld.title = (rangeText(opt) || t("ui.input.after_statement")) +
+                 t("ui.input.steps", { schritt: zeige(schritt) }) +
+                 (before === null || before === undefined || before === "" ? ""
+                     : (current === null || current === undefined || current === ""
+                        ? t("ui.input.before_busy_base_value", { wert: before })
+                        : t("ui.input.before_busy_current")));
+    feld.dataset.name = opt.name;
+    feld.addEventListener("change", () => {
+      const zahl = deute(feld.value);
+      if (zahl !== null) feld.value = zeige(zahl);
+      merke(opt, feld.value === "" ? undefined : feld.value);
+    });
+    feld.addEventListener("keydown", (ereignis) => {
+      if (ereignis.key !== "ArrowUp" && ereignis.key !== "ArrowDown") return;
+      ereignis.preventDefault();
+      pfeil(ereignis.key === "ArrowUp" ? 1 : -1);
+    });
+    frame.append(feld);
+    for (const [zeichen, richtung, schluessel] of [["▲", 1, "ui.input.arrow_up"],
+                                                    ["▼", -1, "ui.input.arrow_down"]]) {
+      const pfeilKnopf = document.createElement("button");
+      pfeilKnopf.type = "button";
+      pfeilKnopf.className = "zahl-pfeil";
+      pfeilKnopf.textContent = zeichen;
+      pfeilKnopf.title = t(schluessel) + t("ui.input.steps", { schritt: zeige(schritt) });
+      pfeilKnopf.addEventListener("click", () => pfeil(richtung));
+      frame.append(pfeilKnopf);
+    }
+    return mitFeld(frame, () => feld.value, feld);
   }
   const nummerisch = opt.typ === "int" || opt.typ === "number";
   if (opt.werte.length && !nummerisch) {
@@ -1384,13 +1445,17 @@ function planWertFeld(katalog, wert, beimWechsel) {
     return feld;
   }
   const feld = document.createElement("input");
-  if (["int", "zahl", "number"].includes(typ)) {
-    feld.type = "number";
-    let schritt = katalog ? stepSize(katalog) : "any";
-    if (!schritt || schritt === "any") schritt = "0.1";
-    feld.step = typ === "int" ? "1" : schritt;
-    if (katalog.min !== null && katalog.min !== undefined) feld.min = katalog.min;
-    if (katalog.max !== null && katalog.max !== undefined) feld.max = katalog.max;
+  if (["int", "number"].includes(typ)) {
+    // Komma-Werte bleiben Text: ein Zahlenfeld wirft „0,25" je nach Browser weg. Nur Ganzzahlen
+    // bekommen das Zahlenfeld mit Schritt 1; die Kommafelder tragen den Text wertneutral.
+    feld.type = typ === "int" ? "number" : "text";
+    if (typ === "int") {
+      feld.step = "1";
+      if (katalog.min !== null && katalog.min !== undefined) feld.min = katalog.min;
+      if (katalog.max !== null && katalog.max !== undefined) feld.max = katalog.max;
+    } else {
+      feld.setAttribute("inputmode", "decimal");
+    }
   } else {
     feld.type = "text";
   }

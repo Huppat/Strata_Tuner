@@ -29,11 +29,11 @@ def quelltyp(name: str, capture: dict) -> str:
     if meta in WHOLE_NUMBERS:
         return "int"
     if meta in FLIESSZAHLEN:
-        return "zahl"
+        return "number"
     if meta in ("PATH", "DIR", "FILE", "SHARD1"):
-        return "pfad"
+        return "path"
     if meta in ("LIST", "A,B", "A/B"):
-        return "pfadliste"
+        return "path_list"
     if meta and ("/" in meta or "|" in meta):
         return "enum"
     return ""
@@ -82,9 +82,9 @@ def gaps_show() -> int:
                     break
             if not expects and not any(familie in hilfe for familie in opt.families):
                 expects = quelltyp(opt.name, capture)
-        if expects and expects != opt.typ and opt.typ not in ("text", "pfadliste"):
+        if expects and expects != opt.typ and opt.typ not in ("text", "path_list"):
             gathered["typ"].append(f"{opt.name}: Katalog {opt.typ}, Hilfetext der Engine {expects}")
-        zahlentyp = opt.typ in ("int", "zahl")
+        zahlentyp = opt.typ in ("int", "number")
         if zahlentyp and not (opt.values or opt.min is not None or opt.max is not None or opt.tip):
             gathered["bereich"].append(f"{opt.name} (Typ {opt.typ})")
         if not opt.default and opt.typ != "bool":

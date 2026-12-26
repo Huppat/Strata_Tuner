@@ -998,7 +998,7 @@ def normalize_value(opt: Any, value: Any) -> tuple[Any, str]:
                 return False, ""
         return value, f"abgelehnt: {opt.name} braucht an oder aus"
 
-    if typ in ("int", "zahl"):
+    if typ in ("int", "number"):
         if isinstance(value, bool):
             return value, language.t("helper.rejected_number", values={"name": opt.name})
         nummer = number_value(value)
@@ -1044,7 +1044,7 @@ def normalize_value(opt: Any, value: Any) -> tuple[Any, str]:
             return str(value), ""
         return value, language.t("helper.rejected_values", values={"name": opt.name, "werte": ", ".join(map(str, opt.values))})
 
-    if typ == "pfadliste":
+    if typ == "path_list":
         if isinstance(value, (list, tuple)):
             parts = [str(v).strip() for v in value if str(v).strip()]
         elif isinstance(value, str):
@@ -1054,7 +1054,7 @@ def normalize_value(opt: Any, value: Any) -> tuple[Any, str]:
             return value, language.t("helper.rejected_path_list", values={"name": opt.name})
         return parts, ""
 
-    if typ in ("text", "pfad"):
+    if typ in ("text", "path"):
         if isinstance(value, (list, tuple, dict)):
             return value, language.t("helper.rejected_text", values={"name": opt.name})
         return str(value), ""

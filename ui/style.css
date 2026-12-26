@@ -266,6 +266,17 @@ main.view {
 }
 .today .score { color: var(--text); }
 .new-value input, .new-value select { width: 100%; }
+/* Kommafeld: Textfeld mit Komma-Eingabe und eigenen Auf-/Ab-Pfeilen (ein Klick = Katalog-Schritt).
+   In schmalen Spalten bleibt der Wert lesbar: das Feld behält mindestens 70px, die Pfeile
+   brechen dann auf die zweite Zeile um. */
+.zahl-feld { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; width: 100%; min-width: 0; }
+.zahl-feld input { flex: 1 1 80px; min-width: 70px; }
+.zahl-pfeil {
+  flex: 0 0 auto; width: 20px; height: 20px; padding: 0; line-height: 1; cursor: pointer;
+  font-size: 10px; border: 1px solid var(--edge); border-radius: 4px;
+  background: var(--neutral-surface); color: var(--text);
+}
+.zahl-pfeil:hover { border-color: var(--accent, #2563eb); color: var(--accent, #2563eb); }
 .class-name {
   font-size: 10.5px; padding: 3px 7px; border-radius: 999px; white-space: nowrap;
   background: var(--neutral-surface); color: var(--neutral); text-align: center;

@@ -1325,6 +1325,8 @@
  "ui.group": "Group",
  "ui.group.all": "all groups",
  "ui.input.after_statement": "value as the engine states it",
+  "ui.input.arrow_down": "one step down",
+  "ui.input.arrow_up": "one step up",
  "ui.input.auto_number_title": "tick auto: the engine takes the largest fitting number; otherwise type a slot count in the field",
  "ui.input.before_busy_base_value": " — pre-filled with the base value {wert}",
  "ui.input.before_busy_current": "pre-filled with the current setting",

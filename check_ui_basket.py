@@ -30,9 +30,9 @@ function section(startMarker, endMarker) {
 function element() {
   return {
     children: [], listeners: {}, textContent: "", innerHTML: "", className: "",
-    dataset: {},
+    dataset: {}, attributes: {},
     classList: { remove() {} },
-    setAttribute() {},
+    setAttribute(name, value) { this.attributes[name] = value; },
     append(...nodes) { this.children.push(...nodes); },
     addEventListener(kind, callback) { this.listeners[kind] = callback; },
     click() { if (this.listeners.click) this.listeners.click(); },
@@ -65,6 +65,9 @@ const context = vm.createContext({
       { opt: { name: "duplicate", klasse: "live", typ: "bool", uebernehmbar: true },
         urteil: { anwendbar: false } },
       { opt: { name: "duplicate", klasse: "engine", typ: "bool", uebernehmbar: true },
+        urteil: { anwendbar: true } },
+      { opt: { name: "temp", klasse: "live", typ: "number", werte: [], min: 0, max: 2,
+        schritt: "0.01", uebernehmbar: true },
         urteil: { anwendbar: true } },
     ],
     basket: new Map(), measurePlan: new Map(),
@@ -110,6 +113,7 @@ vm.runInContext(section("async function apply()", "// --------------------------
 vm.runInContext(section("function basketValue", "function bodyShow"), context);
 vm.runInContext(section("const scoreHasValue", "function scoreZeige"), context);
 vm.runInContext(section("function planZeile", "// Das Einstellfeld"), context);
+vm.runInContext(section("function planWertFeld", "function vorschlagZeile"), context);
 vm.runInContext(section("function stepSize", "// --------------------------------------------------------------------------- Sammelkorb"), context);
 
 // Entering a value is only a measurement candidate; it must not fill the basket.
@@ -179,6 +183,49 @@ for (const [name, current] of inputCases) {
 }
 const boolInput = run('inputBuild(state.options[1].opt, false)');
 assert(findInputs(boolInput)[0].value === "aus", "false was not shown as off in the input");
+
+// Decimal fields keep the comma value and carry their own up/down arrows: one click is the
+// catalog step (0,01), the field rounds to two places and stays inside min/max.
+assert(run('stepSize({ typ: "number", schritt: "0.01" })') === "0.01", "decimal step was lost");
+assert(run('stepSize({ typ: "number" })') === "0.01", "decimal field has no default step");
+assert(run('defaultValueValue({ typ: "number", grundwert: "0,7" }, null)') === 0.7,
+       "comma default was not read");
+const tempInput = run('inputBuild(state.options[11].opt, 0.5)');
+const tempField = findInputs(tempInput)[0];
+assert(tempField.type === "text", "decimal field is not a text field");
+assert(tempField.attributes.inputmode === "decimal", "decimal field lost the decimal input mode");
+assert(tempField.value === "0,5", "decimal field lost the current value");
+const pfeile = tempInput.children.filter((z) => z.tagName === "BUTTON");
+assert(pfeile.length === 2, "decimal field has no arrow buttons");
+pfeile[0].click();
+assert(tempField.value === "0,51", "arrow up did not step by 0.01");
+pfeile[1].click();
+assert(tempField.value === "0,5", "arrow down did not step by 0.01");
+tempField.value = "1,234";
+tempField.listeners.change();
+assert(tempField.value === "1,23", "decimal input was not rounded to two places");
+tempField.value = "0,25";
+tempField.listeners.change();
+assert(run('state.measurePlan.get("temp").werte[0]') === "0,25", "comma value was lost");
+tempField.value = "2";
+pfeile[0].click();
+assert(tempField.value === "2", "arrow up left the maximum");
+tempField.value = "0";
+pfeile[1].click();
+assert(tempField.value === "0", "arrow down left the minimum");
+tempField.listeners.keydown({ key: "ArrowUp", preventDefault() {} });
+assert(tempField.value === "0,01", "arrow key did not step by 0.01");
+
+// The measurement plan keeps comma values too: its decimal field stays text, only ints get
+// the number field with step 1.
+const planDecimal = run('beimWechselWert = null; planWertFeld(state.options[11].opt, "0,25", ' +
+                        '(wert) => { beimWechselWert = wert; })');
+assert(planDecimal.type === "text", "plan decimal field is a number field");
+assert(planDecimal.value === "0,25", "plan field dropped the comma value");
+planDecimal.listeners.change();
+assert(run('beimWechselWert') === "0,25", "plan field lost the comma value on change");
+const planInt = run('planWertFeld(state.options[0].opt, "768", () => {})');
+assert(planInt.type === "number" && planInt.step === "1", "plan integer field lost its step");
 
 // The new column behaves like Bench: ticking adds the current value, unchecking removes it.
 function basketCheckbox(name, value) {

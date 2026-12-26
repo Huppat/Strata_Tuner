@@ -138,7 +138,7 @@ def values_from_text(value: Any, typ: str) -> list[Any]:
     if isinstance(value, (list, tuple)):
         return list(value)
     text = str(value or "")
-    if typ in ("int", "zahl"):
+    if typ in ("int", "number"):
         return re.findall(r"[-+]?\d+(?:[.,]\d+)?", text)
     if typ == "reasoning":
         if re.search(r"[;\n]", text):
@@ -146,7 +146,7 @@ def values_from_text(value: Any, typ: str) -> list[Any]:
         if re.search(r"[A-Za-z]", text):
             return [t.strip() for t in text.split(",") if t.strip()]
         return re.findall(r"[-+]?\d+(?:[.,]\d+)?", text)
-    if typ == "pfadliste":
+    if typ == "path_list":
         return [t.strip() for t in re.split(r"[;,\n]+", text) if t.strip()]
     parts = [t.strip() for t in re.split(r"[;\n]+", text) if t.strip()]
     if len(parts) == 1 and "," in text:
