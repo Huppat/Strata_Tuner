@@ -3915,8 +3915,11 @@ def models_import_plan(ordner: str, timeout: int = 60) -> dict:
     alt = IMPORT_PLAN.get(str(ordner))
     if alt and jetzt - alt[0] < IMPORT_PLAN_ALT:
         return alt[1]
-    befehl = strata_command() + ["models", "import", str(ordner), "--plan", "--output", "json"]
     out: dict[str, Any] = {}
+    if not Path(ordner).is_dir():
+        IMPORT_PLAN[str(ordner)] = (jetzt, out)
+        return out
+    befehl = strata_command() + ["models", "import", str(ordner), "--plan", "--output", "json"]
     try:
         ruf = subprocess.run(befehl, capture_output=True, text=True, timeout=timeout)
         if ruf.returncode == 0 and ruf.stdout.strip():
