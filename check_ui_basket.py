@@ -111,7 +111,7 @@ context.configOpen = async () => {};
 context.setTimeout = () => {};
 vm.runInContext(section("async function apply()", "// --------------------------------------------------------------------------- Auswertung"), context);
 vm.runInContext(section("function basketValue", "function bodyShow"), context);
-vm.runInContext(section("const scoreHasValue", "function scoreZeige"), context);
+vm.runInContext(section("function scoreWahl", "// --------------------------------------------------------------------------- sofort ohne Neustart"), context);
 vm.runInContext(section("function planZeile", "// Das Einstellfeld"), context);
 vm.runInContext(section("function planWertFeld", "function vorschlagZeile"), context);
 vm.runInContext(section("function stepSize", "// --------------------------------------------------------------------------- Sammelkorb"), context);
@@ -350,7 +350,7 @@ run('state.basket.set("ctx", { name: "ctx", wert: "768", klasse: "engine", aktio
 run('state.basket.set("switch", { name: "switch", wert: false, klasse: "server", aktion: "" })');
 run('state.config = { pfad: "/test.json" }');
 assert(posted.length === 0, "basket changes wrote to the helper before Apply");
-run('apply()').then(() => {
+run('apply()').then(async () => {
   assert(posted.length === 1 && posted[0].path === "/api/apply", "Apply did not call /api/apply");
   const changes = posted[0].payload.aenderungen;
   assert(Array.isArray(changes) && changes.length === 2, "Apply payload is incomplete");
@@ -359,6 +359,45 @@ run('apply()').then(() => {
   assert(changes.find((change) => change.name === "switch").wert === false,
          "Apply lost false");
   assert(run('state.basket.size') === 0, "successful Apply did not clear the basket");
+
+  // The evaluation card deletes the saved runs of this config, but only after a confirmation.
+  context.window = { confirm: () => false };
+  context.text = (value) => String(value);
+  context.optionsShow = () => {};
+  context.auswertungLoad = async () => {};
+  elements.auswertung = element();
+  run('scoreZeige({ optionen: [{ name: "ctx", status: "schneller", median: 12, n: 1, n_gut: 1 }], ' +
+      'empfehlung: [], laeufe: [{ lauf_id: "1" }, { lauf_id: "2" }] })');
+  const scoreButtons = [];
+  (function sammle(knoten) {
+    for (const kind of knoten.children || []) {
+      if (kind.tagName === "BUTTON") scoreButtons.push(kind);
+      sammle(kind);
+    }
+  })(elements.auswertung);
+  assert(scoreButtons.length === 1 && scoreButtons[0].className === "secondary danger",
+         "evaluation card has no delete button for its runs");
+  assert(scoreButtons[0].textContent === "ui.score.delete_runs", "delete button lost its label");
+  const postedBefore = posted.length;
+  await scoreButtons[0].listeners.click();
+  assert(posted.length === postedBefore, "delete ran without confirmation");
+  context.window.confirm = () => true;
+  await scoreButtons[0].listeners.click();
+  assert(posted.length === postedBefore + 1 && posted[postedBefore].path === "/api/runs/delete",
+         "delete button did not call /api/runs/delete");
+  assert(JSON.stringify(posted[postedBefore].payload.ids) === '["1","2"]',
+         "delete button sent the wrong run ids");
+  elements.auswertung = element();
+  run('scoreZeige({ optionen: [{ name: "ctx", status: "schneller", median: 12, n: 1, n_gut: 1 }], ' +
+      'empfehlung: [], laeufe: [] })');
+  const leerButtons = [];
+  (function sammle(knoten) {
+    for (const kind of knoten.children || []) {
+      if (kind.tagName === "BUTTON") leerButtons.push(kind);
+      sammle(kind);
+    }
+  })(elements.auswertung);
+  assert(leerButtons.length === 0, "delete button appears without saved runs");
   console.log("basket UI flow: OK");
 }).catch((error) => {
   console.error(error.stack || error);

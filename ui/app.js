@@ -1190,9 +1190,10 @@ function scoreZeige(daten) {
     }
     feld.append(zeile);
   }
+  const laeufe = daten.laeufe || [];
+  const tat = document.createElement("div");
+  tat.className = "action";
   if (empfehlung.length) {
-    const tat = document.createElement("div");
-    tat.className = "action";
     const knopf = document.createElement("button");
     knopf.className = "primary";
     knopf.textContent = t("ui.score.take_all");
@@ -1202,11 +1203,33 @@ function scoreZeige(daten) {
       scoreZeige(daten);
     });
     tat.append(knopf);
-    feld.append(tat);
   }
+  // Frische Daten: die gespeicherten Läufe dieser Config löschen, damit die Auswertung neu
+  // zählt. Erst die Rückfrage, dann der Helper, danach zählt die Karte neu.
+  if (laeufe.length) {
+    const loeschen = document.createElement("button");
+    loeschen.className = "secondary danger";
+    loeschen.textContent = t("ui.score.delete_runs");
+    loeschen.title = t("ui.score.delete_runs.tip");
+    loeschen.addEventListener("click", async () => {
+      if (!window.confirm(t("ui.score.delete_runs.ask", { anzahl: laeufe.length }))) return;
+      try {
+        await send("/api/runs/delete", { ids: laeufe.map((lauf) => lauf.lauf_id) });
+      } catch (errors) {
+        const meldung = $("result");
+        if (meldung) {
+          meldung.classList.remove("hidden");
+          meldung.textContent = String(errors && errors.message ? errors.message : errors);
+        }
+      }
+      if (state.config) await auswertungLoad(state.config.pfad);
+    });
+    tat.append(loeschen);
+  }
+  if (tat.children.length) feld.append(tat);
   const fuss = document.createElement("p");
   fuss.className = "note";
-  fuss.textContent = t("ui.score.used_runs", { anzahl: (daten.laeufe || []).length });
+  fuss.textContent = t("ui.score.used_runs", { anzahl: laeufe.length });
   feld.append(fuss);
   container.append(feld);
   // Die Liste malt den Mess-Badge in der Ergebnis-Spalte: erst mit den Daten hierher.
