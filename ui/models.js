@@ -120,13 +120,13 @@ function installCardRender(report) {
   if (running) {
     // the download figure stays on screen: what we have, what it takes, and the time left —
     // the seconds base is the run's own start time, so the line survives page redraws.
-    let zusatz = fortschrift === 0 || fortschrift ? " · " + fortschrift + "%" : "";
+    let zusatz = fortschritt === 0 || fortschritt ? " · " + fortschritt + "%" : "";
     const st = job.fortschritt || {};
     if (st.haben && st.ganz) zusatz += " · " + gb(st.haben * 1e9) + " / " + gb(st.ganz * 1e9);
     if (fortschritt > 0 && job.beginn_am) {
       const seit = (Date.now() / 1000) - job.beginn_am;
       if (seit > 5) {
-        const minuten = Math.max(1, Math.round(seit * (100 - fortschrift) / fortschrift / 60));
+        const minuten = Math.max(1, Math.round(seit * (100 - fortschritt) / fortschritt / 60));
         zusatz += " · " + t("ui.install.left", { zeit: minuten });
       }
     }
@@ -812,9 +812,9 @@ function defektCard(report) {
     loeschen.className = "secondary danger";
     loeschen.textContent = t("ui.model.delete");
     loeschen.addEventListener("click", async () => { await modelDelete(eintrag.modellname); });
-    buttons.insertBefore(checkButton(eintrag.modellname), loeschen);
+    buttons.appendChild(checkButton(eintrag.modellname));
     const status = standChip(eintrag.modellname);
-    if (status) buttons.insertBefore(status, loeschen);
+    if (status) buttons.appendChild(status);
     buttons.appendChild(loeschen);
     zeile.appendChild(buttons);
     card.appendChild(zeile);
