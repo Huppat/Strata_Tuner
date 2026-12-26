@@ -3,7 +3,8 @@
 
 The probe uses a small in-memory DOM and does not start the helper, a model, or a server.
 It checks that entering a value only fills the measurement plan, while the To Basket
-button fills the basket with the value expected by /api/apply.
+button in either the option list or the measurement plan fills the basket with the value
+expected by /api/apply.
 """
 from __future__ import annotations
 
@@ -29,7 +30,9 @@ function section(startMarker, endMarker) {
 function element() {
   return {
     children: [], listeners: {}, textContent: "", innerHTML: "", className: "",
+    dataset: {},
     classList: { remove() {} },
+    setAttribute() {},
     append(...nodes) { this.children.push(...nodes); },
     addEventListener(kind, callback) { this.listeners[kind] = callback; },
     click() { if (this.listeners.click) this.listeners.click(); },
@@ -40,13 +43,24 @@ const context = vm.createContext({
   console,
   state: {
     options: [
-      { opt: { name: "ctx", klasse: "engine", typ: "int", uebernehmbar: true },
+      { opt: { name: "ctx", klasse: "engine", typ: "int", werte: [], uebernehmbar: true },
         urteil: { anwendbar: true } },
-      { opt: { name: "switch", klasse: "server", typ: "bool", uebernehmbar: true },
+      { opt: { name: "switch", klasse: "server", typ: "bool", werte: [], uebernehmbar: true },
         urteil: { anwendbar: true } },
-      { opt: { name: "live_only", klasse: "live", typ: "bool", uebernehmbar: true },
+      { opt: { name: "live_only", klasse: "live", typ: "bool", werte: [], uebernehmbar: true },
         urteil: { anwendbar: false } },
-      { opt: { name: "request_only", klasse: "anfrage", typ: "bool", uebernehmbar: false },
+      { opt: { name: "request_only", klasse: "anfrage", typ: "bool", werte: [], uebernehmbar: false },
+        urteil: { anwendbar: true } },
+      { opt: { name: "choice", klasse: "engine", typ: "enum", werte: ["one", "two"], uebernehmbar: true },
+        urteil: { anwendbar: true } },
+      { opt: { name: "auto", klasse: "engine", typ: "auto_int", werte: [], uebernehmbar: true },
+        urteil: { anwendbar: true } },
+      { opt: { name: "reason", klasse: "engine", typ: "reasoning", werte: ["low", "high"],
+        stufen: [["low", 0.1], ["high", 0.5]], min: 0, max: 1, uebernehmbar: true },
+        urteil: { anwendbar: true } },
+      { opt: { name: "--ctx", klasse: "engine", typ: "int", werte: [], uebernehmbar: true },
+        urteil: { anwendbar: true } },
+      { opt: { name: "suggestions", klasse: "engine", typ: "int", werte: ["1", "2"], uebernehmbar: true },
         urteil: { anwendbar: true } },
       { opt: { name: "duplicate", klasse: "live", typ: "bool", uebernehmbar: true },
         urteil: { anwendbar: false } },
@@ -55,8 +69,12 @@ const context = vm.createContext({
     ],
     basket: new Map(), measurePlan: new Map(),
   },
-  document: { createElement() { return element(); } },
+  document: {
+    createElement(tag) { const node = element(); node.tagName = tag.toUpperCase(); return node; },
+    createDocumentFragment() { const node = element(); node.tagName = "#document-fragment"; return node; },
+  },
   t(key) { return key === "ui.plan.over_take" ? "To Basket" : key; },
+  rangeText() { return ""; }, display(value) { return String(value); },
   planShow() {}, bodyShow() {}, planSecure() {},
   planWertFeld() { return element(); }, werteVorschlaege() { return []; },
 });
@@ -67,6 +85,11 @@ function basket(name) { return run(`state.basket.get(${JSON.stringify(name)})`);
 function findBasketButtons(node, found = []) {
   if (node.textContent === "To Basket") found.push(node);
   for (const child of node.children || []) findBasketButtons(child, found);
+  return found;
+}
+function findInputs(node, found = []) {
+  if (node.tagName === "INPUT" || node.tagName === "SELECT") found.push(node);
+  for (const child of node.children || []) findInputs(child, found);
   return found;
 }
 
@@ -86,6 +109,7 @@ vm.runInContext(section("async function apply()", "// --------------------------
 vm.runInContext(section("function basketValue", "function bodyShow"), context);
 vm.runInContext(section("const scoreHasValue", "function scoreZeige"), context);
 vm.runInContext(section("function planZeile", "// Das Einstellfeld"), context);
+vm.runInContext(section("function stepSize", "// --------------------------------------------------------------------------- Sammelkorb"), context);
 
 // Entering a value is only a measurement candidate; it must not fill the basket.
 run('merke(state.options[0].opt, "768")');
@@ -136,6 +160,62 @@ assert(duplicateButton !== null, "applicable duplicate has no basket button");
 duplicateButton.click();
 assert(basket("duplicate").klasse === "engine", "wrong duplicate class entered basket");
 assert(basket("duplicate").wert === false, "duplicate lost off value");
+assert(run('planBasketButton("duplicate", () => true, "anfrage")') === null,
+       "a different option class received a basket button");
+
+// The left-hand input has the same explicit action for every field type. Changing a field
+// alone still does not write the basket; only the button does.
+run('state.basket.clear()');
+const numberInput = run('inputBuild(state.options[0].opt, "768")');
+const numberButtons = findBasketButtons(numberInput);
+assert(numberButtons.length === 1, "number input has no direct To Basket button");
+const numberFields = findInputs(numberInput);
+numberFields[0].value = "1024";
+numberFields[0].listeners.change();
+assert(run('state.basket.size') === 0, "changing a direct input filled the basket automatically");
+numberButtons[0].click();
+assert(basket("ctx").wert === "1024", "direct number input did not reach the basket");
+
+run('state.basket.clear()');
+const boolInput = run('inputBuild(state.options[1].opt, false)');
+const boolFields = findInputs(boolInput);
+assert(boolFields[0].value === "aus", "false was not shown as off in the input");
+findBasketButtons(boolInput)[0].click();
+assert(basket("switch").wert === false, "direct boolean input did not preserve false");
+run('state.basket.clear()');
+boolFields[0].value = "";
+findBasketButtons(boolInput)[0].click();
+assert(!run('state.basket.has("switch")'), "empty direct boolean input entered the basket");
+
+const requestInput = run('inputBuild(state.options[3].opt, true)');
+assert(findBasketButtons(requestInput).length === 0, "request-only input has a direct basket button");
+
+const choiceInput = run('inputBuild(state.options[4].opt, "one")');
+const choiceFields = findInputs(choiceInput);
+choiceFields[0].value = "two";
+findBasketButtons(choiceInput)[0].click();
+assert(basket("choice").wert === "two", "direct enum input did not reach the basket");
+
+const autoInput = run('inputBuild(state.options[5].opt, "auto")');
+const autoFields = findInputs(autoInput);
+autoFields[0].checked = false;
+autoFields[1].value = "32";
+findBasketButtons(autoInput)[0].click();
+assert(basket("auto").wert === "32", "direct auto input did not reach the basket");
+
+const reasonInput = run('inputBuild(state.options[6].opt, "low")');
+const reasonFields = findInputs(reasonInput);
+reasonFields[1].value = "0.25";
+findBasketButtons(reasonInput)[0].click();
+assert(basket("reason").wert === "0.25", "direct reasoning input did not reach the basket");
+
+const contextInput = run('inputBuild(state.options[7].opt, "256K")');
+assert(findBasketButtons(contextInput).length === 1, "context input has no direct basket button");
+const suggestionInput = run('inputBuild(state.options[8].opt, "1")');
+const suggestionFields = findInputs(suggestionInput);
+suggestionFields[0].value = "2";
+findBasketButtons(suggestionInput)[0].click();
+assert(basket("suggestions").wert === "2", "input with suggestions did not reach the basket");
 
 // Evaluation selections use the same filter, but remain available for measurement.
 run('scoreTake({ name: "live_only", wert: true, klasse: "live", aktion: "" }, true)');
@@ -192,7 +272,7 @@ def main() -> int:
     if probe.returncode:
         print(f"  Basket-UI-Test fehlgeschlagen: {probe.stderr.strip()[:600]}")
         return 1
-    print("  Basket-UI: nur Knopfdruck, Werte, false/aus, Leerfelder und Live-Sperre")
+    print("  Basket-UI: direkte Felder und Plan, nur Knopfdruck, Werte, false/aus, Leerfelder und Sperren")
     return 0
 
 

@@ -640,18 +640,29 @@ function defaultValueValue(opt, current) {
 }
 
 function inputBuild(opt, current) {
+  const mitFeld = (feld, wertLesen) => {
+    if (opt.uebernehmbar === false || opt.klasse === "anfrage") return feld;
+    const direkt = planBasketButton(opt.name, wertLesen, opt.klasse);
+    if (!direkt) return feld;
+    const frame = document.createElement("div");
+    frame.className = "option-input";
+    frame.append(feld, direkt);
+    return frame;
+  };
   if (opt.typ === "bool") {
     const field = document.createElement("select");
     field.innerHTML = `<option value="">${t("ui.input.without_statement")}</option>` +
       `<option value="an">${t("ui.input.on")}</option>` +
       `<option value="aus">${t("ui.input.off")}</option>`;
-    const before = defaultValueValue(opt, current) || "";
+    const beforeValue = defaultValueValue(opt, current);
+    const before = beforeValue === null || beforeValue === undefined || beforeValue === "" ? ""
+      : (basketValue({ typ: "bool" }, beforeValue) ? "an" : "aus");
     field.value = before;
     field.dataset.name = opt.name;
     field.title = t("ui.input.before_busy_current") +
                  (before ? ": " + display(before) : t("ui.input.default_column"));
     field.addEventListener("change", () => merke(opt, field.value === "an" ? true : field.value === "aus" ? false : undefined));
-    return field;
+    return mitFeld(field, () => field.value === "an" ? true : field.value === "aus" ? false : "");
   }
   if (opt.typ === "auto_int") {
     // Zahl oder Schlüsselwort: „auto“ rechnet die größte passende Menge selbst. Das Häkchen
@@ -677,7 +688,7 @@ function inputBuild(opt, current) {
     haekchen.addEventListener("change", () => { feld.disabled = haekchen.checked; melden(); });
     feld.addEventListener("change", melden);
     frame.append(haekchen, feld);
-    return frame;
+    return mitFeld(frame, () => haekchen.checked ? "auto" : (feld.value === "" ? "" : feld.value));
   }
   if (opt.typ === "reasoning") {
     // Inkling hat benannte Stufen und zusätzlich einen Zahlenbereich. Wer eine Stufe wählt,
@@ -718,7 +729,7 @@ function inputBuild(opt, current) {
       merke(opt, numberField.value === "" ? undefined : numberField.value);
     });
     frame.append(choice, numberField);
-    return frame;
+    return mitFeld(frame, () => numberField.value);
   }
   if (opt.typ === "int" && ["--max-context", "--ctx", "--context"].includes(opt.name)) {
     // Kontextmaße: 256K wird beim Bestätigen mit Enter zu 262144, 1M zu 1048576 — K und M sind
@@ -761,7 +772,7 @@ function inputBuild(opt, current) {
       field.value = String(neu);
       merke(opt, field.value);
     });
-    return field;
+    return mitFeld(field, () => field.value);
   }
   const nummerisch = opt.typ === "int" || opt.typ === "number";
   if (opt.werte.length && !nummerisch) {
@@ -772,7 +783,7 @@ function inputBuild(opt, current) {
     field.dataset.name = opt.name;
     field.title = t("ui.input.before_busy_current") + (before ? ": " + display(before) : t("ui.input.default_column"));
     field.addEventListener("change", () => merke(opt, field.value || undefined));
-    return field;
+    return mitFeld(field, () => field.value);
   }
   const field = document.createElement("input");
   field.type = opt.typ === "number" ? "number" : opt.typ === "int" ? "number" : "text";
@@ -804,9 +815,9 @@ function inputBuild(opt, current) {
     field.setAttribute("list", listing.id);
     const fragment = document.createDocumentFragment();
     fragment.append(field, listing);
-    return fragment;
+    return mitFeld(fragment, () => field.value);
   }
-  return field;
+  return mitFeld(field, () => field.value);
 }
 
 // --------------------------------------------------------------------------- Sammelkorb
@@ -826,12 +837,14 @@ function basketValue(opt, value) {
 }
 
 function configBasketChange(name, value, fallback = {}) {
+  if (fallback.uebernehmbar === false || fallback.klasse === "anfrage") return null;
   const treffer = state.options.filter((z) => z.opt.name === name);
-  const hit = treffer.find((z) => z.urteil && z.urteil.anwendbar && z.opt.uebernehmbar !== false);
+  const kandidaten = fallback.klasse ? treffer.filter((z) => z.opt.klasse === fallback.klasse) : treffer;
+  const hit = kandidaten.find((z) => z.urteil && z.urteil.anwendbar && z.opt.uebernehmbar !== false);
   // Eine bekannte, heute nicht passende oder nicht in der Config schreibbare Option
   // bleibt messbar, kommt aber nie in den Config-Korb. Bei mehreren Klassen wählt die
-  // anwendbare Zeile; ein nicht schreibbarer Fallback wird ebenfalls abgelehnt.
-  if ((treffer.length && !hit) || (!hit && (fallback.uebernehmbar === false || fallback.klasse === "anfrage"))) return null;
+  // anwendbare Zeile der gleichen Klasse; ein nicht schreibbarer Fallback wird abgelehnt.
+  if ((fallback.klasse && !hit) || (treffer.length && !hit)) return null;
   const opt = hit ? hit.opt : { typ: "text" };
   // Ein leeres Feld ist keine Config-Änderung. null ist bei einem Schalter dagegen „aus“.
   if (value === undefined || value === "" || (value === null && opt.typ !== "bool")) return null;
@@ -867,15 +880,17 @@ function direktUebernehmen(name, value, fallback = {}) {
 }
 
 function planBasketButton(name, aktuellerWert, klasse) {
-  const hit = state.options.find((z) => z.opt.name === name && z.urteil && z.urteil.anwendbar &&
-                                z.opt.uebernehmbar !== false);
+  const hit = state.options.find((z) => z.opt.name === name && (!klasse || z.opt.klasse === klasse) &&
+                                z.urteil && z.urteil.anwendbar && z.opt.uebernehmbar !== false);
   if (!hit) return null;
   const knopf = document.createElement("button");
   knopf.className = "secondary plan-basket";
   knopf.textContent = t("ui.plan.over_take");
   knopf.title = t("ui.plan.over_take_title") +
     (klasse === "engine" ? " " + t("ui.plan.over_take_engine_restart") : "");
-  knopf.addEventListener("click", () => direktUebernehmen(name, aktuellerWert()));
+  knopf.addEventListener("click", () => direktUebernehmen(name, aktuellerWert(), {
+    klasse: hit.opt.klasse, uebernehmbar: hit.opt.uebernehmbar, aktion: liveAction(hit.opt),
+  }));
   return knopf;
 }
 
