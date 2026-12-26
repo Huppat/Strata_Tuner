@@ -3914,9 +3914,10 @@ def _stamm_datei(name: str) -> str:
 
 def model_funde(ordner_list: list[str], menue: dict[str, Any]) -> dict[str, Any]:
     """What model files stand in the chosen folders: every GGUF/safetensors file, grouped to one
-    find per folder and name stem. The chosen folder is searched one level down; the folder
-    above (and its parent) one level down as well, whenever those hold folders of their own —
-    that reads whole model roots with MTP subfolders and single-model folders alike.
+    find per folder and name stem. The chosen folder is searched two levels down (a model root
+    that nests its model folders, `models/models/<name>/`); the folder above (and its parent) one
+    level down as well, whenever those hold folders of their own — that reads whole model roots
+    with MTP subfolders and single-model folders alike.
     A find that matches a menu build carries `familie` and `modell`: `strata install …
     --gguf-dir` sets it up from the files that are already there."""
     baumarkt = []         # (family_key, build size) over the whole menu
@@ -3932,9 +3933,10 @@ def model_funde(ordner_list: list[str], menue: dict[str, Any]) -> dict[str, Any]
     ordner_uebersprungen = 0
     gesichtet = 0
     for ordner in ordner_list:
-        # roots: the folder one level down; the parent and grandparent one level down when they
-        # hold folders themselves (MTP side folders, the „cross and quer“ model root)
-        roots: list[tuple[Path, int]] = [(Path(ordner), 1)]
+        # roots: the folder two levels down (nested model roots); the parent and grandparent one
+        # level down when they hold folders themselves (MTP side folders, the „cross and quer"
+        # model root)
+        roots: list[tuple[Path, int]] = [(Path(ordner), 2)]
         hoeher = Path(ordner).parent
         for _ in range(2):
             if hoeher.is_dir():

@@ -51,6 +51,11 @@ def main() -> int:
         gguf.mkdir()
         (gguf / "Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf").write_bytes(b"z" * 3_000_000)
         (gguf / "Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf").write_bytes(b"z" * 3_000_000)
+        # Ein Modell-Ordner, der seine Modell-Ordner selbst noch einmal verschachtelt
+        # (models/models/<name>/), wird zwei Level tief gelesen.
+        tief = ordner / "models" / "qwen4-35b-a3b"
+        tief.mkdir(parents=True)
+        (tief / "Qwen-Flash-IQ3_S-00001-of-00002.gguf").write_bytes(b"w" * 3_000_000)
 
         stand = strata_io.model_funde([str(ordner)], menue())
         funde = stand.get("funde") or []
@@ -72,6 +77,15 @@ def main() -> int:
         for stamm in nach_stamm:
             if "done" in stamm or stamm.startswith("tokenizer"):
                 fund(f"eine Markierung oder Tokenizer-Datei wird als Modell gezählt: {stamm}")
+
+        # Ein verschachtelter Modell-Ordner (zwei Level unter dem gewählten Ordner) wird gelesen.
+        nested = nach_stamm.get("Qwen-Flash-IQ3_S")
+        if nested is None:
+            fund(f"der verschachtelte Modell-Ordner wird nicht gefunden: "
+                 f"{[f.get('stamm') for f in funde]}")
+        elif nested.get("familie") != "qwen" or nested.get("modell") != "IQ3_S":
+            fund(f"der verschachtelte Modell-Ordner wird falsch zugeordnet: "
+                 f"{nested.get('familie')!r}/{nested.get('modell')!r}")
 
         # Ein GGUF-Paar bleibt eine Datei-Gruppe mit zwei Shards.
         shards = nach_stamm.get("Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S")
