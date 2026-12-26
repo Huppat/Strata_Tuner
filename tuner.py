@@ -483,6 +483,36 @@ def models_state() -> dict:
             "protokoll": INSTALL["protokoll"]}
 
 
+def _install_ziele(familie: str, modell: str) -> tuple[str, str]:
+    """Wo die Installation liest und schreibt, wenn der Knopf ohne eigenen Ordner gedrückt wird.
+    Ein Installationsdatensatz zu dieser Baugröße repariert die Dateien an ihren Pins — da passt
+    kein Ordner. Steht das Modell im gewählten Modellordner als Datei, wird es daraus
+    eingerichtet (nichts wird nachgeladen). Steht es nirgends: das neue Modell kommt in den
+    ersten gewählten Modellordner — was oben angegeben ist, zählt immer zuerst."""
+    spec = models_menu_cached().get(familie) or {}
+    kandidaten = set(_baut_name(spec, modell))
+    for datensatz in strata_io.models_installed():
+        if str(datensatz.get("modellname") or "") in kandidaten:
+            return "", ""
+    for fond in modell_fonde_lesen().get("funde") or []:
+        if str(fond.get("familie") or "") == familie and str(fond.get("modell") or "") == modell:
+            return str(fond.get("ordner") or ""), ""
+    gewaehlt = strata_io.modell_ordner_lesen()
+    return "", str(gewaehlt[0]) if gewaehlt else ""
+
+
+def _install_befehl(familie: str, modell: str, gguf_dir: str, models_dir: str) -> list[str]:
+    """Der Befehl für den Einstands-Lauf: mit Ordner aus dem Fund richtet setup die vorhandenen
+    Dateien ein (--gguf-dir); ohne Fund lädt er in den gewählten Modellordner (--models-dir)."""
+    befehl = strata_io.strata_command() + ["install", "--family", familie,
+                                           "--model", modell, "--yes"]
+    if gguf_dir:
+        befehl += ["--gguf-dir", gguf_dir]
+    if models_dir:
+        befehl += ["--models-dir", models_dir]
+    return befehl
+
+
 def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
     """`strata install --family … --model … --yes` anstoßen (auch als Reparatur eines defekten
     Modells: Strata prüft die vorhandenen Dateien an ihren Pins und lädt nur die fehlenden
@@ -498,6 +528,9 @@ def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
                    None)
     if gewahlt is None:
         return {"fehler": language.t("helper.model_build_unknown", values={"modell": modell})}
+    models_dir = ""
+    if not gguf_dir:
+        gguf_dir, models_dir = _install_ziele(familie, modell)
     if str(gewahlt.get("weg") or "") in ("datei", "alt") and not gguf_dir:
         return {"fehler": language.t("helper.model_no_download", values={"modell": modell})}
     if gguf_dir and not Path(gguf_dir).is_dir():
@@ -511,7 +544,8 @@ def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
                     "fertig_am": 0.0, "beginn_am": time.time()})
     try:
         threading.Thread(target=_install_run,
-                         kwargs={"familie": familie, "modell": modell, "gguf_dir": gguf_dir},
+                         kwargs={"familie": familie, "modell": modell, "gguf_dir": gguf_dir,
+                                 "models_dir": models_dir},
                          daemon=True).start()
     except Exception as exc:  # noqa: BLE001 - a failed start must not leave a permanent run state
         INSTALL.update({"laufend": False, "status": -1,
@@ -520,7 +554,7 @@ def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
     return {"ok": True, "laufend": True}
 
 
-def _install_run(*, familie: str, modell: str, gguf_dir: str = "") -> None:
+def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: str = "") -> None:
     """Den Einstands-Lauf beim Terminal mitlesen: jede Zeile ins Protokoll, die Prozentzahl in
     den Fortschritt. Strata schreibt seinen Download-Fortschritt mit \r — im Textmodus werden
     daraus eigene Zeilen, und die letzte Fortschrittszeile hält im Protokoll nur eine Zeile."""
@@ -539,10 +573,7 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "") -> None:
         INSTALL["protokoll"] = "\n".join(lines)
 
     try:
-        befehl = strata_io.strata_command() + ["install", "--family", familie,
-                                               "--model", modell, "--yes"]
-        if gguf_dir:
-            befehl += ["--gguf-dir", gguf_dir]
+        befehl = _install_befehl(familie, modell, gguf_dir, models_dir)
         notify(language.t("helper.install_running", values={"befehl": " ".join(befehl)}))
         proc = subprocess.Popen(befehl, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, bufsize=1)

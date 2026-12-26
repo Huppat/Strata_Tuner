@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Prüft, wo die Installation liest und schreibt, wenn der Knopf ohne eigenen Ordner gedrückt wird.
+
+Der Fehler vom 26.12.2026 (anderes System): `strata install` lud in den Standardordner der
+Installation („not enough free disk space in /home/hubi/programme/strata/models …“), obwohl der
+angegebene Modellordner oben auf der Modellseite stand. Jetzt gilt: ein Installationsdatensatz
+repariert an seinen Pins; eine Funddatei im gewählten Modellordner wird daraus eingerichtet
+(--gguf-dir, kein Nachlade); sonst lädt das neue Modell in den ersten gewählten Modellordner
+(--models-dir).
+
+Der Prüfer legt Menü, Installationsdatensätze und Scan-Stand als Kunststücke daneben — es läuft
+kein Strata-Befehl und kein echtes Verzeichnis wird angefasst.
+
+Aufruf: python3 check_install_ziele.py
+"""
+from __future__ import annotations
+
+import tuner
+
+FEHLER = 0
+
+
+def fund(text: str) -> None:
+    global FEHLER
+    FEHLER += 1
+    print("  Fund:", text)
+
+
+MENUE = {"qwen4-35b-a3b": {"title": "Qwen Qwen4-35B-A3B", "name": "Qwen4-35B-A3B",
+                           "tag": "UkisAI",
+                           "bauten": [{"size": "IQ3_S", "weg": "download"},
+                                       {"size": "IQ2_S", "weg": "datei"}]}}
+
+
+def main() -> int:
+    # Die Kunststücke: Menü, Datensätze und Scan immer wieder neu gesetzt, echte Zustände bleiben
+    # ungelesen, weil alle vier Zugriffe zur Aufrufzeit nachgeschaut werden.
+    tuner.models_menu_cached = lambda *a, **kw: MENUE
+    import strata_io
+    strata_io.models_installed = lambda: []
+    tuner.modell_fonde_lesen = lambda *a, **kw: {"funde": [], "uebersprungen": 0}
+    strata_io.modell_ordner_lesen = lambda: ["/mnt/disk/modelle"]
+
+    # 1. Kein Datensatz, kein Scan: das neue Modell lädt in den ersten gewählten Ordner.
+    if tuner._install_ziele("qwen4-35b-a3b", "IQ3_S") != ("", "/mnt/disk/modelle"):
+        fund(f"ohne Fund lädt nicht im gewählten Ordner: {tuner._install_ziele('qwen4-35b-a3b', 'IQ3_S')!r}")
+
+    # 2. Das Modell steht als Datei im gewählten Ordner: daraus einrichten, nichts nachladen.
+    tuner.modell_fonde_lesen = lambda *a, **kw: {"funde": [
+        {"familie": "qwen4-35b-a3b", "modell": "IQ3_S", "ordner": "/mnt/disk/modelle/qwen4-35b-a3b"}]}
+    if tuner._install_ziele("qwen4-35b-a3b", "IQ3_S") != ("/mnt/disk/modelle/qwen4-35b-a3b", ""):
+        fund(f"der Fund gewinnt nicht: {tuner._install_ziele('qwen4-35b-a3b', 'IQ3_S')!r}")
+
+    # 3. Ein Installationsdatensatz repariert an seinen Pins — ohne jeden Ordner.
+    strata_io.models_installed = lambda: [{"modellname": "Qwen4-35B-A3B-iq3_s", "pfade": []}]
+    if tuner._install_ziele("qwen4-35b-a3b", "IQ3_S") != ("", ""):
+        fund(f"der Datensatz gewinnt nicht: {tuner._install_ziele('qwen4-35b-a3b', 'IQ3_S')!r}")
+
+    # 4. Der Befehl trägt beide Ordner an ihrer Stelle.
+    befehl = tuner._install_befehl("qwen4-35b-a3b", "IQ3_S", "/mnt/disk/modelle/qwen4", "/mnt/disk/modelle")
+    if befehl[-4:] != ["--gguf-dir", "/mnt/disk/modelle/qwen4", "--models-dir", "/mnt/disk/modelle"]:
+        fund("der Befehl trägt die Ordner nicht: " + " ".join(befehl))
+    if "--gguf-dir" in tuner._install_befehl("qwen4-35b-a3b", "IQ3_S", "", ""):
+        fund("der leere Befehl trägt einen Ordner")
+
+    print(f"Fehler: {FEHLER}")
+    return 1 if FEHLER else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
