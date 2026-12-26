@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --base: #f6f7f9;
   --surface: #ffffff;
   --edge: #d9dee6;
@@ -14,12 +15,15 @@
   --up-surface: #fbeaea;
   --neutral: #4a5563;
   --neutral-surface: #eceff3;
+  --control-height: 40px;
+  --control-radius: 8px;
   --font: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
+    color-scheme: dark;
     --base: #12161c;
     --surface: #1a2028;
     --edge: #2c343f;
@@ -39,6 +43,7 @@
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --base: #12161c;
   --surface: #1a2028;
   --edge: #2c343f;
@@ -196,8 +201,8 @@ main {
 }
 main.view {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  gap: 20px;
   align-items: stretch;
   overflow: hidden;
 }
@@ -275,17 +280,30 @@ main.view {
 .verdict .ok { color: var(--ok); }
 
 .card { background: var(--surface); border: 1px solid var(--edge); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
-/* Die rechte Leiste bleibt kompakt: weniger Leerraum, ohne die Optionen links zu verkleinern. */
-.column.side .card { padding: 10px 12px; margin-bottom: 10px; }
-.column.side .note { margin-bottom: 8px; font-size: 12px; }
-.column.side .action { gap: 6px; margin-top: 8px; }
-.column.side .plan-control { gap: 6px; }
-.column.side button { padding: 6px 10px; }
+/* The sidebar uses the same control rhythm everywhere: readable text, aligned fields,
+   and buttons that do not change size from row to row. */
+.column.side { font-size: 14px; }
+.column.side .card { padding: 16px; margin-bottom: 12px; border-radius: 12px; }
+.column.side .note { margin-bottom: 12px; font-size: 13px; line-height: 1.5; }
+.column.side .action { gap: 8px; margin-top: 12px; }
+.column.side .plan-control { gap: 12px; }
+.column.side button {
+  min-height: var(--control-height); padding: 8px 12px; font-size: 13px; line-height: 1.25;
+  border-radius: var(--control-radius);
+}
+.column.side select,
+.column.side input[type="text"],
+.column.side input[type="number"] {
+  height: var(--control-height); padding: 8px 10px; font-size: 14px; line-height: 1.25;
+  border-radius: var(--control-radius);
+}
+.column.side select { max-width: none; }
 /* Eine Karte, deren Überschrift rechts einen Knopf trägt (zum Beispiel Messplan leeren). */
-.cards-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline;
-  justify-content: space-between; margin-bottom: 6px; }
+.cards-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-start;
+  justify-content: space-between; margin-bottom: 10px; }
 .cards-head h2 { margin: 0; }
-.cards-head button { font-size: 11.5px; padding: 4px 9px; }
+.column.side .cards-head h2 { font-size: 16px; line-height: 1.35; }
+.column.side .cards-head button { flex: 0 0 auto; font-size: 13px; }
 .note { margin: 0 0 10px; color: var(--text-mild); font-size: 12.5px; }
 .warning { margin: 0 0 10px; color: var(--warn, #b42318); font-size: 12.5px; }
 .action { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
@@ -351,11 +369,43 @@ details.events-block > summary::marker, details.scoring-history > summary::marke
 .vram-line { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 .vram-line input { flex: 1 1 70px; min-width: 0; padding: 4px 6px; font-size: 12px; }
 .vram-line button { padding: 3px 9px; font-size: 11.5px; }
-.plan { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
-.plan-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.plan-line .name { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
-.plan-line .values { font-size: .8rem; color: var(--text-mild); white-space: nowrap; }
-.plan-line input { flex: 1 1 90px; min-width: 90px; }
+.plan { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.plan-line {
+  display: flex; flex-direction: column; gap: 10px; width: 100%; min-width: 0;
+  padding: 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--base);
+}
+.plan-line .name {
+  flex: none; width: 100%; font: 600 14px/1.4 var(--mono); overflow-wrap: anywhere;
+}
+.plan-value {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px;
+  align-items: center; width: 100%; min-width: 0;
+}
+.plan-value > * { min-width: 0; }
+.plan-value .values {
+  color: var(--text-mild); font: 12px/1.4 var(--mono); white-space: normal; overflow-wrap: anywhere;
+}
+.plan-value input[type="text"],
+.plan-value input[type="number"],
+.plan-value select,
+.plan-value .auto-int { width: 100%; min-width: 0; }
+.plan-value .auto-int {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; align-items: center;
+}
+.plan-value .auto-int input[type="checkbox"] { width: 18px; height: 18px; }
+.plan-value .auto-int input[type="number"] { width: 100%; }
+.plan-value button { min-width: 0; white-space: nowrap; }
+.plan-value .plan-remove-value {
+  width: var(--control-height); min-width: var(--control-height); height: var(--control-height);
+  padding: 0; font-size: 18px; line-height: 1;
+}
+.plan-value .plan-basket { justify-self: stretch; }
+.plan-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+.plan-actions .plan-add { flex: 1 1 140px; }
+.plan-actions .plan-remove-option {
+  flex: 0 0 var(--control-height); width: var(--control-height); min-width: var(--control-height);
+  height: var(--control-height); margin-left: auto; padding: 0; font-size: 18px; line-height: 1;
+}
 .auto-int { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .auto-int input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--accent, #2563eb); cursor: pointer; }
 .auto-int input[type=number] { width: 100px; }
@@ -364,7 +414,24 @@ details.events-block > summary::marker, details.scoring-history > summary::marke
 .bench-cell input { width: 15px; height: 15px; accent-color: var(--accent, #2563eb); cursor: pointer; }
 .badge { font-size: .7rem; border: 1px solid var(--edge); border-radius: 999px; padding: 1px 7px;
   margin-left: 6px; color: var(--text-mild); }
-.plan-control { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+/* The measurement card is a vertical form, not a row of unrelated controls. */
+.plan-card .cards-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.plan-card .cards-head button { width: 100%; }
+.plan-card .plan-control { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.plan-card .plan-control .field { width: 100%; }
+.plan-card .plan-control .field > span { font-size: 11px; line-height: 1.4; }
+.plan-card .plan-control input[type="number"] { width: 100%; }
+.plan-card .plan-control .switch-field {
+  flex-direction: row; align-items: center; gap: 8px; font-size: 13px; line-height: 1.4;
+}
+.plan-card .plan-control .switch-field input { flex: 0 0 auto; width: 18px; height: 18px; }
+.plan-card .action {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch;
+}
+.plan-card .action > button { width: 100%; white-space: normal; }
+.plan-card .action > .link { grid-column: 1 / -1; justify-self: start; font-size: 14px; }
+.plan-card #auto-note { margin-top: 10px; font-size: 13px; }
 
 .sweep { margin-top: 12px; font-size: 12.5px; }
 .progress { height: 6px; background: var(--neutral-surface); border-radius: 999px; overflow: hidden; margin: 8px 0; }
@@ -397,8 +464,6 @@ details.events.small summary { cursor: pointer; color: var(--text-mild); }
   .line .tun { grid-column: 1 / -1; }
   .line .verdict { grid-column: 1 / -1; }
   .line .bench-cell { grid-column: 1 / -1; justify-self: start; }
-  .plan-line { grid-template-columns: 1.2fr repeat(3, minmax(44px, .6fr)) 30px; }
-  .plan-line.test { grid-template-columns: 1.2fr minmax(0, 1fr) 30px 84px; }
 }
 
 /* Die Gesamtbewertung: das Wichtigste am Lauf, deshalb oben und in großen Zahlen. */
@@ -534,3 +599,17 @@ button.gruen { background: var(--ok); border-color: var(--ok); color: #fff; }
 .score-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .score-num { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
 .score-line input[type="checkbox"] { flex: none; }
+
+@media (max-width: 480px) {
+  .plan-card .action { grid-template-columns: minmax(0, 1fr); }
+  .plan-card .action > .link { grid-column: auto; }
+  .plan-value { grid-template-columns: minmax(0, 1fr) auto; }
+  .plan-value .plan-basket { grid-column: 1 / -1; width: 100%; white-space: normal; }
+  .plan-value.package-value > input,
+  .plan-value.package-value > select,
+  .plan-value.package-value > .auto-int { grid-column: 2; }
+}
+
+@media (pointer: coarse) {
+  :root { --control-height: 44px; }
+}

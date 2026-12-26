@@ -871,7 +871,7 @@ function planBasketButton(name, aktuellerWert, klasse) {
                                 z.opt.uebernehmbar !== false);
   if (!hit) return null;
   const knopf = document.createElement("button");
-  knopf.className = "secondary";
+  knopf.className = "secondary plan-basket";
   knopf.textContent = t("ui.plan.over_take");
   knopf.title = t("ui.plan.over_take_title") +
     (klasse === "engine" ? " " + t("ui.plan.over_take_engine_restart") : "");
@@ -1231,41 +1231,49 @@ function planZeile(eintrag) {
   titel.title = eintrag.flaggen
     ? (eintrag.flaggen.map((f) => f.name + " = " + f.wert).join(", ")) : "";
   zeile.append(titel);
+  let dazu = null;
 
   if (eintrag.flaggen) {
     // Ein Paket aus Stratas Tabelle: jede Flagge mit ihrem Wert, alles zusammen veränderbar.
     for (const flag of eintrag.flaggen) {
+      const wertzeile = document.createElement("div");
+      wertzeile.className = "plan-value package-value";
       const beschriftung = document.createElement("span");
       beschriftung.className = "values";
       beschriftung.textContent = flag.name + " =";
       const treffer = state.options.find((z) => z.opt.name === flag.name);
       const feld = planWertFeld(treffer ? treffer.opt : null, flag.wert,
                                 (neu) => { flag.wert = neu; planSecure(); });
-      zeile.append(beschriftung, feld);
+      wertzeile.append(beschriftung, feld);
       const direkt = planBasketButton(flag.name, () => flag.wert, flag.klasse);
-      if (direkt) zeile.append(direkt);
+      if (direkt) wertzeile.append(direkt);
+      zeile.append(wertzeile);
     }
   } else {
     const treffer = state.options.find((z) => z.opt.name === eintrag.name);
     (eintrag.werte || []).forEach((wert, stelle) => {
+      const wertzeile = document.createElement("div");
+      wertzeile.className = "plan-value";
       const feld = planWertFeld(treffer ? treffer.opt : null, wert,
                                 (neu) => { eintrag.werte[stelle] = neu; planSecure(); });
       const raus = document.createElement("button");
-      raus.className = "secondary";
+      raus.className = "secondary plan-remove-value";
       raus.textContent = "✕";
       raus.title = t("ui.plan.path_title");
+      raus.ariaLabel = t("ui.plan.path_title");
       raus.addEventListener("click", () => {
         eintrag.werte.splice(stelle, 1);
         if (!eintrag.werte.length) state.measurePlan.delete(eintrag.name);
         planShow();
       });
-      zeile.append(feld, raus);
+      wertzeile.append(feld, raus);
       const direkt = planBasketButton(eintrag.name, () => eintrag.werte[stelle], eintrag.klasse);
-      if (direkt) zeile.append(direkt);
+      if (direkt) wertzeile.append(direkt);
+      zeile.append(wertzeile);
     });
     if ((eintrag.werte || []).length < 10) {
-      const dazu = document.createElement("button");
-      dazu.className = "secondary";
+      dazu = document.createElement("button");
+      dazu.className = "secondary plan-add";
       dazu.textContent = t("ui.plan.wert_hinzu");
       dazu.title = t("ui.plan.wert_hinzu.title");
       dazu.addEventListener("click", () => {
@@ -1274,15 +1282,19 @@ function planZeile(eintrag) {
         eintrag.werte.push(vorschlag[neueStelle] !== undefined ? vorschlag[neueStelle] : "");
         planShow();
       });
-      zeile.append(dazu);
     }
   }
   const weg = document.createElement("button");
-  weg.className = "secondary";
+  weg.className = "secondary plan-remove-option";
   weg.textContent = "✕";
   weg.title = t("ui.plan.path_title");
+  weg.ariaLabel = t("ui.plan.path_title");
   weg.addEventListener("click", () => { state.measurePlan.delete(eintrag.name); planShow(); });
-  zeile.append(weg);
+  const aktionen = document.createElement("div");
+  aktionen.className = "plan-actions";
+  if (dazu) aktionen.append(dazu);
+  aktionen.append(weg);
+  zeile.append(aktionen);
   return zeile;
 }
 
