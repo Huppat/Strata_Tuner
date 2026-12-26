@@ -511,7 +511,8 @@ function lineBuild(line) {
   const newCell = document.createElement("div");
   newCell.className = "new-value";
   newCell.title = t("ui.new.title", { regel: opt.regel ? t("ui.default.check", { regel: opt.regel }) : "" });
-  if (verdict.anwendbar) newCell.append(inputBuild(opt, line.aktuell));
+  const input = verdict.anwendbar ? inputBuild(opt, line.aktuell) : null;
+  if (input) newCell.append(input);
   // Die Grafikspeicher-Rückgabe ist eine Einzelaktion auf den laufenden Server: sie hängt an dieser
   // Zeile, weil sie ohne jeden Neustart passiert und sonst nirgends im Weg steht.
   if (opt.name === "--vram-elastic" && verdict.anwendbar && state.port) newCell.append(vramLineBuild());
@@ -563,6 +564,22 @@ function lineBuild(line) {
     bench.append(haekchen);
   }
   nodes.append(bench);
+
+  // The Basket column is the only direct config action in the option list. It is a checkbox
+  // like Bench: ticking it adds the current input value, Apply remains the only write step.
+  const basketCell = document.createElement("div");
+  basketCell.className = "basket-cell";
+  const basketCheckbox = basketHakchen(opt, verdict,
+    () => input && input.basketWert ? input.basketWert() : "");
+  if (basketCheckbox && input) {
+    const feldMitEreignis = input.basketFeld || input;
+    feldMitEreignis.addEventListener("change", () => {
+      if (basketCheckbox.checked) basketWertUebernehmen(basketCheckbox, opt,
+        () => input.basketWert ? input.basketWert() : "");
+    });
+  }
+  if (basketCheckbox) basketCell.append(basketCheckbox);
+  nodes.append(basketCell);
   return nodes;
 }
 
@@ -640,14 +657,12 @@ function defaultValueValue(opt, current) {
 }
 
 function inputBuild(opt, current) {
-  const mitFeld = (feld, wertLesen) => {
-    if (opt.uebernehmbar === false || opt.klasse === "anfrage") return feld;
-    const direkt = planBasketButton(opt.name, wertLesen, opt.klasse);
-    if (!direkt) return feld;
-    const frame = document.createElement("div");
-    frame.className = "option-input";
-    frame.append(feld, direkt);
-    return frame;
+  // The value stays in its own input cell. The new Basket column reads it only when its
+  // checkbox is ticked, so the option list does not collect another button in every row.
+  const mitFeld = (feld, wertLesen, feldImDokument = feld) => {
+    feld.basketWert = wertLesen;
+    if (feldImDokument !== feld) feld.basketFeld = feldImDokument;
+    return feld;
   };
   if (opt.typ === "bool") {
     const field = document.createElement("select");
@@ -815,7 +830,7 @@ function inputBuild(opt, current) {
     field.setAttribute("list", listing.id);
     const fragment = document.createDocumentFragment();
     fragment.append(field, listing);
-    return mitFeld(fragment, () => field.value);
+    return mitFeld(fragment, () => field.value, field);
   }
   return mitFeld(field, () => field.value);
 }
@@ -894,10 +909,53 @@ function planBasketButton(name, aktuellerWert, klasse) {
   return knopf;
 }
 
+function basketWertUebernehmen(hakchen, opt, wertLesen) {
+  const change = direktUebernehmen(opt.name, wertLesen(), {
+    klasse: opt.klasse, uebernehmbar: opt.uebernehmbar, aktion: liveAction(opt),
+  });
+  if (!change) {
+    hakchen.checked = false;
+    const meldung = $("result");
+    if (meldung) {
+      meldung.classList.remove("hidden");
+      meldung.textContent = t("ui.basket.empty_value");
+    }
+  }
+  basketHaekchenSynchronisieren();
+  return change;
+}
+
+function basketHakchen(opt, verdict, wertLesen) {
+  if (!verdict || !verdict.anwendbar || opt.uebernehmbar === false || opt.klasse === "anfrage") return null;
+  const hakchen = document.createElement("input");
+  hakchen.type = "checkbox";
+  hakchen.className = "basket-haekchen";
+  hakchen.dataset.name = opt.name;
+  hakchen.checked = state.basket.has(opt.name);
+  hakchen.title = t("ui.column.basket.tip");
+  hakchen.ariaLabel = t("ui.column.basket.tip");
+  hakchen.addEventListener("change", () => {
+    if (hakchen.checked) basketWertUebernehmen(hakchen, opt, wertLesen);
+    else {
+      state.basket.delete(opt.name);
+      bodyShow();
+      basketHaekchenSynchronisieren();
+    }
+  });
+  return hakchen;
+}
+
+function basketHaekchenSynchronisieren() {
+  for (const hakchen of document.querySelectorAll(".basket-haekchen")) {
+    hakchen.checked = state.basket.has(hakchen.dataset.name);
+  }
+}
+
 function bodyShow() {
   const container = $("body");
   container.innerHTML = "";
   planSecure();
+  basketHaekchenSynchronisieren();
   if (!state.basket.size) {
     container.innerHTML = `<p class="empty">${t("ui.basket.empty")}</p>`;
     $("apply").disabled = true;

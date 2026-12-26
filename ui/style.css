@@ -222,7 +222,7 @@ main.view {
   /* Alles in Anteilen statt in festen Mindestbreiten: eine 7-Spalten-Zeile darf nie
    breiter werden als ihr Bereich (vorher 980 px Zwang, der rechts hinauslief). */
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 2.2fr) minmax(0, .95fr) minmax(0, .8fr)
-       minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1.25fr) minmax(0, 42px);
+       minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1.25fr) minmax(0, 42px) minmax(0, 58px);
   gap: 10px; align-items: center;
 }
 .line > * { min-width: 0; overflow-wrap: anywhere; }
@@ -266,17 +266,6 @@ main.view {
 }
 .today .score { color: var(--text); }
 .new-value input, .new-value select { width: 100%; }
-/* The input and its explicit basket action share one cell without making the row wider. */
-.option-input {
-  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
-  width: 100%; min-width: 0;
-}
-.option-input > :not(.plan-basket) { flex: 1 1 120px; min-width: 0; }
-.option-input > .plan-basket { flex: 0 0 auto; white-space: normal; }
-.option-input > div {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
-}
-.option-input input, .option-input select { width: 100%; }
 .class-name {
   font-size: 10.5px; padding: 3px 7px; border-radius: 999px; white-space: nowrap;
   background: var(--neutral-surface); color: var(--neutral); text-align: center;
@@ -423,6 +412,9 @@ details.events-block > summary::marker, details.scoring-history > summary::marke
 .bench-cell { justify-self: center; text-align: center; }
 .bench-cell:empty::after { content: "·"; color: var(--text-mild); }
 .bench-cell input { width: 15px; height: 15px; accent-color: var(--accent, #2563eb); cursor: pointer; }
+.basket-cell { justify-self: center; text-align: center; }
+.basket-cell:empty::after { content: "·"; color: var(--text-mild); }
+.basket-cell input { width: 15px; height: 15px; accent-color: var(--accent, #2563eb); cursor: pointer; }
 .badge { font-size: .7rem; border: 1px solid var(--edge); border-radius: 999px; padding: 1px 7px;
   margin-left: 6px; color: var(--text-mild); }
 
@@ -475,6 +467,7 @@ details.events.small summary { cursor: pointer; color: var(--text-mild); }
   .line .tun { grid-column: 1 / -1; }
   .line .verdict { grid-column: 1 / -1; }
   .line .bench-cell { grid-column: 1 / -1; justify-self: start; }
+  .line .basket-cell { grid-column: 1 / -1; justify-self: start; }
 }
 
 /* Die Gesamtbewertung: das Wichtigste am Lauf, deshalb oben und in großen Zahlen. */

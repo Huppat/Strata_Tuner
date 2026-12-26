@@ -1099,6 +1099,11 @@ CONFIG_OPTS: tuple[Opt, ...] = (
         base_value="option.sampling_min_p.base_value",
         result="option.sampling_min_p.result",
         origin="option.sampling_min_p.origin"),
+    Opt("sampling.presence_penalty", "sampling", "option.presence_penalty.text",
+        "zahl", "server", min=0.0, regel="num>=0", tip=(0.0, 1.0), answer="different", families=ALL_ITEMS_FAMILIES,
+        default="option.presence_penalty.default",
+        result="option.presence_penalty.result",
+        origin="option.sampling_presence_penalty.origin"),
     Opt("reasoning_budget_tokens", "sampling", "option.reasoning_budget_tokens.text",
         "int", "live", min=0, regel="int>=0", tip=(0, 8192), answer="longer", families=ALL_ITEMS,
         default="option.reasoning_budget_tokens.default",
@@ -1521,6 +1526,7 @@ STEPS: dict[str, str] = {
     "min_p": "0.01",
     "repetition_penalty": "0.1",
     "presence_penalty": "0.1",
+    "sampling.presence_penalty": "0.1",
     "frequency_penalty": "0.1",
 }
 
@@ -1634,7 +1640,7 @@ SPEED = {
     "--pcie-frac", "--pcie-mode", "--ram-keep-gib",
     # was die Anfrage erzeugen muss
     "reasoning_budget_tokens", "reasoning_effort", "max_tokens", "--greedy",
-    "repetition_penalty", "presence_penalty", "frequency_penalty",
+    "repetition_penalty", "presence_penalty", "frequency_penalty", "sampling.presence_penalty",
     # die Umgebungs-Schalter der Engine für ihre eigenen Tempowege
     "STRATA_COLD_OVERLAP", "STRATA_DEFAULTS", "STRATA_INK_TAIL_SKIP", "STRATA_IO_PF_GATE",
     "STRATA_IO_PF_THREADS",

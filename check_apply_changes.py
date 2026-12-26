@@ -52,6 +52,7 @@ def base_option_goes_not_into_the_config() -> list[str]:
         answer = tuner.apply(str(path),
                                 [{"name": "reasoning_effort", "klasse": "live", "wert": "high"},
                                  {"name": "sampling.temperature", "klasse": "live", "wert": "0.4"},
+                                 {"name": "sampling.presence_penalty", "klasse": "server", "wert": "1.2"},
                                  {"name": "presence_penalty", "klasse": "anfrage", "wert": "1.2"}],
                                 new_start=False)
         log = {e["name"]: str(e.get("erg", "")) for e in answer["protokoll"]}
@@ -60,6 +61,8 @@ def base_option_goes_not_into_the_config() -> list[str]:
             findings.append(f"reasoning_effort: {log.get('reasoning_effort')!r}")
         if not log.get("sampling.temperature", "").startswith("set"):
             findings.append(f"sampling.temperature: {log.get('sampling.temperature')!r}")
+        if not log.get("sampling.presence_penalty", "").startswith("set"):
+            findings.append(f"sampling.presence_penalty: {log.get('sampling.presence_penalty')!r}")
         if not log.get("presence_penalty", "").startswith("refused"):
             findings.append(f"presence_penalty (pro Anfrage) wird angenommen: {log.get('presence_penalty')!r}")
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -67,6 +70,8 @@ def base_option_goes_not_into_the_config() -> list[str]:
             findings.append(f"reasoning_effort in der Datei: {data.get('reasoning_effort')!r}")
         if (data.get("sampling") or {}).get("temperature") != 0.4:
             findings.append(f"temperature im sampling-Block: {(data.get('sampling') or {}).get('temperature')!r}")
+        if (data.get("sampling") or {}).get("presence_penalty") != 1.2:
+            findings.append(f"presence_penalty im sampling-Block: {(data.get('sampling') or {}).get('presence_penalty')!r}")
         if "presence_penalty" in data:
             findings.append("presence_penalty steht in der Datei, obwohl es nur in der Anfrage steht")
         if sorted(data) != sorted(json.loads(path.read_text(encoding='utf-8'))):
@@ -82,6 +87,7 @@ def options_list_knows_the_apply() -> list[str]:
 
     for name, class_name, expects in (("reasoning_effort", "live", True),
                                    ("sampling.temperature", "live", True),
+                                   ("sampling.presence_penalty", "server", True),
                                    ("presence_penalty", "anfrage", False),
                                    ("drafting", "server", True),
                                    ("--kv-grow", "engine", True)):

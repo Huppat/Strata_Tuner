@@ -696,12 +696,12 @@ def options_for(path: str) -> dict:
     # demselben Namen in beiden Klassen da. Zwei Zeilen wären Doppelmessungen auf einem Wert —
     # die Anfrage-Zeile fällt deshalb weg, solange es die passende Config-Zeile gibt. Im Katalog
     # bleibt sie, damit Prüflauf und Messlauf ihre Werte weiter erreichen.
-    live_grund = {l["opt"]["name"].split(".", 1)[-1] for l in lines
-                  if l["opt"]["klasse"] == "live" and l["urteil"].get("anwendbar")}
-    if live_grund:
+    config_grund = {l["opt"]["name"].split(".", 1)[-1] for l in lines
+                    if l["opt"]["klasse"] in ("live", "server") and l["urteil"].get("anwendbar")}
+    if config_grund:
         lines = [l for l in lines if not (l["opt"]["klasse"] == "anfrage"
                                           and l["urteil"].get("anwendbar")
-                                          and l["opt"]["name"] in live_grund)]
+                                          and l["opt"]["name"] in config_grund)]
     return {"config": {k: v for k, v in data.items() if not k.startswith("_")},
             "pfad": path, "engine": {k: v for k, v in info.items() if k not in ("args", "env")},
             "karten": environment.cards, "optionen": lines,

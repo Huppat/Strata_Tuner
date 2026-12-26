@@ -209,4 +209,6 @@ def check(opt: Opt, u: Environment, *, action: str = "") -> Verdict:
             warning, values = "apply.warning.spec", {"spec": int(n)}
     if opt.name == "--pcie-frac" and 0 < u.grafikspeicher_mib < 24000:
         warning = "apply.warning.pcie_frac"
+    if opt.name == "sampling.presence_penalty" and strata_io.is_nemochonk_pack(u.konfig):
+        warning = "apply.warning.nemo_presence_penalty"
     return Verdict(True, "", warning, values=values)
