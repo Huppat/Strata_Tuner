@@ -12,6 +12,7 @@ steht ausdrücklich mit dem Vermerk „nicht gemessen“ da.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -427,15 +428,22 @@ class AutoRun(sweep.Run):
             yield list(self.kombination)
 
     def _candidate_scored(self, variants: list[sweep.Change], verdict: dict) -> None:
-        """Für die Combination zählt der eingetragene Ausschlag, nicht die wirksame Schwelle.
+        """Nur ein positiver, qualitaetlich unbedenklicher Gewinn kommt in die Combination.
 
-        Die wirksame Schwelle ist das größere aus Ausschlag und Basisrauschen: bei dem Rauschen
-        des Laufes vom 22.12.2026, 01:57 Uhr (38,5 %) galt kein Kandidat als „genommen", und die
-        Combination fiel ganz aus — der Nutzer bekam nie gemessen, was zusammen wirkt."""
+        Es gibt keine Mindestschwelle und kein Rauschen als Sperre. Die manuelle Auswahl
+        und die spätere Uebernahme bleiben ausdrueckliche Entscheidungen des Nutzers."""
         if self._group_after_measured or self._current_option is None:
             return
+        if not isinstance(verdict, dict) or not verdict.get("nimmt"):
+            return
         gain = verdict.get("gewinn")
-        if gain is None or gain < self.swing:
+        if not isinstance(gain, (int, float)) or isinstance(gain, bool):
+            return
+        try:
+            finite = math.isfinite(gain)
+        except (TypeError, ValueError, OverflowError):
+            return
+        if not finite or gain <= 0:
             return
         for change in variants:
             if not any(a.name == change.name and a.class_name == change.class_name

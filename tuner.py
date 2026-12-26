@@ -1646,8 +1646,7 @@ class Treatment(BaseHTTPRequestHandler):
                                         values={"anzahl": count, "grenze": sweep.CANDIDATES_LIMIT})}
         run = sweep.start(config_path=k["pfad"], group=group, vary=vary,
                             mode=sweep.Run.MODE_APPLY_CHANGES, rounds=int(k.get("runden", sweep.ROUNDS_DEFAULT_VALUE)),
-                            threshold=float(k.get("schwelle", 3.0)), keys=k.get("schluessel"),
-                            profil=k.get("profil") or _profil_for(k["pfad"]))
+                            keys=k.get("schluessel"), profil=k.get("profil") or _profil_for(k["pfad"]))
         return {"ok": True, "kandidaten": count, "gruppe": [a.description() for a in group],
                 "variiere": [x.description() for x in vary],
                 "knopfe": [x.description() for x in vary] + [a.description() for a in group]}
@@ -1773,8 +1772,8 @@ class Treatment(BaseHTTPRequestHandler):
         run = auto_tune.AutoRun(
             options=chosen, config_path=path, group=[], vary=[],
             mode=sweep.Run.MODE_APPLY_CHANGES, rounds=int(k.get("runden", sweep.ROUNDS_DEFAULT_VALUE)),
-            threshold=float(k.get("schwelle", 3.0)), keys=k.get("schluessel"),
-            time_budget_s=time, profil=k.get("profil") or _profil_for(path))
+            keys=k.get("schluessel"), time_budget_s=time,
+            profil=k.get("profil") or _profil_for(path))
         sweep.RUNS[run.config_path] = run
         faden = threading.Thread(target=run.durchlauf, daemon=True)
         faden.start()

@@ -107,6 +107,19 @@ def winners_end_up_in_the_group() -> None:
                               vary=[], mode=sweep.Run.MODE_APPLY_CHANGES, rounds=3, threshold=3.0)
     tip = offers[0]
     run._current_option = tip
+    run._candidate_scored(list(tip.candidates()[0]), {"nimmt": True, "gewinn": 0.5})
+    if not run.kombination:
+        raise AssertionError("ein kleiner positiver Gewinn kommt nicht in die Combination")
+    run.kombination.clear()
+    run._candidate_scored(list(tip.candidates()[0]), {"nimmt": False, "gewinn": 50.0})
+    if run.kombination:
+        raise AssertionError("ein nicht empfohlener Kandidat kommt in die Combination")
+    run._candidate_scored(list(tip.candidates()[0]), {"nimmt": True, "gewinn": float("nan")})
+    if run.kombination:
+        raise AssertionError("ein NaN-Gewinn kommt in die Combination")
+    run._candidate_scored(list(tip.candidates()[0]), {"nimmt": True, "gewinn": 10 ** 10000})
+    if run.kombination:
+        raise AssertionError("ein überlaufender Gewinn kommt in die Combination")
     run._change_at_the_gain(list(tip.candidates()[0]))
     if not run.group:
         raise AssertionError("„Gruppe speichern“ bekommt nach einem Gewinner nichts angeboten")
@@ -204,10 +217,10 @@ def option_table_of_other_version() -> list[str]:
 
 
 def rounds_default_value_and_noise_warn() -> list[str]:
-    """Fünf Runden statt drei: das Rauschen der Basis ist die Vergleichsschwelle, also macht eine
-    mittlere Basis den Lauf brauchbar. Die Vorgabe steht an einer Stelle im Programm
-    (`sweep.RUNDEN_VORGABE`), die Seite holt sie sich vom Helfer — nicht noch einmal im Bildschirm.
-    Dazu die Rauschwarnung im Lauf-stand, damit beide Seiten sie zeigen können."""
+    """Fünf Runden als Standard; Rauschen ist nur ein Hinweis im Lauf-stand.
+
+    Die Vorgabe steht an einer Stelle im Programm (`sweep.ROUNDS_DEFAULT_VALUE`), die Seite holt
+    sie sich vom Helfer. Eine wirksame Schwelle wird im neuen Stand nicht mehr erzeugt."""
     import inspect
 
     import sweep
@@ -225,6 +238,8 @@ def rounds_default_value_and_noise_warn() -> list[str]:
     run = sweep.Run(config_path=str(REAL_CONFIG), group=[], vary=[], mode=sweep.Run.MODE_APPLY_CHANGES)
     run.noise_percent = 36.5
     state = run.state()
+    if "schwelle_wirksam" in state:
+        findings.append("der neue Lauf-stand enthält noch eine wirksame Schwelle")
     if state.get("rauschen_warnt") is not True:
         findings.append(f"36,5 % Rauschen warnen im Lauf-stand nicht: {state.get('rauschen_warnt')}")
     run.noise_percent = 4.0
@@ -323,10 +338,60 @@ def heim_zeigt_als_welle() -> list[str]:
     return findings
 
 
+def saved_run_reading_is_tolerant() -> list[str]:
+    """Kaputte Altdateien werden uebersprungen, lesbare bleiben sichtbar."""
+    import sweep
+
+    findings: list[str] = []
+    with tempfile.TemporaryDirectory() as temporary:
+        folder = Path(temporary)
+        old_folder = sweep.WORK_FOLDER
+        try:
+            sweep.WORK_FOLDER = folder
+            (folder / "lauf-gut.json").write_text(json.dumps({
+                "lauf_id": "gut", "status": "done", "pfad": "/pfad/config.json",
+                "ergebnisse": [], "gruppe": [], "bewertung": {},
+            }), encoding="utf-8")
+            (folder / "lauf-struktur.json").write_text(json.dumps({
+                "lauf_id": "struktur", "status": "done", "pfad": "/pfad/config.json",
+                "ergebnisse": None, "gruppe": None, "bewertung": [],
+            }), encoding="utf-8")
+            (folder / "lauf-kaputt.json").write_text("{kaputt", encoding="utf-8")
+            (folder / "lauf-liste.json").write_text("[]", encoding="utf-8")
+            kaputte_eintraege = {
+                "lauf_id": "eintraege", "status": "done", "pfad": "/pfad/config.json",
+                "ergebnisse": [None, 4, {"knopf": "gut", "messung": {}, "urteil": {}}],
+                "ereignisse": [None, "ok"], "gruppe": None, "basis": [],
+            }
+            (folder / "lauf-eintraege.json").write_text(json.dumps(kaputte_eintraege), encoding="utf-8")
+            (folder / "letzter-lauf.json").write_text("[]", encoding="utf-8")
+            listed = sweep.runs_read()
+            identifiers = {entry.get("lauf_id") for entry in listed}
+            if not {"gut", "struktur"}.issubset(identifiers):
+                findings.append(f"lesbare Altlaeufe fehlen in der Liste: {identifiers}")
+            if "kaputt" in identifiers or "liste" in identifiers:
+                findings.append(f"kaputte Altdatei wurde nicht uebersprungen: {identifiers}")
+            if not isinstance(sweep.run_read("gut"), dict) or sweep.run_read("gut").get("lauf_id") != "gut":
+                findings.append("eine lesbare Altdatei liest sich nicht als Dictionary")
+            if sweep.run_read("liste"):
+                findings.append("eine JSON-Liste wird als Lauf gelesen")
+            bereinigt = sweep.run_read("eintraege")
+            if len(bereinigt.get("ergebnisse", [])) != 1 or bereinigt.get("ereignisse") != ["ok"]:
+                findings.append("kaputte Laufblöcke werden nicht im Speicher bereinigt")
+            if json.loads((folder / "lauf-eintraege.json").read_text(encoding="utf-8")) != kaputte_eintraege:
+                findings.append("das Lesen hat eine alte Laufdatei umgeschrieben")
+            if sweep.last_state():
+                findings.append("ein kaputter letzter Stand wird als Lauf gelesen")
+        finally:
+            sweep.WORK_FOLDER = old_folder
+    return findings
+
+
 def main() -> int:
     _Import_prepare(sys.argv[1] if len(sys.argv) > 1 else None)
     findings = 0
     for nam, probe in (("Prüfwerte in der Messanfrage", live_candidates_go_into_the_request),
+                       ("Kaputte Altlaeufe werden uebersprungen", saved_run_reading_is_tolerant),
                        ("Tabelle einer anderen Fassung", option_table_of_other_version),
                        ("Lauf ohne Pfad nennt die Config", run_without_path_names_the_Config),
                        ("Runden-Vorgabe und Rauschwarnung", rounds_default_value_and_noise_warn),

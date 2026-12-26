@@ -6,8 +6,9 @@ Ablauf eines Laufes:
   2. Die Gruppe der geänderten Werte gemeinsam einstellen und messen. Ein Wertebereich variiert
      dabei genau diese eine Option; die übrigen Änderungen bleiben in jedem Kandidaten gesetzt.
   3. Am Ende die Ergebnisse nebeneinander stellen und eine Gesamtbewertung schicken (Tempo,
-     Antwortqualität, Empfehlung); genommen wird nur, was über dem eigenen Rauschen liegt und die
-     drei Testanfragen weiter beantwortet. Angewendet wird erst auf Knopfdruck.
+     Antwortqualität, Empfehlung). Ein positiver Gewinn ist eine Empfehlung; Rauschen ist nur ein
+     Hinweis und sperrt weder eine Empfehlung noch die manuelle Auswahl. Angewendet wird erst auf
+     Knopfdruck.
 
 Gemessen wird gegen das laufende Modell auf dem freien Port — die Engine wird nicht für die Basis
 angehalten, sondern erst für die Kandidaten. Das Modell aus einem früheren Tuner-Lauf wird dabei
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import copy
 import itertools
+import math
 import re
 import json
 import shutil
@@ -37,6 +39,43 @@ import language
 
 WORK_FOLDER = Path(__file__).resolve().parent / "laeufe"
 CANDIDATES_LIMIT = 24
+
+
+def _finite_float(value: Any, default: float = 0.0) -> float:
+    """Eine endliche Zahl aus Metadaten; kaputte Altwerte bekommen den Standard."""
+    if isinstance(value, bool):
+        return default
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return number if math.isfinite(number) else default
+
+
+def _current_results(base: Any, results: Any) -> list[dict[str, Any]]:
+    """Laufblöcke für die Anzeige mit den aktuellen Messregeln neu bewerten.
+
+    Die geladene Datei wird nicht verändert. Ein altes ``nimmt`` oder eine alte
+    Schwelle darf eine neue Empfehlung nicht erfinden; ein fehlender Messblock
+    bekommt dagegen kein altes positives Urteil mehr.
+    """
+    if not isinstance(results, list):
+        return []
+    base = base if isinstance(base, dict) else {}
+    current = []
+    for entry in results:
+        if not isinstance(entry, dict):
+            continue
+        item = dict(entry)
+        measurement = item.get("messung")
+        if isinstance(measurement, dict) and not measurement.get("fehler"):
+            item["urteil"] = measure.current_verdict(base, measurement, item.get("urteil"))
+        else:
+            stored = item.get("urteil") if isinstance(item.get("urteil"), dict) else {}
+            reasons = stored.get("gruende") if isinstance(stored.get("gruende"), list) else []
+            item["urteil"] = {"gewinn": None, "nimmt": False, "gruende": reasons, "felder": {}}
+        current.append(item)
+    return current
 
 
 # --------------------------------------------------------------------------- der Plan
@@ -118,9 +157,8 @@ def values_from_text(value: Any, typ: str) -> list[Any]:
 # --------------------------------------------------------------------------- der Lauf
 
 # Die Runden je Kandidat stehen an einer Stelle: die Seite holt die Vorgabe vom Helfer, der Lauf
-# nimmt sie als Standard, und ein dritter Ort in der Oberfläche ist überflüssig. Zwei Runden mehr
-# als früher (Vorgabe war 3): das Rauschen der Basis ist die Vergleichsschwelle des Laufes, also
-# hilft mitzählen mehr als alles andere (21.12.2026, Läufe mit 27,6 % und 36,5 % Rauschen).
+# nimmt sie als Standard. Mehr Runden glätten die Messung; das Rauschen bleibt eine Information
+# und ist keine Vergleichsschwelle.
 ROUNDS_DEFAULT_VALUE = 5
 
 
@@ -162,10 +200,35 @@ class Run:
     def old_values(cls, data: dict[str, Any]) -> dict[str, Any]:
         """Stellt die deutschen Werte eines alten Laufes auf die neuen Namen um; neu geschrieben
         wird die Datei nicht — sie bleibt, wie sie gemessen wurde."""
+        if not isinstance(data, dict):
+            return {}
         data["status"] = cls.OLD_STATE.get(data.get("status"), data.get("status"))
         data["modus"] = cls.OLD_MODE.get(data.get("modus"), data.get("modus"))
         data["status_code"] = cls.OLD_REASON.get(data.get("status_code"),
                                                  data.get("status_code"))
+        # Nur im Speicher normalisieren: alte Dateien bleiben unveraendert. So kann
+        # eine kaputte Struktur die Bildschirmdarstellung nicht zum Absturz bringen.
+        for key in ("ergebnisse", "gruppe", "variiere", "knopfe", "ereignisse"):
+            if key in data and not isinstance(data[key], list):
+                data[key] = []
+        # Ein Laufblock muss ein Objekt sein; Ereignisse sind Textzeilen. Diese
+        # Bereinigung gilt nur für die gelesene Kopie, nicht für die Datei.
+        if isinstance(data.get("ergebnisse"), list):
+            data["ergebnisse"] = [entry for entry in data["ergebnisse"] if isinstance(entry, dict)]
+        if isinstance(data.get("ereignisse"), list):
+            data["ereignisse"] = [entry for entry in data["ereignisse"] if isinstance(entry, str)]
+        for key in ("basis", "bewertung"):
+            if key in data and not isinstance(data[key], dict):
+                data[key] = {}
+        return data
+
+    @classmethod
+    def current_values(cls, data: dict[str, Any]) -> dict[str, Any]:
+        """Altformat lesen und Urteile im Speicher aktuell berechnen."""
+        data = cls.old_values(data)
+        if not isinstance(data, dict):
+            return {}
+        data["ergebnisse"] = _current_results(data.get("basis"), data.get("ergebnisse"))
         return data
 
     def __init__(self, *, config_path: str, group: list[Change], vary: list[Knopf] | None = None,
@@ -178,7 +241,11 @@ class Run:
         self.vary = vary or []            # Wertebereiche, die innerhalb der Gruppe durchlaufen
         self.mode = mode
         self.rounds = int(rounds)
-        self.threshold = float(threshold)
+        # `threshold` bleibt für alte API-Aufrufer lesbar, ist aber keine Entscheidungsgrenze.
+        try:
+            self.threshold = float(threshold)
+        except (TypeError, ValueError):
+            self.threshold = 3.0
         self.keys = keys
         self.profil = profil
         self.pauses_s = float(pauses_s)
@@ -194,7 +261,6 @@ class Run:
         self.candidates_whole = candidate_number(self.vary)
         self.time_budget_s = (float(time_budget_s) * 60.0 if time_budget_s else None)
         self.candidates_duration_s: list[float] = []
-        self.swing = float(threshold)
         self._abort = threading.Event()
         self._worker: strata_io.Worker | None = None
         # Ob der Lauf die echte Config-Datei verändert hat und ob er das laufende Modell angehalten
@@ -213,22 +279,18 @@ class Run:
     # ------------------------------------------------------------------ Fortschritt
 
     def state(self) -> dict[str, Any]:
+        results = _current_results(self.base, self.results)
         return {"lauf_id": self.run_id, "name": self.name, "pfad": self.config_path,
                 "zeitpunkt": time.strftime("%Y-%m-%d %H:%M", time.localtime(self.start_time)),
                 "status": self.status, "status_code": self.status_code,
                 "schritt": self.step, "fortschritt": round(self.fortschritt, 3),
                 "laufzeit_s": round(time.time() - self.start_time, 1), "basis": self.base,
                 "rauschen_warnt": measure.noise_warns(self.noise_percent),
-                "rauschen_prozent": round(self.noise_percent, 2),
-                "schwelle_wirksam": round(measure.threshold_effective(self.swing,
-                                                                   self.noise_percent), 2),
-                "ausschlag": round(self.swing, 2),
-                "ergebnisse": self.results,
+                "rauschen_prozent": round(_finite_float(self.noise_percent), 2),
+                "ergebnisse": results,
                 "ereignisse": self.events[-40:], "modus": self.mode,
                 "kandidaten": self.candidates_whole,
-                "bewertung": measure.whole_verdict(self.base, self.results,
-                                                  threshold=self.swing,
-                                                  noise_percent=self.noise_percent),
+                "bewertung": measure.whole_verdict(self.base, results),
                 "gruppe": [a.description() for a in self.group],
                 "variiere": [k.description() for k in self.vary],
                 "knopfe": [a.description() for a in self.group] + [k.description() for k in self.vary]}
@@ -271,21 +333,15 @@ class Run:
             self.status_code = self.REASON_BASE
             self.status = language.t("sweep.log.baseline_failed", values={"grund": self.base["fehler"]})
             return
-        spread = float(self.base.get("decode_streuung") or 0.0)
-        decode = float(self.base.get("decode_tok_s") or 0.0)
-        self.noise_percent = (spread / decode * 100.0) if decode else 0.0
-        # Verglichen wird gegen den größeren Wert aus eingetragenem Ausschlag und dem Rauschen der
-        # Basis (`messung.schwelle_wirksam`): was unter der Schwankung derselben Konfiguration
-        # bleibt, ist kein Gewinn. Der Ausschlag bleibt darunter die Untergrenze.
-        threshold = self.threshold
-        self.swing = threshold
+        spread = _finite_float(self.base.get("decode_streuung"))
+        decode = _finite_float(self.base.get("decode_tok_s"))
+        self.noise_percent = (spread / decode * 100.0) if decode > 0 else 0.0
+        # Das Rauschen wird nur gemeldet. Es gibt keine Mindestschwelle und keine Rausch-Sperre.
         self._sage(language.t("sweep.log.baseline_summary", values={
-            "decode": f"{decode:.1f}", "rauschen": f"{self.noise_percent:.1f}",
-            "ausschlag": f"{threshold:.1f}"}))
+            "decode": f"{decode:.1f}", "rauschen": f"{self.noise_percent:.1f}"}))
         if measure.noise_warns(self.noise_percent):
             self._sage(language.t("sweep.log.noise_warning", values={
-                "rauschen": f"{self.noise_percent:.1f}",
-                "schwelle": f"{measure.threshold_effective(threshold, self.noise_percent):.1f}"}))
+                "rauschen": f"{self.noise_percent:.1f}" }))
 
         # Die Kandidaten werden der Reihe nach geholt, nicht vorab gesammelt: ein Automatiklauf
         # fuegt seinen Kandidaten (die gewonnene Gruppe) erst hinzu, wenn die Einzelmessungen da sind.
@@ -315,10 +371,8 @@ class Run:
                 result["urteil"] = {"gewinn": None, "nimmt": False, "gruende": [mess.get("fehler", "")],
                                       "felder": {}}
             else:
-                # Die Schwelle ist das größer der beiden: eingetragen oder das Rauschen, das die
-                # Basis in diesem Lauf selbst zeigt (`messung.schwelle_wirksam`).
-                result["urteil"] = measure.compare(self.base, mess, threshold=threshold,
-                                                        noise_percent=self.noise_percent)
+                # Keine Schwelle: ein positiver Gewinn ist eine Empfehlung, Rauschen nur ein Hinweis.
+                result["urteil"] = measure.compare(self.base, mess)
             # Die Speicher- und Expertenzahlen dieses Kandidaten: die Engine schreibt sie in ihre
             # eigene Ausgabe, der Rechnerstand kommt von dort, wo der Kandidat gerade misst.
             result["speicher"] = dict(strata_io.memory_state())
@@ -621,8 +675,7 @@ class Run:
             result["urteil"] = {"gewinn": None, "nimmt": False, "gruende": [mess.get("fehler", "")],
                                   "felder": {}}
         else:
-            result["urteil"] = measure.compare(self.base, mess, threshold=self.threshold,
-                                                    noise_percent=self.noise_percent)
+            result["urteil"] = measure.compare(self.base, mess)
             result["speicher"] = dict(strata_io.memory_state())
             if self._worker:
                 result["speicher"].update(strata_io.memory_from_log(self._worker.log))
@@ -713,15 +766,21 @@ def run_restore(run_id: str, *, run_class: type = Run) -> Run:
     saved = run_read(run_id)
     if not saved:
         raise ValueError(f"kein Lauf mit der Kennung {run_id}")
-    run = run_class(config_path=str(saved.get("pfad") or ""), group=[], vary=[],
-                       mode=Run.MODE_RECHECK,
-                       rounds=int((saved.get("basis") or {}).get("runden") or ROUNDS_DEFAULT_VALUE),
-                       threshold=float(saved.get("ausschlag") or 3.0))
+    config_path = str(saved.get("pfad") or "")
+    if not config_path:
+        raise ValueError(f"der gespeicherte Lauf {run_id} hat keinen Config-Pfad")
+    basis = saved.get("basis") if isinstance(saved.get("basis"), dict) else {}
+    try:
+        rounds = int(basis.get("runden") or ROUNDS_DEFAULT_VALUE)
+    except (TypeError, ValueError, OverflowError):
+        rounds = ROUNDS_DEFAULT_VALUE
+    run = run_class(config_path=config_path, group=[], vary=[],
+                    mode=Run.MODE_RECHECK, rounds=rounds)
     run.run_id = str(saved.get("lauf_id") or run_id)
-    run.base = saved.get("basis") or {}
-    run.results = list(saved.get("ergebnisse") or [])
-    run.noise_percent = float(saved.get("rauschen_prozent") or 0.0)
-    run.swing = float(saved.get("ausschlag") or run.threshold)
+    run.base = basis
+    ergebnisse = saved.get("ergebnisse")
+    run.results = list(ergebnisse) if isinstance(ergebnisse, list) else []
+    run.noise_percent = _finite_float(saved.get("rauschen_prozent"))
     run.candidates_whole = len(run.results)
     return run
 
@@ -754,36 +813,55 @@ def _run_path(run_id: str) -> Path:
 
 
 def runs_read() -> list[dict[str, Any]]:
-    """Alle gespeicherten Messläufe, der neueste zuerst — die Ergebnisseite zeigt sie untereinander."""
+    """Alle gespeicherten Messläufe, der neueste zuerst — die Ergebnisseite zeigt sie untereinander.
+
+    Eine kaputte oder falsch strukturierte Altdatei wird übersprungen. Sie wird nicht
+    umgeschrieben und blockiert keine der anderen, noch lesbaren Läufe.
+    """
     found = []
-    for path in sorted(WORK_FOLDER.glob("lauf-*.json"), reverse=True):
+    try:
+        paths = sorted(WORK_FOLDER.glob("lauf-*.json"), reverse=True)
+    except OSError:
+        return []
+    for path in paths:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            if not isinstance(data, dict):
+                continue
+            data.setdefault("lauf_id", path.stem[len("lauf-"):])
+            data = Run.current_values(data)
+            found.append(_run_short(data))
+        except (OSError, ValueError, TypeError, AttributeError):
             continue
-        data.setdefault("lauf_id", path.stem[len("lauf-"):])
-        data = Run.old_values(data)
-        found.append(_run_short(data))
     return found
 
 
 def _run_short(data: dict[str, Any]) -> dict[str, Any]:
     """Das Nötigste aus einem Lauf für die Liste: Kopfzeile, kein Messblock."""
-    gains = [e.get("urteil", {}).get("gewinn") for e in data.get("ergebnisse", [])
-               if e.get("urteil", {}).get("gewinn") is not None]
+    data = data if isinstance(data, dict) else {}
+    ergebnisse = data.get("ergebnisse") if isinstance(data.get("ergebnisse"), list) else []
+    gains = []
+    for entry in ergebnisse:
+        if not isinstance(entry, dict):
+            continue
+        verdict = entry.get("urteil") if isinstance(entry.get("urteil"), dict) else {}
+        gain = measure._finite_number(verdict.get("gewinn"))
+        if gain is not None:
+            gains.append(gain)
     status = str(data.get("status", ""))
     # Der Grund eines Port-Streffers kommt aus `status_code`; der Satz daneben ist Anzeige. Läufe vor
     # diesem Stand kannten nur den Satz und seine deutsche Vorgabe.
     reason = status if (data.get("status_code") == Run.REASON_PORT
                        or status.startswith("Port belegt")) else ""
+    gruppe = data.get("gruppe") if isinstance(data.get("gruppe"), list) else []
+    bewertung = data.get("bewertung") if isinstance(data.get("bewertung"), dict) else {}
     return {"lauf_id": data.get("lauf_id"), "name": data.get("name", ""),
             "zeitpunkt": data.get("zeitpunkt", ""), "status": status,
             "status_code": data.get("status_code", ""),
             "modus": data.get("modus", ""), "kandidaten": data.get("kandidaten"),
-            "gruppe": data.get("gruppe", []), "ergebnisse": len(data.get("ergebnisse", [])),
-            "grund": reason,
-            "gewinn": max([g for g in gains if isinstance(g, (int, float))], default=None),
-            "bewertung": (data.get("bewertung") or {}).get("kurz", "")}
+            "gruppe": gruppe, "ergebnisse": len(ergebnisse),
+            "grund": reason, "gewinn": max(gains, default=None),
+            "bewertung": bewertung.get("kurz", "")}
 
 
 def path_after_carry(state: dict[str, Any]) -> dict[str, Any]:
@@ -793,6 +871,8 @@ def path_after_carry(state: dict[str, Any]) -> dict[str, Any]:
     einem Umzug nicht falsch bleibt. Der Name eines gespeicherten Laufes ist der Stamm seiner
     Config-Datei; läuft ein Stand ohne das Pfad-Feld ein, wird die Datei über den Namen
     nachgetragen. Ohne Pfad kann die Ergebnisseite gewonnene Werte nicht übernehmen."""
+    if not isinstance(state, dict):
+        return {}
     if state.get("pfad"):
         state["pfad"] = strata_io.heim_lesen(str(state["pfad"]))
     elif state.get("name"):
@@ -808,8 +888,11 @@ def run_read(run_id: str) -> dict[str, Any]:
     if not path.is_file():
         return {}
     try:
-        return path_after_carry(Run.old_values(json.loads(path.read_text(encoding="utf-8"))))
-    except (OSError, ValueError):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return {}
+        return path_after_carry(Run.current_values(data))
+    except (OSError, ValueError, TypeError, AttributeError):
         return {}
 
 
@@ -842,8 +925,9 @@ def runs_delete(ids: list[str]) -> dict[str, Any]:
     marker = WORK_FOLDER / "letzter-lauf.json"
     if marker.is_file():
         try:
-            shown = str(json.loads(marker.read_text(encoding="utf-8")).get("lauf_id", ""))
-        except (OSError, ValueError):
+            marker_data = json.loads(marker.read_text(encoding="utf-8"))
+            shown = str(marker_data.get("lauf_id", "")) if isinstance(marker_data, dict) else ""
+        except (OSError, ValueError, TypeError, AttributeError):
             shown = ""
         if shown in wanted:
             marker.unlink()
@@ -854,7 +938,10 @@ def last_state() -> dict[str, Any]:
     path = WORK_FOLDER / "letzter-lauf.json"
     if path.is_file():
         try:
-            return path_after_carry(json.loads(path.read_text(encoding="utf-8")))
-        except (OSError, ValueError):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                return {}
+            return path_after_carry(Run.current_values(data))
+        except (OSError, ValueError, TypeError, AttributeError):
             return {}
     return {}

@@ -22,18 +22,17 @@ Regeln des Benutzers (25.12.2026):
     `bestaetigt_schneller` (und rutscht in der Liste hoeher).
 *   Eine Qualitaetspruefung, die in der Basis bestand und beim Kandidaten
     falsch wurde, heisst Qualitaetsverlust: Rot — egal wie schnell.
-*   Zu langsam gemessen (Median unter der eigenen Schwelle) heisst
-    `langsamer`.
+*   Ein negativer Median heisst `langsamer`; ein positiver Median ist eine
+    Empfehlung, keine automatische Uebernahme. Der Nutzer entscheidet selbst.
 
-Die Wirksamkeitsschwelle des Kandidaten (Rauschen schon eingepflegt, siehe
-`measure.threshold_wirksam`) entscheidet je Messung; der Median ueber alle
+Es gibt keine Mindestschwelle und kein Rauschen als Sperre. Der Median ueber alle
 gueltigen Einzeltests ist das Urteil. Ungueltige Messungen, Laeufe ohne
 gueltige Basis und kaputte Dateien fallen still heraus.
 """
 from __future__ import annotations
 
 import json
-import statistics
+import math
 from pathlib import Path
 from typing import Any
 
@@ -60,35 +59,54 @@ def _lauf_pfad(lauf: dict[str, Any]) -> str:
 
 
 def _antwort_feld(urteil: dict[str, Any]) -> dict[str, Any]:
-    felder = urteil.get("felder") or {}
-    for feldname in ("answers", ALT_Feldname):
+    if not isinstance(urteil, dict):
+        return {}
+    felder = urteil.get("felder") if isinstance(urteil.get("felder"), dict) else {}
+    for feldname in ("answers", ALT_Feldname, "Antworten"):
         feld = felder.get(feldname)
-        if feld:
+        if isinstance(feld, dict) and feld:
             return feld
     return {}
 
 
 def gueltig_fuer_messung(eintrag: dict[str, Any]) -> bool:
-    messung = eintrag.get("messung") or {}
+    if not isinstance(eintrag, dict):
+        return False
+    messung = eintrag.get("messung") if isinstance(eintrag.get("messung"), dict) else {}
     if messung.get("fehler"):
         return False
-    if not (messung.get("gueltig") or {}).get("antworten"):
+    flags = messung.get("gueltig") if isinstance(messung.get("gueltig"), dict) else {}
+    if "antworten" in flags and (not isinstance(flags["antworten"], bool) or not flags["antworten"]):
         return False
-    return bool(_antwort_feld(eintrag.get("urteil") or {}))
+    urteil = eintrag.get("urteil") if isinstance(eintrag.get("urteil"), dict) else {}
+    # Neue Laeufe tragen den groessten gueltigen Feldgewinn oben. Alte Laeufe
+    # ohne dieses Feld werden ueber den Antwortblock weiter gelesen.
+    if _number(urteil.get("gewinn")) is not None:
+        return True
+    return bool(flags.get("antworten")) and bool(_antwort_feld(urteil))
 
 
 def _qualitaet_verloren(basis: dict[str, Any], eintrag: dict[str, Any]) -> bool:
     """Ein Test, der in der Basis bestand, wurde beim Kandidaten falsch.
 
-    Pruefungen ohne Aussage (`bestanden` ist None) bleiben, wie sie sind; das
-    ist kein Verlust. Eine Kandidaten-Messung ohne Qualitaetstests verhindert
-    nichts — sie sagt nur nichts ueber Qualitaet.
+    Pruefungen ohne Aussage (`bestanden` ist None) bleiben, wie sie sind, wenn
+    auch die Basis keine Antwort hatte. Hat die Basis dagegen bestanden und der
+    Kandidat keine Antwort, ist das ein Qualitaetsverlust. Eine Kandidaten-
+    Messung ohne Qualitaetstests verhindert nichts — sie sagt nur nichts ueber
+    Qualitaet. Unvollstaendige Listen werden beim Lesen uebersprungen.
     """
-    daheim = {str(q.get("name")): bool(q.get("bestanden"))
-              for q in (basis.get("qualitaet") or []) if q.get("name")}
-    for pruefung in ((eintrag.get("messung") or {}).get("qualitaet") or []):
-        name = str(pruefung.get("name"))
-        if pruefung.get("bestanden") is False and daheim.get(name) is True:
+    basis = basis if isinstance(basis, dict) else {}
+    eintrag = eintrag if isinstance(eintrag, dict) else {}
+    basis_liste = basis.get("qualitaet") if isinstance(basis.get("qualitaet"), list) else []
+    daheim = {str(q.get("name")): q.get("bestanden") is True
+              for q in basis_liste if isinstance(q, dict) and q.get("name")}
+    messung = eintrag.get("messung") if isinstance(eintrag.get("messung"), dict) else {}
+    pruefungen = messung.get("qualitaet") if isinstance(messung.get("qualitaet"), list) else []
+    for pruefung in pruefungen:
+        if not isinstance(pruefung, dict):
+            continue
+        name = str(pruefung.get("name") or "")
+        if pruefung.get("bestanden") in (False, None) and daheim.get(name) is True:
             return True
     return False
 
@@ -117,52 +135,92 @@ def _aenderungen_des_kandidaten(eintrag: dict[str, Any]) -> list[dict[str, Any]]
 def laeu_fuer_config(pfad: str, *, ordner: Path | None = None) -> list[dict[str, Any]]:
     """Alle gespeicherten Laeufe, die dieselbe Startdatei betrafen, frisch zuerst.
 
-    Laeufe ohne gueltige Basis werden verworfen: ohne Basis ist kein Gewinn
-    moeglich, und die Ergebnisseite zeigt solche Laeufe ohnehin nur halbfertig."""
+    Laeufe ohne gueltige Basis werden verworfen. Kaputte oder unvollstaendige
+    Altdateien werden uebersprungen: die Auswertung soll lesbar bleiben, ohne
+    eine defekte Datei still in eine Config zu schreiben."""
     grund = Path(sweep.WORK_FOLDER if ordner is None else ordner)
     gesuch = str(Path(pfad).expanduser()) if pfad else ""
     if not gesuch:
         return []
     treffer = []
-    for datei in sorted(grund.glob("lauf-*.json"), reverse=True):
+    try:
+        dateien = sorted(grund.glob("lauf-*.json"), reverse=True)
+    except OSError:
+        return []
+    for datei in dateien:
         try:
             daten = json.loads(datei.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            if not isinstance(daten, dict):
+                continue
+            daten = sweep.Run.current_values(daten)
+            if _lauf_pfad(daten) != gesuch:
+                continue
+            basis = daten.get("basis") if isinstance(daten.get("basis"), dict) else {}
+            flags = basis.get("gueltig") if isinstance(basis.get("gueltig"), dict) else {}
+            if str(basis.get("fehler") or "") or not flags.get("antworten"):
+                continue
+            treffer.append(daten)
+        except (OSError, ValueError, TypeError, AttributeError):
+            # Eine einzelne alte Datei darf nicht die Auswertung aller anderen blockieren.
             continue
-        if not isinstance(daten, dict):
-            continue
-        daten = sweep.Run.old_values(daten)
-        if _lauf_pfad(daten) != gesuch:
-            continue
-        basis = daten.get("basis") or {}
-        if str(basis.get("fehler") or "") or not (basis.get("gueltig") or {}).get("antworten"):
-            continue
-        treffer.append(daten)
     return treffer
 
 
 def _mittel(werte: list[float]) -> float | None:
-    return round(statistics.median(werte), 2) if werte else None
+    """Median ohne den Ueberlauf von ``(a + b) / 2`` bei zwei großen Zahlen."""
+    if not werte:
+        return None
+    ordered = sorted(werte)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        value = ordered[middle]
+    else:
+        # Halbieren vor dem Addieren bleibt auch bei endlichen Werten nahe 1e308 endlich.
+        value = ordered[middle - 1] / 2.0 + ordered[middle] / 2.0
+    return round(value, 2) if math.isfinite(value) else None
+
+
+def _number(value: Any) -> float | None:
+    """Eine endliche Zahl aus einem alten oder neuen Laufstand."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
 
 
 def auswertung(pfad: str, *, ordner: Path | None = None) -> dict[str, Any]:
-    """Die Empfehlung und ihre Zahlen fuer eine Startdatei — rein lesend."""
+    """Die Empfehlung und ihre Zahlen fuer eine Startdatei — rein lesend.
+
+    Alte Schwellenfelder werden ignoriert. Ungueltige Zahlen und kaputte
+    Einträge werden übersprungen; ein reiner Kombinationslauf bleibt als
+    neutrale Notiz sichtbar, ohne eine nicht vorhandene Einzelmessung zu erfinden.
+    """
     laufe = laeu_fuer_config(pfad, ordner=ordner)
     je: dict[str, dict[str, Any]] = {}
     for lauf in laufe:
-        basis = lauf.get("basis") or {}
+        if not isinstance(lauf, dict):
+            continue
+        basis = lauf.get("basis") if isinstance(lauf.get("basis"), dict) else {}
         zeit = str(lauf.get("zeitpunkt") or lauf.get("lauf_id") or "")
-        for eintrag in lauf.get("ergebnisse") or []:
+        ergebnisse = lauf.get("ergebnisse") if isinstance(lauf.get("ergebnisse"), list) else []
+        for eintrag in ergebnisse:
             if not gueltig_fuer_messung(eintrag):
                 continue
-            feld = _antwort_feld(eintrag.get("urteil") or {})
-            gewinn = feld.get("gewinn_prozent")
-            best = feld.get("gewinn_best")
-            schwelle = float((eintrag.get("urteil") or {}).get("schwelle") or 3.0)
+            urteil = eintrag.get("urteil") if isinstance(eintrag.get("urteil"), dict) else {}
+            feld = _antwort_feld(urteil)
+            gewinn = _number(urteil.get("gewinn"))
+            if gewinn is None:
+                gewinn = _number(feld.get("gewinn_prozent"))
+            best = _number(urteil.get("gewinn_best"))
+            if best is None:
+                best = _number(feld.get("gewinn_best"))
             verlust = _qualitaet_verloren(basis, eintrag)
             aenderungen = _aenderungen_des_kandidaten(eintrag)
             namen = [a["name"] for a in aenderungen if a["name"]]
-            if not namen:
+            if not namen or gewinn is None:
                 continue
             if len(namen) == 1:
                 stuhl = je.setdefault(namen[0], {"einzel": [], "kombis": [], "zeit": [],
@@ -171,7 +229,7 @@ def auswertung(pfad: str, *, ordner: Path | None = None) -> dict[str, Any]:
                 anteilig = next(a for a in aenderungen if a["name"] == namen[0])
                 stuhl["einzel"].append({"wert": anteilig["wert"], "klasse": anteilig["klasse"],
                                         "aktion": anteilig["aktion"], "gewinn": gewinn,
-                                        "best": best, "schwelle": schwelle,
+                                        "best": best,
                                         "qualitaet_verloren": verlust, "zeitpunkt": zeit})
             else:
                 for name in namen:
@@ -183,26 +241,27 @@ def auswertung(pfad: str, *, ordner: Path | None = None) -> dict[str, Any]:
                     stuhl["kombis"].append([n for n in namen if n != name])
     optionen: list[dict[str, Any]] = []
     for name, stuhl in je.items():
-        einzug = [e for e in stuhl["einzel"] if e.get("gewinn") is not None]
+        einzug = [e for e in stuhl["einzel"] if _number(e.get("gewinn")) is not None]
         verloren = any(e.get("qualitaet_verloren") for e in stuhl["einzel"])
         median = _mittel([float(e["gewinn"]) for e in einzug])
-        median_best = _mittel([float(e["best"]) for e in einzug if e.get("best") is not None])
-        schwelle = max((float(e["schwelle"]) for e in einzug), default=0.0)
-        gut = sum(1 for e in einzug if float(e["gewinn"]) >= float(e["schwelle"]))
+        median_best = _mittel([float(e["best"]) for e in einzug if _number(e.get("best")) is not None])
+        gut = sum(1 for e in einzug if float(e["gewinn"]) > 0)
         status = STATUS_NEUTRAL
         if verloren:
             status = STATUS_QUALITAET
-        elif median is not None and median <= -abs(schwelle):
+        elif median is not None and median < 0:
             status = STATUS_LANGSAM
-        elif median is not None and median >= schwelle and einzug and 2 * gut > len(einzug):
-            status = STATUS_GESICERT if gut >= 2 else STATUS_SCHNELL
-        einwandfrei = [e for e in einzug if not e.get("qualitaet_verloren")]
+        elif median is not None and median > 0:
+            status = STATUS_GESICERT if gut >= 2 and 2 * gut > len(einzug) else STATUS_SCHNELL
+        # Jeder gueltige Einzelwert bleibt manuell auswaehlbar, auch mit Warnung.
+        # Nur die Empfehlung bleibt auf positive, qualitaetlich unbedenkliche
+        # Messungen beschraenkt; der Nutzer kann selbst etwas anderes uebernehmen.
         bester: dict[str, Any] = {}
-        if status in (STATUS_SCHNELL, STATUS_GESICERT) and einwandfrei:
-            bester = max(einwandfrei, key=lambda e: float(e["gewinn"]))
+        if einzug:
+            bester = max(einzug, key=lambda e: float(e["gewinn"]))
         kombis = sorted({n for paar in stuhl["kombis"] for n in paar})
         optionen.append({"name": name, "status": status, "median": median,
-                         "median_best": median_best, "schwelle": round(schwelle, 2),
+                         "median_best": median_best,
                          "n": len(einzug), "n_gut": gut, "n_kombi": len(stuhl["kombis"]),
                          "kombi_mit": kombis, "kombi_verloren": bool(stuhl["kombi_verloren"]),
                          "qualitaet": ("verloren" if verloren else

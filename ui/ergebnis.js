@@ -95,11 +95,6 @@ async function frageOptional(path) {
   }
 }
 
-// Die Schwelle, gegen die der Lauf wirklich verglichen hat: der größere Wert aus eingetragenem
-// Ausschlag und gemessenem Rauschen der Basis. Ältere Läufe kennen das Feld noch nicht.
-const threshold_from = (snap) => (snap.bewertung || {}).schwelle ?? snap.schwelle_wirksam
-                                ?? snap.rauschen_prozent ?? "—";
-
 function stagesTable(mess) {
   const stages = mess.stufen || {};
   // Zwei Zahlen pro Stufe: der Median der Runden und die beste Runde. Die Spanne der Runden wird
@@ -326,8 +321,8 @@ function zeiger(snap) {
       <summary class="candidate-head"><span class="candidate-name">${t("ui.result.base")}</span></summary>
       ${stagesTable(base)}
       ${qualityListing(base)}
-      <p class="verdict-line">${t("ui.result.compared", { schwelle: text(threshold_from(snap)), rauschen: text(snap.rauschen_prozent) })}</p>
-      ${snap.rauschen_warnt ? `<p class="warning">${t("ui.sweep.noise_warns", { rauschen: text(snap.rauschen_prozent), schwelle: text(threshold_from(snap)) })}</p>` : ""}
+      <p class="verdict-line">${t("ui.result.compared", { rauschen: text(snap.rauschen_prozent) })}</p>
+      ${snap.rauschen_warnt ? `<p class="warning">${t("ui.sweep.noise_warns", { rauschen: text(snap.rauschen_prozent) })}</p>` : ""}
     </details>
     ${candidates || `<p class="empty">${t("ui.result.no_candidate")}</p>`}
     <p class="combo-tool"><button class="secondary" id="combo-start">${t("ui.result.combinate_start")}</button>

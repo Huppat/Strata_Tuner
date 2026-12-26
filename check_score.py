@@ -36,7 +36,7 @@ Obergrenze = 5
 def _eintrag(aenderungen, gewinn: float, *, schwelle: float = 3.0,
              qualitaet: bool = True, gueltig: bool = True,
              alt_deutsch: bool = False) -> dict[str, Any]:
-    feld = "antworten" if alt_deutsch else "answers"
+    feld = "Antworten" if alt_deutsch else "answers"
     alt_form = all(isinstance(x, str) for x in aenderungen)
     schluessel = "aenderungen" if alt_form else "anderungen"
     return {schluessel: aenderungen,
@@ -124,6 +124,61 @@ def main() -> int:
         kn = next(o for o in knapp["optionen"] if o["name"] == "nur")
         erwarte("Kombi allein liefert keine Empfehlung",
                 kn["status"] == NEUTRAL and not knapp["empfehlung"])
+        erwarte("Kombi allein bleibt ohne Absturz und ohne Wert",
+                kn["wert"] is None and kn["n"] == 0)
+
+        # Ein alter Lauf mit einer sehr hohen Schwelle darf keinen positiven Gewinn sperren.
+        klein = [{"name": "--klein", "wert": 1, "klasse": "engine", "aktion": ""}]
+        _lauf(ordner, "8", "/pfad/klein.json", [_eintrag(klein, 0.5, schwelle=1000.0)])
+        klein_er = score.auswertung("/pfad/klein.json", ordner=ordner)
+        klein_opt = klein_er["optionen"][0]
+        erwarte("alte Schwelle sperrt kleinen Gewinn nicht",
+                klein_opt["status"] == SCHNELL and klein_opt["median"] == 0.5)
+        erwarte("großer capitalisierter Altfeldname bleibt lesbar",
+                any(o["name"] == "altflag" for o in er["optionen"]))
+        erwarte("kleiner Gewinn ist empfehlbar", len(klein_er["empfehlung"]) == 1)
+
+        # Kaputte Altdateien und ungültige Zahlen werden übersprungen, nicht zum Absturz.
+        (ordner / "lauf-kaputt.json").write_text("{kaputt", encoding="utf-8")
+        _lauf(ordner, "9", "/pfad/klein.json", [_eintrag(klein, "keine Zahl")])
+        robust = score.auswertung("/pfad/klein.json", ordner=ordner)
+        erwarte("kaputte Altdatei blockiert Auswertung nicht",
+                any(o["name"] == "--klein" for o in robust["optionen"]))
+
+        # Eine fehlende Antwort nach bestandener Basis ist kein Qualitaetsgewinn.
+        _lauf(ordner, "10", "/pfad/ohne-antwort.json", [_eintrag(A, 20.0, qualitaet=None)])
+        ohne_antwort = score.auswertung("/pfad/ohne-antwort.json", ordner=ordner)
+        erwarte("fehlende Kandidatenantwort wird als Qualitaetsverlust gelesen",
+                ohne_antwort["optionen"][0]["status"] == QUALITAET and
+                not ohne_antwort["empfehlung"])
+
+        # Eine Einzelmessung ohne endliche Gewinnzahl wird nicht als Option erfunden.
+        _lauf(ordner, "11", "/pfad/ungueltig.json", [
+            _eintrag([{"name": "--ungueltig", "wert": 1, "klasse": "engine", "aktion": ""}],
+                     "keine Zahl")])
+        ungueltig = score.auswertung("/pfad/ungueltig.json", ordner=ordner)
+        erwarte("Einzelmessung ohne Gewinnzahl wird uebersprungen",
+                not ungueltig["optionen"] and not ungueltig["empfehlung"])
+        erwarte("Median bleibt auch bei sehr großen endlichen Werten endlich",
+                score._mittel([1e308, 1e308]) == 1e308)
+        _lauf(ordner, "12", "/pfad/ungueltig-kombi.json", [
+            _eintrag([A[0], {"name": "--kombi", "wert": 2, "klasse": "engine", "aktion": ""}],
+                     "keine Zahl")])
+        ungueltig_kombi = score.auswertung("/pfad/ungueltig-kombi.json", ordner=ordner)
+        erwarte("Kombination ohne Gewinnzahl wird nicht als Messnotiz erfunden",
+                not ungueltig_kombi["optionen"] and not ungueltig_kombi["empfehlung"])
+
+        # Ein negativer Antwortwert ist eine Warnung; ein anderer positiver
+        # Feldgewinn kann weiterhin empfohlen werden. Nur Qualitaet sperrt das.
+        gemischt = _eintrag(A, -5.0)
+        gemischt["urteil"]["gewinn"] = 10.0
+        gemischt["urteil"]["gewinn_best"] = 10.0
+        _lauf(ordner, "13", "/pfad/gemischt.json", [gemischt])
+        gemischt_er = score.auswertung("/pfad/gemischt.json", ordner=ordner)
+        erwarte("positiver Feldgewinn bleibt trotz negativer Antwort empfehlbar",
+                gemischt_er["optionen"][0]["status"] == SCHNELL and
+                gemischt_er["optionen"][0]["median"] == 10.0 and
+                len(gemischt_er["empfehlung"]) == 1)
 
     if funde:
         for grund in funde:

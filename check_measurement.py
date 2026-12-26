@@ -187,6 +187,10 @@ def prüfumstellung() -> list[str]:
     if measure._quality_compare({"qualitaet": [{"name": "Zähltest", "bestanden": None}]},
                                       {"qualitaet": [{"name": "Zähltest", "bestanden": None}]}, verdict):
         finding.append("zweimal „nicht gemessen“ darf nicht verbieten")
+    # Kaputte Altformate dürfen weder die Gründe noch die Namenssuche zum Absturz bringen.
+    measure._quality_compare({"qualitaet": [{"name": ["kaputt"], "bestanden": True}]},
+                             {"qualitaet": [{"name": "anderer", "bestanden": None}]},
+                             {"gruende": None})
     return finding
 
 
@@ -234,41 +238,92 @@ def prüfumrechnung() -> list[str]:
              "prompt_tok_s": 1200.0, "prompt_best": 1300.0, "gueltig": {}}
     candidate = {"decode_tok_s": 118.0, "decode_best": 142.0, "ttft_ms": 700.0, "ttft_best": 650.0,
                 "prompt_tok_s": 1250.0, "prompt_best": 1310.0, "gueltig": {}, "stufen": {}}
-    verdict = measure.compare(base, candidate, threshold=3.0)
+    verdict = measure.compare(base, candidate)
     if set(verdict["felder"]) != {field["anzeige"] for field in measure.FIELDS}:
         finding.append(f"die Vergleichsfelder heißen anders als die Tabelle: {sorted(verdict['felder'])}")
     if verdict["gewinn_best"] is None or verdict["gewinn"] is None:
         finding.append(f"es fehlt eine der beiden Gewinnzahlen: {verdict['gewinn']} / {verdict['gewinn_best']}")
     if not verdict["beide"]:
-        finding.append("Median und beste Runde über dem Ausschlag melden nicht beide")
+        finding.append("Median und beste Runde zeigen nicht beide einen positiven Gewinn")
     if verdict["felder"][fields["reaktion"]["anzeige"]].get("gewinn_best") is None:
         finding.append("die Reaktion hat keine zweite Zahl")
     only_reaction = {"decode_tok_s": 100.0, "decode_best": 100.0, "ttft_ms": 900.0, "ttft_best": 800.0,
                     "prompt_tok_s": 1200.0, "prompt_best": 1200.0, "gueltig": {}, "stufen": {}}
-    verdict_reaction = measure.compare(base, only_reaction, threshold=3.0)
+    verdict_reaction = measure.compare(base, only_reaction)
     if verdict_reaction["nimmt"]:
         finding.append("die Reaktion allein bringt ein nehmen zustande")
-    if abs(verdict_reaction["gewinn"] or 0.0) >= 3.0:
-        finding.append(f"ein Reaktionssprung wird noch als Gewinn gezählt: {verdict_reaction['gewinn']}")
+    if (verdict_reaction["gewinn"] or 0.0) > 0:
+        finding.append(f"ein Reaktionssprung wird als Gewinn gezählt: {verdict_reaction['gewinn']}")
 
-    # Die Vergleichsschwelle ist der größere Wert aus eingetragenem Ausschlag und gemessenem Rauschen
-    # der Basis: was unter der Schwankung derselben Konfiguration bleibt, ist kein Gewinn
-    # (21.12.2026, Lauf von 23:46 Uhr: +11,1 % bei 36,5 % Rauschen, nachgemessen -2,8 %).
-    if measure.threshold_effective(3.0, 36.5) != 36.5:
-        finding.append("das gemessene Rauschen hebt die Schwelle nicht an")
-    if measure.threshold_effective(8.0, 2.0) != 8.0:
-        finding.append("ein höherer eingetragener Ausschlag bleibt nicht maßgebend")
-    verdict_noise = measure.compare(base, candidate, threshold=3.0, noise_percent=36.5)
-    if verdict_noise["nimmt"]:
-        finding.append(f"ein Gewinn unter dem Rauschen wird genommen: {verdict_noise['gewinn']} % "
-                      f"bei 36,5 % Rauschen")
-    if not verdict["nimmt"]:
-        finding.append("ohne Rauschen gilt weiterhin der eingetragene Ausschlag")
-    if abs(verdict_noise.get("schwelle") or 0.0) < 36.0:
-        finding.append(f"das Urteil nennt die wirksame Schwelle nicht: {verdict_noise.get('schwelle')!r}")
+    # Alte Schwellen- und Rauschparameter bleiben lesbar, sperren aber nichts.
+    klein = dict(candidate, decode_tok_s=101.0, decode_best=101.0,
+                 prompt_tok_s=1200.0, prompt_best=1300.0)
+    verdict_klein = measure.compare(base, klein, threshold=1000.0, noise_percent=36.5)
+    if not verdict_klein["nimmt"]:
+        finding.append("ein kleiner positiver Gewinn wird durch alte Parameter gesperrt")
+    if verdict_klein["gewinn"] != 1.0:
+        finding.append(f"der kleine Gewinn ist nicht 1 %: {verdict_klein['gewinn']}")
+    if "schwelle" in verdict_klein:
+        finding.append("das Urteil enthält noch eine wirksame Schwelle")
+    negativ = dict(candidate, decode_tok_s=90.0, decode_best=90.0,
+                   prompt_tok_s=1200.0, prompt_best=1300.0)
+    if measure.compare(base, negativ)["nimmt"]:
+        finding.append("ein negativer Antwortgewinn wird empfohlen")
+    gemischt = dict(candidate, decode_tok_s=90.0, decode_best=90.0,
+                    prompt_tok_s=1300.0, prompt_best=1300.0)
+    gemischt_urteil = measure.compare(base, gemischt)
+    if not gemischt_urteil["nimmt"]:
+        finding.append("ein negativer Hauptwert sperrt einen anderen positiven Gewinn")
+    if not any("slower" in str(grund) for grund in gemischt_urteil["gruende"]):
+        finding.append("der negative Hauptwert fehlt als Warnung")
+    ungueltig = measure.compare({"decode_tok_s": 0.0}, candidate)
+    if ungueltig["gewinn"] is not None:
+        finding.append("eine fehlende Basiszahl wird als Gewinn gewertet")
+    ganz = measure.whole_verdict(base, [{"knopf": "candidate", "messung": candidate, "urteil": verdict}],
+                                 threshold=1000.0, noise_percent=36.5)
+    if "schwelle" in ganz:
+        finding.append("die Gesamtbewertung enthält noch eine Schwelle")
+    legacy = measure.whole_verdict(base, [{
+        "knopf": "legacy", "messung": candidate,
+        "urteil": {"gewinn": 999.0, "nimmt": False,
+                   "felder": {"Antworten": {"gewinn_prozent": 999.0}}}}])
+    if legacy["gewinn"] != verdict["gewinn"] or legacy["bester"] != "legacy":
+        finding.append("ein altes Urteil oder ein alter Feldname überschreibt die Neubewertung")
+    mixed_summary = measure.whole_verdict(base, [{"knopf": "mixed", "messung": gemischt,
+                                                   "urteil": gemischt_urteil}])
+    if not any("slower" in str(point) for point in mixed_summary["punkte"]):
+        finding.append("eine Warnung verschwindet bei einer positiven Gesamtempfehlung")
+    quality_base = dict(base, qualitaet=[{"name": "counting test", "bestanden": True}])
+    high = dict(candidate, decode_tok_s=120.0,
+                qualitaet=[{"name": "counting test", "bestanden": False}])
+    low = dict(candidate, decode_tok_s=110.0,
+               qualitaet=[{"name": "counting test", "bestanden": True}])
+    quality_summary = measure.whole_verdict(quality_base, [
+        {"knopf": "high", "messung": high, "urteil": {}},
+        {"knopf": "low", "messung": low, "urteil": {}}])
+    if quality_summary["bester"] != "low" or quality_summary["gewinn"] != 10.0:
+        finding.append("ein höherer Qualitätsverlust maskiert die beste Empfehlung")
+    ohne_messung = measure.whole_verdict(base, [
+        {"knopf": "alt", "messung": None, "urteil": {"gewinn": 999.0}}])
+    if ohne_messung["gewinn"] is not None:
+        finding.append("ein Eintrag ohne Messblock wird als gemessener Gewinn gezählt")
+    ungueltig_flag = measure.whole_verdict(base, [{
+        "knopf": "alt", "messung": dict(candidate, gueltig={"antworten": False}),
+        "urteil": {"gewinn": 999.0}}])
+    if ungueltig_flag["gewinn"] is not None:
+        finding.append("eine ausdrücklich ungültige Messung wird als Gewinn gezählt")
+    measure.whole_verdict({"qualitaet": [{"name": ["kaputt"], "bestanden": True}]}, [{
+        "knopf": "alt", "messung": dict(candidate, qualitaet=[{"name": ["kaputt"], "bestanden": False}]),
+        "urteil": verdict}])
+    if measure.noise_warns("kaputt") or measure.noise_warns(float("nan")):
+        finding.append("ein kaputter Rauschwert erzeugt einen Hinweis oder einen Absturz")
+    extreme_verdict = {"felder": {}, "gruende": []}
+    extreme_gain = measure._gain({"decode_tok_s": 1e-308}, {"decode_tok_s": 1e308},
+                                 measure.FIELDS[0], extreme_verdict)
+    if extreme_gain != (None, None):
+        finding.append("eine überlaufende Rechnung wird als endlicher Gewinn ausgegeben")
 
-    # Hohes Rauschen macht die Suche nach kleinen Gewinnen unbrauchbar: der Lauf meldet es als
-    # Warnung, nicht nur als Zahl (21.12.2026: Läufe mit 27,6 % und 36,5 % Rauschen der Basis).
+    # Hohes Rauschen ist nur ein Hinweis; es sperrt weder Messung noch Empfehlung.
     if not measure.noise_warns(36.5):
         finding.append("36,5 % Rauschen gelten nicht als Warnung")
     if measure.noise_warns(4.0):

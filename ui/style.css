@@ -196,8 +196,8 @@ main {
 }
 main.view {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 420px);
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  gap: 16px;
   align-items: stretch;
   overflow: hidden;
 }
@@ -275,6 +275,12 @@ main.view {
 .verdict .ok { color: var(--ok); }
 
 .card { background: var(--surface); border: 1px solid var(--edge); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+/* Die rechte Leiste bleibt kompakt: weniger Leerraum, ohne die Optionen links zu verkleinern. */
+.column.side .card { padding: 10px 12px; margin-bottom: 10px; }
+.column.side .note { margin-bottom: 8px; font-size: 12px; }
+.column.side .action { gap: 6px; margin-top: 8px; }
+.column.side .plan-control { gap: 6px; }
+.column.side button { padding: 6px 10px; }
 /* Eine Karte, deren Überschrift rechts einen Knopf trägt (zum Beispiel Messplan leeren). */
 .cards-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline;
   justify-content: space-between; margin-bottom: 6px; }

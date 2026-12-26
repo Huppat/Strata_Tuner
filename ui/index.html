@@ -126,11 +126,7 @@
         <label class="field"><span data-key="ui.rounds_each_candidate">Rounds per candidate</span>
           <input id="rounds" type="number" min="1" max="9" value="5"
                  data-title-key="ui.rounds_each_candidate.title"
-                 title="more rounds average the baseline; the noise of the baseline is the comparison threshold of the run"></label>
-        <label class="field"><span data-key="ui.swing">Deviation in %</span>
-          <input id="threshold" type="number" min="0" max="20" step="0.5" value="3"
-                 data-title-key="ui.swing.title"
-                 title="compared against the larger of this value and the noise the baseline shows in this run"></label>
+                 title="more rounds average the baseline; measurement noise is shown as a note, not a decision limit"></label>
         <label class="field"><span data-key="ui.bench.time">Time in minutes (one-by-one)</span>
           <input id="bench-time" type="number" min="10" max="600" step="5" value="60"
                  data-title-key="ui.bench.time.title"

@@ -63,7 +63,7 @@ async function lexiconLoad() {
 
 async function frage(path, option = {}) {
   const answer = await fetch(path, option);
-  const payload = await answer.json().catch(() => ({ fehler: "keine Antwort" }));
+  const payload = await answer.json().catch(() => ({ fehler: t("ui.notice.no_answer") }));
   if (!answer.ok || payload.fehler) throw new Error(payload.fehler || ("HTTP " + answer.status));
   return payload;
 }
@@ -532,7 +532,7 @@ function lineBuild(line) {
     const gemessen = ((scoreStand.daten || {}).optionen || []).find(o => o.name === opt.name);
     if (gemessen) {
       // Hier ist schon gemessen: das Mess-Urteil ersetzt den Katalogtext, der Katalog steht im Tooltip.
-      const [klasse, wahltext] = scoreWahl(gemessen.status);
+      const [klasse, wahltext] = scoreWahl(gemessen.status, gemessen.median);
       verdictNode.innerHTML = `<span class="score-chip ${klasse}">${text(wahltext)}</span>` +
         ` <small>${gemessen.median === null ? "—" : (gemessen.median > 0 ? "+" : "") + gemessen.median + " %"} · n=${gemessen.n}</small>`;
       verdictNode.title = [t("ui.score.tip.single", { n: gemessen.n, gut: gemessen.n_gut })];
@@ -650,7 +650,7 @@ function inputBuild(opt, current) {
     field.dataset.name = opt.name;
     field.title = t("ui.input.before_busy_current") +
                  (before ? ": " + display(before) : t("ui.input.default_column"));
-    field.addEventListener("change", () => merke(opt, field.value === "an" ? true : field.value === "aus" ? null : undefined));
+    field.addEventListener("change", () => merke(opt, field.value === "an" ? true : field.value === "aus" ? false : undefined));
     return field;
   }
   if (opt.typ === "auto_int") {
@@ -811,10 +811,41 @@ function inputBuild(opt, current) {
 
 // --------------------------------------------------------------------------- Sammelkorb
 
+function basketValue(opt, value) {
+  // Schalter kommen aus den Feldern als an/aus, null oder true/false. In der Config
+  // müssen sie echte boolesche Werte sein; null würde die Option sonst entfernen.
+  if (opt.typ !== "bool") return value;
+  if (value === true) return true;
+  if (value === false || value === null) return false;
+  if (typeof value === "string") {
+    const word = value.trim().toLowerCase();
+    if (["an", "true", "on", "1"].includes(word)) return true;
+    if (["aus", "false", "off", "0"].includes(word)) return false;
+  }
+  return value;
+}
+
+function configBasketChange(name, value, fallback = {}) {
+  const treffer = state.options.filter((z) => z.opt.name === name);
+  const hit = treffer.find((z) => z.urteil && z.urteil.anwendbar && z.opt.uebernehmbar !== false);
+  // Eine bekannte, heute nicht passende oder nicht in der Config schreibbare Option
+  // bleibt messbar, kommt aber nie in den Config-Korb. Bei mehreren Klassen wählt die
+  // anwendbare Zeile; ein nicht schreibbarer Fallback wird ebenfalls abgelehnt.
+  if ((treffer.length && !hit) || (!hit && (fallback.uebernehmbar === false || fallback.klasse === "anfrage"))) return null;
+  const opt = hit ? hit.opt : { typ: "text" };
+  // Ein leeres Feld ist keine Config-Änderung. null ist bei einem Schalter dagegen „aus“.
+  if (value === undefined || value === "" || (value === null && opt.typ !== "bool")) return null;
+  return { name, wert: basketValue(opt, value),
+           klasse: (hit ? hit.opt.klasse : fallback.klasse) || "engine",
+           aktion: hit ? liveAction(hit.opt) : (fallback.aktion || "") };
+}
+
 function merke(opt, value) {
-  // Ein eingetragener Wert ist ein Kandidat für den Messlauf, noch keine Änderung an der Config.
+  // Ein eingetragener Wert ist zunächst nur ein Kandidat für den Messlauf.
+  // In den Apply-Korb kommt er ausdrücklich über den Knopf „To Basket“.
   if (value === undefined) { state.measurePlan.delete(opt.name); planShow(); return; }
-  const shown = value === true ? "an" : (value === null || value === "aus") ? "aus" : String(value);
+  const shown = value === true || value === "an" ? "an"
+    : (value === false || value === null || value === "aus" || value === "false") ? "aus" : String(value);
   state.measurePlan.set(opt.name, {
     name: opt.name, klasse: opt.klasse, typ: opt.typ, aktion: liveAction(opt), werte: [shown],
   });
@@ -826,14 +857,26 @@ function liveAction(opt) {
   return "";
 }
 
-function direktUebernehmen(name, value) {
-  const hit = state.options.find((z) => z.opt.name === name && z.urteil.anwendbar);
-  const cssClass = hit ? hit.opt.klasse : "engine";
-  // Die Schlüssel heißen wie beim Helfer (/api/apply): name/wert/klasse/aktion. Der Korb zeigt
-  // und sendet dasselbe Stück — bis 24.12.2026 stand der Wert unter „value", die Anzeige und
-  // der Helfer lasen „wert": die Liste zeigte nur „—", und die Anwendung lief ohne Wert.
-  state.basket.set(name, { name, wert: value, klasse: cssClass, aktion: hit ? liveAction(hit.opt) : "" });
+function direktUebernehmen(name, value, fallback = {}) {
+  const change = configBasketChange(name, value, fallback);
+  if (!change) return null;
+  // Die Schlüssel heißen wie beim Helfer (/api/apply): name/wert/klasse/aktion.
+  state.basket.set(name, change);
   bodyShow();
+  return change;
+}
+
+function planBasketButton(name, aktuellerWert, klasse) {
+  const hit = state.options.find((z) => z.opt.name === name && z.urteil && z.urteil.anwendbar &&
+                                z.opt.uebernehmbar !== false);
+  if (!hit) return null;
+  const knopf = document.createElement("button");
+  knopf.className = "secondary";
+  knopf.textContent = t("ui.plan.over_take");
+  knopf.title = t("ui.plan.over_take_title") +
+    (klasse === "engine" ? " " + t("ui.plan.over_take_engine_restart") : "");
+  knopf.addEventListener("click", () => direktUebernehmen(name, aktuellerWert()));
+  return knopf;
 }
 
 function bodyShow() {
@@ -849,7 +892,7 @@ function bodyShow() {
   for (const [name, change] of state.basket) {
     const line = document.createElement("div");
     line.className = "piece";
-    line.innerHTML = `<span>${name}<br><span class="value">→ ${change.wert === true ? t("ui.input.on") : change.wert === null ? t("ui.input.off") : text(change.wert)}</span></span>`;
+    line.innerHTML = `<span>${name}<br><span class="value">→ ${change.wert === true || change.wert === "an" ? t("ui.input.on") : change.wert === false || change.wert === null || change.wert === "aus" ? t("ui.input.off") : text(change.wert)}</span></span>`;
     const route = document.createElement("button");
     route.className = "secondary";
     route.textContent = t("ui.basket.path");
@@ -927,23 +970,67 @@ async function auswertungLoad(pfad) {
   scoreZeige(daten);
 }
 
-function scoreWahl(status) {
+function scoreWahl(status, median) {
   if (status === "bestaetigt_schneller") return ["ok", t("ui.score.status.confirmed")];
   if (status === "schneller") return ["ok", t("ui.score.status.faster")];
   if (status === "qualitaet_verloren") return ["warn", t("ui.score.status.quality")];
   if (status === "langsamer") return ["warn", t("ui.score.status.slower")];
+  if (status === "neutral") {
+    return ["neutral", median === null || median === undefined
+      ? t("ui.score.status.not_measured") : t("ui.score.status.neutral")];
+  }
+  // Alte Läufe mit within_noise werden anhand des Messwerts gelesen, nicht als Sperre.
+  if (status === "within_noise") {
+    if (typeof median !== "number" || !Number.isFinite(median)) {
+      return ["neutral", t("ui.score.status.not_measured")];
+    }
+    if (median < 0) return ["warn", t("ui.score.status.slower")];
+    if (median > 0) return ["ok", t("ui.score.status.faster")];
+  }
   return ["neutral", t("ui.score.status.neutral")];
 }
 
-function scoreNehme(opt, an) {
-  // Das Häkchen legt eine Option in den Korb (oder wieder heraus) — wie der Korb selbst.
+const scoreHasValue = (opt) => opt && opt.wert !== null && opt.wert !== undefined && opt.wert !== ""
+  && (typeof opt.wert !== "number" || Number.isFinite(opt.wert));
+const scorePlanValue = (value) => value === true ? "an"
+  : (value === false || value === "aus") ? "aus" : String(value);
+
+function scoreOption(opt) {
+  const treffer = state.options.find((z) => z.opt.name === opt.name);
+  return { name: opt.name, wert: opt.wert,
+           klasse: opt.klasse || (treffer ? treffer.opt.klasse : "engine"),
+           aktion: opt.aktion || (treffer ? liveAction(treffer.opt) : "") };
+}
+
+function scorePlanEntry(opt) {
+  if (!scoreHasValue(opt)) return null;
+  const change = scoreOption(opt);
+  const treffer = state.options.find((z) => z.opt.name === opt.name);
+  return { name: change.name, klasse: change.klasse,
+           typ: treffer ? treffer.opt.typ : "text", aktion: change.aktion,
+           werte: [scorePlanValue(opt.wert)] };
+}
+
+function scoreTake(opt, an) {
+  // Eine Auswahl aus der Auswertung kann in den Messplan. Nur eine heute anwendbare,
+  // config-schreibbare Option kommt zusätzlich in den Basket; Apply schreibt erst auf Knopfdruck.
   if (an) {
-    state.basket.set(opt.name, { name: opt.name, wert: opt.wert,
-                                 klasse: opt.klasse || "engine", aktion: opt.aktion || "" });
+    if (!scoreHasValue(opt)) return;
+    const change = configBasketChange(opt.name, opt.wert,
+                                      { klasse: opt.klasse, aktion: opt.aktion });
+    if (change) state.basket.set(opt.name, change);
+    const entry = scorePlanEntry(opt);
+    if (entry) state.measurePlan.set(opt.name, entry);
   } else {
     state.basket.delete(opt.name);
+    state.measurePlan.delete(opt.name);
   }
+}
+
+function scoreNehme(opt, an) {
+  scoreTake(opt, an);
   bodyShow();
+  planShow();
   scoreZeige(scoreStand.daten || { optionen: [], empfehlung: [] });
 }
 
@@ -964,7 +1051,7 @@ function scoreZeige(daten) {
     feld.append(zeile);
   }
   for (const opt of optionen) {
-    const [klasse, wahltext] = scoreWahl(opt.status);
+    const [klasse, wahltext] = scoreWahl(opt.status, opt.median);
     const zeile = document.createElement("div");
     zeile.className = "score-line";
     const zug = opt.median === null ? "—" : (opt.median > 0 ? "+" : "") + opt.median + " %";
@@ -976,7 +1063,7 @@ function scoreZeige(daten) {
     zeile.innerHTML = `<span class="score-chip ${klasse}">${text(wahltext)}</span>` +
       `<span class="score-name" title="${text(opt.name)}">${text(opt.name)}</span>` +
       `<span class="score-num">${text(zug)} <small>n=${opt.n}</small></span>`;
-    if (opt.wert !== null && opt.wert !== undefined) {
+    if (scoreHasValue(opt)) {
       const haekchen = document.createElement("input");
       haekchen.type = "checkbox";
       haekchen.checked = state.basket.has(opt.name);
@@ -993,9 +1080,9 @@ function scoreZeige(daten) {
     knopf.className = "primary";
     knopf.textContent = t("ui.score.take_all");
     knopf.addEventListener("click", () => {
-      empfehlung.forEach((opt) => state.basket.set(opt.name, {
-        name: opt.name, wert: opt.wert, klasse: opt.klasse || "engine", aktion: opt.aktion || "" }));
+      empfehlung.forEach((opt) => scoreTake(opt, true));
       bodyShow();
+      planShow();
       scoreZeige(daten);
     });
     const merker = document.createElement("button");
@@ -1019,16 +1106,8 @@ function scoreMerkeGruppe() {
   // Die Empfehlung als Messgruppe vormerken: der „zusammen messen“-Knopf kann sofort los.
   const empfehlung = (scoreStand.daten && scoreStand.daten.empfehlung) || [];
   empfehlung.forEach((opt) => {
-    const treffer = (state.options.find((z) => z.opt.name === opt.name) || {}).opt;
-    const shown = opt.wert === true ? "an"
-      : (opt.wert === null || opt.wert === false || opt.wert === "aus") ? "aus" : String(opt.wert);
-    state.measurePlan.set(opt.name, {
-      name: opt.name,
-      klasse: opt.klasse || (treffer ? treffer.klasse : "engine"),
-      typ: treffer ? treffer.typ : "string",
-      aktion: opt.aktion || (treffer ? liveAction(treffer) : ""),
-      werte: [shown],
-    });
+    const entry = scorePlanEntry(opt);
+    if (entry) state.measurePlan.set(opt.name, entry);
   });
   planShow();
   planSecure();
@@ -1161,8 +1240,10 @@ function planZeile(eintrag) {
       beschriftung.textContent = flag.name + " =";
       const treffer = state.options.find((z) => z.opt.name === flag.name);
       const feld = planWertFeld(treffer ? treffer.opt : null, flag.wert,
-                                (neu) => { flag.wert = neu; });
+                                (neu) => { flag.wert = neu; planSecure(); });
       zeile.append(beschriftung, feld);
+      const direkt = planBasketButton(flag.name, () => flag.wert, flag.klasse);
+      if (direkt) zeile.append(direkt);
     }
   } else {
     const treffer = state.options.find((z) => z.opt.name === eintrag.name);
@@ -1179,6 +1260,8 @@ function planZeile(eintrag) {
         planShow();
       });
       zeile.append(feld, raus);
+      const direkt = planBasketButton(eintrag.name, () => eintrag.werte[stelle], eintrag.klasse);
+      if (direkt) zeile.append(direkt);
     });
     if ((eintrag.werte || []).length < 10) {
       const dazu = document.createElement("button");
@@ -1238,7 +1321,7 @@ function planWertFeld(katalog, wert, beimWechsel) {
       option.value = wert; option.textContent = text;
       feld.append(option);
     }
-    feld.value = wert === "aus" ? "aus" : "an";
+    feld.value = basketValue({ typ: "bool" }, wert) === false ? "aus" : "an";
     feld.addEventListener("change", () => beimWechsel(feld.value));
     return feld;
   }
@@ -1366,7 +1449,6 @@ async function benchZusammen() {
       pfad: state.config.pfad,
       knopfe,
       runden: Number($("rounds").value || state.beginning.runden_vorgabe || 5),
-      schwelle: Number($("threshold").value || 3),
       schluessel: state.key,
     });
     if (answer.fehler) { $("sweep").textContent = t("ui.sweep.start_works_not", { grund: answer.fehler }); return; }
@@ -1428,7 +1510,6 @@ async function benchEinzel() {
       pfad: state.config.pfad, plan,
       zeit_min: Number($("bench-time").value || 60),
       runden: Number($("rounds").value || state.beginning.runden_vorgabe || 5),
-      schwelle: Number($("threshold").value || 3),
       schluessel: state.key,
     });
     if (answer.fehler) { $("sweep").textContent = t("ui.auto.run_works_not", { grund: answer.fehler }); return; }
@@ -1448,13 +1529,17 @@ const AKTUAL_INTERVALL_S = 10;
 function pollingStart() {
   if (poller) clearInterval(poller);
   poller = setInterval(async () => {
-    const snap = await frage("/api/sweep");
-    sweepShow(snap);
-    if (snap.status_code || ["done", "aborted"].includes(String(snap.status))) {
-      clearInterval(poller);
-      poller = null;
-      // Die gerade gemessenen Kandidaten stehen in der Ablage: Auswertung neu laden.
-      if (state.config) auswertungLoad(state.config.pfad);
+    try {
+      const snap = await frage("/api/sweep");
+      sweepShow(snap);
+      if (snap.status_code || ["done", "aborted"].includes(String(snap.status))) {
+        clearInterval(poller);
+        poller = null;
+        // Die gerade gemessenen Kandidaten stehen in der Ablage: Auswertung neu laden.
+        if (state.config) auswertungLoad(state.config.pfad);
+      }
+    } catch (errors) {
+      $("sweep").textContent = t("ui.sweep.poll_failed", { grund: errors.message });
     }
   }, AKTUAL_INTERVALL_S * 1000);
 }
@@ -1485,7 +1570,7 @@ function sweepShow(snap) {
     <p>${t("ui.sweep.base", { antworten: text(base.decode_tok_s), lesen: text(base.prompt_tok_s),
        reaktion: text(base.ttft_ms), rauschen: text(snap.rauschen_prozent), kandidaten: text(snap.kandidaten) })}</p>
     ${snap.rauschen_warnt ? `<p class="warning">${t("ui.sweep.noise_warns",
-       { rauschen: text(snap.rauschen_prozent), schwelle: text(snap.schwelle_wirksam) })}</p>` : ""}
+       { rauschen: text(snap.rauschen_prozent) })}</p>` : ""}
     <table class="table"><thead><tr><th>${t("ui.sweep.head.candidate")}</th><th>${t("ui.sweep.head.answers")}</th><th>${t("ui.sweep.head.read")}</th><th>${t("ui.sweep.head.reaction")}</th><th>${t("ui.sweep.head.gain")}</th><th>${t("ui.sweep.head.result")}</th></tr></thead>
     <tbody>${lines}</tbody></table>
     <button class="secondary" id="details">${t("ui.sweep.details")}</button>`;
@@ -1581,7 +1666,7 @@ async function instantTune(changes) {
 // Anwenden, nur ohne Korb.
 async function engineStart() {
   const line = $("sweep"), knopf = $("engine-start");
-  if (!state.config) { line.textContent = "Erst eine Config laden."; return; }
+  if (!state.config) { line.textContent = t("ui.first_config"); return; }
   const path = state.config.pfad;
   knopf.disabled = true;
   knopf.textContent = t("ui.engine.starts");
@@ -1653,7 +1738,7 @@ async function engineStop() {
 // abgestimmten Flags nicht, und sie würde die Datei beim Start neu schreiben.
 async function engineNewStart() {
   const line = $("sweep"), knopf = $("engine-new");
-  if (!state.config) { line.textContent = "Erst eine Config laden."; return; }
+  if (!state.config) { line.textContent = t("ui.first_config"); return; }
   const path = state.config.pfad;
   knopf.disabled = true;
   knopf.textContent = t("ui.engine.starts_new");

@@ -28,12 +28,14 @@ Behandlung und Strom. Beides ist nicht dasselbe, also wird beides getrennt ausge
 from __future__ import annotations
 
 import json
+import math
 import re
 import statistics
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from typing import Any
 import language
 
 # Der Satz, aus dem die Prompte zusammengesetzt werden. Die Wortzahlen hängen an ihm; gemessen wurde
@@ -469,11 +471,21 @@ def _quality_compare(base: dict[str, Any], candidate: dict[str, Any], verdict: d
     """True, wenn der Kandidat eine Testanfrage nicht besteht, die die Basis besteht.
 
     `bestanden` ist dreifach: True, False und None („nicht gemessen, weil keine Antwort ankam").
-    Fehlt die Antwort bei beiden, ist der Vergleich neutral — er verbietet nichts, steht aber da."""
-    base_tests = {t["name"]: t for t in (base.get("qualitaet") or [])}
+    Fehlt die Antwort bei beiden, ist der Vergleich neutral — er verbietet nichts, steht aber da.
+    Unvollständige alte quality-Listen werden übersprungen, statt den ganzen Lauf zu stoppen."""
+    base = base if isinstance(base, dict) else {}
+    candidate = candidate if isinstance(candidate, dict) else {}
+    if not isinstance(verdict.get("gruende"), list):
+        verdict["gruende"] = []
+    base_quality = base.get("qualitaet") if isinstance(base.get("qualitaet"), list) else []
+    candidate_quality = candidate.get("qualitaet") if isinstance(candidate.get("qualitaet"), list) else []
+    base_tests = {str(t.get("name")): t for t in base_quality
+                  if isinstance(t, dict) and t.get("name")}
     forbids = False
-    for test in (candidate.get("qualitaet") or []):
-        name = test["name"]
+    for test in candidate_quality:
+        if not isinstance(test, dict) or not test.get("name"):
+            continue
+        name = str(test["name"])
         grundlage = base_tests.get(name)
         if grundlage is None:
             continue
@@ -485,10 +497,12 @@ def _quality_compare(base: dict[str, Any], candidate: dict[str, Any], verdict: d
             verdict["gruende"].append(language.t("helper.base_without_answer", values={"name": name}))
             continue
         if base_has and candidate_has is False:
-            verdict["gruende"].append(f"{name} nicht bestanden: {test.get('grund') or 'Antwort weicht ab'}")
+            verdict["gruende"].append(
+                f"{name} not passed: {test.get('grund') or 'answer differs'}")
             forbids = True
         elif base_has and candidate_has is None:
-            verdict["gruende"].append(f"{name}: die Antwort des Kandidaten lief nicht ein ({test.get('grund')})")
+            verdict["gruende"].append(
+                f"{name}: the candidate answer did not arrive ({test.get('grund')})")
             forbids = True
     return forbids
 
@@ -522,6 +536,7 @@ FIELDS = (
 #: (22.12.2026: `check_measurement.py` nannte „Reaktion“ hart und brach, nachdem die Namen in der
 #: Sprachdatei standen.)
 BEST_MARK = " best"
+LEGACY_FIELD_NAMES = {"antworten": "Antworten", "prompt": "Prompt lesen", "reaktion": "Reaktion"}
 
 
 def field_names() -> tuple[str, ...]:
@@ -530,85 +545,177 @@ def field_names() -> tuple[str, ...]:
     return tuple(field["anzeige"] for field in FIELDS)
 
 
-def threshold_effective(swing: float, noise_percent: float) -> float:
-    """Die Vergleichsschwelle eines Laufes: der eingetragene Ausschlag, aber mindestens das
-    gemessene Rauschen der Basis.
-
-    Was unter der Schwankung liegt, die dieselbe Konfiguration in denselben Runden zeigt, ist kein
-    Gewinn. Der Lauf vom 20.12.2026, 23:46 Uhr maß +11,1 % bei 36,5 % Rauschen der Basis — und
-    dieselbe Gruppe noch einmal gemessen bei -2,8 %."""
-    return max(float(swing or 0.0), float(noise_percent or 0.0))
-
-
-# Ab dieser Rauschzahl der Basis gilt ein Lauf als unbrauchbar für die Suche nach kleinen Gewinnen:
-# die wirksame Schwelle läge dann über allen Gewinnen, die überhaupt gesucht werden. Gemessen am
-# 20.12.2026 auf diesem Rechner: 27,6 % und 36,5 % in zwei Läufen, ruhige Läufe um 5 %.
+# Das Rauschen der Basis ist nur eine Information für den Nutzer. Es sperrt keine Messung,
+# keine Empfehlung und keine manuelle Übernahme.
 NOISE_WARNING = 10.0
 
 
+def _finite_number(value: Any) -> float | None:
+    """Eine endliche JSON-Zahl; bool und Text sind keine Mess- oder Gewinnzahl."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def noise_warns(noise_percent: float, grenzwert: float = NOISE_WARNING) -> bool:
-    """Ab wann das Rauschen der Basis meldend eingreift: bei einer wirksamen Schwelle in dieser
-    Größe sind Gewinne von einigen Prozent nicht mehr von Messfehlern zu unterscheiden."""
-    return float(noise_percent or 0.0) > float(grenzwert)
+    """Ab wann der Nutzer einen Hinweis auf die Streuung der Basis sehen soll.
+
+    Ein kaputter Altwert erzeugt keinen Hinweis und vor allem keinen Absturz. Die
+    Hinweisgrenze ist keine Sperre für eine Empfehlung oder eine manuelle Auswahl.
+    """
+    noise = _finite_number(noise_percent)
+    limit = _finite_number(grenzwert)
+    return noise is not None and limit is not None and noise > limit
 
 
 def compare(base: dict[str, Any], candidate: dict[str, Any], *, threshold: float = 3.0,
                 noise_percent: float = 0.0) -> dict[str, Any]:
     """Was der Kandidat gegen die Basis bringt: der Median der Runden und die beste Runde.
 
-    Ein Einzelfeld darf das Urteil nicht tragen: eine kalte oder fehlgeschlagene Prompt-Messung
-    lieferte auf diesem Rechner 0,9 Woerter/s gegen 61 Woerter/s und damit einen Gewinn von 6756 %.
-    Deshalb gilt ein Feld nur, wenn beide Messungen es als gueltig markieren, und genommen wird nur,
-    wenn das Hauptfeld (Antworten) nicht schlechter ist. Bei der Reaktion ist kleiner besser, die
-    Zahl wird dort umgekehrt gerechnet; die Reaktion selbst entscheidet nicht mehr (entscheidend:
-    False), weil die kurze Stufe am stärksten schwankt.
-
-    `rauschen_prozent` ist die Schwankung der Basis in diesem Lauf; gemessen wird gegen den
-    größeren Wert aus eingetragenem Ausschlag und diesem Rauschen (`schwelle_wirksam`)."""
-    threshold = threshold_effective(threshold, noise_percent)
-    verdict: dict[str, Any] = {"felder": {}, "gruende": [], "schwelle": round(threshold, 2)}
+    `threshold` und `noise_percent` bleiben für alte Aufrufer lesbar, entscheiden aber nicht mehr.
+    Ein positiver Gewinn ist eine Empfehlung; die Qualitätsprüfung kann sie ausschließen.
+    Die manuelle Übernahme bleibt immer eine eigene Entscheidung des Nutzers.
+    """
+    # Die alten Parameter bewusst nicht auswerten: Rauschen ist nur ein Hinweis.
+    del threshold, noise_percent
+    base = base if isinstance(base, dict) else {}
+    candidate = candidate if isinstance(candidate, dict) else {}
+    verdict: dict[str, Any] = {"felder": {}, "gruende": []}
     gains: list[float] = []
     top_gains: list[float] = []
     haupt: float | None = None
-    haupt_best: float | None = None
     for mesgroesse in FIELDS:
-        gain, gain_best = _gain(base, candidate, mesgroesse, verdict, threshold)
+        gain, gain_best = _gain(base, candidate, mesgroesse, verdict)
         if mesgroesse["schluessel"] == "antworten":
-            haupt, haupt_best = gain, gain_best
+            haupt = gain
         if not mesgroesse["entscheidend"]:
             continue
         if gain is not None:
             gains.append(gain)
-        if isinstance(gain_best, (int, float)):
+        if gain_best is not None:
             top_gains.append(gain_best)
     verdict["gewinn"] = round(max(gains), 2) if gains else None
     verdict["gewinn_best"] = round(max(top_gains), 2) if top_gains else None
-    # Zwei Zahlen, die dasselbe zeigen, gelten als die eigentliche Ständigkeitsaussage — sie ersetzt
-    # die Streuungsprozentzahl, die auf einem ausgelasteten Rechner fast immer „zu groß“ wäre.
-    verdict["beide"] = bool(gains and top_gains
-                           and max(gains) >= threshold and max(top_gains) >= threshold)
-    bad_as_allowed = haupt is not None and haupt <= -threshold
-    better = any(g >= threshold for g in gains)
+    # Median und beste Runde werden weiterhin angezeigt. Ein positiver Gewinn ist
+    # eine Empfehlung, kein automatischer Apply und keine Mindestschwelle.
+    verdict["beide"] = bool(gains and top_gains and max(gains) > 0 and max(top_gains) > 0)
+    answers_slower = haupt is not None and haupt < 0
+    better = any(g > 0 for g in gains)
     quality_forbids = _quality_compare(base, candidate, verdict)
-    verdict["nimmt"] = bool(better and not bad_as_allowed and gains and not quality_forbids)
-    if bad_as_allowed:
-        verdict["gruende"].append(f"Antworten sind {abs(haupt):.1f} % langsamer; das reicht nicht fuer eine Wahl")
+    # Nur die Qualitaetspruefung schliesst eine positive Messung aus. Ein negativer
+    # Hauptwert bleibt als Warnung sichtbar, sperrt aber keinen anderen positiven Gewinn.
+    verdict["nimmt"] = bool(better and not quality_forbids)
+    if answers_slower:
+        verdict["gruende"].append(
+            f"Answers are {abs(haupt):.1f} % slower; please decide yourself")
+    elif not better:
+        verdict["gruende"].append("no positive gain; please decide yourself")
     if not gains:
-        verdict["gruende"].append("keine gueltige Messung verglichen")
+        verdict["gruende"].append("no valid measurement compared")
     return verdict
+
+
+def _field_from(fields: dict[str, Any], mesgroesse: dict[str, Any]) -> dict[str, Any]:
+    """Ein Feld in aktueller oder deutscher Altform lesen."""
+    for name in (mesgroesse["anzeige"], LEGACY_FIELD_NAMES.get(mesgroesse["schluessel"], "")):
+        if name and isinstance(fields.get(name), dict):
+            return fields[name]
+    return {}
+
+
+def current_verdict(base: dict[str, Any], measurement: dict[str, Any],
+                    stored: Any = None) -> dict[str, Any]:
+    """Ein Urteil nach den aktuellen Regeln, auch für summary-only Altlaeufe.
+
+    Sind Rohmesswerte vorhanden, zählt nur ihre Neuberechnung. Fehlen sie ganz,
+    liest ein alter Lauf noch seine gespeicherten Feldgewinne; das alte ``nimmt``
+    und eine alte Schwelle werden dabei nicht uebernommen.
+    """
+    current = compare(base, measurement)
+    if current.get("gewinn") is not None:
+        return current
+    raw_names = {field[key] for field in FIELDS if field["entscheidend"]
+                 for key in ("feld", "bestfeld")}
+    if any(name in base or name in measurement for name in raw_names):
+        return current
+
+    stored = stored if isinstance(stored, dict) else {}
+    stored_fields = stored.get("felder") if isinstance(stored.get("felder"), dict) else {}
+    gains: list[float] = []
+    best_gains: list[float] = []
+    for mesgroesse in FIELDS:
+        if not mesgroesse["entscheidend"]:
+            continue
+        field = _field_from(stored_fields, mesgroesse)
+        gain = _finite_number(field.get("gewinn_prozent"))
+        best = _finite_number(field.get("gewinn_best"))
+        if gain is not None:
+            gains.append(gain)
+        if best is not None:
+            best_gains.append(best)
+    gain = _finite_number(stored.get("gewinn"))
+    if gain is None and gains:
+        gain = max(gains)
+    best = _finite_number(stored.get("gewinn_best"))
+    if best is None and best_gains:
+        best = max(best_gains)
+    if gain is None:
+        return current
+
+    quality = {"gruende": []}
+    quality_forbids = _quality_compare(base, measurement, quality)
+    reasons = quality["gruende"]
+    if gain <= 0:
+        reasons.append("no positive gain; please decide yourself")
+    return {"felder": stored_fields, "gruende": reasons, "gewinn": gain, "gewinn_best": best,
+            "beide": bool(best is not None and gain > 0 and best > 0),
+            "nimmt": bool(gain > 0 and not quality_forbids)}
 
 
 def whole_verdict(base: dict[str, Any], results: list[dict[str, Any]], *,
                  threshold: float = 3.0, noise_percent: float = 0.0) -> dict[str, Any]:
-    """Die zusammenfassende Bewertung eines Messlaufes: Tempo, Antwortqualität und was am Ende zu
-    übernehmen ist. Steht oben auf der Ergebnisseite und in der Liste der Läufe — das ist der Kern
-    des ganzen Werkzeuges, nicht die Einzeltabelle.
+    """Die zusammenfassende Bewertung eines Messlaufes: Tempo, Antwortqualität und Empfehlungen.
 
+    `threshold` und `noise_percent` bleiben nur für alte Aufrufer in der Signatur.
     Nur gültige Felder zählen; ein Kandidat ohne gültige Messung wird nicht mitgerechnet."""
-    verdicts = [(e, e.get("urteil") or {}) for e in results]
-    measured = [e for e in results if not (e.get("messung") or {}).get("fehler")]
-    top = max((e for e in verdicts if e[1].get("gewinn") is not None),
-                 key=lambda pa: pa[1]["gewinn"], default=None)
+    del threshold, noise_percent
+    base = base if isinstance(base, dict) else {}
+    results = results if isinstance(results, list) else []
+    verdicts = []
+    valid_pairs = []
+    for entry in results:
+        if not isinstance(entry, dict):
+            continue
+        measurement = entry.get("messung")
+        # Ein fehlender oder kaputter Messblock ist kein gemessener Kandidat. Sein
+        # gespeichertes Urteil darf die Gesamtbewertung nicht erfinden.
+        if not isinstance(measurement, dict) or measurement.get("fehler"):
+            verdicts.append((entry, {}))
+            continue
+        flags = measurement.get("gueltig") if isinstance(measurement.get("gueltig"), dict) else {}
+        answers_valid = flags.get("antworten", _measurement_number(measurement.get("decode_tok_s")) is not None)
+        # Ein ausdrücklich ungültiger oder kaputter Antwortflag sperrt den Eintrag.
+        # Alte Blöcke ohne Flag nutzen die vorhandene, positive Messzahl als Fallback.
+        if answers_valid is not True:
+            verdicts.append((entry, {}))
+            continue
+        # Auch ein gespeichertes altes Urteil wird nicht als neue Entscheidungsregel
+        # uebernommen: Schwelle, Rauschen und Qualitaet werden neu geprueft.
+        pair = (entry, current_verdict(base, measurement, entry.get("urteil")))
+        verdicts.append(pair)
+        valid_pairs.append(pair)
+    measured = [entry for entry, _ in valid_pairs]
+    ranked = [pair for pair in valid_pairs if _finite_number(pair[1].get("gewinn")) is not None]
+    top = max(ranked, key=lambda pair: float(pair[1]["gewinn"]), default=None)
+    recommended = max((pair for pair in ranked if pair[1].get("nimmt") is True),
+                      key=lambda pair: float(pair[1]["gewinn"]), default=None)
+    # Fuer die Zusammenfassung zaehlt zuerst die beste aktuelle Empfehlung. Ohne
+    # Empfehlung bleibt der beste gemessene Wert mit seinen Warnungen sichtbar.
+    display_pair = recommended or top
     result: dict[str, Any] = {"felder": {}, "punkte": [], "kurz": "", "bestanden": None,
                                 "bester": "", "gewinn": None}
 
@@ -616,84 +723,90 @@ def whole_verdict(base: dict[str, Any], results: list[dict[str, Any]], *,
         return f"{number:{before_character}.1f}"
 
     names = field_names()
-
     if not measured:
         result["kurz"] = language.t("measure.rating.none")
         result["punkte"] = [language.t("measure.rating.none_point")]
         return result
 
     lines: list[str] = []
-    if top:
-        state, verdict = top
-        result["bester"] = state.get("knopf", "")
+    if display_pair:
+        state, verdict = display_pair
+        measurement = state.get("messung") if isinstance(state.get("messung"), dict) else {}
+        result["bester"] = str(state.get("knopf") or "")
         result["gewinn"] = verdict.get("gewinn")
-        for display in names:
-            field = (verdict.get("felder") or {}).get(display) or {}
+        fields = verdict.get("felder") if isinstance(verdict.get("felder"), dict) else {}
+        for mesgroesse in FIELDS:
+            display = mesgroesse["anzeige"]
+            field = _field_from(fields, mesgroesse)
             result["felder"][display] = field.get("gewinn_prozent")
             result["felder"][display + BEST_MARK] = field.get("gewinn_best")
         values = []
         for display in names:
             value = result["felder"].get(display)
             best = result["felder"].get(display + BEST_MARK)
-            if isinstance(value, (int, float)):
+            if _finite_number(value) is not None:
                 values.append(language.t("measure.rating.value",
                                         values={"name": display, "wert": number_text(value, "+"),
                                                 "best": (number_text(best, "+")
-                                                         if isinstance(best, (int, float)) else "")}))
+                                                         if _finite_number(best) is not None else "")}))
             else:
                 values.append(language.t("measure.rating.without_value", values={"name": display}))
         lines.append(language.t("measure.rating.speed", values={"werte": "; ".join(values)}))
         lines.append(language.t("measure.rating.both" if verdict.get("beide") else "measure.rating.not_both"))
-        ttft, base_ttft = (state.get("messung") or {}).get("ttft_ms"), (base or {}).get("ttft_ms")
-        if isinstance(ttft, (int, float)) and isinstance(base_ttft, (int, float)) and base_ttft:
+        ttft, base_ttft = measurement.get("ttft_ms"), base.get("ttft_ms")
+        if (_finite_number(ttft) is not None and _finite_number(base_ttft) is not None
+                and float(base_ttft) != 0):
             lines.append(language.t("measure.rating.reaction",
-                                     values={"von": f"{base_ttft:.0f}", "auf": f"{ttft:.0f}"}))
-        quality = (state.get("messung") or {}).get("qualitaet") or []
+                                     values={"von": f"{float(base_ttft):.0f}", "auf": f"{float(ttft):.0f}"}))
+        quality = measurement.get("qualitaet") if isinstance(measurement.get("qualitaet"), list) else []
+        quality = [q for q in quality if isinstance(q, dict)]
         passed = [q for q in quality if q.get("bestanden") is True]
         wrong = [q for q in quality if q.get("bestanden") is False]
         grundlos = [q for q in quality if q.get("bestanden") is None]
-        base_tests = {q.get("name"): q.get("bestanden") for q in (base or {}).get("qualitaet") or []}
-        new_added = [q.get("name") for q in wrong if base_tests.get(q.get("name")) is True]
-        route = [q.get("name") for q in (passed + grundlos) if base_tests.get(q.get("name")) is False]
+        base_quality = base.get("qualitaet") if isinstance(base.get("qualitaet"), list) else []
+        base_tests = {str(q.get("name")): q.get("bestanden") for q in base_quality
+                      if isinstance(q, dict) and q.get("name")}
+        new_added = [q.get("name") for q in wrong + grundlos
+                     if base_tests.get(str(q.get("name"))) is True]
+        route = [q.get("name") for q in (passed + grundlos)
+                 if base_tests.get(str(q.get("name"))) is False]
         result["bestanden"] = len(passed)
-        names = ", ".join(q.get("name", "") for q in wrong)
+        wrong_names = ", ".join(str(q.get("name", "")) for q in wrong)
         if wrong:
             lines.append(language.t("measure.rating.quality_fail",
                                      values={"bestanden": len(passed),
-                                             "anzahl": len(passed + wrong + grundlos), "falsche": names}))
+                                             "anzahl": len(passed + wrong + grundlos), "falsche": wrong_names}))
         else:
-            grundlose = ", ".join(q.get("name", "") for q in grundlos)
+            unanswered = ", ".join(str(q.get("name", "")) for q in grundlos)
             if grundlos:
                 lines.append(language.t("measure.rating.quality_without_answer",
                                          values={"bestanden": len(passed),
-                                                 "anzahl": len(passed + grundlos), "ohne": grundlose}))
+                                                 "anzahl": len(passed + grundlos), "ohne": unanswered}))
             else:
                 lines.append(language.t("measure.rating.quality_ok",
                                          values={"bestanden": len(passed),
                                                  "anzahl": len(passed + grundlos)}))
         if route:
-            lines.append(language.t("measure.rating.still_good", values={"namen": ", ".join(route)}))
+            lines.append(language.t("measure.rating.still_good",
+                                     values={"namen": ", ".join(str(name) for name in route)}))
         if new_added:
-            lines.append(language.t("measure.rating.new_wrong", values={"namen": ", ".join(new_added)}))
+            lines.append(language.t("measure.rating.new_wrong",
+                                     values={"namen": ", ".join(str(name) for name in new_added)}))
+        reasons = verdict.get("gruende") if isinstance(verdict.get("gruende"), list) else []
+        reason_text = "; ".join(str(reason) for reason in reasons)
         if verdict.get("nimmt"):
             lines.append(language.t("measure.rating.take"))
+            if reason_text:
+                # Auch bei einer Empfehlung bleibt ein negativer Teilwert sichtbar.
+                lines.append(language.t("measure.rating.warning", values={"grund": reason_text}))
         else:
             lines.append(language.t("measure.rating.keep", values={
-                "grund": ("; ".join(verdict.get("gruende") or []) or "the gain is not enough").rstrip(".")}))
-    schwache = [e for e, u in verdicts if u.get("gewinn") is None]
+                "grund": reason_text or language.t("measure.rating.no_positive_gain")}))
+    schwache = [entry for entry, verdict in verdicts
+                if _finite_number(verdict.get("gewinn")) is None]
     if schwache:
         lines.append(language.t("measure.rating.weak",
                                  values={"anzahl": len(schwache), "gesamt": len(verdicts)}))
-    effective = threshold_effective(threshold, noise_percent)
-    if effective > float(threshold or 0.0):
-        lines.append(language.t("measure.rating.threshold_noise",
-                                 values={"wirksam": number_text(effective), "rauschen": number_text(noise_percent),
-                                         "schwelle": number_text(threshold)}))
-    else:
-        lines.append(language.t("measure.rating.threshold_margin",
-                                 values={"schwelle": number_text(threshold), "rauschen": number_text(noise_percent)}))
-    result["schwelle"] = round(effective, 2)
-
     result["punkte"] = lines
     if result.get("gewinn") is not None:
         result["kurz"] = language.t("measure.rating.short",
@@ -703,32 +816,54 @@ def whole_verdict(base: dict[str, Any], results: list[dict[str, Any]], *,
     return result
 
 
+def _measurement_number(value: Any) -> float | None:
+    """Eine positive, endliche Messzahl; bool und Text sind keine Messwerte."""
+    number = _finite_number(value)
+    return number if number is not None and number > 0 else None
+
+
 def _gain(base: dict[str, Any], candidate: dict[str, Any], mesgroesse: dict[str, Any],
-            verdict: dict[str, Any], threshold: float) -> tuple[float | None, float | None]:
+            verdict: dict[str, Any]) -> tuple[float | None, float | None]:
     field, keys = mesgroesse["feld"], mesgroesse["schluessel"]
-    a, b = base.get(field), candidate.get(field)
-    valid_a = (base.get("gueltig") or {}).get(keys, bool(a))
-    valid_b = (candidate.get("gueltig") or {}).get(keys, bool(b))
+    a = _measurement_number(base.get(field))
+    b = _measurement_number(candidate.get(field))
+    base_flags = base.get("gueltig") if isinstance(base.get("gueltig"), dict) else {}
+    candidate_flags = candidate.get("gueltig") if isinstance(candidate.get("gueltig"), dict) else {}
+    valid_a = base_flags.get(keys, a is not None)
+    valid_b = candidate_flags.get(keys, b is not None)
+    # JSON-Werte wie "false" oder 1 sind kein sicheres Gültigkeitsflag.
+    if not isinstance(valid_a, bool):
+        valid_a = False
+    if not isinstance(valid_b, bool):
+        valid_b = False
     display = mesgroesse["anzeige"]
-    best_field = mesgroesse["bestfeld"]
-    best_a, best_b = base.get(best_field), candidate.get(best_field)
-    if not a or not b or not valid_a or not valid_b:
+    best_a = _measurement_number(base.get(mesgroesse["bestfeld"]))
+    best_b = _measurement_number(candidate.get(mesgroesse["bestfeld"]))
+
+    def invalid() -> tuple[None, None]:
         reasons = []
         for page in (base, candidate):
-            reason = ((page.get("stufen") or {}).get(mesgroesse["stufe"]) or {}).get("grund") or ""
+            stages = page.get("stufen") if isinstance(page.get("stufen"), dict) else {}
+            stage = stages.get(mesgroesse["stufe"]) if isinstance(stages.get(mesgroesse["stufe"]), dict) else {}
+            reason = str(stage.get("grund") or "")
             if reason and reason not in reasons:
                 reasons.append(reason)
-        verdict["felder"][display] = {"gewinn_prozent": None, "gewinn_best": None,
-                                     "grund": "; ".join(reasons) or language.t("measure.incomplete")}
+        verdict["felder"][display] = {
+            "gewinn_prozent": None, "gewinn_best": None,
+            "grund": "; ".join(reasons) or language.t("measure.invalid_value")}
         return None, None
-    gain = ((a - b) if mesgroesse["niedriger_besser"] else (b - a)) / a * 100.0
+
+    if a is None or b is None or not valid_a or not valid_b:
+        return invalid()
+    gain = _finite_number(((a - b) if mesgroesse["niedriger_besser"] else (b - a)) / a * 100.0)
+    if gain is None:
+        return invalid()
     gain_best = None
-    if best_a and best_b:
-        gain_best = ((best_a - best_b) if mesgroesse["niedriger_besser"]
-                       else (best_b - best_a)) / best_a * 100.0
-    verdict["felder"][display] = {"gewinn_prozent": round(gain, 2), "besser": gain >= threshold,
-                                 "schlechter": gain <= -threshold,
-                                 "gewinn_best": (round(gain_best, 2) if isinstance(gain_best, (int, float))
-                                                else None),
-                                 "best_a": best_a, "best_b": best_b}
+    if best_a is not None and best_b is not None:
+        gain_best = _finite_number(((best_a - best_b) if mesgroesse["niedriger_besser"]
+                                    else (best_b - best_a)) / best_a * 100.0)
+    verdict["felder"][display] = {
+        "gewinn_prozent": round(gain, 2), "besser": gain > 0, "schlechter": gain < 0,
+        "gewinn_best": round(gain_best, 2) if gain_best is not None else None,
+        "best_a": best_a, "best_b": best_b}
     return gain, gain_best
