@@ -668,9 +668,12 @@ def _install_ziele(familie: str, modell: str) -> tuple[str, str]:
 
 def _install_befehl(familie: str, modell: str, gguf_dir: str, models_dir: str) -> list[str]:
     """Der Befehl für den Einstands-Lauf: mit Ordner aus dem Fund richtet setup die vorhandenen
-    Dateien ein (--gguf-dir); ohne Fund lädt er in den gewählten Modellordner (--models-dir)."""
+    Dateien ein (--gguf-dir); ohne Fund lädt er in den gewählten Modellordner (--models-dir).
+    Das `--no-start` hält setup davon ab, nach der Reparatur selbst den Server zu starten —
+    läuft hier schon ein Modell, wäre der zweite Start Fehler 2 und der Reparaturlauf bricht ab
+    (Benutzerweg, 26.12.2026). Der Tuner startet das Modell ohnehin über die Knöpfe der Seite."""
     befehl = strata_io.strata_command() + ["install", "--family", familie,
-                                           "--model", modell, "--yes"]
+                                            "--model", modell, "--yes", "--no-start"]
     if gguf_dir:
         befehl += ["--gguf-dir", gguf_dir]
     if models_dir:

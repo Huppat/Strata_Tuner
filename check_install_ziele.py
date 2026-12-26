@@ -58,10 +58,13 @@ def main() -> int:
     if tuner._install_ziele("qwen4-35b-a3b", "IQ3_S") != ("", ""):
         fund(f"der Datensatz gewinnt nicht: {tuner._install_ziele('qwen4-35b-a3b', 'IQ3_S')!r}")
 
-    # 4. Der Befehl trägt beide Ordner an ihrer Stelle.
+    # 4. Der Befehl trägt beide Ordner an ihrer Stelle — und startet das Modell nicht selbst
+    #    nach (zweiter Start auf dem laufenden Server wäre Fehler 2, 26.12.2026).
     befehl = tuner._install_befehl("qwen4-35b-a3b", "IQ3_S", "/mnt/disk/modelle/qwen4", "/mnt/disk/modelle")
     if befehl[-4:] != ["--gguf-dir", "/mnt/disk/modelle/qwen4", "--models-dir", "/mnt/disk/modelle"]:
         fund("der Befehl trägt die Ordner nicht: " + " ".join(befehl))
+    if "--no-start" not in befehl or "--yes" not in befehl:
+        fund("der Befehl startet nach dem Einstand selbst: " + " ".join(befehl))
     if "--gguf-dir" in tuner._install_befehl("qwen4-35b-a3b", "IQ3_S", "", ""):
         fund("der leere Befehl trägt einen Ordner")
 
