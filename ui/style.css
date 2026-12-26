@@ -161,6 +161,9 @@ button:where(:focus-visible, .focus) { outline: 2px solid var(--accent); outline
   align-items: center; padding-top: 8px; border-top: 1px dashed var(--edge);
 }
 .check-one { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--edge); }
+/* the action block of a model check: found paths plus the fix and repair buttons */
+.check-aktionen { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--edge); }
+.check-aktionen button { margin-right: 8px; }
 /* Was nichts zu melden hat, bleibt eingeklapt: der Knopf davor zeigt die Zeilen erst dahinter. */
 .check-rest { display: none; }
 .check-rest.offen { display: block; }

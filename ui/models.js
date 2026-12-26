@@ -118,8 +118,19 @@ function installCardRender(report) {
   const fortschritt = job.fortschritt && job.fortschritt.prozent;
   let zeile = "";
   if (running) {
-    zeile = t("ui.install.running", { titel: job.titel }) +
-            (fortschritt === 0 || fortschritt ? " · " + fortschritt + "%" : "");
+    // the download figure stays on screen: what we have, what it takes, and the time left —
+    // the seconds base is the run's own start time, so the line survives page redraws.
+    let zusatz = fortschrift === 0 || fortschrift ? " · " + fortschrift + "%" : "";
+    const st = job.fortschritt || {};
+    if (st.haben && st.ganz) zusatz += " · " + gb(st.haben * 1e9) + " / " + gb(st.ganz * 1e9);
+    if (fortschritt > 0 && job.beginn_am) {
+      const seit = (Date.now() / 1000) - job.beginn_am;
+      if (seit > 5) {
+        const minuten = Math.max(1, Math.round(seit * (100 - fortschrift) / fortschrift / 60));
+        zusatz += " · " + t("ui.install.left", { zeit: minuten });
+      }
+    }
+    zeile = t("ui.install.running", { titel: job.titel }) + zusatz;
   } else if (job.meldung) {
     zeile = job.meldung;
   }
@@ -225,6 +236,7 @@ function modellCheckShow(bericht) {
   badge.textContent = t("helper.check.model_befund." + bericht.befund);
   head.append(badge);
   field.append(head);
+  lastBefund[bericht.modell] = bericht.befund;
 
   for (const missing of bericht.fehlende_dateien || []) {
     const line = document.createElement("div");
@@ -244,6 +256,8 @@ function modellCheckShow(bericht) {
     note.className = "note";
     note.textContent = t("helper.check.model_no_file");
     field.append(note);
+    const aktionen = checkAktionen(bericht);
+    if (aktionen) field.append(aktionen);
     return;
   }
   for (const einzel of bericht.prüfungen) {
@@ -279,6 +293,73 @@ function modellCheckShow(bericht) {
     field.append(card);
     engineBlock(card, einzel);
   }
+  const aktionen = checkAktionen(bericht);
+  if (aktionen) field.append(aktionen);
+}
+
+// ---------------------------------------------------------------- was der Check jetzt tun kann
+
+// The check names what is gone; these buttons are the way out. Path rewrite comes first: the
+// helper found the same file in Strata's own folder or the chosen model folders, so nothing has
+// to be downloaded. A download only offers itself when files are truly missing and the family
+// build is downloadable (`reparat`); it runs the same install the broken card runs.
+function checkAktionen(bericht) {
+  const plan = bericht.pfad_plan || [];
+  const fehlende = (bericht.fehlende_dateien || []).length;
+  const grund = fehlende || bericht.befund === "keine_startdatei";
+  if (!plan.length && !(grund && bericht.reparat)) return null;
+  const wrap = document.createElement("div");
+  wrap.className = "check-aktionen";
+  if (plan.length) {
+    const zeilen = document.createElement("ul");
+    zeilen.className = "check-lines";
+    for (const einzel of plan) {
+      const item = document.createElement("li");
+      item.className = "check-ok";
+      const label = document.createElement("b");
+      label.textContent = String(einzel.datei).split("/").pop();
+      item.append(label);
+      item.append(document.createTextNode(" " + t("helper.check.pfad_row") + " "));
+      const code = document.createElement("code");
+      code.textContent = String(einzel.neu);
+      code.title = t("helper.check.pfad_row") + ": " + einzel.alt + " → " + einzel.neu;
+      item.append(code);
+      zeilen.append(item);
+    }
+    wrap.append(zeilen);
+    const knopf = document.createElement("button");
+    knopf.className = "primary gruen";
+    knopf.textContent = t("helper.check.pfad_fix", { zahl: String(plan.length) });
+    knopf.addEventListener("click", async () => {
+      if (!window.confirm(t("helper.check.pfad_fix_ask", { zahl: String(plan.length) }))) return;
+      knopf.disabled = true;
+      try {
+        await frage("/api/models/paths", { method: "POST",
+          body: JSON.stringify({ modellname: bericht.modell, bestaetigt: true }) });
+        notice(t("helper.check.pfad_fixed", { zahl: String(plan.length) }));
+        await zeichne();
+        lastCheck = bericht.modell;
+        modellCheckShow(await frage("/api/models/check", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ modellname: bericht.modell }) }));
+      } catch (errors) {
+        notice(errors.message);
+        knopf.disabled = false;
+      }
+    });
+    wrap.append(knopf);
+  }
+  if ((fehlende || bericht.befund === "keine_startdatei") && bericht.reparat) {
+    const knopf = document.createElement("button");
+    knopf.className = "primary";
+    knopf.textContent = t(fehlende ? "ui.defekt.repair" : "ui.model.setup");
+    knopf.addEventListener("click", async () => {
+      if (!window.confirm(t("ui.defekt.ask", { name: bericht.modell }))) return;
+      await modelStart(bericht.reparat.familie, bericht.reparat.modell, bericht.modell);
+    });
+    wrap.append(knopf);
+  }
+  return wrap;
 }
 
 function checkZeile(fund) {
@@ -292,6 +373,15 @@ function checkZeile(fund) {
     const value = document.createElement("code");
     value.textContent = String(fund.wert);
     line.append(value);
+  }
+  if (fund.gefunden) {
+    // derselbe Dateiname, an anderer Stelle gefunden: der Bericht nennt den Fund, damit der
+    // Umschreib-Knopf unten weiß, was er tut — gesucht hat schon der Helfer.
+    line.append(document.createTextNode(" " + t("helper.check.pfad_found") + " "));
+    const fundCode = document.createElement("code");
+    fundCode.textContent = fund.gefunden;
+    fundCode.title = fund.gefunden;
+    line.append(fundCode);
   }
   return line;
 }
@@ -328,6 +418,20 @@ function checkRest(weiche, elemente) {
 const engineInfo = {};
 let engineTimer = null;
 let lastCheck = "";
+
+// The result of the last check a user ran, kept for the session: the model rows show it as a
+// chip, so "check" never answers silently — the row itself reads „installed/OK“ or the finding.
+const lastBefund = {};
+
+function standChip(name) {
+  const fund = lastBefund[String(name)];
+  if (!fund) return null;
+  const chip = document.createElement("span");
+  chip.className = "chip" + (fund === "startbar" ? "" : " warn");
+  chip.textContent = t(fund === "startbar" ? "ui.model.check_ok"
+                     : "helper.check.model_befund." + fund);
+  return chip;
+}
 
 async function engineBlock(field, einzel) {
   const fund = (einzel.prüfung || []).find((f) => f.punkt === "engine" && f.form);
@@ -425,6 +529,8 @@ function rowButton(bau, family, report) {
   const weger = String(bau.weg || "strata");
   if (bau.installiert) {
     zeile.appendChild(checkButton(bau.installiert));
+    const status = standChip(bau.installiert);
+    if (status) zeile.appendChild(status);
     const loeschen = document.createElement("button");
     loeschen.className = "secondary danger";
     loeschen.textContent = t("ui.model.delete");
@@ -707,6 +813,8 @@ function defektCard(report) {
     loeschen.textContent = t("ui.model.delete");
     loeschen.addEventListener("click", async () => { await modelDelete(eintrag.modellname); });
     buttons.insertBefore(checkButton(eintrag.modellname), loeschen);
+    const status = standChip(eintrag.modellname);
+    if (status) buttons.insertBefore(status, loeschen);
     buttons.appendChild(loeschen);
     zeile.appendChild(buttons);
     card.appendChild(zeile);

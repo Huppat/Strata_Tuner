@@ -41,7 +41,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.18"
+FASSUNG = "0.1.19"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -262,7 +262,7 @@ def _update_run(*, model_stop: bool, port: int | None) -> None:
 #: die letzte Fortschrittszeile (Prozent, haben/sind GB).
 INSTALL: dict[str, Any] = {"laufend": False, "familie": "", "modell": "", "titel": "",
                            "protokoll": "", "meldung": "", "status": None,
-                           "fortschritt": None, "fertig_am": 0.0}
+                           "fortschritt": None, "fertig_am": 0.0, "beginn_am": 0.0}
 
 #: Das Menü der Control-Fassung zu lesen braucht Sekunden — der Stand bleibt deshalb stehen und
 #: wird nach jedem Einstand, jeder Löschung und auf den Knopf „Liste auffrischen" neu geholt.
@@ -279,8 +279,9 @@ INSPECT: dict[str, dict[str, Any]] = {}
 INSPECT_ALT = 900
 
 
-def models_menu_cached(max_alters: int = 600) -> dict:
-    """Das Family-Menü der Control-Fassung, höchstens einmal je Viertelstunde neu gelesen."""
+def models_menu_cached(max_alters: int = 1800) -> dict:
+    """Das Family-Menü der Control-Fassung, höchstens einmal je halber Stunde neu gelesen.
+    Der Knopf „Jetzt neu prüfen" (models_refresh) holt es jederzeit sofort nach."""
     if MODELLE["menue"] is None or time.time() - MODELLE["zeit"] > max_alters:
         MODELLE["menue"] = strata_io.models_menu()
         MODELLE["zeit"] = time.time()
@@ -478,7 +479,7 @@ def models_state() -> dict:
             "scan_uebersprungen": int(scan.get("uebersprungen") or 0),
             "install": {feld: INSTALL[feld] for feld in
                         ("laufend", "familie", "modell", "titel", "meldung", "status",
-                         "fortschritt", "fertig_am")},
+                         "fortschritt", "fertig_am", "beginn_am")},
             "protokoll": INSTALL["protokoll"]}
 
 
@@ -507,7 +508,7 @@ def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
     INSTALL.update({"laufend": True, "familie": familie, "modell": modell,
                     "titel": f"{spec.get('title') or familie} · {modell}",
                     "protokoll": "", "meldung": "", "status": None, "fortschritt": None,
-                    "fertig_am": 0.0})
+                    "fertig_am": 0.0, "beginn_am": time.time()})
     try:
         threading.Thread(target=_install_run,
                          kwargs={"familie": familie, "modell": modell, "gguf_dir": gguf_dir},
@@ -551,7 +552,12 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "") -> None:
                 continue
             treffer = re.search(r"(\d+)\s*%", zeile)
             if treffer:
-                INSTALL["fortschritt"] = {"prozent": int(treffer.group(1)), "zeile": zeile}
+                # setup.py, progress_figures: „1.23 / 5.04 GB (24%)“ — mit den Zahlen bleibt die
+                # Anzeige am Bildschirm nicht bei Prozent stehen, sondern zeigt GB, Rest und Zeit.
+                groessen = re.search(r"([\d.]+)\s*/\s*([\d.]+)\s*GB", zeile)
+                INSTALL["fortschritt"] = {"prozent": int(treffer.group(1)), "zeile": zeile,
+                                          "haben": float(groessen.group(1)) if groessen else None,
+                                          "ganz": float(groessen.group(2)) if groessen else None}
                 fortschritt_letzte = True
             notify(zeile)
         status = proc.wait(timeout=4 * 3600)
@@ -1158,10 +1164,45 @@ def check_config(path: str) -> dict:
 
 
 def check_model(name: str) -> dict:
-    """Der Prüfbericht zu einem installierten Modell: jede Startdatei, die es startet, einzeln."""
+    """Der Prüfbericht zu einem installierten Modell: jede Startdatei, die es startet, einzeln.
+    Dazu `reparat`: Familie und Baugröße, die der Downloadlauf der Repatur nachlädt — derselbe
+    Weg, den die Defektkarte unten geht. Ohne ihn zeigt der Bericht keinen Download-Knopf."""
     if not name:
         return {"fehler": language.t("helper.model_name_missing")}
-    return strata_io.model_start_check(name)
+    bericht = strata_io.model_start_check(name)
+    reparat = reparat_info(name)
+    if reparat:
+        bericht["reparat"] = reparat
+    return bericht
+
+
+def reparat_info(name: str) -> dict:
+    """Familie und Baugröße einer möglichen Reparatur: welcher Menübau zu diesem Modellnamen
+    gehört. Wie die Defektkarte zuordnet: der Bauname als Modellname, Anhang nur mit Trenner."""
+    menue = models_menu_cached()
+    for schluessel, spec in menue.items():
+        for bau in spec.get("bauten") or []:
+            for kandidat in _baut_name(spec, str(bau.get("size") or "")):
+                ruhe = str(name)[len(kandidat):]
+                if str(name).startswith(kandidat) and (not ruhe or ruhe[0] in "-_."):
+                    if str(bau.get("weg") or "") in ("strata", "strata_name"):
+                        return {"familie": schluessel, "modell": str(bau.get("size") or ""),
+                                "titel": str(spec.get("title") or schluessel)}
+    return {}
+
+
+def model_pfade(name: str, *, bestaetigt: bool) -> dict:
+    """Pfade eines Modells berichtigen: ohne Rückfrage der Plan (welche Datei, welcher Pfad,
+    wo die Datei wirklich liegt), mit Rückfrage das Umschreiben — jede Datei behält eine
+    Vorher-Kopie, gestartet wird danach nie automatisch."""
+    if not name:
+        return {"fehler": language.t("helper.model_name_missing")}
+    if not bestaetigt:
+        return {"plan": strata_io.pfad_wiederherstellung(name)}
+    bericht = strata_io.pfad_anwenden(name)
+    if bericht.get("geaendert"):
+        models_refresh()
+    return bericht
 
 
 # ------------------------------------------------------------------ die Engine einer Modellform
@@ -1426,6 +1467,9 @@ class Treatment(BaseHTTPRequestHandler):
                                             gguf_dir=str(body.get("ordner", ""))))
             elif path == "/api/models/check":
                 self._json(check_model(str(body.get("modellname", ""))))
+            elif path == "/api/models/paths":
+                self._json(model_pfade(str(body.get("modellname", "")),
+                                          bestaetigt=bool(body.get("bestaetigt"))))
             elif path == "/api/check":
                 self._json(check_config(str(body.get("pfad", ""))))
             elif path == "/api/engine/info":
