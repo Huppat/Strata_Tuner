@@ -838,6 +838,10 @@ function inputBuild(opt, current) {
       pfeil(ereignis.key === "ArrowUp" ? 1 : -1);
     });
     frame.append(feld);
+    // Die Pfeile stehen als fester Stapel rechts vom Feld: beim Zoomen der Seite bleiben sie
+    // übereinander, weil keine Zeile umbricht.
+    const pfeile = document.createElement("span");
+    pfeile.className = "zahl-pfeile";
     for (const [zeichen, richtung, schluessel] of [["▲", 1, "ui.input.arrow_up"],
                                                     ["▼", -1, "ui.input.arrow_down"]]) {
       const pfeilKnopf = document.createElement("button");
@@ -846,8 +850,9 @@ function inputBuild(opt, current) {
       pfeilKnopf.textContent = zeichen;
       pfeilKnopf.title = t(schluessel) + t("ui.input.steps", { schritt: zeige(schritt) });
       pfeilKnopf.addEventListener("click", () => pfeil(richtung));
-      frame.append(pfeilKnopf);
+      pfeile.append(pfeilKnopf);
     }
+    frame.append(pfeile);
     return mitFeld(frame, () => feld.value, feld);
   }
   const nummerisch = opt.typ === "int" || opt.typ === "number";

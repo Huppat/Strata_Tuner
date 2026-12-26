@@ -195,8 +195,16 @@ const tempField = findInputs(tempInput)[0];
 assert(tempField.type === "text", "decimal field is not a text field");
 assert(tempField.attributes.inputmode === "decimal", "decimal field lost the decimal input mode");
 assert(tempField.value === "0,5", "decimal field lost the current value");
-const pfeile = tempInput.children.filter((z) => z.tagName === "BUTTON");
+const pfeile = [];
+(function sammle(knoten) {
+  for (const kind of knoten.children || []) {
+    if (kind.tagName === "BUTTON") pfeile.push(kind);
+    sammle(kind);
+  }
+})(tempInput);
 assert(pfeile.length === 2, "decimal field has no arrow buttons");
+assert(tempInput.children[1] && tempInput.children[1].className === "zahl-pfeile",
+       "the arrows do not stand as one fixed stack beside the field");
 pfeile[0].click();
 assert(tempField.value === "0,51", "arrow up did not step by 0.01");
 pfeile[1].click();
