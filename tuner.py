@@ -273,21 +273,25 @@ HELFER_MARKE = f"{int(time.time() * 1000)}-{os.getpid()}"
 #: (install.py) bekommt ihn erst nach dem ersten Selbstupdate.
 SELBSTUPDATE_DATEN = WURZEL / "daten" / "selbstupdate.json"
 
-#: Der Stand des Selbstupdates; es läuft immer nur einer.
+#: Der Stand des Selbstupdates; es läuft immer nur einer. `grund` nennt, warum GitHub
+#: nicht geantwortet hat — die Meldung auf der Seite soll den Grund zeigen, nicht nur „geht nicht".
 TUNER_UPDATE: dict[str, Any] = {"laufend": False, "meldung": "", "protokoll": "",
-                                "status": None, "geprüft_am": 0.0}
+                                "status": None, "geprüft_am": 0.0, "grund": ""}
 
 
 def tuner_commit_fern() -> str:
-    """Der neueste Zweigpunkt auf GitHub (`main`); leer, wenn GitHub nicht antwortet."""
+    """Der neueste Zweigpunkt auf GitHub (`main`); leer, wenn GitHub nicht antwortet.
+    Der Grund dafür steht dann in `grund` — sonst sucht man die Ursache blind."""
     anfrage = urllib.request.Request(
-        f"https://api.github.com/{install.REPOSITORY}/commits/main",
+        f"https://api.github.com/repos/{install.REPOSITORY}/commits/main",
         headers={"User-Agent": "Strata-Tuner-Selbstupdate",
                  "Accept": "application/vnd.github+json"})
+    TUNER_UPDATE["grund"] = ""
     try:
         with urllib.request.urlopen(anfrage, timeout=30) as antwort:
             return str(json.loads(antwort.read().decode("utf-8", "replace")).get("sha") or "")
-    except (URLError, OSError, ValueError):
+    except (URLError, OSError, ValueError) as exc:
+        TUNER_UPDATE["grund"] = f"{type(exc).__name__}: {exc}"
         return ""
 
 
@@ -314,7 +318,8 @@ def tuner_update_start() -> dict:
         return {"fehler": language.t("helper.tuner_update_running")}
     fern = tuner_commit_fern()
     if not fern:
-        return {"fehler": language.t("helper.tuner_update_no_remote")}
+        return {"fehler": language.t("helper.tuner_update_no_remote",
+                                     values={"exc": TUNER_UPDATE["grund"] or "no reason given"})}
     lokal = tuner_commit_lokal()
     if lokal == fern:
         return {"ok": True, "gleich": True, "commit": fern}

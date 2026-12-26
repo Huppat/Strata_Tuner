@@ -252,7 +252,7 @@
  "helper.tuner_update_downloading": "downloading the new Strata Tuner package from GitHub …",
  "helper.tuner_update_failed": "the Strata Tuner update breaks off: {exc}",
  "helper.tuner_update_installing": "installing the package into the tuner folder …",
- "helper.tuner_update_no_remote": "GitHub did not answer; the tuner version cannot be checked right now",
+ "helper.tuner_update_no_remote": "GitHub did not answer ({exc}); the tuner version cannot be checked right now",
  "helper.tuner_update_restart": "the tuner is restarted …",
  "helper.tuner_update_running": "a Strata Tuner update is already running",
  "helper.update_aborted": "the update breaks off: {exc}",
