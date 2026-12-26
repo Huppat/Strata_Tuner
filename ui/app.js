@@ -2022,6 +2022,65 @@ $("engine-stop").addEventListener("click", engineStop);
 $("engine-new").addEventListener("click", engineNewStart);
 $("check-config").addEventListener("click", configCheck);
 
+// --------------------------------------------------------------------------- tuner self-update
+
+// The button left of the engine buttons: one click checks GitHub for a newer Strata
+// Tuner and, if there is one, installs it into the tuner's own folder. The helper then
+// restarts itself; the page notices the new helper by its marker and reloads.
+
+let tunerMarke = null;
+
+async function tunerUpdateKlick() {
+  const knopf = $("tuner-update");
+  const textAlt = knopf.textContent;
+  knopf.disabled = true;
+  knopf.textContent = t("ui.tuner_update.checking");
+  const answer = await send("/api/tuner_update", { aktion: "update" });
+  if (answer.fehler) {
+    notice(answer.fehler);
+    knopf.disabled = false;
+    knopf.textContent = textAlt;
+    return;
+  }
+  if (answer.gleich) {
+    notice(t("ui.tuner_update.newest"));
+    knopf.disabled = false;
+    knopf.textContent = textAlt;
+    return;
+  }
+  knopf.textContent = t("ui.tuner_update.updating");
+  tunerUpdateWarten();
+}
+
+function tunerUpdateWarten() {
+  // The old helper answers until the starter script replaces it; the page reloads only
+  // when a helper with another marker answers — that is the new version.
+  frage("/api/tuner_update").then((stand) => {
+    if (stand && stand.marke && tunerMarke && stand.marke !== tunerMarke) {
+      window.location.reload();
+      return;
+    }
+    setTimeout(tunerUpdateWarten, 2000);
+  }).catch(() => setTimeout(tunerUpdateWarten, 2000));
+}
+
+$("tuner-update").addEventListener("click", tunerUpdateKlick);
+
+function tunerUpdateAnschluss() {
+  // Remember which helper run this page belongs to; a run that was already going when the
+  // page opened (or a page reload mid-update) keeps waiting instead of showing the idle button.
+  frage("/api/tuner_update").then((stand) => {
+    if (!stand || !stand.marke) return;
+    tunerMarke = stand.marke;
+    if (stand.laufend) {
+      const knopf = $("tuner-update");
+      knopf.disabled = true;
+      knopf.textContent = t("ui.tuner_update.updating");
+      tunerUpdateWarten();
+    }
+  }).catch(() => {});
+}
+
 // --------------------------------------------------------------------------- Strata-Update
 
 // Die Update-Auskunft holt der Helfer beim Start selbst. Sie nennt die fehlenden Fassungen und
@@ -2385,4 +2444,5 @@ lexiconLoad().then(() => {
                                         fassung: state.beginning.fassung || "" });
   });
   updateFetch();
+  tunerUpdateAnschluss();
 });

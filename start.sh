@@ -2,10 +2,12 @@
 # Startet den Tuner im Hintergrund und öffnet seine Weboberfläche.
 # Normal: sh start.sh [Port]
 # LAN:    sh start.sh --lan [Port]
+# Update: sh start.sh --no-open [Port] — derselbe Neustart ohne neues Browserfenster
 set -u
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PORT=8790
 LAN=
+NO_OPEN=
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --lan)
@@ -16,6 +18,10 @@ while [ "$#" -gt 0 ]; do
             [ "$#" -ge 2 ] || exit 2
             PORT=$2
             shift 2
+            ;;
+        --no-open)
+            NO_OPEN=1
+            shift
             ;;
         *)
             PORT=$1
@@ -101,7 +107,9 @@ while [ "$count" -lt 10 ]; do
 done
 
 if reachable; then
-    open_url
+    if [ -z "$NO_OPEN" ]; then
+        open_url
+    fi
 else
     echo "Der Tuner startet nicht. Details: $LOG" >&2
     exit 1

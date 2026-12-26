@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Prüft den Selbstupdate-Kopf des Helfers: Prüfen, Vergleichen, Einbauen, Neustart.
+
+Der Wunsch vom 26.12.2026 (Benutzer): den Tuner direkt über die Seite aktualisieren statt
+über GitHub und Terminal. Der „Update"-Knopf in der Kopfzeile vergleicht den gemerkten
+GitHub-Zweigpunkt mit dem von `main` und baut bei Unterschied das neue Paket in den
+eigenen Ordner; danach startet der Starter den Helfer neu, und die Seite erkennt den
+neuen Helfer an seiner Marke.
+
+Der Prüfer legt GitHub-Auskunft, Paket und Starter als Kunststücke daneben — es läuft kein
+echter GitHub-Zugriff und kein echter Neustart.
+
+Aufruf: python3 check_selfupdate.py
+"""
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+from pathlib import Path
+
+import tuner
+
+FEHLER = 0
+
+echt_start = tuner.tuner_update_start
+echt_run = tuner.tuner_update_run
+echt_lokal = tuner.tuner_commit_lokal
+
+
+def fund(text: str) -> None:
+    global FEHLER
+    FEHLER += 1
+    print("  Fund:", text)
+
+
+class FakeResponse(io.BytesIO):
+    """Ein Kunststück für den Netzwerkflug: lässt sich als Kontext öffnen und lesen."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+def main() -> int:
+    wurzel = Path(tempfile.mkdtemp(prefix="selbstupdate-pruefer-"))
+    tuner.WURZEL = wurzel
+    tuner.SELBSTUPDATE_DATEN = wurzel / "daten" / "selbstupdate.json"
+
+    # 1. Gleicher Stand: die Antwort heißt „gleich“, es läuft nichts an.
+    tuner.tuner_commit_lokal = lambda: "fest0"
+    tuner.tuner_commit_fern = lambda: "fest0"
+    antwort = echt_start()
+    if not antwort.get("gleich") or "fehler" in antwort:
+        fund("gleicher Stand heißt nicht gleich: %r" % antwort)
+    if tuner.TUNER_UPDATE["laufend"]:
+        fund("bei gleichem Stand läuft etwas")
+
+    # 2. GitHub antwortet nicht: Fehlermeldung, kein Lauf.
+    tuner.tuner_commit_fern = lambda: ""
+    if "fehler" not in echt_start():
+        fund("ohne GitHub-Antwort bleibt die Fehlermeldung aus")
+    if tuner.TUNER_UPDATE["laufend"]:
+        fund("ohne GitHub-Antwort läuft etwas")
+
+    # 3. Neuer Stand: der Lauf wird angestoßen und bekommt den neuen Zweigpunkt.
+    angefragt = {}
+    tuner.tuner_update_run = lambda fern: angefragt.update({"fern": fern})
+    tuner.tuner_commit_lokal = lambda: "fest0"
+    tuner.tuner_commit_fern = lambda: "neu1"
+    antwort = echt_start()
+    if not antwort.get("ok") or antwort.get("gleich"):
+        fund("neuer Stand startet nicht: %r" % antwort)
+    if angefragt.get("fern") != "neu1":
+        fund("der Lauf bekam den neuen Zweigpunkt nicht: %r" % angefragt)
+
+    # 4. Ohne Standdatei und ohne Git-Ordner ist der Stand unbekannt; der Update holt dann
+    #    sicherheitshalber das ganze Paket (auch hier nur als Kunststück, ohne echten Lauf).
+    tuner.tuner_commit_lokal = echt_lokal
+    if tuner.tuner_commit_lokal() != "":
+        fund("der unbekannte Stand meldet sich nicht als leer")
+    if echt_start().get("gleich"):
+        fund("bei unbekanntem Stand heißt es gleich, obwohl das Paket fehlt")
+
+    # 5. Der Lauf selbst: Paket holen, einbauen, Zweigpunkt merken, Starter mit --no-open.
+    poppen = []
+    tuner.subprocess.Popen = lambda befehl, **kw: poppen.append(befehl)
+    tuner.urllib.request.urlopen = lambda anfrage, timeout=0: FakeResponse(b"paket")
+
+    def auspacken(paket, ziel):
+        quell = ziel / "tuner-paket"
+        quell.mkdir()
+        (quell / "tuner.py").write_text("neu", encoding="utf-8")
+        return quell
+
+    tuner.install.extract_archive = auspacken
+    tuner.TUNER_UPDATE.update({"laufend": False, "status": None, "meldung": ""})
+    tuner.tuner_update_run = echt_run
+    tuner.tuner_update_run("neu1")
+    if tuner.TUNER_UPDATE["status"] != 0:
+        fund("der Lauf meldet keinen Erfolg: %r" % tuner.TUNER_UPDATE["meldung"])
+    if (wurzel / "tuner.py").read_text(encoding="utf-8") != "neu":
+        fund("das Paket wurde nicht in den eigenen Ordner gebaut")
+    stand = json.loads((wurzel / "daten" / "selbstupdate.json").read_text(encoding="utf-8"))
+    if stand.get("commit") != "neu1":
+        fund("der neue Zweigpunkt blieb nicht stehen: %r" % stand)
+    if not poppen or "--no-open" not in poppen[0] or "--port" not in poppen[0]:
+        fund("der Starter lief nicht wie gewünscht: %r" % poppen)
+
+    # 6. Beim zweiten Hinsehen zählt die Standdatei als eigener Stand: jetzt heißt es
+    #    „gleich“, weil sie denselben Zweigpunkt nennt wie GitHub.
+    tuner.tuner_commit_lokal = echt_lokal
+    tuner.tuner_commit_fern = lambda: "neu1"
+    if echt_start().get("gleich") is not True:
+        fund("die Standdatei gilt nicht als eigener Stand")
+
+    print(f"Fehler: {FEHLER}")
+    return 1 if FEHLER else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

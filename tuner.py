@@ -18,14 +18,18 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.error import URLError
 from urllib.parse import parse_qs, urlparse
+import urllib.request
 
 import catalog
+import install
 import measure
 import language
 import strata_io
@@ -41,7 +45,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.20"
+FASSUNG = "0.1.21"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -253,6 +257,125 @@ def _update_run(*, model_stop: bool, port: int | None) -> None:
         except Exception as exc:  # noqa: BLE001 - a refresh error must not stick either
             UPDATE["meldung"] = language.t("helper.update_aborted", values={"exc": exc})
             notify(UPDATE["meldung"])
+
+
+# --------------------------------------------------------------------------- Tuner-Selbstupdate
+
+#: Der Port, auf dem der Helfer läuft; der Selbstupdate-startet ihn wieder so.
+SERVER_PORT = 8790
+
+#: Die Marke dieses Helfer-Laufs: die Seite wartet auf den Neustart, indem sie auf eine
+#: andere Marke wartet — die ändert sich nur beim neuen Prozess.
+HELFER_MARKE = f"{int(time.time() * 1000)}-{os.getpid()}"
+
+#: Die Standdatei des Selbstupdates: sie merkt den GitHub-Zweigpunkt (commit), aus dem der
+#: Ordner stammt. Ein Git-Arbeitsordner nennt ihn selbst, ein heruntergeladenes Paket
+#: (install.py) bekommt ihn erst nach dem ersten Selbstupdate.
+SELBSTUPDATE_DATEN = WURZEL / "daten" / "selbstupdate.json"
+
+#: Der Stand des Selbstupdates; es läuft immer nur einer.
+TUNER_UPDATE: dict[str, Any] = {"laufend": False, "meldung": "", "protokoll": "",
+                                "status": None, "geprüft_am": 0.0}
+
+
+def tuner_commit_fern() -> str:
+    """Der neueste Zweigpunkt auf GitHub (`main`); leer, wenn GitHub nicht antwortet."""
+    anfrage = urllib.request.Request(
+        f"https://api.github.com/{install.REPOSITORY}/commits/main",
+        headers={"User-Agent": "Strata-Tuner-Selbstupdate",
+                 "Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(anfrage, timeout=30) as antwort:
+            return str(json.loads(antwort.read().decode("utf-8", "replace")).get("sha") or "")
+    except (URLError, OSError, ValueError):
+        return ""
+
+
+def tuner_commit_lokal() -> str:
+    """Der Zweigpunkt, aus dem dieser Ordner stammt: die Standdatei, sonst der Git-HEAD,
+    sonst leer — dann holt der Selbstupdate sicherheitshalber das ganze Paket."""
+    try:
+        return str(json.loads(SELBSTUPDATE_DATEN.read_text(encoding="utf-8")).get("commit") or "")
+    except (OSError, ValueError):
+        pass
+    try:
+        ruf = subprocess.run(["git", "-C", str(WURZEL), "rev-parse", "HEAD"],
+                             capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return ruf.stdout.strip() if ruf.returncode == 0 else ""
+
+
+def tuner_update_start() -> dict:
+    """Nachschauen, ob es auf GitHub einen neueren Tuner gibt, und ihn in den eigenen Ordner
+    installieren; danach startet der Starter das neue Programm. Ohne neuen Stand bleibt die
+    Seite unversehrt, mit neuen Dateien startet sie automatisch neu."""
+    if TUNER_UPDATE["laufend"]:
+        return {"fehler": language.t("helper.tuner_update_running")}
+    fern = tuner_commit_fern()
+    if not fern:
+        return {"fehler": language.t("helper.tuner_update_no_remote")}
+    lokal = tuner_commit_lokal()
+    if lokal == fern:
+        return {"ok": True, "gleich": True, "commit": fern}
+    TUNER_UPDATE.update({"laufend": True, "meldung": "", "protokoll": "", "status": None})
+    try:
+        threading.Thread(target=tuner_update_run, args=(fern,), daemon=True).start()
+    except Exception as exc:  # noqa: BLE001 - ein fehlgestellter Start darf nicht nachklingen
+        TUNER_UPDATE.update({"laufend": False, "status": -1,
+                             "meldung": language.t("helper.tuner_update_failed",
+                                                   values={"exc": exc})})
+        return {"fehler": TUNER_UPDATE["meldung"]}
+    return {"ok": True, "gleich": False, "lokal": lokal, "neu": fern}
+
+
+def tuner_update_run(fern: str) -> None:
+    """Das neue Paket von GitHub holen, in den eigenen Ordner legen und den Helfer neu
+    starten. Der laufende Python-Prozess bleibt bis zum Neustart bei seiner alten Fassung;
+    die Dateien auf der Platte sind danach schon die neuen."""
+    zeilen: list[str] = []
+
+    def notiz(text: str) -> None:
+        zeilen.append(text)
+        TUNER_UPDATE["protokoll"] = "\n".join(zeilen[-200:])
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="strata-tuner-update-") as temporar:
+            ordner = Path(temporar)
+            notiz(language.t("helper.tuner_update_downloading"))
+            paket = ordner / "strata-tuner.zip"
+            anfrage = urllib.request.Request(install.ARCHIVE_URL,
+                                             headers={"User-Agent": "Strata-Tuner-Selbstupdate"})
+            with urllib.request.urlopen(anfrage, timeout=300) as antwort, paket.open("wb") as speicher:
+                shutil.copyfileobj(antwort, speicher)
+            entpackt = ordner / "entpackt"
+            entpackt.mkdir()
+            quell = install.extract_archive(paket, entpackt)
+            notiz(language.t("helper.tuner_update_installing"))
+            # Dieselbe Regel wie beim Installer: Laufzeitdaten bleiben am Platz, das Paket
+            # berührt sie nie — und der Ordner bleibt, wo der laufende Helfer ihn hat.
+            shutil.copytree(quell, WURZEL, ignore=install.ignore_files, dirs_exist_ok=True)
+        SELBSTUPDATE_DATEN.parent.mkdir(parents=True, exist_ok=True)
+        SELBSTUPDATE_DATEN.write_text(json.dumps({"commit": fern}), encoding="utf-8")
+        TUNER_UPDATE["status"] = 0
+        notiz(language.t("helper.tuner_update_restart"))
+        tuner_neustart()
+    except Exception as exc:  # noqa: BLE001 - der Grund gehört auf die Seite
+        TUNER_UPDATE["status"] = -1
+        TUNER_UPDATE["meldung"] = language.t("helper.tuner_update_failed", values={"exc": exc})
+        notiz(TUNER_UPDATE["meldung"])
+    finally:
+        TUNER_UPDATE["laufend"] = False
+        TUNER_UPDATE["geprüft_am"] = time.time()
+
+
+def tuner_neustart() -> None:
+    """Den neuen Helfer über das Starter-Skript holen: es beendet den alten auf seinem Port
+    und startet denselben Ordner neu. `--no-open` hält den Starter ohne Browserfenster — die
+    Seite steht schon offen und lädt sich selbst neu, sobald der neue Helfer da ist."""
+    subprocess.Popen(["sh", str(WURZEL / "start.sh"), "--port", str(SERVER_PORT), "--no-open"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
 
 
 # --------------------------------------------------------------------------- Modellverwaltung
@@ -1415,6 +1538,11 @@ class Treatment(BaseHTTPRequestHandler):
             self._json(helper_state())
         elif path == "/api/update":
             self._json(update_state())
+        elif path == "/api/tuner_update":
+            self._json({"ok": True, "marke": HELFER_MARKE, "fassung": FASSUNG,
+                        "laufend": TUNER_UPDATE["laufend"], "meldung": TUNER_UPDATE["meldung"],
+                        "protokoll": TUNER_UPDATE["protokoll"], "status": TUNER_UPDATE["status"],
+                        "geprüft_am": TUNER_UPDATE["geprüft_am"]})
         elif path == "/api/engine/run":
             self._json({"holung": dict(FORMHOLUNG)})
         elif path == "/api/options":
@@ -1542,6 +1670,12 @@ class Treatment(BaseHTTPRequestHandler):
                                               port=int(port) if port else None))
                 else:
                     self._json({"fehler": language.t("helper.update_action", values={"aktion": action})}, 400)
+            elif path == "/api/tuner_update":
+                if body.get("aktion") == "update":
+                    self._json(tuner_update_start())
+                else:
+                    self._json({"fehler": language.t("helper.update_action",
+                                                     values={"aktion": body.get("aktion")})}, 400)
             elif path == "/api/auto":
                 self._json(self._auto_start(body))
             elif path == "/api/run/delete":
@@ -1913,13 +2047,14 @@ class Treatment(BaseHTTPRequestHandler):
 
 
 def hauptlauf() -> int:
-    global LAN_MODE
+    global LAN_MODE, SERVER_PORT
     parser = argparse.ArgumentParser(description=language.t("helper.cli_description"))
     parser.add_argument("--port", type=int, default=8790, help=language.t("helper.cli_port"))
     parser.add_argument("--config", default="", help=language.t("helper.cli_config"))
     parser.add_argument("--lan", action="store_true", help=language.t("helper.cli_lan"))
     args = parser.parse_args()
     LAN_MODE = args.lan
+    SERVER_PORT = args.port
     if LAN_MODE and args.config:
         parser.error("--config is only available without --lan")
     host = "0.0.0.0" if LAN_MODE else "127.0.0.1"
