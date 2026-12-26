@@ -649,18 +649,21 @@ def _install_ziele(familie: str, modell: str) -> tuple[str, str]:
     """Wo die Installation liest und schreibt, wenn der Knopf ohne eigenen Ordner gedrückt wird.
     Ein Installationsdatensatz zu dieser Baugröße repariert die Dateien an ihren Pins — da passt
     kein Ordner. Steht das Modell im gewählten Modellordner als Datei, wird es daraus
-    eingerichtet (nichts wird nachgeladen). Steht es nirgends: das neue Modell kommt in den
-    ersten gewählten Modellordner — was oben angegeben ist, zählt immer zuerst."""
+    eingerichtet (--gguf-dir, nichts wird nachgeladen) — und die Vorbereitungsdateien, die
+    setup daneben schreibt, kommen in denselben gewählten Ordner, nicht auf die
+    Systempartition. Steht es nirgends: das neue Modell kommt in den ersten gewählten
+    Modellordner — was oben angegeben ist, zählt immer zuerst."""
     spec = models_menu_cached().get(familie) or {}
     kandidaten = set(_baut_name(spec, modell))
     for datensatz in strata_io.models_installed():
         if str(datensatz.get("modellname") or "") in kandidaten:
             return "", ""
+    gewaehlt = strata_io.modell_ordner_lesen()
+    ziel = str(gewaehlt[0]) if gewaehlt else ""
     for fond in modell_fonde_lesen().get("funde") or []:
         if str(fond.get("familie") or "") == familie and str(fond.get("modell") or "") == modell:
-            return str(fond.get("ordner") or ""), ""
-    gewaehlt = strata_io.modell_ordner_lesen()
-    return "", str(gewaehlt[0]) if gewaehlt else ""
+            return str(fond.get("ordner") or ""), ziel
+    return "", ziel
 
 
 def _install_befehl(familie: str, modell: str, gguf_dir: str, models_dir: str) -> list[str]:
@@ -673,6 +676,26 @@ def _install_befehl(familie: str, modell: str, gguf_dir: str, models_dir: str) -
     if models_dir:
         befehl += ["--models-dir", models_dir]
     return befehl
+
+
+def _setup_ordner_pruefen(familie: str, modell: str, gguf_dir: str) -> dict:
+    """Der Ordner sagt es nicht, die Datei selbst: `strata models import … --plan` nennt die
+    Baugröße, die die Dateien wirklich sind. Ist es eine andere Feinheit mit sonst
+    übereinstimmendem Grund — UkisAI-… gegen … — als die gerade gewählte, hilft die
+    Meldung mit dem richtigen Zeilenvorschlag. Sonst darf setup wie gewünscht laufen."""
+    plan = strata_io.models_import_plan(gguf_dir)
+    waehler = plan.get("candidate_selection") or {}
+    if not isinstance(waehler, dict):
+        return {}
+    wahl, wahlfamilie = str(waehler.get("model") or ""), str(waehler.get("family") or "")
+    if not wahl or wahlfamilie != familie or wahl == modell:
+        return {}
+    grundgleich = (wahl.lower().endswith("-" + modell.lower())
+                   or modell.lower().endswith("-" + wahl.lower()))
+    if not grundgleich:
+        return {}        # der Ordner vertritt einen ganz anderen Typ: setup findet sich zurecht
+    return {"fehler": language.t("helper.setup_other_build",
+                                 values={"ordner": gguf_dir, "werklich": wahl, "gewaehlt": modell})}
 
 
 def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
@@ -697,6 +720,14 @@ def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
         return {"fehler": language.t("helper.model_no_download", values={"modell": modell})}
     if gguf_dir and not Path(gguf_dir).is_dir():
         return {"fehler": f"folder is gone: {gguf_dir}"}
+    if gguf_dir:
+        # Was der Ordner wirklich ist, weiß Strata aus dem Dateiinneren: Feinabnahmen
+        # tragen den Namen des Grundmodells, ohne es zu sein. Passt der gewählte Typ zum
+        # Ordner nicht, hilft die Meldung weiter, statt setup mit unverständlichen
+        # Fehlermeldungen ("shard missing") laufen zu lassen.
+        antwort = _setup_ordner_pruefen(familie, modell, gguf_dir)
+        if antwort:
+            return antwort
     if INSTALL["laufend"]:
         return {"fehler": language.t("helper.install_running_already",
                                      values={"titel": INSTALL["titel"]})}

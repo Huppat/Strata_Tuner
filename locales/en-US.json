@@ -245,6 +245,7 @@
  "helper.run_not_found": "run {id} is not there any more: {fehler}",
  "helper.run_still_running": "run {id} is still running; wait for it to finish",
  "helper.set_drafting": "set in the config key drafting",
+ "helper.setup_other_build": "the files in {ordner} are the build {werklich} according to Strata — you picked {gewaehlt}; use the {werklich} row instead (Setup uses your files), or let the tuner install {gewaehlt} over again",
  "helper.start_time_unknown": "the start time of the worker on port {port} cannot be determined",
  "helper.status_after_restart": "ended (state from the file, the helper had been restarted)",
  "helper.stop_failed": "could not stop the Strata worker on port {port} (process {pid})",

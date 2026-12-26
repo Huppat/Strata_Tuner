@@ -45,10 +45,12 @@ def main() -> int:
     if tuner._install_ziele("qwen4-35b-a3b", "IQ3_S") != ("", "/mnt/disk/modelle"):
         fund(f"ohne Fund lädt nicht im gewählten Ordner: {tuner._install_ziele('qwen4-35b-a3b', 'IQ3_S')!r}")
 
-    # 2. Das Modell steht als Datei im gewählten Ordner: daraus einrichten, nichts nachladen.
+    # 2. Das Modell steht als Datei im gewählten Ordner: daraus einrichten, nichts nachladen —
+    #    und die Vorbereitungsdateien folgen in denselben gewählten Ordner.
     tuner.modell_fonde_lesen = lambda *a, **kw: {"funde": [
         {"familie": "qwen4-35b-a3b", "modell": "IQ3_S", "ordner": "/mnt/disk/modelle/qwen4-35b-a3b"}]}
-    if tuner._install_ziele("qwen4-35b-a3b", "IQ3_S") != ("/mnt/disk/modelle/qwen4-35b-a3b", ""):
+    if tuner._install_ziele("qwen4-35b-a3b", "IQ3_S") != ("/mnt/disk/modelle/qwen4-35b-a3b",
+                                                          "/mnt/disk/modelle"):
         fund(f"der Fund gewinnt nicht: {tuner._install_ziele('qwen4-35b-a3b', 'IQ3_S')!r}")
 
     # 3. Ein Installationsdatensatz repariert an seinen Pins — ohne jeden Ordner.
@@ -62,6 +64,17 @@ def main() -> int:
         fund("der Befehl trägt die Ordner nicht: " + " ".join(befehl))
     if "--gguf-dir" in tuner._install_befehl("qwen4-35b-a3b", "IQ3_S", "", ""):
         fund("der leere Befehl trägt einen Ordner")
+
+    # 5. Setup aus einem Ordner, der laut Strata eine andere Feinheit ist: nachfragen,
+    #    statt setup mit „shard missing“ laufen zu lassen. Passende Zeilen bleiben offen.
+    strata_io.models_import_plan = lambda ordner, timeout=60: {
+        "candidate_selection": {"family": "qwen4-35b-a3b", "model": "UkisAI-GSQ-RCO-IQ3_S"}}
+    if "fehler" not in tuner._setup_ordner_pruefen("qwen4-35b-a3b", "GSQ-RCO-IQ3_S", "/x"):
+        fund("die falsche Feinheit bleibt ungefragt")
+    if "fehler" in tuner._setup_ordner_pruefen("qwen4-35b-a3b", "UkisAI-GSQ-RCO-IQ3_S", "/x"):
+        fund("die passende Zeile wird gesperrt")
+    if "fehler" in tuner._setup_ordner_pruefen("anderes", "IQ3_S", "/x"):
+        fund("eine andere Familie wird geprüft, obwohl nicht nötig")
 
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0

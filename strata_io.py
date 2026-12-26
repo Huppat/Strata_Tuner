@@ -3899,6 +3899,35 @@ def _ordner_durchgang(basis: Path, tiefe: int, zeitgrenze: float, besuche: list[
     return dateien
 
 
+#: Die Einstands-Auskunft je Ordner: `strata models import … --plan` liest den Kopf der
+#: GGUF-Datei und nennt verlässlich die Baugröße, die die Dateien sind — der bloße Dateiname
+#: ist unzuverlässig, weil Feinabnahmen (UkisAI) denselben Namen ohne ihren eigenen Namen
+#: tragen können.
+IMPORT_PLAN: dict[str, tuple[float, dict]] = {}
+IMPORT_PLAN_ALT = 900
+
+
+def models_import_plan(ordner: str, timeout: int = 60) -> dict:
+    """Was Strata aus den Dateien eines Ordners einrichten würde — die Wahrheit aus dem
+    Dateiinneren, nicht aus dem Namen. Die Antwort nennt `candidate_selection` mit
+    `family` und `model`; leer, wenn Strata nicht antwortet."""
+    jetzt = time.time()
+    alt = IMPORT_PLAN.get(str(ordner))
+    if alt and jetzt - alt[0] < IMPORT_PLAN_ALT:
+        return alt[1]
+    befehl = strata_command() + ["models", "import", str(ordner), "--plan", "--output", "json"]
+    out: dict[str, Any] = {}
+    try:
+        ruf = subprocess.run(befehl, capture_output=True, text=True, timeout=timeout)
+        if ruf.returncode == 0 and ruf.stdout.strip():
+            gelesene = json.loads(ruf.stdout)
+            out = dict(gelesene.get("plan") or {}) if isinstance(gelesene, dict) else {}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        out = {}
+    IMPORT_PLAN[str(ordner)] = (jetzt, out)
+    return out
+
+
 def _stamm_datei(name: str) -> str:
     """The name of one model file without extension, shard number and its quant part — used to
     put shards, mmproj and MTP sidecars of one model under a single label."""
@@ -4008,4 +4037,24 @@ def model_funde(ordner_list: list[str], menue: dict[str, Any]) -> dict[str, Any]
     out = sorted(funde.values(), key=lambda f: (str(f["ordner"]), str(f["stamm"])))
     for fund in out:
         fund["dateien"] = sorted(dict.fromkeys(fund["dateien"]))
+    # Strata selbst weiß aus dem Dateiinneren, welche Baugröße ein Ordner ist: Feinabnahmen
+    # (UkisAI) publizieren ihre Dateien gern mit dem nackten Namen des Grundmodells — der
+    # Name allein setzt den Fund sonst auf die falsche Zeile der Liste. Die Korrektur gilt,
+    # wenn Stratas candidate-Angabe zu genau diesem Fund gehört: dieselbe Familie, und die
+    # Baugröße endet auf das, was der Name nahe legte (UkisAI-GSQ-… auf GSQ-…).
+    je_ordner: dict[str, dict] = {}
+    for fund in out:
+        if fund["ordner"] not in je_ordner:
+            plan = models_import_plan(fund["ordner"])
+            waehler = plan.get("candidate_selection") or {}
+            je_ordner[fund["ordner"]] = waehler if isinstance(waehler, dict) else {}
+        waehler = je_ordner[fund["ordner"]]
+        wahl, wahlfamilie = str(waehler.get("model") or ""), str(waehler.get("family") or "")
+        if not wahl or not wahlfamilie or wahl == fund["modell"]:
+            continue
+        if fund["familie"] and fund["familie"] != wahlfamilie:
+            continue
+        grund = str(fund["modell"] or "")
+        if grund and wahl.lower().endswith("-" + grund.lower()):
+            fund["familie"], fund["modell"] = wahlfamilie, wahl
     return {"funde": out, "uebersprungen": ordner_uebersprungen, "gesichtet": gesichtet}

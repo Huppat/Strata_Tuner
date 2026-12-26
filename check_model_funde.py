@@ -98,6 +98,30 @@ def main() -> int:
             if len(shards.get("dateien") or []) != 2:
                 fund(f"das GGUF-Paar zählt nicht zwei Shards: {shards.get('dateien')}")
 
+        # Ein Feinabnahme-Ordner: die Datei heißt mit dem nackten Grundmodell-Namen, aber
+        # Strata sagt per import-Plan, dass sie die Feinabnahme ist — die Zuordnung folgt.
+        plan_ant = strata_io.models_import_plan
+        try:
+            strata_io.models_import_plan = lambda ordner, timeout=60: {}
+            stand = strata_io.model_funde([str(ordner)], menue())
+            for f in stand.get("funde") or []:
+                if f.get("stamm") == "Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S" and f.get("modell") != "IQ3_S":
+                    fund(f"ohne import-Auskunft verrutscht die Zuordnung: {f.get('modell')!r}")
+
+            def feinabnahme(ordner, timeout=60):
+                return {"candidate_selection": {"family": "qwen", "model": "UkisAI-IQ3_S"}}
+            strata_io.models_import_plan = feinabnahme
+            fein = {"qwen": {"title": "Qwen 3.8 Flash Next",
+                             "bauten": [{"size": "IQ3_S"}, {"size": "UkisAI-IQ3_S"}]}}
+            stand = strata_io.model_funde([str(ordner)], fein)
+            korrigiert = next((f for f in stand.get("funde") or []
+                               if f.get("stamm") == "Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S"), None)
+            if korrigiert is None or korrigiert.get("modell") != "UkisAI-IQ3_S":
+                fund(f"die import-Auskunft korrigiert die Zeile nicht: "
+                     f"{(korrigiert or {}).get('modell')!r}")
+        finally:
+            strata_io.models_import_plan = plan_ant
+
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0
 
