@@ -317,13 +317,19 @@ function checkAktionen(bericht) {
       const item = document.createElement("li");
       item.className = "check-ok";
       const label = document.createElement("b");
-      label.textContent = String(einzel.datei).split("/").pop();
+      const art = t(einzel.art === "ordner" ? "helper.check.pfad_folder"
+                                            : "helper.check.pfad_file");
+      label.textContent = String(einzel.datei).split(/[\\/]/).pop() + " (" + art + ")";
       item.append(label);
       item.append(document.createTextNode(" " + t("helper.check.pfad_row") + " "));
-      const code = document.createElement("code");
-      code.textContent = String(einzel.neu);
-      code.title = t("helper.check.pfad_row") + ": " + einzel.alt + " → " + einzel.neu;
-      item.append(code);
+      const altCode = document.createElement("code");
+      altCode.textContent = String(einzel.alt);
+      const neuCode = document.createElement("code");
+      neuCode.textContent = String(einzel.neu);
+      item.append(altCode);
+      item.append(document.createTextNode(" → "));
+      item.append(neuCode);
+      item.title = String(einzel.alt) + " → " + String(einzel.neu);
       zeilen.append(item);
     }
     wrap.append(zeilen);
@@ -370,18 +376,27 @@ function checkZeile(fund) {
   line.append(label);
   line.append(document.createTextNode(" " + (fund.text || "")));
   if (fund.wert !== "" && fund.wert !== null && fund.wert !== undefined) {
+    line.append(document.createTextNode(" "));
     const value = document.createElement("code");
     value.textContent = String(fund.wert);
     line.append(value);
   }
+  const kandidaten = Array.isArray(fund.kandidaten) ? fund.kandidaten : [];
   if (fund.gefunden) {
-    // derselbe Dateiname, an anderer Stelle gefunden: der Bericht nennt den Fund, damit der
-    // Umschreib-Knopf unten weiß, was er tut — gesucht hat schon der Helfer.
     line.append(document.createTextNode(" " + t("helper.check.pfad_found") + " "));
     const fundCode = document.createElement("code");
     fundCode.textContent = fund.gefunden;
     fundCode.title = fund.gefunden;
     line.append(fundCode);
+  } else if (kandidaten.length > 1) {
+    line.append(document.createTextNode(" " + t("helper.check.pfad_multiple") + " "));
+    for (const kandidat of kandidaten) {
+      const fundCode = document.createElement("code");
+      fundCode.textContent = kandidat;
+      fundCode.title = kandidat;
+      line.append(fundCode);
+      line.append(document.createTextNode(" "));
+    }
   }
   return line;
 }

@@ -51,6 +51,24 @@ def suche() -> None:
             fund(f"Suche geht über die TIEFE hinaus: {tief}")
 
 
+def ordner_suche() -> None:
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus)
+        erster = grund / "erster"
+        zweiter = grund / "zweiter"
+        (erster / "packs/iq3_s/tokenizer").mkdir(parents=True)
+        (zweiter / "packs/iq3_s").mkdir(parents=True)
+        alt = "/media/hubi/HiSpeed/home/hubi/packs/iq3_s"
+        treffer = strata_io.pfad_suchen(alt, [erster, zweiter])
+        if len(treffer) != 2 or not all(e["ordner"] for e in treffer):
+            fund(f"Ordnersuche findet nicht beide Ordner: {treffer}")
+        felder = strata_io._pfad_suchfelder(alt, {}, [erster, zweiter])
+        if felder.get("eindeutig") or felder.get("gefunden"):
+            fund(f"Mehrdeutige Ordner werden automatisch ausgewählt: {felder}")
+        if len(felder.get("kandidaten") or []) != 2:
+            fund(f"Mehrdeutige Kandidaten fehlen in der Anzeige: {felder}")
+
+
 def umschreiben() -> None:
     with tempfile.TemporaryDirectory() as haus:
         grund = Path(haus)
@@ -65,14 +83,23 @@ def umschreiben() -> None:
         alt_bild = "/media/hubi/HiSpeed/home/hubi/models/IQ1_S/Qwen-mmproj.gguf"
         echt_bild = modell_root / "IQ1_S/Qwen-mmproj.gguf"
         echt_bild.write_text("mmproj", encoding="utf-8")
+        echt_pack = modell_root / "packs/iq3_s"
+        (echt_pack / "tokenizer").mkdir(parents=True)
+        echt_mtp = modell_root / "mtp/rt"
+        echt_mtp.mkdir(parents=True)
+        alt_pack = "/media/hubi/HiSpeed/home/hubi/packs/iq3_s"
+        alt_mtp = "/home/hubi/programme/strata/Strata-data/mtp/rt"
+        alt_tokenizer = "/media/hubi/HiSpeed/home/hubi/packs/iq3_s/tokenizer"
 
         cfg = grund / "iq3_s-128k.json"
         cfg.write_text(
             '{\n "model_name": "qwen-test",\n "args": ["--model", "x", "--native", "%s",'
-            ' "--mtp", "%s"],\n "user_args": ["--mmproj", "%s"],\n'
-            ' "tokenizer": "/media/hubi/HiSpeed/modelle/Qwen.gguf",\n'
+            ' "--mtp", "%s", "--pack", "%s", "--draft-model", "%s"],\n'
+            ' "user_args": ["--mmproj", "%s"],\n'
+            ' "tokenizer": "%s",\n'
             ' "vision": {"exe": "", "mmproj": "%s", "model": ""}\n}'
-            % (alt, alt_seite, alt_bild, alt_bild), encoding="utf-8")
+            % (alt, alt_seite, alt_pack, alt_mtp, alt_tokenizer, alt_bild, alt_bild),
+            encoding="utf-8")
 
         # nur die Tempordner zählen — echte Configs bleiben, wo sie sind
         echt_ordner = strata_io.such_ordner
@@ -88,13 +115,29 @@ def umschreiben() -> None:
                 fund(f"Plan findet die Native-Datei nicht: {paare}")
             if paare.get(alt_bild) != str(echt_bild):
                 fund(f"Plan findet das mmproj nicht: {paare}")
+            if paare.get(alt_pack) != str(echt_pack):
+                fund(f"Plan findet den Pack-Ordner nicht: {paare}")
+            if paare.get(alt_mtp) != str(echt_mtp):
+                fund(f"Plan findet den MTP-Ordner nicht: {paare}")
+            if paare.get(alt_tokenizer) != str(echt_pack / "tokenizer"):
+                fund(f"Plan findet den Tokenizer-Ordner nicht: {paare}")
+            prüfung = strata_io.start_check(str(cfg), wurzeln=[modell_root])
+            pfad_funde = list(prüfung.get("prüfung") or [])
+            for alt_pfad, neu_pfad in ((alt_pack, str(echt_pack)), (alt_mtp, str(echt_mtp)),
+                                       (alt_tokenizer, str(echt_pack / "tokenizer"))):
+                if not any(f.get("wert") == alt_pfad and f.get("gefunden") == neu_pfad
+                           for f in pfad_funde):
+                    fund(f"Check-Bericht zeigt den Ordnerfund nicht: {alt_pfad} -> {neu_pfad}")
             bericht = strata_io.pfad_anwenden("qwen-test")
             if not bericht.get("geaendert"):
                 fund(f"Anwenden ändert nichts: {bericht}")
             text = cfg.read_text(encoding="utf-8")
-            if alt in text or alt_bild in text:
+            if (alt in text or alt_bild in text or alt_pack in text or alt_mtp in text
+                    or alt_tokenizer in text):
                 fund("alte Pfade stehen noch in der Datei")
-            if str(echt) not in text or str(echt_bild) not in text:
+            if (str(echt) not in text or str(echt_bild) not in text
+                    or str(echt_pack) not in text or str(echt_mtp) not in text
+                    or str(echt_pack / "tokenizer") not in text):
                 fund("neue Pfade fehlen in der Datei")
             if not (grund / "iq3_s-128k.json.vor-tuner").is_file():
                 fund("Vorher-Kopie .vor-tuner fehlt")
@@ -111,9 +154,46 @@ def umschreiben() -> None:
             strata_io._install_records = echt_install
 
 
+def fehlende() -> None:
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus)
+        da = grund / "da.gguf"
+        da.write_text("da", encoding="utf-8")
+        fehlend = grund / "fehlt.gguf"
+        ordner = grund / "pack"
+        token = grund / "tokenizer"
+        bild = grund / "bild.gguf"
+        daten = {
+            "model_name": "qwen-test", "_datei": "test.json",
+            "args": ["--native", str(da), "--pack", str(ordner),
+                     "--expert-cache", str(grund / "cache/exp.bin")],
+            "user_args": ["--draft-model", str(fehlend)],
+            "tokenizer": str(token),
+            "vision": {"exe": str(grund / "engine/strata-vision"),
+                       "mmproj": str(bild), "model": ""},
+            "exe": str(grund / "engine/strata"), "cwd": str(grund / "alte-arbeit"),
+        }
+        echt = strata_io._install_records
+        strata_io._install_records = lambda: {"qwen-test": daten}
+        try:
+            datensatz = strata_io.models_installed()[0]
+            erwartet = {str(fehlend), str(ordner), str(token), str(bild)}
+            if set(datensatz.get("fehlende_pfade") or []) != erwartet:
+                fund(f"Fehlende Pfade sind nicht vollständig: {datensatz}")
+            if str(da) not in (datensatz.get("alle_pfade") or []):
+                fund(f"Vorhandene Pfade fehlen in alle_pfade: {datensatz}")
+            if any("engine" in p or "alte-arbeit" in p or "cache" in p
+                   for p in datensatz.get("fehlende_pfade") or []):
+                fund(f"Engine, Arbeitsordner oder Cache wird als Modelldatei gezählt: {datensatz}")
+        finally:
+            strata_io._install_records = echt
+
+
 def hauptteil() -> int:
     suche()
+    ordner_suche()
     umschreiben()
+    fehlende()
     if FEHLER:
         print(f"check_pfadreparatur: {FEHLER} Fund(e)")
         return 1

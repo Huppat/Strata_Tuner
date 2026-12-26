@@ -1936,7 +1936,7 @@ def engine_holen(form: str, reporter=None, fortschritt=None,
     return int(proc.wait(timeout=4 * 3600)), ergebnis
 
 
-def start_check(path: str, *, suche: dict[str, str] | None = None,
+def start_check(path: str, *, suche: dict[str, Any] | None = None,
                 wurzeln: list[Path] | None = None) -> dict[str, Any]:
     """Ist diese Startdatei startbar? Geprüft wird, was die Engine beim Start selbst prüft:
 
@@ -1950,9 +1950,10 @@ def start_check(path: str, *, suche: dict[str, str] | None = None,
       Configs, die denselben Port nennen (die Konfliktkarte),
     - der Grund des letzten fehlgeschlagenen Starts aus dem Engine-Protokoll.
 
-    Ein Pfad, der fehlt, bekommt zusätzlich `gefunden`: liegt dieselbe Datei irgendwo in
-    Stratas Standardordner oder den gewählten Modellordnern, zeigt die Prüfung dorthin.
-    `suche` ist der Suchspeicher, wenn mehrere Startdateien desselben Modells geprüft werden;
+    Ein Pfad, der fehlt, bekommt zusätzlich `gefunden`: liegt dieselbe Datei oder derselbe
+    Ordner in Stratas Standardordner oder den gewählten Modellordnern, zeigt die Prüfung dorthin.
+    Mehrere gleich wahrscheinliche Kandidaten stehen in `kandidaten` und werden nicht automatisch
+    ausgewählt. `suche` ist der Suchspeicher, wenn mehrere Startdateien desselben Modells geprüft werden;
     `wurzeln` sind die Suchordner (sonst `such_ordner()`).
 
     Die Prüfung ändert nichts. Sie ist die Antwort auf den Knopf „check“ und sagt, woran ein
@@ -2034,7 +2035,7 @@ def start_check(path: str, *, suche: dict[str, str] | None = None,
         if fund["zustand"] == "fehlt":
             punkt("pfade", "fehler", language.t("helper.check.path_gone",
                                                 values={"flag": flag}), wert,
-                  gefunden=_suchfund(wert, memo, orte))
+                  **_pfad_suchfelder(wert, memo, orte))
         else:
             if fund["bytes"]:
                 gesamt += fund["bytes"]
@@ -2045,7 +2046,7 @@ def start_check(path: str, *, suche: dict[str, str] | None = None,
         if wert and not Path(wert).exists():
             punkt("pfade", "fehler", language.t("helper.check.path_gone",
                                                 values={"flag": feld}), wert,
-                  gefunden=_suchfund(wert, memo, orte))
+                  **_pfad_suchfelder(wert, memo, orte))
     vision = data.get("vision")
     if isinstance(vision, dict):
         # Die Felder des Bildprogramms heißen exe, mmproj und model — auf dem Bildschirm liest man
@@ -2069,7 +2070,7 @@ def start_check(path: str, *, suche: dict[str, str] | None = None,
             elif not Path(wert).exists():
                 punkt("vision", "fehler", language.t("helper.check.path_gone",
                                                      values={"flag": grund}), wert,
-                      gefunden=_suchfund(wert, memo, orte))
+                      **_pfad_suchfelder(wert, memo, orte))
             else:
                 punkt("vision", "ok", language.t("helper.check.path_here",
                                                  values={"flag": grund}), wert)
@@ -2174,11 +2175,7 @@ def model_start_check(name: str) -> dict[str, Any]:
         if k["pfad"]:
             ergebnisse.append(start_check(k["pfad"], suche=memo, wurzeln=orte))
     datensatz = next((d for d in models_installed() if str(d["modellname"]) == str(name)), None)
-    fehlende_dateien = []
-    if datensatz:
-        for pfad in datensatz.get("pfade") or []:
-            if not Path(pfad).exists():
-                fehlende_dateien.append(pfad)
+    fehlende_dateien = list((datensatz or {}).get("fehlende_pfade") or [])
     zustand = models_inspect(str((datensatz or {}).get("id") or name))
     befunde = [e["befund"] for e in ergebnisse]
     if any(b == "nicht_startbar" for b in befunde):
@@ -2194,7 +2191,7 @@ def model_start_check(name: str) -> dict[str, Any]:
     return {"modell": name, "befund": gesamt, "prüfungen": ergebnisse,
             "fehlende_dateien": fehlende_dateien,
             "pfad_plan": pfad_wiederherstellung(name, suche=memo, wurzeln=orte),
-            "modell_dateien": sorted((datensatz or {}).get("pfade") or []),
+            "modell_dateien": sorted((datensatz or {}).get("alle_pfade") or []),
             "gesamt_bytes": int((datensatz or {}).get("gesamt_bytes") or 0),
             "inspektion": zustand}
 
@@ -3345,15 +3342,20 @@ def models_installed() -> list[dict[str, Any]]:
     """Was installiert ist: der Installordner mit Modellname, Baugrößen-Pfad und Dateigrößen.
     Der `id` ist der Name der Installationsdatei — mit ihr fragt `models inspect` nach.
     Laufzeit-Erzeugnisse (der Expert-Cache im Ordner cache/) zählen nicht als fehlend: Strata
-    schreibt sie beim Dienen selbst neu."""
+    schreibt sie beim Dienen selbst neu. `alle_pfade` und `fehlende_pfade` behalten auch die
+    fehlenden Referenzen, während `pfade` nur die vorhandenen Dateien und Ordner enthält."""
     out = []
     for name, data in sorted(_install_records().items()):
-        pfade = _pfade_aus_args(list(data.get("args") or []))
-        tokenizer = str(data.get("tokenizer") or "")
-        if tokenizer:
-            pfade.append(tokenizer)
+        # Engine und Arbeitsordner sind keine Modelldateien. Alle übrigen Pfadfelder gehören
+        # zur Installation, auch user_args und die Modellteile von vision.
+        ausnahmen = {str(data.get("exe") or ""), str(data.get("cwd") or "")}
+        vision = data.get("vision")
+        if isinstance(vision, dict):
+            ausnahmen.add(str(vision.get("exe") or ""))
+        pfade = list(dict.fromkeys(p for p in _pfad_stellen(data) if p and p not in ausnahmen))
         groessen, gesamt, fehlt, laufzeit = {}, 0, 0, 0
-        for pfad in dict.fromkeys(pfade):
+        fehlende_pfade = []
+        for pfad in pfade:
             p = Path(pfad)
             try:
                 if p.is_dir():
@@ -3365,9 +3367,11 @@ def models_installed() -> list[dict[str, Any]]:
                         laufzeit += 1
                     else:
                         fehlt += 1
+                        fehlende_pfade.append(pfad)
                     continue
             except OSError:
                 fehlt += 1
+                fehlende_pfade.append(pfad)
                 continue
             groessen[pfad] = groeße
             gesamt += groeße
@@ -3375,6 +3379,7 @@ def models_installed() -> list[dict[str, Any]]:
         out.append({"modellname": name, "id": str(data.get("_datei") or datei),
                     "arch": str(data.get("arch") or ""),
                     "pfade": sorted(groessen), "groessen": groessen, "gesamt_bytes": gesamt,
+                    "alle_pfade": pfade, "fehlende_pfade": sorted(fehlende_pfade),
                     "fehlend": fehlt, "laufzeit_cache": laufzeit})
     return out
 
@@ -3606,16 +3611,105 @@ def datei_suchen(name: str, ordner: list[Path], *, tiefe: int = 4,
     return [pfad for _, pfad in funde]
 
 
-def _suchfund(pfad: str, memo: dict[str, str], wurzeln: list[Path]) -> str:
-    """Zu einem verschwundenen Pfad der Ort, an dem dieselbe Datei wirklich liegt — „“ ohne Fund.
-    Der Name wird je Lauf nur einmal gesucht (memo), weil mehrere Startdateien dieselbe Datei nennen."""
-    name = Path(pfad).name
-    if not name:
-        return ""
-    if name not in memo:
-        treffer = datei_suchen(name, wurzeln)
-        memo[name] = treffer[0] if treffer else ""
-    return memo[name]
+def _pfad_teile(wert: str) -> list[str]:
+    """Die Pfadbestandteile ohne Laufwerks- oder Mountprefix, für beide Schreibweisen."""
+    return [teil.casefold() for teil in re.split(r"[/\\]+", str(wert).strip()) if teil]
+
+
+def pfad_index(ordner: list[Path], *, tiefe: int = 6,
+               zeitbudget: float = 30.0, höchstens: int = 200000) -> list[dict[str, Any]]:
+    """Index aller Dateien und Ordner in den Suchwurzeln, flachste zuerst nicht nötig.
+
+    Der Index wird einmal pro Prüfung gebaut. Versteckte und Laufzeitordner bleiben draußen;
+    Zeit- und Besuchslimits gelten je Suchwurzel, damit keine Wurzel die andere verdrängt.
+    """
+    eintraege: list[dict[str, Any]] = []
+    for basis in ordner:
+        basis = Path(basis)
+        if not basis.is_dir():
+            continue
+        horizont = time.time() + zeitbudget
+        gesichtet = 0
+        grund = len(basis.parts)
+        for wurzel, anteile, dateien in os.walk(basis):
+            if gesichtet >= höchstens or time.time() > horizont:
+                break
+            tiefe_hier = len(Path(wurzel).parts) - grund
+            anteile[:] = [name for name in anteile
+                          if not name.startswith(".") and name.casefold() not in _GEHE_TIEFER]
+            if tiefe_hier >= tiefe:
+                anteile[:] = []
+            gesichtet += len(dateien) + len(anteile)
+            for name in dateien:
+                p = Path(wurzel) / name
+                eintraege.append({"pfad": str(p), "relativ": p.relative_to(basis).parts,
+                                  "ordner": False, "tiefe": tiefe_hier})
+            if tiefe_hier < tiefe:
+                for name in anteile:
+                    p = Path(wurzel) / name
+                    eintraege.append({"pfad": str(p), "relativ": p.relative_to(basis).parts,
+                                      "ordner": True, "tiefe": tiefe_hier + 1})
+            if gesichtet >= höchstens or time.time() > horizont:
+                break
+        if gesichtet >= höchstens or time.time() > horizont:
+            break
+    return eintraege
+
+
+def pfad_suchen(pfad: str, ordner: list[Path], *,
+                index: list[dict[str, Any]] | None = None, tiefe: int = 6,
+                zeitbudget: float = 30.0, höchstens: int = 200000) -> list[dict[str, Any]]:
+    """Alle plausible Orte für einen alten Datei- oder Ordnerpfad.
+
+    Der Dateiname muss stimmen. Zusätzlich zählt die gemeinsame relative Pfad-Endung, damit
+    `/media/.../packs/iq3_s` und `/mnt/.../models/packs/iq3_s` zusammenpassen. Bei gleichem
+    Score bleibt die Auswahl offen, statt einen zufälligen Ort zu erfinden.
+    """
+    alt = _pfad_teile(pfad)
+    if not alt:
+        return []
+    if index is None:
+        index = pfad_index(ordner, tiefe=tiefe, zeitbudget=zeitbudget, höchstens=höchstens)
+    treffer: list[dict[str, Any]] = []
+    gesehen: set[str] = set()
+    for eintrag in index:
+        relativ = [str(teil).casefold() for teil in eintrag.get("relativ") or ()]
+        if not relativ or relativ[-1] != alt[-1] or str(eintrag["pfad"]) in gesehen:
+            continue
+        gemeinsam = 0
+        for zahl in range(min(len(alt), len(relativ)), 0, -1):
+            if alt[-zahl:] == relativ[-zahl:]:
+                gemeinsam = zahl
+                break
+        if not gemeinsam:
+            continue
+        gesehen.add(str(eintrag["pfad"]))
+        treffer.append({**eintrag, "score": gemeinsam})
+    treffer.sort(key=lambda e: (-e["score"], e["tiefe"], e["pfad"].casefold(), e["pfad"]))
+    return treffer
+
+
+def _suchfunde(pfad: str, memo: dict[str, Any], wurzeln: list[Path]) -> list[dict[str, Any]]:
+    """Suchtreffer mit einem gemeinsam genutzten Index für alle Pfade eines Checks."""
+    schluessel = "pfad:" + str(pfad)
+    if schluessel not in memo:
+        if "_pfad_index" not in memo:
+            memo["_pfad_index"] = pfad_index(wurzeln)
+        memo[schluessel] = pfad_suchen(pfad, wurzeln, index=memo["_pfad_index"])
+    return memo[schluessel]
+
+
+def _pfad_suchfelder(pfad: str, memo: dict[str, Any], wurzeln: list[Path]) -> dict[str, Any]:
+    """Anzeigbare Treffer; nur ein eindeutiger bester Fund darf umgeschrieben werden."""
+    treffer = _suchfunde(pfad, memo, wurzeln)
+    eindeutig = bool(treffer) and (len(treffer) == 1 or treffer[0]["score"] > treffer[1]["score"])
+    return {"gefunden": str(treffer[0]["pfad"]) if eindeutig else "",
+            "kandidaten": [str(e["pfad"]) for e in treffer], "eindeutig": eindeutig}
+
+
+def _suchfund(pfad: str, memo: dict[str, Any], wurzeln: list[Path]) -> str:
+    """Nur ein eindeutiger Fund wird für die automatische Pfadberichtigung zurückgegeben."""
+    return str(_pfad_suchfelder(pfad, memo, wurzeln).get("gefunden") or "")
 
 
 def _dateien_eines_modells(name: str) -> list[Path]:
@@ -3647,11 +3741,12 @@ def _pfad_stellen(data: dict[str, Any]) -> list[str]:
     for schüssel in ("args", "user_args"):
         for token in (data.get(schüssel) or []):
             text = str(token)
-            if "/" in text and not text.startswith("--") and text not in werte:
+            if ("/" in text or "\\" in text) and not text.startswith("--") and text not in werte:
                 werte.append(text)
-    tokenizer = str(data.get("tokenizer") or "")
-    if tokenizer and tokenizer not in werte:
-        werte.append(tokenizer)
+    for schüssel in ("tokenizer", "exe", "cwd", "model", "pack", "mtp", "draft_model"):
+        text = data.get(schüssel)
+        if isinstance(text, str) and ("/" in text or "\\" in text) and text not in werte:
+            werte.append(text)
     vision = data.get("vision")
     if isinstance(vision, dict):
         for schüssel in ("exe", "mmproj", "model"):
@@ -3661,11 +3756,11 @@ def _pfad_stellen(data: dict[str, Any]) -> list[str]:
     return werte
 
 
-def pfad_wiederherstellung(name: str, *, suche: dict[str, str] | None = None,
+def pfad_wiederherstellung(name: str, *, suche: dict[str, Any] | None = None,
                            wurzeln: list[Path] | None = None) -> list[dict[str, Any]]:
     """Der Plan zur Pfadberichtigung: in welcher Datei ein Pfad fehlt, wohin er zeigte, und wo
-    dieselbe Datei wirklich liegt. Fehlende Ordner bleiben außen vor — danach sucht die Datei-
-    suche nach Namen, und ein Ordnername ist kein Dateiname."""
+    dieselbe Datei oder derselbe Ordner wirklich liegt. Die Suche vergleicht auch relative
+    Pfad-Endungen; mehrdeutige Treffer bleiben ohne automatische Umschreibung."""
     memo = {} if suche is None else suche
     orten = such_ordner() if wurzeln is None else wurzeln
     plan: list[dict[str, Any]] = []
@@ -3676,9 +3771,12 @@ def pfad_wiederherstellung(name: str, *, suche: dict[str, str] | None = None,
         for wert in _pfad_stellen(data):
             if Path(wert).exists():
                 continue
-            neu = _suchfund(wert, memo, orten)
+            felder = _pfad_suchfelder(wert, memo, orten)
+            neu = str(felder.get("gefunden") or "")
             if neu and neu != wert:
-                plan.append({"datei": str(p), "alt": wert, "neu": neu})
+                plan.append({"datei": str(p), "alt": wert, "neu": neu,
+                             "art": "ordner" if Path(neu).is_dir() else "datei",
+                             "kandidaten": felder.get("kandidaten") or []})
     return plan
 
 
@@ -3695,8 +3793,10 @@ def _wege_ersetzen(data: dict[str, Any], tausche: dict[str, str]) -> list[str]:
             if neu:
                 listing[i] = neu
                 geändert.append(str(token))
-    for schüssel in ("tokenizer",):
-        alt = str(data.get(schüssel) or "")
+    for schüssel in ("tokenizer", "exe", "cwd", "model", "pack", "mtp", "draft_model"):
+        alt = data.get(schüssel)
+        if not isinstance(alt, str):
+            continue
         neu = tausche.get(alt)
         if neu:
             data[schüssel] = neu
