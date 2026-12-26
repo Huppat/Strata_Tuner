@@ -2104,7 +2104,8 @@ function tunerUpdateAnschluss() {
       return;
     }
     tunerShow(stand);
-    if (!stand.geprüft_am) setTimeout(tunerUpdateAnschluss, 4000);
+    if (!stand.geprüft_am || Date.now() / 1000 - stand.geprüft_am > 6 * 3600)
+      setTimeout(tunerUpdateAnschluss, 4000);   // the helper refreshed in the background
   }).catch(() => {});
 }
 

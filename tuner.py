@@ -279,7 +279,11 @@ SELBSTUPDATE_DATEN = WURZEL / "daten" / "selbstupdate.json"
 #: oder None (unkannt — GitHub antwortete nicht, der Knopf bleibt neutral).
 TUNER_UPDATE: dict[str, Any] = {"laufend": False, "meldung": "", "protokoll": "",
                                 "status": None, "geprüft_am": 0.0, "grund": "",
-                                "neuer_stand": None, "commit_fern": ""}
+                                "neuer_stand": None, "commit_fern": "", "prüfung_laeuft": False}
+
+#: Eine zu lang laufender Helfer holt sich die GitHub-Auskunft für die Knopffarbe wieder,
+#: wenn eine Seit sie anfragt und die Auskunft älter ist als hier angegeben (Sekunden).
+TUNER_PRUEF_ALTER = 6 * 3600
 
 
 def tuner_commit_fern() -> str:
@@ -318,13 +322,17 @@ def tuner_update_pruefen() -> None:
     der Seite wird danach grün (aktuell) oder rot (neue Fassung liegt da) gezeichnet.
     Der Helfer holt die Auskunft beim Start im Hintergrund — dieselbe Regel wie beim
     Strata-Update; GitHub muss dafür nicht erreicht werden, dann bleibt der Knopf neutral."""
-    fern = tuner_commit_fern()
-    TUNER_UPDATE["geprüft_am"] = time.time()
-    if not fern:
-        TUNER_UPDATE["neuer_stand"] = None
-        return
-    TUNER_UPDATE["commit_fern"] = fern
-    TUNER_UPDATE["neuer_stand"] = tuner_commit_lokal() != fern
+    TUNER_UPDATE["prüfung_laeuft"] = True
+    try:
+        fern = tuner_commit_fern()
+        TUNER_UPDATE["geprüft_am"] = time.time()
+        if not fern:
+            TUNER_UPDATE["neuer_stand"] = None
+            return
+        TUNER_UPDATE["commit_fern"] = fern
+        TUNER_UPDATE["neuer_stand"] = tuner_commit_lokal() != fern
+    finally:
+        TUNER_UPDATE["prüfung_laeuft"] = False
 
 
 def tuner_update_start() -> dict:
@@ -1565,6 +1573,9 @@ class Treatment(BaseHTTPRequestHandler):
         elif path == "/api/update":
             self._json(update_state())
         elif path == "/api/tuner_update":
+            if (not TUNER_UPDATE["prüfung_laeuft"] and not TUNER_UPDATE["laufend"]
+                    and time.time() - TUNER_UPDATE["geprüft_am"] > TUNER_PRUEF_ALTER):
+                threading.Thread(target=tuner_update_pruefen, daemon=True).start()
             self._json({"ok": True, "marke": HELFER_MARKE, "fassung": FASSUNG,
                         "laufend": TUNER_UPDATE["laufend"], "meldung": TUNER_UPDATE["meldung"],
                         "protokoll": TUNER_UPDATE["protokoll"], "status": TUNER_UPDATE["status"],
