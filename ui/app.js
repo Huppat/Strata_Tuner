@@ -2030,36 +2030,42 @@ $("check-config").addEventListener("click", configCheck);
 
 let tunerMarke = null;
 
+function tunerText(text) {
+  const feld = $("tuner-update-text");
+  if (feld) feld.textContent = text;
+}
+
 function tunerShow(stand) {
-  // The button reads its color from the automatic check: green when the tuner already
-  // has the newest version, red with "Update available" when GitHub has a newer one.
-  // Unknown (GitHub did not answer) leaves it neutral.
+  // The pill in the head shows the automatic check: green with the version this folder
+  // runs, red with "Update available" when GitHub has a newer one, neutral until that
+  // is known (GitHub did not answer). The dot in front takes the color.
   if (!stand || stand.laufend) {
     return;                                  // the update run keeps its own busy look
   }
   const knopf = $("tuner-update");
   knopf.classList.remove("gruen", "rot");
+  const fassung = stand.fassung ? " v" + stand.fassung : "";
   if (stand.neuer_stand === false) {
     knopf.classList.add("gruen");
-    knopf.textContent = t("ui.tuner_update");
+    tunerText("Strata Tuner" + fassung);
   } else if (stand.neuer_stand === true) {
     knopf.classList.add("rot");
-    knopf.textContent = t("ui.tuner_update.available");
+    tunerText(t("ui.tuner_update.available"));
   } else {
-    knopf.textContent = t("ui.tuner_update");
+    tunerText("Strata Tuner" + fassung);
   }
 }
 
 async function tunerUpdateKlick() {
   const knopf = $("tuner-update");
-  const textAlt = knopf.textContent;
+  const textAlt = $("tuner-update-text").textContent;
   knopf.disabled = true;
-  knopf.textContent = t("ui.tuner_update.checking");
+  tunerText(t("ui.tuner_update.checking"));
   const answer = await send("/api/tuner_update", { aktion: "update" });
   if (answer.fehler) {
     notice(answer.fehler);
     knopf.disabled = false;
-    knopf.textContent = textAlt;
+    tunerText(textAlt);
     frage("/api/tuner_update").then(tunerShow).catch(() => {});
     return;
   }
@@ -2070,7 +2076,7 @@ async function tunerUpdateKlick() {
     return;
   }
   knopf.disabled = false;
-  knopf.textContent = t("ui.tuner_update.updating");
+  tunerText(t("ui.tuner_update.updating"));
   tunerUpdateWarten();
 }
 
@@ -2099,7 +2105,7 @@ function tunerUpdateAnschluss() {
     if (stand.laufend) {
       const knopf = $("tuner-update");
       knopf.disabled = true;
-      knopf.textContent = t("ui.tuner_update.updating");
+      tunerText(t("ui.tuner_update.updating"));
       tunerUpdateWarten();
       return;
     }

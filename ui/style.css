@@ -563,8 +563,19 @@ span.option-source { font-style: italic; }
 .model-badge.gefunden { color: var(--ok); background: var(--ok-surface); border-color: var(--ok); }
 button.gruen { background: var(--ok); border-color: var(--ok); color: #fff; }
 @media (prefers-color-scheme: dark) { button.gruen { color: #10231a; } }
-/* The self-update button turns red when GitHub has a newer Strata Tuner than this folder. */
-button.rot { background: var(--warn, #b42318); border-color: var(--warn, #b42318); color: #fff; }
+/* The self-update state in the head: a pill with a status dot — green when the folder
+   already holds the newest Strata Tuner, red with “Update available” when GitHub has a
+   newer one, neutral while that is unknown. Clicking the pill runs the update. */
+button.tuner-chip { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px;
+  padding: 7px 14px; font-weight: 600; font-size: 12.5px;
+  background: var(--surface); border: 1px solid var(--edge); color: var(--text-mild); }
+button.tuner-chip .tc-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+button.tuner-chip.gruen { background: var(--ok-surface); color: var(--ok); border-color: var(--ok); }
+button.tuner-chip.rot { background: #f8e8e6; color: #b42318; border-color: #b42318; }
+@media (prefers-color-scheme: dark) {
+  button.tuner-chip.gruen { color: var(--ok); }
+  button.tuner-chip.rot { background: #2b1717; color: #f4807a; border-color: #7f1d1d; }
+}
 .folder-list { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .folder-pille { font-size: 12px; border: 1px solid var(--edge); border-radius: 999px; padding: 3px 10px;
   display: inline-flex; gap: 8px; align-items: center; max-width: 36rem; }
