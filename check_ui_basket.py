@@ -211,12 +211,16 @@ assert(run('basketHakchen(state.options[2].opt, state.options[2].urteil, () => t
 assert(run('basketHakchen(state.options[3].opt, state.options[3].urteil, () => true)') === null,
        "request-only option has a basket checkbox");
 
-// Evaluation selections use the same filter, but remain available for measurement.
+// The evaluation only fills the basket. The measured value stays in the measurement plan
+// that produced the result; no new measurement entry is created.
+run('state.basket.clear()');
+run('state.measurePlan.clear()');
 run('scoreTake({ name: "live_only", wert: true, klasse: "live", aktion: "" }, true)');
 assert(!run('state.basket.has("live_only")'), "evaluation added a non-applicable live option");
-assert(run('state.measurePlan.has("live_only")'), "measurement candidate was lost");
+assert(!run('state.measurePlan.has("live_only")'), "evaluation added a measurement plan entry");
 run('scoreTake({ name: "switch", wert: false, klasse: "server", aktion: "" }, true)');
 assert(basket("switch").wert === false, "evaluation lost false");
+assert(!run('state.measurePlan.has("switch")'), "evaluation added a measurement plan entry");
 
 // A package row uses the same explicit button path.
 const packageRow = run('planZeile({ name: "package", flaggen: [' +

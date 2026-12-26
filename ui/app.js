@@ -1021,7 +1021,7 @@ async function apply() {
 // --------------------------------------------------------------------------- Auswertung & Empfehlung
 
 // Karte oberhalb des Korbes: der Rechner liest nur die gespeicherten Läufe ein.
-// Angewendet wird hier nichts — die Häkchen und Knöpfe füllen nur Korb und Messplan.
+// Angewendet wird hier nichts — die Häkchen und Knöpfe füllen nur den Korb.
 
 let scoreStand = { geld: 0, daten: null };
 
@@ -1065,45 +1065,23 @@ function scoreWahl(status, median) {
 
 const scoreHasValue = (opt) => opt && opt.wert !== null && opt.wert !== undefined && opt.wert !== ""
   && (typeof opt.wert !== "number" || Number.isFinite(opt.wert));
-const scorePlanValue = (value) => value === true ? "an"
-  : (value === false || value === "aus") ? "aus" : String(value);
-
-function scoreOption(opt) {
-  const treffer = state.options.find((z) => z.opt.name === opt.name);
-  return { name: opt.name, wert: opt.wert,
-           klasse: opt.klasse || (treffer ? treffer.opt.klasse : "engine"),
-           aktion: opt.aktion || (treffer ? liveAction(treffer.opt) : "") };
-}
-
-function scorePlanEntry(opt) {
-  if (!scoreHasValue(opt)) return null;
-  const change = scoreOption(opt);
-  const treffer = state.options.find((z) => z.opt.name === opt.name);
-  return { name: change.name, klasse: change.klasse,
-           typ: treffer ? treffer.opt.typ : "text", aktion: change.aktion,
-           werte: [scorePlanValue(opt.wert)] };
-}
 
 function scoreTake(opt, an) {
-  // Eine Auswahl aus der Auswertung kann in den Messplan. Nur eine heute anwendbare,
-  // config-schreibbare Option kommt zusätzlich in den Basket; Apply schreibt erst auf Knopfdruck.
+  // The measured value is already in the measurement plan. The evaluation only offers it
+  // again in the config basket; Apply remains the only write step.
   if (an) {
     if (!scoreHasValue(opt)) return;
     const change = configBasketChange(opt.name, opt.wert,
                                       { klasse: opt.klasse, aktion: opt.aktion });
     if (change) state.basket.set(opt.name, change);
-    const entry = scorePlanEntry(opt);
-    if (entry) state.measurePlan.set(opt.name, entry);
   } else {
     state.basket.delete(opt.name);
-    state.measurePlan.delete(opt.name);
   }
 }
 
 function scoreNehme(opt, an) {
   scoreTake(opt, an);
   bodyShow();
-  planShow();
   scoreZeige(scoreStand.daten || { optionen: [], empfehlung: [] });
 }
 
@@ -1155,15 +1133,9 @@ function scoreZeige(daten) {
     knopf.addEventListener("click", () => {
       empfehlung.forEach((opt) => scoreTake(opt, true));
       bodyShow();
-      planShow();
       scoreZeige(daten);
     });
-    const merker = document.createElement("button");
-    merker.className = "secondary";
-    merker.title = t("ui.score.plan.tip");
-    merker.textContent = t("ui.score.plan");
-    merker.addEventListener("click", scoreMerkeGruppe);
-    tat.append(knopf, merker);
+    tat.append(knopf);
     feld.append(tat);
   }
   const fuss = document.createElement("p");
@@ -1173,17 +1145,6 @@ function scoreZeige(daten) {
   container.append(feld);
   // Die Liste malt den Mess-Badge in der Ergebnis-Spalte: erst mit den Daten hierher.
   if (state.options && state.options.length) optionsShow();
-}
-
-function scoreMerkeGruppe() {
-  // Die Empfehlung als Messgruppe vormerken: der „zusammen messen“-Knopf kann sofort los.
-  const empfehlung = (scoreStand.daten && scoreStand.daten.empfehlung) || [];
-  empfehlung.forEach((opt) => {
-    const entry = scorePlanEntry(opt);
-    if (entry) state.measurePlan.set(opt.name, entry);
-  });
-  planShow();
-  planSecure();
 }
 
 // --------------------------------------------------------------------------- sofort ohne Neustart
