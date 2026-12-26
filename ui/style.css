@@ -333,8 +333,9 @@ main.view {
 
 /* Die Reiter über dem Inhalt: Optionen und Ergebnis. */
 .tab { display: flex; gap: 8px; padding: 12px 0 0; }
-.tab a, .tab button { background: var(--neutral-surface); color: var(--text); border: 1px solid var(--edge);
+.tab a, .tab button, .tab input { background: var(--neutral-surface); color: var(--text); border: 1px solid var(--edge);
   border-radius: 8px; padding: 6px 12px; font-size: 13.5px; text-decoration: none; }
+.tab input { flex: 0 1 260px; }
 .tab a.tab-current, .tab button.tab-current { background: var(--accent); color: var(--accent-text);
   border-color: var(--accent); }
 .link { color: var(--accent); font-size: 13.5px; text-decoration: underline; align-self: center; }
