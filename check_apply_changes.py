@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prüft, was das „Anwenden" einer Option darf — ohne zu messen.
 
-Drei Tests, alle am 20.12.2026 falsch:
+Vier Tests, die ersten drei am 20.12.2026 falsch:
 
   1. Eine Option, die nicht in der Config steht, sondern vom laufenden Server oder von der
      Anfrage kommt (`reasoning_effort`), wird beim Anwenden abgelehnt und nennt den Grund.
@@ -9,6 +9,8 @@ Drei Tests, alle am 20.12.2026 falsch:
   2. Die Optionsliste selbst sagt zu jeder Option, ob sie in die Config geschrieben werden kann.
   3. Ein Wert aus der festen Werteliste (zum Beispiel `dflash2` bei `drafting`) wird aktiert;
      bisher ist er an der Zahlumrechnung gescheitert.
+   4. Ein gesetztes `--expert-profile` ohne `--expert-profile-save` bekommt beim Anwenden eine
+      Save-Datei mit dem gleichen Namen daneben (#477); ein gesetztes Save-Flag bleibt.
 
 Ein Modellstart geschieht dabei nicht. Geschrieben wird nur in eine Abschrift der Config.
 
@@ -130,12 +132,80 @@ def text_value_from_the_list() -> list[str]:
     return findings
 
 
+def learned_save_file_next_to_profile() -> list[str]:
+    """Ein gesetztes --expert-profile ohne --expert-profile-save bekommt beim Anwenden eine
+    Save-Datei daneben (gleicher Name, -new vor der Endung); ein gesetztes Save-Flag bleibt,
+    und ohne Profil entsteht kein Save-Flag. Die Datei selbst legt der Tuner nicht an."""
+    import tuner
+
+    findings: list[str] = []
+    profil = "/tmp/expert-profile-40x256.bin"
+    erwartet = "/tmp/expert-profile-40x256-new.bin"
+    eigen = "/tmp/mein-cache.bin"
+
+    def ohne(worte: list[str], flag: str) -> list[str]:
+        out: list[str] = []
+        i = 0
+        while i < len(worte):
+            if worte[i] == flag:
+                i += 2
+                continue
+            out.append(worte[i])
+            i += 1
+        return out
+
+    def abschrift(folder: Path, name: str, *, profil_set: bool, save_set: bool) -> Path:
+        path = _copy(folder, name)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for liste in ("args", "user_args"):
+            worte = list(data.get(liste) or [])
+            if not profil_set:
+                worte = ohne(worte, "--expert-profile")
+            if not save_set:
+                worte = ohne(worte, "--expert-profile-save")
+            data[liste] = worte
+        if profil_set:
+            data["user_args"] = ohne(data["user_args"], "--expert-profile") + ["--expert-profile", profil]
+        if save_set:
+            data["user_args"] = ohne(data["user_args"], "--expert-profile-save") + \
+                ["--expert-profile-save", eigen]
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return path
+
+    def save_wert(path: Path) -> object:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        worte = data.get("user_args") or []
+        return worte[worte.index("--expert-profile-save") + 1] if "--expert-profile-save" in worte else None
+
+    with tempfile.TemporaryDirectory() as folder:
+        # A: Profil gesetzt, kein Save-Flag -> abgeleitete Save-Datei daneben.
+        path = abschrift(Path(folder), "a.json", profil_set=True, save_set=False)
+        tuner.apply(str(path), [{"name": "sampling.temperature", "klasse": "live", "wert": "0.4"}],
+                    new_start=False)
+        if save_wert(path) != erwartet:
+            findings.append(f"A: Save-Datei {save_wert(path)!r}, erwartet {erwartet!r}")
+        # B: ein gesetztes Save-Flag gewinnt und bleibt stehen.
+        path = abschrift(Path(folder), "b.json", profil_set=True, save_set=True)
+        tuner.apply(str(path), [{"name": "sampling.temperature", "klasse": "live", "wert": "0.4"}],
+                    new_start=False)
+        if save_wert(path) != eigen:
+            findings.append(f"B: gesetztes Save-Flag wurde überschrieben: {save_wert(path)!r}")
+        # C: kein Profil, kein Save-Flag -> es entsteht nichts.
+        path = abschrift(Path(folder), "c.json", profil_set=False, save_set=False)
+        tuner.apply(str(path), [{"name": "sampling.temperature", "klasse": "live", "wert": "0.4"}],
+                    new_start=False)
+        if save_wert(path) is not None:
+            findings.append(f"C: ohne Profil entstand {save_wert(path)!r}")
+    return findings
+
+
 def main() -> int:
     _Import_prepare(sys.argv[1] if len(sys.argv) > 1 else None)
     findings = 0
     for nam, probe in (("Grund-Option nicht in die Config", base_option_goes_not_into_the_config),
                        ("Liste kennt Übernahme", options_list_knows_the_apply),
-                       ("Textwert aus der Werteliste", text_value_from_the_list)):
+                       ("Textwert aus der Werteliste", text_value_from_the_list),
+                       ("Save-Datei neben dem Profil", learned_save_file_next_to_profile)):
         try:
             fehl = probe()
         except (ImportError, AttributeError, AssertionError, KeyError, TypeError) as exc:

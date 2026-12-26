@@ -972,6 +972,28 @@ def settings_values(path: str, data: dict) -> tuple[dict, list[dict]]:
 
 # --------------------------------------------------------------------------- anwenden
 
+def _flag_wert(data: dict, flag: str) -> str | None:
+    """Der wirksame Wert eines Flags: user_args gewinnt über args, wie Control sie legt."""
+    for listing in (data.get("user_args") or [], data.get("args") or []):
+        for i, token in enumerate(listing[:-1]):
+            if str(token) == flag and not str(listing[i + 1]).startswith("--"):
+                return str(listing[i + 1])
+    return None
+
+
+def _gelernte_save_anlegen(data: dict) -> None:
+    """#477: Lädt eine Config ein Expert-Profil, gehört daneben eine Save-Datei mit dem
+    gleichen Namen: die Engine schreibt die gelernte Tabelle hin und Control lädt sie beim
+    nächsten Start, sobald ihre Form passt. Ein selbst gesetztes Save-Flag gewinnt; die Datei
+    selbst legt hier niemand an, das macht die Engine."""
+    profil = _flag_wert(data, "--expert-profile")
+    if not profil or _flag_wert(data, "--expert-profile-save"):
+        return
+    pfad = Path(profil)
+    strata_io.set_value(data, "--expert-profile-save",
+                        str(pfad.with_name(f"{pfad.stem}-new{pfad.suffix}")))
+
+
 def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
     data = strata_io.read_config(path)
     if not isinstance(data.get("args"), list) and not isinstance(data.get("user_args"), list):
@@ -1053,6 +1075,7 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
             _set_keys(data, name, value)
         protokol.append({"name": name, "wert": value, "erg": language.t("apply.set"),
                              "warnung": verdict.warning_text()})
+    _gelernte_save_anlegen(data)
     written_files = strata_io.write_config(data)
     result = {"pfad": written_files, "protokoll": protokol}
     if new_start:
