@@ -772,7 +772,8 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
         befehl = _install_befehl(familie, modell, gguf_dir, models_dir)
         notify(language.t("helper.install_running", values={"befehl": " ".join(befehl)}))
         proc = subprocess.Popen(befehl, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, bufsize=1)
+                                text=True, bufsize=1,
+                                env=dict(os.environ, PYTHONUNBUFFERED="1"))
         for zeile in proc.stdout:
             zeile = zeile.strip()
             if not zeile:
