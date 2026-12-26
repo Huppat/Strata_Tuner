@@ -319,6 +319,11 @@ main.view {
 .note { margin: 0 0 10px; color: var(--text-mild); font-size: 12.5px; }
 .warning { margin: 0 0 10px; color: var(--warn, #b42318); font-size: 12.5px; }
 .action { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+/* Auswertung: der Löschknopf bleibt rechts neben dem blauen Knopf, auch in der schmalen
+   Spalte — die Zeile bricht nie um, der blaue Knopf schrumpft wenn nötig. */
+.score-action { flex-wrap: nowrap; }
+.score-action .primary { flex: 1 1 auto; min-width: 0; }
+.score-action .danger { flex: 0 0 auto; }
 
 /* Eindeutige Bestätigung nach dem Anwenden: grün, vier Sekunden sichtbar (oder bis zum Klick). */
 .apply-ok { background: var(--ok-surface); color: var(--ok); border: 1px solid var(--ok);

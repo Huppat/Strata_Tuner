@@ -1554,7 +1554,7 @@
  "ui.run.nothing": "nothing is serving",
  "ui.run.opened_running_not": " — the opened config is not running",
  "ui.running_not": "not running",
-  "ui.score.delete_runs": "Delete run data",
+  "ui.score.delete_runs": "Delete",
   "ui.score.delete_runs.ask": "Delete {anzahl} saved runs of this config? The evaluation starts fresh.",
   "ui.score.delete_runs.tip": "deletes the saved measurement runs of this config; the evaluation then counts fresh",
  "ui.score.loads_not": "The evaluation did not load: {grund}",

@@ -1192,7 +1192,7 @@ function scoreZeige(daten) {
   }
   const laeufe = daten.laeufe || [];
   const tat = document.createElement("div");
-  tat.className = "action";
+  tat.className = "action score-action";
   if (empfehlung.length) {
     const knopf = document.createElement("button");
     knopf.className = "primary";
