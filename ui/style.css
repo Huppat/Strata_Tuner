@@ -266,8 +266,8 @@ main.view {
 }
 .today .score { color: var(--text); }
 .new-value input, .new-value select { width: 100%; }
-/* Kommafeld: Textfeld mit Komma-Eingabe und einem festen Pfeilstapel rechts (ein Klick =
-   Katalog-Schritt). Der Stapel wächst mit der Feldhöhe, bricht nie um und verrutscht beim
+/* Kommafeld: Textfeld mit Komma-Eingabe und einem festen Pfeilstapel außerhalb des Feldes
+   (ein Klick = Katalog-Schritt). Der Stapel wächst mit der Feldhöhe und verrutscht beim
    Zoomen der Seite deshalb nicht. */
 .zahl-feld { display: inline-flex; align-items: stretch; gap: 2px; width: 100%; min-width: 0; }
 .zahl-feld input { flex: 1 1 80px; min-width: 70px; }

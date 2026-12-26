@@ -202,9 +202,9 @@ const pfeile = [];
     sammle(kind);
   }
 })(tempInput);
-assert(pfeile.length === 2, "decimal field has no arrow buttons");
+assert(pfeile.length === 2, "decimal field has no arrow buttons outside it");
 assert(tempInput.children[1] && tempInput.children[1].className === "zahl-pfeile",
-       "the arrows do not stand as one fixed stack beside the field");
+       "the arrows do not stand as one fixed stack outside the field");
 pfeile[0].click();
 assert(tempField.value === "0,51", "arrow up did not step by 0.01");
 pfeile[1].click();
@@ -224,14 +224,22 @@ assert(tempField.value === "0", "arrow down left the minimum");
 tempField.listeners.keydown({ key: "ArrowUp", preventDefault() {} });
 assert(tempField.value === "0,01", "arrow key did not step by 0.01");
 
-// The measurement plan keeps comma values too: its decimal field stays text, only ints get
-// the number field with step 1.
+// The measurement plan uses the same fixed arrow stack outside the field.
 const planDecimal = run('beimWechselWert = null; planWertFeld(state.options[11].opt, "0,25", ' +
                         '(wert) => { beimWechselWert = wert; })');
-assert(planDecimal.type === "text", "plan decimal field is a number field");
-assert(planDecimal.value === "0,25", "plan field dropped the comma value");
-planDecimal.listeners.change();
-assert(run('beimWechselWert') === "0,25", "plan field lost the comma value on change");
+const planFields = findInputs(planDecimal);
+assert(planFields.length === 1 && planFields[0].type === "text",
+       "plan decimal field is not a text field");
+const planPfeile = [];
+(function sammle(knoten) {
+  for (const kind of knoten.children || []) {
+    if (kind.tagName === "BUTTON") planPfeile.push(kind);
+    sammle(kind);
+  }
+})(planDecimal);
+assert(planPfeile.length === 2, "plan decimal field has no arrow stack");
+planFields[0].listeners.change();
+assert(run('beimWechselWert') === "0,25", "plan field lost the value on change");
 const planInt = run('planWertFeld(state.options[0].opt, "768", () => {})');
 assert(planInt.type === "number" && planInt.step === "1", "plan integer field lost its step");
 

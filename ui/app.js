@@ -658,6 +658,62 @@ function defaultValueValue(opt, current) {
   return null;
 }
 
+// Kommafeld: Textfeld mit Komma-Eingabe plus einem festen Pfeilstapel AUSSERHALB des Feldes —
+// ein Klick (oder die Pfeiltaste) schreitet in der Katalog-Schrittweite, standardmäßig 0,01,
+// also zwei Nachkommastellen, und bleibt in min/max. Der Stapel wächst mit der Feldhöhe und
+// verrutscht beim Zoomen der Seite deshalb nicht. meldung(wert) übernimmt den neuen Wert.
+function zahlFeldBau(opt, meldung, start) {
+  const schritt = Number(stepSize(opt)) || 0.01;
+  const frame = document.createElement("span");
+  frame.className = "zahl-feld";
+  const feld = document.createElement("input");
+  feld.type = "text";
+  feld.setAttribute("inputmode", "decimal");
+  const deute = (text) => {
+    const roh = String(text).trim();
+    if (roh === "") return null;
+    const zahl = Number(roh.replace(",", "."));
+    return Number.isFinite(zahl) ? zahl : null;
+  };
+  const zeige = (zahl) => String(Math.round(zahl * 100) / 100).replace(".", ",");
+  const pfeil = (richtung) => {
+    const grund = deute(feld.value);
+    let neu = (grund !== null ? grund : 0) + richtung * schritt;
+    if (opt.min !== null && opt.min !== undefined) neu = Math.max(Number(opt.min), neu);
+    if (opt.max !== null && opt.max !== undefined) neu = Math.min(Number(opt.max), neu);
+    feld.value = zeige(neu);
+    meldung(feld.value);
+  };
+  const startZahl = deute(start);
+  if (startZahl !== null) feld.value = zeige(startZahl);
+  feld.dataset.name = opt.name;
+  feld.addEventListener("change", () => {
+    const zahl = deute(feld.value);
+    if (zahl !== null) feld.value = zeige(zahl);
+    meldung(feld.value === "" ? undefined : feld.value);
+  });
+  feld.addEventListener("keydown", (ereignis) => {
+    if (ereignis.key !== "ArrowUp" && ereignis.key !== "ArrowDown") return;
+    ereignis.preventDefault();
+    pfeil(ereignis.key === "ArrowUp" ? 1 : -1);
+  });
+  frame.append(feld);
+  const pfeile = document.createElement("span");
+  pfeile.className = "zahl-pfeile";
+  for (const [zeichen, richtung, schluessel] of [["▲", 1, "ui.input.arrow_up"],
+                                                  ["▼", -1, "ui.input.arrow_down"]]) {
+    const pfeilKnopf = document.createElement("button");
+    pfeilKnopf.type = "button";
+    pfeilKnopf.className = "zahl-pfeil";
+    pfeilKnopf.textContent = zeichen;
+    pfeilKnopf.title = t(schluessel) + t("ui.input.steps", { schritt: zeige(schritt) });
+    pfeilKnopf.addEventListener("click", () => pfeil(richtung));
+    pfeile.append(pfeilKnopf);
+  }
+  frame.append(pfeile);
+  return { frame, feld };
+}
+
 function inputBuild(opt, current) {
   // The value stays in its own input cell. The new Basket column reads it only when its
   // checkbox is ticked, so the option list does not collect another button in every row.
@@ -792,67 +848,16 @@ function inputBuild(opt, current) {
     return mitFeld(field, () => field.value);
   }
   if (opt.typ === "number") {
-    // Kommawerte: das Textfeld nimmt „0,25" und „0.25" an, die Pfeile (Knopf oder Pfeiltaste)
-    // schreiten in der Katalog-Schrittweite — standardmäßig 0,01, also zwei Nachkommastellen —
-    // und bleiben in min/max. Beim Bestätigen rundet das Feld auf zwei Stellen und zeigt Komma.
-    const frame = document.createElement("span");
-    frame.className = "zahl-feld";
-    const feld = document.createElement("input");
-    feld.type = "text";
-    feld.setAttribute("inputmode", "decimal");
-    const schritt = Number(stepSize(opt)) || 0.01;
-    const deute = (text) => {
-      const roh = String(text).trim();
-      if (roh === "") return null;
-      const zahl = Number(roh.replace(",", "."));
-      return Number.isFinite(zahl) ? zahl : null;
-    };
-    const zeige = (zahl) => String(Math.round(zahl * 100) / 100).replace(".", ",");
-    const pfeil = (richtung) => {
-      const grund = deute(feld.value);
-      let neu = (grund !== null ? grund : Number(defaultValueValue(opt, current) ?? 0))
-        + richtung * schritt;
-      if (opt.min !== null && opt.min !== undefined) neu = Math.max(Number(opt.min), neu);
-      if (opt.max !== null && opt.max !== undefined) neu = Math.min(Number(opt.max), neu);
-      feld.value = zeige(neu);
-      merke(opt, feld.value);
-    };
-    const before = defaultValueValue(opt, current);
-    if (before !== null && before !== undefined && before !== "") feld.value = zeige(Number(before));
+    const { frame, feld } = zahlFeldBau(opt, (wert) => merke(opt, wert),
+                                        defaultValueValue(opt, current));
     feld.placeholder = t("ui.input.test_value");
+    const before = defaultValueValue(opt, current);
     feld.title = (rangeText(opt) || t("ui.input.after_statement")) +
-                 t("ui.input.steps", { schritt: zeige(schritt) }) +
+                 t("ui.input.steps", { schritt: String(Number(stepSize(opt)) || 0.01) }) +
                  (before === null || before === undefined || before === "" ? ""
                      : (current === null || current === undefined || current === ""
                         ? t("ui.input.before_busy_base_value", { wert: before })
                         : t("ui.input.before_busy_current")));
-    feld.dataset.name = opt.name;
-    feld.addEventListener("change", () => {
-      const zahl = deute(feld.value);
-      if (zahl !== null) feld.value = zeige(zahl);
-      merke(opt, feld.value === "" ? undefined : feld.value);
-    });
-    feld.addEventListener("keydown", (ereignis) => {
-      if (ereignis.key !== "ArrowUp" && ereignis.key !== "ArrowDown") return;
-      ereignis.preventDefault();
-      pfeil(ereignis.key === "ArrowUp" ? 1 : -1);
-    });
-    frame.append(feld);
-    // Die Pfeile stehen als fester Stapel rechts vom Feld: beim Zoomen der Seite bleiben sie
-    // übereinander, weil keine Zeile umbricht.
-    const pfeile = document.createElement("span");
-    pfeile.className = "zahl-pfeile";
-    for (const [zeichen, richtung, schluessel] of [["▲", 1, "ui.input.arrow_up"],
-                                                    ["▼", -1, "ui.input.arrow_down"]]) {
-      const pfeilKnopf = document.createElement("button");
-      pfeilKnopf.type = "button";
-      pfeilKnopf.className = "zahl-pfeil";
-      pfeilKnopf.textContent = zeichen;
-      pfeilKnopf.title = t(schluessel) + t("ui.input.steps", { schritt: zeige(schritt) });
-      pfeilKnopf.addEventListener("click", () => pfeil(richtung));
-      pfeile.append(pfeilKnopf);
-    }
-    frame.append(pfeile);
     return mitFeld(frame, () => feld.value, feld);
   }
   const nummerisch = opt.typ === "int" || opt.typ === "number";
@@ -1449,18 +1454,17 @@ function planWertFeld(katalog, wert, beimWechsel) {
     feld.addEventListener("change", () => beimWechsel(feld.value));
     return feld;
   }
+  if (typ === "number") {
+    // Kommafelder wie in der Optionsliste: derselbe feste Pfeilstapel außerhalb des Feldes.
+    const { frame } = zahlFeldBau(katalog, beimWechsel, wert);
+    return frame;
+  }
   const feld = document.createElement("input");
-  if (["int", "number"].includes(typ)) {
-    // Komma-Werte bleiben Text: ein Zahlenfeld wirft „0,25" je nach Browser weg. Nur Ganzzahlen
-    // bekommen das Zahlenfeld mit Schritt 1; die Kommafelder tragen den Text wertneutral.
-    feld.type = typ === "int" ? "number" : "text";
-    if (typ === "int") {
-      feld.step = "1";
-      if (katalog.min !== null && katalog.min !== undefined) feld.min = katalog.min;
-      if (katalog.max !== null && katalog.max !== undefined) feld.max = katalog.max;
-    } else {
-      feld.setAttribute("inputmode", "decimal");
-    }
+  if (typ === "int") {
+    feld.type = "number";
+    feld.step = "1";
+    if (katalog.min !== null && katalog.min !== undefined) feld.min = katalog.min;
+    if (katalog.max !== null && katalog.max !== undefined) feld.max = katalog.max;
   } else {
     feld.type = "text";
   }
