@@ -89,6 +89,31 @@ def main() -> int:
     if "fehler" in tuner._setup_ordner_pruefen("anderes", "IQ3_S", "/x"):
         fund("eine andere Familie wird geprüft, obwohl nicht nötig")
 
+    # 6. Verwirft setup die gefundene Datei (Größe oder SHA-256 gegen die Veröffentlichung),
+    #    lädt der Lauf nach — er lässt die Datei nicht stehen. Vollständige Feinabnahmen
+    #    (Stratas Warnung, „uses it as it is“) bleiben dagegen gelten, sonst läde man die
+    #    eigene Feinabnahme immer wieder weg.
+    abweichend = ("trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf is 16,127,163,648 bytes; "
+                  "the published file is 16,613,949,664")
+    if not tuner._setup_verwirft_datei(abweichend):
+        fund("die andere Größe wird nicht als Verwerfung erkannt")
+    pruef = ("Qwen4-35B-A3B-UkisAI-GSQ-RCO-IQ3_S-00001-of-00002.gguf does not match the "
+             "published file (SHA-256 2d10…, expected b1e1…)")
+    if not tuner._setup_verwirft_datei(pruef):
+        fund("die abweichende SHA-256 wird nicht als Verwerfung erkannt")
+    pruef2 = ("Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf does not match the pinned "
+              "SHA-256 (it is 2d10…, Strata expects b1e1…); the file was kept as x.bad")
+    if not tuner._setup_verwirft_datei(pruef2):
+        fund("die verworfene Pin-Datei wird nicht erkannt")
+    benutzung = ("trunk40-UkisAI.gguf is not the published file (SHA-256 2d10…, expected "
+                 "b1e1…) but it is a complete GGUF file, so Strata uses it as it is")
+    if tuner._setup_verwirft_datei(benutzung):
+        fund("die benutzte Feinabnahme wird zur Nachladelast")
+    groessen_warnung = ("trunk40-UkisAI.gguf is 16,127,163,648 bytes; the published file is "
+                        "16,613,949,664. It is a complete GGUF file, so Strata uses it as it is")
+    if tuner._setup_verwirft_datei(groessen_warnung):
+        fund("die Feinabnahme-Größenwarnung wird zur Nachladelast")
+
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0
 

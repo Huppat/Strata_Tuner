@@ -755,10 +755,31 @@ def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
     return {"ok": True, "laufend": True}
 
 
+#: Was setup sagt, wenn eine gefundene Datei nicht die veröffentlichte ist (Größen- oder
+#: SHA-256-Abweichung, die Meldung steht im Protokoll). Der Tuner lädt dann nach statt stehen
+#: zu bleiben: „gefunden" darf nie heißen, Name und Größe genommen zu haben — die Prüfsumme
+#: muss stimmen (26.12.2026, Benutzer).
+VERWERFUNG_MERKMALE = ("does not match the pinned SHA-256",
+                       "does not match the published file",
+                       "the published file is")
+
+
+def _setup_verwirft_datei(protokoll: str) -> bool:
+    """Ja, wenn setup die Datei aus dem Ordner verworfen hat: andere Größe oder abweichende
+    SHA-256 gegen das veröffentlichte Paket. Ein vollständiges Feinabnahme-GGUF lässt setup
+    dagegen laufen (Stratas Regel: Feinabnahmen sind immer anders als ihre Veröffentlichung) —
+    daran erkennt die Prüfung die zwei Warnungswege („uses it as it is“) und lädt nicht nach."""
+    if "uses it as it is" in protokoll:
+        return False
+    return any(m in protokoll for m in VERWERFUNG_MERKMALE)
+
+
 def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: str = "") -> None:
     """Den Einstands-Lauf beim Terminal mitlesen: jede Zeile ins Protokoll, die Prozentzahl in
     den Fortschritt. Strata schreibt seinen Download-Fortschritt mit \r — im Textmodus werden
-    daraus eigene Zeilen, und die letzte Fortschrittszeile hält im Protokoll nur eine Zeile."""
+    daraus eigene Zeilen, und die letzte Fortschrittszeile hält im Protokoll nur eine Zeile.
+    Verwirft setup die gefundene Datei (Prüfsumme oder Größe weichen ab), läuft der Befehl ein
+    Mal ohne Ordner nach — herunterladen statt den Fund zu erzwingen."""
     lines: list[str] = []
     fortschritt_letzte = False
 
@@ -774,26 +795,35 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
         INSTALL["protokoll"] = "\n".join(lines)
 
     try:
-        befehl = _install_befehl(familie, modell, gguf_dir, models_dir)
-        notify(language.t("helper.install_running", values={"befehl": " ".join(befehl)}))
-        proc = subprocess.Popen(befehl, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, bufsize=1,
-                                env=dict(os.environ, PYTHONUNBUFFERED="1"))
-        for zeile in proc.stdout:
-            zeile = zeile.strip()
-            if not zeile:
-                continue
-            treffer = re.search(r"(\d+)\s*%", zeile)
-            if treffer:
-                # setup.py, progress_figures: „1.23 / 5.04 GB (24%)“ — mit den Zahlen bleibt die
-                # Anzeige am Bildschirm nicht bei Prozent stehen, sondern zeigt GB, Rest und Zeit.
-                groessen = re.search(r"([\d.]+)\s*/\s*([\d.]+)\s*GB", zeile)
-                INSTALL["fortschritt"] = {"prozent": int(treffer.group(1)), "zeile": zeile,
-                                          "haben": float(groessen.group(1)) if groessen else None,
-                                          "ganz": float(groessen.group(2)) if groessen else None}
-                fortschritt_letzte = True
-            notify(zeile)
-        status = proc.wait(timeout=4 * 3600)
+        status = None
+        for versuch in (1, 2):
+            befehl = _install_befehl(familie, modell,
+                                     gguf_dir if versuch == 1 else "", models_dir)
+            if versuch == 2:
+                notify(language.t("helper.install_wrong_file",
+                                  values={"titel": INSTALL["titel"]}))
+            notify(language.t("helper.install_running", values={"befehl": " ".join(befehl)}))
+            proc = subprocess.Popen(befehl, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, bufsize=1,
+                                    env=dict(os.environ, PYTHONUNBUFFERED="1"))
+            for zeile in proc.stdout:
+                zeile = zeile.strip()
+                if not zeile:
+                    continue
+                treffer = re.search(r"(\d+)\s*%", zeile)
+                if treffer:
+                    # setup.py, progress_figures: „1.23 / 5.04 GB (24%)“ — mit den Zahlen bleibt die
+                    # Anzeige am Bildschirm nicht bei Prozent stehen, sondern zeigt GB, Rest und Zeit.
+                    groessen = re.search(r"([\d.]+)\s*/\s*([\d.]+)\s*GB", zeile)
+                    INSTALL["fortschritt"] = {"prozent": int(treffer.group(1)), "zeile": zeile,
+                                              "haben": float(groessen.group(1)) if groessen else None,
+                                              "ganz": float(groessen.group(2)) if groessen else None}
+                    fortschritt_letzte = True
+                notify(zeile)
+            status = proc.wait(timeout=4 * 3600)
+            if status == 0 or versuch == 2 or not gguf_dir or not _setup_verwirft_datei(
+                    "\n".join(lines)):
+                break
         INSTALL["status"] = status
         if status == 0:
             INSTALL["meldung"] = language.t("helper.install_done", values={"titel": INSTALL["titel"]})
