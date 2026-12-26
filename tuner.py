@@ -647,22 +647,27 @@ def models_state() -> dict:
 
 def _install_ziele(familie: str, modell: str) -> tuple[str, str]:
     """Wo die Installation liest und schreibt, wenn der Knopf ohne eigenen Ordner gedrückt wird.
-    Ein Installationsdatensatz zu dieser Baugröße repariert die Dateien an ihren Pins — da passt
-    kein Ordner. Steht das Modell im gewählten Modellordner als Datei, wird es daraus
-    eingerichtet (--gguf-dir, nichts wird nachgeladen) — und die Vorbereitungsdateien, die
-    setup daneben schreibt, kommen in denselben gewählten Ordner, nicht auf die
-    Systempartition. Steht es nirgends: das neue Modell kommt in den ersten gewählten
-    Modellordner — was oben angegeben ist, zählt immer zuerst."""
+    Stehen die Dateien im gewählten Modellordner, wird daraus eingerichtet --gguf-dir, nichts
+    wird nachgeladen) — auch dann, wenn ein Installationsdatensatz existiert: ohne den Ordner
+    würde setup die fehlenden Teile in seinen Standardordner nachladen, obwohl sie längst
+    dastehen. Die Vorbereitungsdateien, die setup daneben schreibt, kommen in denselben
+    gewählten Ordner, nicht auf die Systempartition. Ein Datensatz ohne Funddateien repariert
+    an seinen Pins — ohne jeden Ordner. Steht das Modell nirgends: das neue Modell kommt in den
+    ersten gewählten Modellordner — was oben angegeben ist, zählt immer zuerst."""
     spec = models_menu_cached().get(familie) or {}
     kandidaten = set(_baut_name(spec, modell))
-    for datensatz in strata_io.models_installed():
-        if str(datensatz.get("modellname") or "") in kandidaten:
-            return "", ""
+    record = any(str(d.get("modellname") or "") in kandidaten for d in strata_io.models_installed())
     gewaehlt = strata_io.modell_ordner_lesen()
     ziel = str(gewaehlt[0]) if gewaehlt else ""
     for fond in modell_fonde_lesen().get("funde") or []:
         if str(fond.get("familie") or "") == familie and str(fond.get("modell") or "") == modell:
+            # Der Fundordner ist immer erstens lesenswert (nichts wird nachgeladen) und
+            # zweitens auch beim Reparieren eines gemeldeten Modells die richtige Quelle:
+            # sonst lädt setup die fehlenden Teile in seinen Standardordner, obwohl dieselben
+            # Dateien im angegebenen Modellordner schon dastehen (26.12.2026, Benutzer).
             return str(fond.get("ordner") or ""), ziel
+    if record:
+        return "", ""
     return "", ziel
 
 

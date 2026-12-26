@@ -3,10 +3,11 @@
 
 Der Fehler vom 26.12.2026 (anderes System): `strata install` lud in den Standardordner der
 Installation („not enough free disk space in /home/hubi/programme/strata/models …“), obwohl der
-angegebene Modellordner oben auf der Modellseite stand. Jetzt gilt: ein Installationsdatensatz
-repariert an seinen Pins; eine Funddatei im gewählten Modellordner wird daraus eingerichtet
-(--gguf-dir, kein Nachlade); sonst lädt das neue Modell in den ersten gewählten Modellordner
-(--models-dir).
+angegebene Modellordner oben auf der Modellseite stand, und derselbe Fehler als Doppel-Download:
+ein Reparaturlauf lud 21 GB nach, obwohl die Datei im angegebenen Modellordner stand. Jetzt gilt:
+eine Funddatei im gewählten Modellordner wird daraus eingerichtet (--gguf-dir, kein Nachladen) —
+auch bei einem Installationsdatensatz; nur ein Datensatz ohne Funddateien repariert an seinen
+Pins; sonst lädt das neue Modell in den ersten gewählten Modellordner (--models-dir).
 
 Der Prüfer legt Menü, Installationsdatensätze und Scan-Stand als Kunststücke daneben — es läuft
 kein Strata-Befehl und kein echtes Verzeichnis wird angefasst.
@@ -53,10 +54,19 @@ def main() -> int:
                                                           "/mnt/disk/modelle"):
         fund(f"der Fund gewinnt nicht: {tuner._install_ziele('qwen4-35b-a3b', 'IQ3_S')!r}")
 
-    # 3. Ein Installationsdatensatz repariert an seinen Pins — ohne jeden Ordner.
+    # 3a. Ein Datensatz mit Funddateien im gewählten Ordner: der Fund gewinnt trotzdem —
+    #     sonst lädt setup die fehlenden Teile in seinen Standardordner nach, obwohl sie
+    #     im angegebenen Modellordner schon dastehen (26.12.2026, Benutzer).
     strata_io.models_installed = lambda: [{"modellname": "Qwen4-35B-A3B-iq3_s", "pfade": []}]
+    if tuner._install_ziele("qwen4-35b-a3b", "IQ3_S") != ("/mnt/disk/modelle/qwen4-35b-a3b",
+                                                          "/mnt/disk/modelle"):
+        fund(f"der Fund gewinnt beim Datensatz nicht: {tuner._install_ziele('qwen4-35b-a3b', 'IQ3_S')!r}")
+
+    # 3b. Ein Installationsdatensatz ohne Funddateien repariert an seinen Pins — ohne jeden Ordner.
+    tuner.modell_fonde_lesen = lambda *a, **kw: {"funde": [], "uebersprungen": 0}
     if tuner._install_ziele("qwen4-35b-a3b", "IQ3_S") != ("", ""):
-        fund(f"der Datensatz gewinnt nicht: {tuner._install_ziele('qwen4-35b-a3b', 'IQ3_S')!r}")
+        fund(f"der Datensatz ohne Fund repariert nicht an den Pins: "
+             f"{tuner._install_ziele('qwen4-35b-a3b', 'IQ3_S')!r}")
 
     # 4. Der Befehl trägt beide Ordner an ihrer Stelle — und startet das Modell nicht selbst
     #    nach (zweiter Start auf dem laufenden Server wäre Fehler 2, 26.12.2026).
