@@ -13,3 +13,9 @@ tmp/
 *.log
 *.pid
 .DS_Store
+
+# Lokale Agenten-Listen und Handover-Notizen.
+AUFGABEN.md
+ANWEISUNGEN.md
+Agent_Handover.md
+AGENT_HANDOVER.md
