@@ -241,7 +241,57 @@ assert(planPfeile.length === 2, "plan decimal field has no arrow stack");
 planFields[0].listeners.change();
 assert(run('beimWechselWert') === "0,25", "plan field lost the value on change");
 const planInt = run('planWertFeld(state.options[0].opt, "768", () => {})');
-assert(planInt.type === "number" && planInt.step === "1", "plan integer field lost its step");
+const planIntFields = findInputs(planInt);
+assert(planIntFields.length === 1 && planIntFields[0].type === "text",
+       "plan integer field is not the stack field");
+planIntFields[0].value = "768";
+const planIntPfeile = [];
+(function sammle(knoten) {
+  for (const kind of knoten.children || []) {
+    if (kind.tagName === "BUTTON") planIntPfeile.push(kind);
+    sammle(kind);
+  }
+})(planInt);
+assert(planIntPfeile.length === 2, "plan integer field has no arrow stack");
+planIntPfeile[0].click();
+assert(planIntFields[0].value === "769", "plan integer arrow did not step by 1");
+
+// Integer fields in the option list use the same stack and step by 1.
+const intInput = run('inputBuild(state.options[0].opt, 768)');
+const intField = findInputs(intInput)[0];
+assert(intField.type === "text", "integer field is not the stack field");
+const intPfeile = [];
+(function sammle(knoten) {
+  for (const kind of knoten.children || []) {
+    if (kind.tagName === "BUTTON") intPfeile.push(kind);
+    sammle(kind);
+  }
+})(intInput);
+assert(intPfeile.length === 2, "integer field has no arrow stack");
+intPfeile[0].click();
+assert(intField.value === "769", "integer arrow did not step by 1");
+
+// The auto and reasoning fields carry the same stack beside their checkbox/level select.
+const autoInput = run('inputBuild(state.options[5].opt, "auto")');
+assert(findInputs(autoInput).length === 2, "auto field lost its checkbox");
+const autoPfeile = [];
+(function sammle(knoten) {
+  for (const kind of knoten.children || []) {
+    if (kind.tagName === "BUTTON") autoPfeile.push(kind);
+    sammle(kind);
+  }
+})(autoInput);
+assert(autoPfeile.length === 2, "auto field has no arrow stack");
+const reasonInput = run('inputBuild(state.options[6].opt, "low")');
+const reasonPfeile = [];
+(function sammle(knoten) {
+  for (const kind of knoten.children || []) {
+    if (kind.tagName === "BUTTON") reasonPfeile.push(kind);
+    sammle(kind);
+  }
+})(reasonInput);
+assert(reasonPfeile.length === 2, "reasoning field has no arrow stack");
+assert(findInputs(reasonInput)[1].value === "0,1", "reasoning level did not set its number");
 
 // The new column behaves like Bench: ticking adds the current value, unchecking removes it.
 function basketCheckbox(name, value) {
