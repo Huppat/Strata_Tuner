@@ -563,6 +563,8 @@ span.option-source { font-style: italic; }
 .model-badge.gefunden { color: var(--ok); background: var(--ok-surface); border-color: var(--ok); }
 button.gruen { background: var(--ok); border-color: var(--ok); color: #fff; }
 @media (prefers-color-scheme: dark) { button.gruen { color: #10231a; } }
+/* The self-update button turns red when GitHub has a newer Strata Tuner than this folder. */
+button.rot { background: var(--warn, #b42318); border-color: var(--warn, #b42318); color: #fff; }
 .folder-list { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .folder-pille { font-size: 12px; border: 1px solid var(--edge); border-radius: 999px; padding: 3px 10px;
   display: inline-flex; gap: 8px; align-items: center; max-width: 36rem; }

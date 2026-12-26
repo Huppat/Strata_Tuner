@@ -108,6 +108,8 @@ def main() -> int:
         fund("der neue Zweigpunkt blieb nicht stehen: %r" % stand)
     if not poppen or "--no-open" not in poppen[0] or "--port" not in poppen[0]:
         fund("der Starter lief nicht wie gewünscht: %r" % poppen)
+    if tuner.TUNER_UPDATE["neuer_stand"] is not False:
+        fund("nach demUpdate heißt die Farbauskunft nicht aktuell")
 
     # 6. Beim zweiten Hinsehen zählt die Standdatei als eigener Stand: jetzt heißt es
     #    „gleich“, weil sie denselben Zweigpunkt nennt wie GitHub.
@@ -115,6 +117,22 @@ def main() -> int:
     tuner.tuner_commit_fern = lambda: "neu1"
     if echt_start().get("gleich") is not True:
         fund("die Standdatei gilt nicht als eigener Stand")
+
+    # 7. Die Farbauskunft des Knopfs: gleicher Stand wird grün (False), anderer Stand rot
+    #    (True) und ohne GitHub-Antwort bleibt sie neutral (None).
+    tuner.tuner_commit_fern = lambda: "neu1"
+    tuner.tuner_commit_lokal = lambda: "neu1"
+    tuner.tuner_update_pruefen()
+    if tuner.TUNER_UPDATE["neuer_stand"] is not False:
+        fund("gleicher Stand heißt nicht grün: %r" % tuner.TUNER_UPDATE["neuer_stand"])
+    tuner.tuner_commit_lokal = lambda: "alt0"
+    tuner.tuner_update_pruefen()
+    if tuner.TUNER_UPDATE["neuer_stand"] is not True:
+        fund("anderer Stand heißt nicht rot: %r" % tuner.TUNER_UPDATE["neuer_stand"])
+    tuner.tuner_commit_fern = lambda: ""
+    tuner.tuner_update_pruefen()
+    if tuner.TUNER_UPDATE["neuer_stand"] is not None:
+        fund("ohne GitHub-Antwort bleibt die Farbe nicht neutral: %r" % tuner.TUNER_UPDATE["neuer_stand"])
 
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0

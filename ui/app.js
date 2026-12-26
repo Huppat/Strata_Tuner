@@ -2030,6 +2030,26 @@ $("check-config").addEventListener("click", configCheck);
 
 let tunerMarke = null;
 
+function tunerShow(stand) {
+  // The button reads its color from the automatic check: green when the tuner already
+  // has the newest version, red with "Update available" when GitHub has a newer one.
+  // Unknown (GitHub did not answer) leaves it neutral.
+  if (!stand || stand.laufend) {
+    return;                                  // the update run keeps its own busy look
+  }
+  const knopf = $("tuner-update");
+  knopf.classList.remove("gruen", "rot");
+  if (stand.neuer_stand === false) {
+    knopf.classList.add("gruen");
+    knopf.textContent = t("ui.tuner_update");
+  } else if (stand.neuer_stand === true) {
+    knopf.classList.add("rot");
+    knopf.textContent = t("ui.tuner_update.available");
+  } else {
+    knopf.textContent = t("ui.tuner_update");
+  }
+}
+
 async function tunerUpdateKlick() {
   const knopf = $("tuner-update");
   const textAlt = knopf.textContent;
@@ -2040,14 +2060,16 @@ async function tunerUpdateKlick() {
     notice(answer.fehler);
     knopf.disabled = false;
     knopf.textContent = textAlt;
+    frage("/api/tuner_update").then(tunerShow).catch(() => {});
     return;
   }
   if (answer.gleich) {
     notice(t("ui.tuner_update.newest"));
     knopf.disabled = false;
-    knopf.textContent = textAlt;
+    frage("/api/tuner_update").then(tunerShow).catch(() => {});
     return;
   }
+  knopf.disabled = false;
   knopf.textContent = t("ui.tuner_update.updating");
   tunerUpdateWarten();
 }
@@ -2069,6 +2091,8 @@ $("tuner-update").addEventListener("click", tunerUpdateKlick);
 function tunerUpdateAnschluss() {
   // Remember which helper run this page belongs to; a run that was already going when the
   // page opened (or a page reload mid-update) keeps waiting instead of showing the idle button.
+  // The button's color comes from the check the helper runs at its own start; while that
+  // check is still out of reach, the page asks again.
   frage("/api/tuner_update").then((stand) => {
     if (!stand || !stand.marke) return;
     tunerMarke = stand.marke;
@@ -2077,7 +2101,10 @@ function tunerUpdateAnschluss() {
       knopf.disabled = true;
       knopf.textContent = t("ui.tuner_update.updating");
       tunerUpdateWarten();
+      return;
     }
+    tunerShow(stand);
+    if (!stand.geprüft_am) setTimeout(tunerUpdateAnschluss, 4000);
   }).catch(() => {});
 }
 

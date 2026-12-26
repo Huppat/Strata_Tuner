@@ -275,8 +275,11 @@ SELBSTUPDATE_DATEN = WURZEL / "daten" / "selbstupdate.json"
 
 #: Der Stand des Selbstupdates; es läuft immer nur einer. `grund` nennt, warum GitHub
 #: nicht geantwortet hat — die Meldung auf der Seite soll den Grund zeigen, nicht nur „geht nicht".
+#: `neuer_stand` ist die Farbfrage des Knopfs: True (neue Fassung liegt da), False (aktuell)
+#: oder None (unkannt — GitHub antwortete nicht, der Knopf bleibt neutral).
 TUNER_UPDATE: dict[str, Any] = {"laufend": False, "meldung": "", "protokoll": "",
-                                "status": None, "geprüft_am": 0.0, "grund": ""}
+                                "status": None, "geprüft_am": 0.0, "grund": "",
+                                "neuer_stand": None, "commit_fern": ""}
 
 
 def tuner_commit_fern() -> str:
@@ -310,6 +313,20 @@ def tuner_commit_lokal() -> str:
     return ruf.stdout.strip() if ruf.returncode == 0 else ""
 
 
+def tuner_update_pruefen() -> None:
+    """Den eigenen Stand mit GitHub vergleichen, ohne etwas zu ändern: der „Update"-Knopf
+    der Seite wird danach grün (aktuell) oder rot (neue Fassung liegt da) gezeichnet.
+    Der Helfer holt die Auskunft beim Start im Hintergrund — dieselbe Regel wie beim
+    Strata-Update; GitHub muss dafür nicht erreicht werden, dann bleibt der Knopf neutral."""
+    fern = tuner_commit_fern()
+    TUNER_UPDATE["geprüft_am"] = time.time()
+    if not fern:
+        TUNER_UPDATE["neuer_stand"] = None
+        return
+    TUNER_UPDATE["commit_fern"] = fern
+    TUNER_UPDATE["neuer_stand"] = tuner_commit_lokal() != fern
+
+
 def tuner_update_start() -> dict:
     """Nachschauen, ob es auf GitHub einen neueren Tuner gibt, und ihn in den eigenen Ordner
     installieren; danach startet der Starter das neue Programm. Ohne neuen Stand bleibt die
@@ -321,6 +338,8 @@ def tuner_update_start() -> dict:
         return {"fehler": language.t("helper.tuner_update_no_remote",
                                      values={"exc": TUNER_UPDATE["grund"] or "no reason given"})}
     lokal = tuner_commit_lokal()
+    TUNER_UPDATE["commit_fern"] = fern
+    TUNER_UPDATE["neuer_stand"] = lokal != fern
     if lokal == fern:
         return {"ok": True, "gleich": True, "commit": fern}
     TUNER_UPDATE.update({"laufend": True, "meldung": "", "protokoll": "", "status": None})
@@ -362,6 +381,8 @@ def tuner_update_run(fern: str) -> None:
             shutil.copytree(quell, WURZEL, ignore=install.ignore_files, dirs_exist_ok=True)
         SELBSTUPDATE_DATEN.parent.mkdir(parents=True, exist_ok=True)
         SELBSTUPDATE_DATEN.write_text(json.dumps({"commit": fern}), encoding="utf-8")
+        TUNER_UPDATE["commit_fern"] = fern
+        TUNER_UPDATE["neuer_stand"] = False    # der neue Helfer bringt denselben Stand
         TUNER_UPDATE["status"] = 0
         notiz(language.t("helper.tuner_update_restart"))
         tuner_neustart()
@@ -1547,6 +1568,7 @@ class Treatment(BaseHTTPRequestHandler):
             self._json({"ok": True, "marke": HELFER_MARKE, "fassung": FASSUNG,
                         "laufend": TUNER_UPDATE["laufend"], "meldung": TUNER_UPDATE["meldung"],
                         "protokoll": TUNER_UPDATE["protokoll"], "status": TUNER_UPDATE["status"],
+                        "neuer_stand": TUNER_UPDATE["neuer_stand"],
                         "geprüft_am": TUNER_UPDATE["geprüft_am"]})
         elif path == "/api/engine/run":
             self._json({"holung": dict(FORMHOLUNG)})
@@ -2080,6 +2102,9 @@ def hauptlauf() -> int:
         # Modellform, und neue Startdateien ohne Vorlage fallen erst hier auf. Der Start wartet
         # nicht darauf — die Seite zeigt den Stand, sobald die Prüfung da ist.
         threading.Thread(target=update_check, daemon=True).start()
+        # Dieselbe Regel für den Tuner selbst: der „Update"-Knopf der Kopfzeile wird beim Start
+        # grün (aktuell) oder rot (neue Fassung) gezeichnet, ohne dass jemand klickt.
+        threading.Thread(target=tuner_update_pruefen, daemon=True).start()
     if args.config:
         print(f"geöffnete Config: {args.config}")
     try:
