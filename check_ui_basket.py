@@ -96,6 +96,10 @@ function findInputs(node, found = []) {
   for (const child of node.children || []) findInputs(child, found);
   return found;
 }
+function klick(knopf) {
+  knopf.listeners.pointerdown({ preventDefault() {} });
+  knopf.listeners.pointerup();
+}
 
 // The real basket and plan functions are loaded without running the page startup.
 const posted = [];
@@ -108,7 +112,18 @@ context.send = async (path, payload) => {
   return { pfad: "/test.json", protokoll: [] };
 };
 context.configOpen = async () => {};
-context.setTimeout = () => {};
+// Timers laufen als Warteschlange, damit der Test das Halten-Wiederholen der Pfeile antesten
+// kann, ohne zu warten.
+const timerQueue = new Map();
+let timerId = 1;
+context.setTimeout = (fn) => { const id = timerId++; timerQueue.set(id, fn); return id; };
+context.clearTimeout = (id) => { timerQueue.delete(id); };
+function tickTimer(id) {
+  const fn = timerQueue.get(id);
+  if (fn === undefined) throw new Error("timer not queued");
+  timerQueue.delete(id);
+  fn();
+}
 vm.runInContext(section("async function apply()", "// --------------------------------------------------------------------------- Auswertung"), context);
 vm.runInContext(section("function basketValue", "function bodyShow"), context);
 vm.runInContext(section("function scoreWahl", "// --------------------------------------------------------------------------- sofort ohne Neustart"), context);
@@ -205,10 +220,10 @@ const pfeile = [];
 assert(pfeile.length === 2, "decimal field has no arrow buttons outside it");
 assert(tempInput.children[1] && tempInput.children[1].className === "zahl-pfeile",
        "the arrows do not stand as one fixed stack outside the field");
-pfeile[0].click();
-assert(tempField.value === "0,51", "arrow up did not step by 0.01");
-pfeile[1].click();
-assert(tempField.value === "0,5", "arrow down did not step by 0.01");
+klick(pfeile[0]);
+assert(tempField.value === "0,51", "arrow up did not step by 0,01");
+klick(pfeile[1]);
+assert(tempField.value === "0,5", "arrow down did not step by 0,01");
 tempField.value = "1,234";
 tempField.listeners.change();
 assert(tempField.value === "1,23", "decimal input was not rounded to two places");
@@ -216,13 +231,26 @@ tempField.value = "0,25";
 tempField.listeners.change();
 assert(run('state.measurePlan.get("temp").werte[0]') === "0,25", "comma value was lost");
 tempField.value = "2";
-pfeile[0].click();
+klick(pfeile[0]);
 assert(tempField.value === "2", "arrow up left the maximum");
 tempField.value = "0";
-pfeile[1].click();
+klick(pfeile[1]);
 assert(tempField.value === "0", "arrow down left the minimum");
 tempField.listeners.keydown({ key: "ArrowUp", preventDefault() {} });
-assert(tempField.value === "0,01", "arrow key did not step by 0.01");
+assert(tempField.value === "0,01", "arrow key did not step by 0,01");
+
+// Halten zählt wie ein nativer Spinner weiter: nach kurzer Verzögerung wiederholt sich der
+// Schritt und stoppt, sobald die Hand loslässt.
+const timerStand = timerQueue.size;
+pfeile[0].listeners.pointerdown({ preventDefault() {} });
+assert(tempField.value === "0,02", "pointerdown did not count immediately");
+assert(timerQueue.size === timerStand + 1, "holding did not schedule a repeat");
+tickTimer([...timerQueue.keys()].pop());
+assert(tempField.value === "0,03", "the hold repeat did not count");
+tickTimer([...timerQueue.keys()].pop());
+assert(tempField.value === "0,04", "the hold repeat stopped too early");
+pfeile[0].listeners.pointerup();
+assert(timerQueue.size === timerStand, "the hold repeat still runs after release");
 
 // The measurement plan uses the same fixed arrow stack outside the field.
 const planDecimal = run('beimWechselWert = null; planWertFeld(state.options[11].opt, "0,25", ' +
@@ -253,7 +281,7 @@ const planIntPfeile = [];
   }
 })(planInt);
 assert(planIntPfeile.length === 2, "plan integer field has no arrow stack");
-planIntPfeile[0].click();
+klick(planIntPfeile[0]);
 assert(planIntFields[0].value === "769", "plan integer arrow did not step by 1");
 
 // Integer fields in the option list use the same stack and step by 1.
@@ -268,7 +296,7 @@ const intPfeile = [];
   }
 })(intInput);
 assert(intPfeile.length === 2, "integer field has no arrow stack");
-intPfeile[0].click();
+klick(intPfeile[0]);
 assert(intField.value === "769", "integer arrow did not step by 1");
 
 // The auto and reasoning fields carry the same stack beside their checkbox/level select.

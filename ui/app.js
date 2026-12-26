@@ -711,7 +711,20 @@ function zahlFeldBau(opt, meldung, start) {
     pfeilKnopf.className = "zahl-pfeil";
     pfeilKnopf.textContent = zeichen;
     pfeilKnopf.title = t(schluessel) + t("ui.input.steps", { schritt: zeige(schritt) });
-    pfeilKnopf.addEventListener("click", () => pfeil(richtung));
+    // Wie ein nativer Spinner: ein Klick zählt einmal, gedrückthalten zählt nach kurzer
+    // Verzögerung weiter und stopspt, sobald die Hand loslässt oder das Feld verlässt.
+    let halte = null;
+    const los = () => { if (halte !== null) { clearTimeout(halte); halte = null; } };
+    const wieder = () => { pfeil(richtung); halte = setTimeout(wieder, 70); };
+    pfeilKnopf.addEventListener("pointerdown", (ereignis) => {
+      ereignis.preventDefault();
+      pfeil(richtung);
+      los();
+      halte = setTimeout(wieder, 200);
+    });
+    for (const art of ["pointerup", "pointerleave", "pointercancel"]) {
+      pfeilKnopf.addEventListener(art, los);
+    }
     pfeile.append(pfeilKnopf);
   }
   frame.append(pfeile);
