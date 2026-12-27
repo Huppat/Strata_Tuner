@@ -126,7 +126,7 @@ input[type="number"]:-moz-ui-invalid { box-shadow: none; }
 
 button {
   font: inherit; font-size: 13px; border-radius: 6px; padding: 8px 14px; cursor: pointer;
-  border: 1px solid var(--accent); background: var(--accent); color: var(--accent-text);
+  border: 1px solid var(--accent); background: transparent; color: var(--accent);
 }
 button.secondary { background: var(--surface); color: var(--text); border-color: var(--edge); }
 button.warn { border-color: var(--warn-text); color: var(--warn-text); }
@@ -562,8 +562,10 @@ span.option-source { font-style: italic; }
 .model-badge.installiert { color: var(--ok); background: var(--ok-surface); border-color: var(--ok); }
 /* files that stand in a chosen model folder: same green, and the green tone stays on buttons */
 .model-badge.gefunden { color: var(--ok); background: var(--ok-surface); border-color: var(--ok); }
-button.gruen { background: var(--ok); border-color: var(--ok); color: #fff; }
-@media (prefers-color-scheme: dark) { button.gruen { color: #10231a; } }
+/* The green buttons read like the yellow and red ones: colored letters, colored frame, no filled
+   area (user, 28.12.2026). */
+button.gruen { background: transparent; border-color: var(--ok); color: var(--ok); }
+button.gruen:hover { border-color: var(--ok); color: var(--ok); }
 /* The self-update state in the head: a pill with a status dot — green when the folder
    already holds the newest Strata Tuner, red with “Update available” when GitHub has a
    newer one, neutral while that is unknown. Clicking the pill runs the update. */
