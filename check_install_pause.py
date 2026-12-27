@@ -26,9 +26,10 @@ def fund(text: str) -> None:
 
 
 class FakeProc:
-    """Der gestellte Einstands-Prozess: terminate zählt mit, kill ebenso."""
+    """Der gestellte Einstands-Prozess: terminate zählt mit, killpg ebenso."""
 
     def __init__(self) -> None:
+        self.pid = 424242
         self.term = 0
 
     def poll(self):
@@ -48,6 +49,11 @@ def main() -> int:
     saved = dict(tuner.INSTALL)
     grund_proc = tuner._INSTALL_PROC
     grund_start = tuner.install_start
+    grund_getpgid = os.getpgid
+    grund_killpg = os.killpg
+    killpgs: list = []
+    os.getpgid = lambda pid: pid
+    os.killpg = lambda pgid, sig: killpgs.append((pgid, sig))
 
     # 1. Pause ohne Lauf: Fehler, kein Flag — der Knopf allein richtet nichts an.
     tuner.INSTALL.update({"laufend": False, "pausiert": False})
@@ -65,8 +71,8 @@ def main() -> int:
         fund("die Pause im Lauf meldet nicht ok")
     if not tuner.INSTALL["pausiert"]:
         fund("das Pause-Flag fehlt")
-    if proc.term != 1:
-        fund(f"der Prozess wurde nicht angehalten (terminate {proc.term})")
+    if killpgs != [(424242, tuner.signal.SIGTERM)]:
+        fund(f"die Prozessgruppe wurde nicht angehalten: {killpgs}")
 
     # 3. Resume: derselbe Befehl mit den gemerkten Ordnern — und nur nach einer Pause.
     aufgerufen: list = []
@@ -86,6 +92,8 @@ def main() -> int:
         tuner.INSTALL.clear()
         tuner.INSTALL.update(saved)
         tuner._INSTALL_PROC = grund_proc
+        os.getpgid = grund_getpgid
+        os.killpg = grund_killpg
 
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0

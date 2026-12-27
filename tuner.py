@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -45,7 +46,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.29"
+FASSUNG = "0.1.30"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -781,11 +782,19 @@ def install_pause() -> dict:
     proc = _INSTALL_PROC
     try:
         if proc and proc.poll() is None:
-            proc.terminate()
+            # der Starter ist eine eigene Prozessgruppe: auch sein Downloader-Kind (setup.py)
+            # soll beim Pause weg sein — sonst läuft der Download still weiter (27.12.2026)
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                proc.terminate()
             try:
                 proc.wait(timeout=15)
             except subprocess.TimeoutExpired:
-                proc.kill()
+                try:
+                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    proc.kill()
     except OSError as exc:
         return {"fehler": language.t("helper.install_aborted", values={"exc": exc})}
     return {"ok": True, "pausiert": True}
@@ -854,7 +863,8 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
             notify(language.t("helper.install_running", values={"befehl": " ".join(befehl)}))
             proc = subprocess.Popen(befehl, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     text=True, bufsize=1,
-                                    env=dict(os.environ, PYTHONUNBUFFERED="1"))
+                                    env=dict(os.environ, PYTHONUNBUFFERED="1"),
+                                    start_new_session=True)
             _INSTALL_PROC = proc
             for zeile in proc.stdout:
                 zeile = zeile.strip()
