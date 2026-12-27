@@ -106,6 +106,7 @@ def umschreiben() -> None:
         echt_configs = strata_io.configs
         echt_install = strata_io._install_records
         strata_io.such_ordner = lambda: [modell_root]
+        strata_io.BACKEN_FOLDER = grund / "Backup"
         strata_io.configs = lambda *a, **kw: [{"modell": "qwen-test", "pfad": str(cfg)}]
         strata_io._install_records = lambda: {}
         try:
@@ -139,8 +140,10 @@ def umschreiben() -> None:
                     or str(echt_pack) not in text or str(echt_mtp) not in text
                     or str(echt_pack / "tokenizer") not in text):
                 fund("neue Pfade fehlen in der Datei")
-            if not (grund / "iq3_s-128k.json.vor-tuner").is_file():
-                fund("Vorher-Kopie .vor-tuner fehlt")
+            if not (strata_io.BACKEN_FOLDER / "iq3_s-128k.json.vor-tuner").is_file():
+                fund("Vorher-Kopie im Sicherungsordner fehlt")
+            if any(p.name.endswith(".vor-tuner") for p in grund.iterdir()):
+                fund("Vorher-Kopie liegt noch neben dem Original")
             nachtrag = cfg.read_text(encoding="utf-8")
             if '"%s"' % str(echt) not in nachtrag:
                 fund("tokenizer-Pfad nicht mitgeschrieben" if "tokenizer" in nachtrag

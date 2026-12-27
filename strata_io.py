@@ -8,8 +8,8 @@ Die Laufzeit-Konfiguration (strata-<name>.json) kennt zwei Argument-Listen:
 
 Dieses Modul schreibt immer in user_args und ersetzt dort nur die Gruppe desselben Schalters.
 Das ist dieselbe Regel, die Strata selbst seit #3216 benutzt; sie verhindert, dass eine von Hand
-gesetzte Option beim nächsten Neuaufbau verschwindet. Vor jedem Schreiben bleibt die alte Datei als
-.vor-tuner erhalten.
+gesetzte Option beim nächsten Neuaufbau verschwindet. Vor jedem Schreiben bleibt die alte
+Fassung im Sicherungsordner `Backup` erhalten.
 """
 from __future__ import annotations
 
@@ -48,6 +48,10 @@ ENGINE_ROOT = HOME / ".local/share/strata/components/engine"
 #: sortiert: components/shapes/<Familie>/engine/<Bau>.
 SHAPE_ROOT = HOME / ".local/share/strata/components/shapes"
 TERMINAL_ROOT = HOME / ".local/share/strata/terminal"
+
+#: Ordner, an denen der Tuner seine Configs schreibt; die alten Fassungen liegen seit 0.1.38
+#: nicht mehr nebenan, sondern im Sicherungsordner.
+BACKEN_FOLDER = HOME / ".local/share/strata-tuner/Backup"
 
 # --------------------------------------------------------------------------- Pfade im Haus
 
@@ -1110,16 +1114,45 @@ def normalize_nemochonk_pack(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def write_config(data: dict[str, Any], *, backup: bool = True) -> str:
-    """Die Config zurück schreiben; die alte Datei bleibt als .vor-tuner erhalten."""
+    """Die Config zurück schreiben; die alte Fassung bleibt im Sicherungsordner `Backup`
+    erhalten — seit 28.12.2026 nicht mehr neben dem Original, damit keine Suche sie als
+    weiteren Eintrag zählt."""
     normalize_nemochonk_pack(data)
     path = Path(data["_pfad"])
     if backup and path.is_file():
-        shutil.copy2(path, path.with_name(path.name + ".vor-tuner"))
+        BACKEN_FOLDER.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, BACKEN_FOLDER / (path.name + ".vor-tuner"))
     sauber = {k: v for k, v in data.items() if not k.startswith("_")}
     tmp = path.with_name(path.name + ".tmp-tuner")
     tmp.write_text(json.dumps(sauber, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     os.replace(tmp, path)
     return str(path)
+
+
+def backen_umzug() -> int:
+    """Bis 0.1.37 lagen die `.vor-tuner`-Kopien neben ihren Configs — bis zu 32 Stück. Die
+    alten Kopien wandern in den Sicherungsordner; eine doppelte Kopie gewinnt die jüngere
+    Fassung. Meldet, wie viele gewandert sind."""
+    verschoben = 0
+    try:
+        BACKEN_FOLDER.mkdir(parents=True, exist_ok=True)
+        quellen = [q for ordner in (DEFAULTS_FOLDER, RUN_FOLDER, INSTALL_FOLDER)
+                   for q in ordner.glob("*.vor-tuner")]
+    except OSError:
+        return 0
+    for quelle in quellen:
+        ziel = BACKEN_FOLDER / quelle.name
+        try:
+            if not ziel.exists():
+                quelle.replace(ziel)
+            elif ziel.stat().st_mtime_ns < quelle.stat().st_mtime_ns:
+                quelle.replace(ziel)                   # the newer copy wins
+            else:
+                quelle.unlink()                        # the backup keeps the older one
+            verschoben += 1
+        except OSError:
+            pass
+    return verschoben
 
 
 #: Der Komponentenordner: hier richtet ein Update Pakete ein und aus. Zeigt ein Pfad in einer
@@ -1220,8 +1253,8 @@ def update_fix_configs(zusatz_ordner: list[str] | None = None) -> list[str]:
     denselben alten Paketpfad tragen (24.12.2026: die Installationsdatei von iq3_s hielt
     die Vision-Engine 0.1.73 fest, und die Modelle-Seite ließ sich beim --help-Prüfen
     genau diesen Kern schreiben). Meldet einen Satz pro geändertem Pfad; eine Config, die
-    keine toten oder veralteten Verweise hat, bleibt unberührt. Die alte Datei bleibt je
-    Config als .vor-tuner erhalten.
+    keine toten oder veralteten Verweise hat, bleibt unberührt. Die alte Fassung bleibt je
+    Config im Sicherungsordner `Backup` erhalten.
 
     Seit dem 25.12.2026 gehen die Dateien auch über die Startordner direkt durch: eine
     Lauf-Config ohne gespeicherte Startvorgabe (eine Witwen-Datei) fehlte bisher in
@@ -3956,8 +3989,9 @@ def _wege_ersetzen(data: dict[str, Any], tausche: dict[str, str]) -> list[str]:
 
 def pfad_anwenden(name: str, *, suche: dict[str, Any] | None = None) -> dict[str, Any]:
     """Schreibt die verschwundenen Pfade der Modeldateien auf die Orte, an denen die Dateien
-    wirklich liegen — wie der Plan sie zeigt. Jede Datei behält ihre alte Fassung als
-    .vor-tuner; eine Startdatei mit einem verschwundenen Pfad, für den nirgends ein Gegenstück
+    wirklich liegen — wie der Plan sie zeigt. Jede Datei behält ihre alte Fassung im
+    Sicherungsordner `Backup`; eine Startdatei mit einem verschwundenen Pfad, für den nirgends
+    ein Gegenstück
     zu finden ist, bleibt unberührt (dafür ist der Download da)."""
     plan = pfad_wiederherstellung(name, suche=suche)
     gruppen: dict[str, list[dict[str, Any]]] = {}

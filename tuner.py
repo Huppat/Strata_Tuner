@@ -46,7 +46,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.37"
+FASSUNG = "0.1.38"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -2417,6 +2417,11 @@ def hauptlauf() -> int:
         threading.Thread(target=update_check, daemon=True).start()
         # Dieselbe Regel für den Tuner selbst: der „Update"-Knopf der Kopfzeile wird beim Start
         # grün (aktuell) oder rot (neue Fassung) gezeichnet, ohne dass jemand klickt.
+        # Seit 0.1.38 liegen die Config-Kopien im Sicherungsordner `Backup`; was vorher neben
+        # den Configs lag (bis zu 32 Stück), wandert beim Start einmalig um.
+        umgezogen = strata_io.backen_umzug()
+        if umgezogen:
+            print(f"Sicherung: {umgezogen} alte Config-Kopie(en) nach {strata_io.BACKEN_FOLDER} gelegt")
         threading.Thread(target=tuner_update_pruefen, daemon=True).start()
     if args.config:
         print(f"geöffnete Config: {args.config}")
