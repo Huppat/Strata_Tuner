@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Prueft layout_plan und layout_ausfuehren gegen einen gemischten Modellordner: mehrere
+Familienbaue in einem Ordner, eine Scherbe auch in einem zweiten Ordner, doppelte Kopien,
+mmproj und Expert-Profil als Beibwerk. Erwartet: jeder Bau zieht in `<maker>-<family>/<bau>/`,
+die Kopien fallen weg, das Beibwerk in den Familienordner, der leere Zweitordner wird getilgt;
+eine dienende Familie bleibt stehen. Baut alles in einem eigenen Vorgabeordner — das echte
+Haus wird nicht angefasst.
+
+Auftakt: python3 check_layout.py
+"""
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+
+import strata_io
+
+FEHLER = 0
+
+
+def fund(text: str) -> None:
+    global FEHLER
+    FEHLER += 1
+    print("  Fund:", text)
+
+
+MENUE = {"qwen4-35b-a3b": {
+    "title": "Qwen4 35B A3B",
+    "bauten": [{"size": "UD-Q8_K_XL", "geber": "Unsloth"},
+               {"size": "UD-Q6_K_XL", "geber": "Unsloth"},
+               {"size": "UkisAI-GSQ-RCO-IQ3_S", "geber": "UkisAI (Swift fine-tune)"},
+               {"size": "UD-Q4_K_XL", "geber": "GSQ-RCO · ISTA-DASLab"}]},
+    "ornith-122b": {"title": "Ornith 122B", "bauten": [{"size": "Q4_K_M", "geber": "Strata"}]},
+    "inkling-2-mini": {"title": "Inkling 2 Mini", "bauten": [{"size": "UD-Q8_K_XL",
+                                                              "geber": "Unsloth"}]}}
+
+
+def relativ(pfad: str, grund: Path) -> str:
+    try:
+        return str(Path(str(pfad)).relative_to(grund))
+    except ValueError:
+        return str(pfad)
+
+
+def main() -> int:
+    # Strata-Auskunft nicht brauchen: der Plan soll ohne Helfer-Subprozess prüfen
+    strata_io.models_import_plan = lambda ordner, timeout=60: {}
+    strata_io.IMPORT_PLAN.clear()
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus) / "models"
+        gemischt = grund / "qwen4-35b-a3b"
+        zweit = grund / "models" / "qwen4-35b-a3b"
+        gemischt.mkdir(parents=True)
+        zweit.mkdir(parents=True)
+        for ordner, namen in (
+                (gemischt, ["Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+                            "Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf",
+                            "Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf",
+                            "trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf",
+                            "Qwen-Image-2.1-Q4_K_M.gguf",
+                            "NemoChonk-Nano-95B-A7B-DMTP5.gguf",
+                            "mmproj-BF16.gguf", "expert-profile-40x256.bin"]),
+                (zweit, ["Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf",
+                         "trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf"])):
+            for name in namen:
+                (ordner / name).write_bytes(b"x" * 2_000_000)
+        (zweit / "Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf.done").write_text("x")
+        vorbereitet = gemischt / "prepared" / "UD-Q8_K_XL"
+        vorbereitet.mkdir(parents=True)
+        (vorbereitet / "trunk40-UD-Q8_K_XL.gguf").write_bytes(b"x" * 2_000_000)
+
+        # 1. dienende Familie: kein Zug für sie, Grund in uebersprungen
+        plan = strata_io.layout_plan([str(grund), str(gemischt)], MENUE,
+                                     dienende=["qwen4-35b-a3b-ud-q8_k_xl"])
+        if any("ud-q8_k_xl" in z["nach"] for z in plan["zuege"]):
+            fund("die dienende Familie wurde umgezogen")
+        if not any(e["grund"] == "model is serving" for e in plan["uebersprungen"]):
+            fund("die dienende Familie fehlt in uebersprungen")
+
+        # 2. der Plan ohne Dienste: jeder Bau in seinen Maker-Ordner
+        plan = strata_io.layout_plan([str(grund), str(gemischt)], MENUE)
+        zuege = {relativ(z["von"], grund): relativ(z["nach"], grund) for z in plan["zuege"]}
+        soll = {
+            "qwen4-35b-a3b/Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf":
+                "unsloth-qwen4-35b-a3b/ud-q8_k_xl/Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+            "qwen4-35b-a3b/Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf":
+                "unsloth-qwen4-35b-a3b/ud-q8_k_xl/Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf",
+            "qwen4-35b-a3b/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf":
+                "unsloth-qwen4-35b-a3b/ud-q6_k_xl/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf",
+            "qwen4-35b-a3b/trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf":
+                "ukisai-qwen4-35b-a3b/ukisai-gsq-rco-iq3_s/trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf",
+            "qwen4-35b-a3b/prepared/UD-Q8_K_XL/trunk40-UD-Q8_K_XL.gguf":
+                "unsloth-qwen4-35b-a3b/ud-q8_k_xl/trunk40-UD-Q8_K_XL.gguf",
+        }
+        for von, nach in soll.items():
+            if zuege.get(von) != nach:
+                fund(f"Zug {von}: {zuege.get(von)} erwartet {nach}")
+        if len(plan["dubletten"]) != 2:
+            fund(f"Dubletten: {len(plan['dubletten'])}, erwartet 2")
+        hilfs = {relativ(h["von"], grund): relativ(h["nach"], grund)
+                 for h in plan["hilfsdateien"]}
+        if "qwen4-35b-a3b/mmproj-BF16.gguf" not in hilfs:
+            fund(f"mmproj zieht nicht in den Familienordner: {hilfs}")
+        if not any(v.endswith("expert-profile-40x256.bin") for v in hilfs):
+            fund(f"Expert-Profil zieht nicht mit: {hilfs}")
+        if any("Qwen-Image" in z for z in zuege):
+            fund(f"das Bildmodell wird in einen Familienordner geschoben: {zuege}")
+        if any("DMTP5" in z for z in zuege) or any("DMTP5" in h for h in hilfs):
+            fund(f"die DMTP5-Datei wird bewegt, obwohl sie kein Menübau ist: {zuege} {hilfs}")
+
+        # 3. Umzug ausfuehren: Dateien an den Zielorten, Kopie und Zweitordner weg
+        bericht = strata_io.layout_ausfuehren(plan)
+        if (bericht.get("verschoben") or 0) < len(soll):
+            fund(f"verschoben: {bericht.get('verschoben')}")
+        for nach in soll.values():
+            if not (grund / nach).is_file():
+                fund(f"Ziel fehlt: {nach}")
+        if (zweit / "Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf").exists():
+            fund("die doppelte Kopie steht noch")
+        if zweit.exists():
+            fund(f"der Zweitordner ist nicht getilgt: {list(zweit.iterdir())}")
+        if not (grund / "unsloth-qwen4-35b-a3b" / "mmproj-BF16.gguf").is_file():
+            fund("mmproj nicht im Familienordner")
+        if not (grund / "unsloth-qwen4-35b-a3b" / "ud-q8_k_xl" / "trunk40-UD-Q8_K_XL.gguf").is_file():
+            fund("die vorbereitete Kopie zog nicht in den Bauordner")
+        if vorbereitet.exists():
+            fund(f"das prepared-Gerüst ist nicht getilgt: {list(vorbereitet.iterdir())}")
+        if (gemischt / "prepared").exists():
+            fund("der prepared-Ordner selbst ist nicht getilgt")
+
+        # 4. derselbe Stand noch einmal geprüft: jetzt sauber, keine Züge mehr
+        plan = strata_io.layout_plan([str(grund)], MENUE)
+        if plan["zuege"]:
+            fund(f"sortierter Ordner wird erneut umgezogen: {plan['zuege']}")
+
+    print(f"Fehler: {FEHLER}")
+    return FEHLER
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

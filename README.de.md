@@ -41,7 +41,9 @@ lassen — Läufe und Einstellungen bleiben stehen, der Installer fragt nichts.
   anbietet, repariert kaputte Einrichtungen und baut die Config aus Modelldateien, die schon
   auf der Platte stehen — ganz ohne Download. **„Start engine“** und **„Stop engine“** sind
   je ein Knopf. **„Rescan model folders“** liest die Platte neu, nachdem man selbst Dateien
-  hinkopiert hat, und prüft jedes eingerichtete Modell gegen seine Config.
+  hinkopiert hat, und prüft jedes eingerichtete Modell gegen seine Config. Wenn ein Ordner
+  mehr als ein Modell enthält — solche Ordner lehnt Strata ab — bietet die Seite an, sie zu
+  sortieren: ein Ordner je Modell, nach dem Herausgeber benannt.
 - **Strata-Updates von der Seite.** Der Tuner prüft, ob es ein neues Strata für diese
   Grafikkarte und dieses Modell gibt, und wechselt erst, wenn der neue Build den Teststart
   bestanden hat.

@@ -14,6 +14,7 @@ gesetzte Option beim nächsten Neuaufbau verschwindet. Vor jedem Schreiben bleib
 from __future__ import annotations
 
 import json
+import hashlib
 import math
 import os
 import re
@@ -4364,3 +4365,390 @@ def model_funde(ordner_list: list[str], menue: dict[str, Any]) -> dict[str, Any]
         if grund and wahl.lower().endswith("-" + grund.lower()):
             fund["familie"], fund["modell"] = wahlfamilie, wahl
     return {"funde": out, "uebersprungen": ordner_uebersprungen, "gesichtet": gesichtet}
+
+
+# ------------------------------------------------------------------ model folder layout (0.1.33)
+
+#: a folder is only worth sorting when it holds more than one model group or one group lies
+#: split over several folders (28.12.2026, user: `strata models import` then answers
+#: "the folder holds more than one model"). Clean folders stay where they are.
+def _maker_slug(geber: str) -> str:
+    """Der Ordnername des Herausgebers: klein, mit Bindestrich (Benutzer, 28.12.2026:
+    `unsloth-qwen4-35b-a3b`, `ista-daslab-qwen4-35b-a3b`, `ukisai-qwen4-35b-a3b`)."""
+    text = str(geber or "")
+    for marker, slug in (("ISTA-DASLab", "ista-daslab"), ("GSQ-RCO", "ista-daslab"),
+                         ("UkisAI", "ukisai"), ("Unsloth", "unsloth"),
+                         ("Kujirachan", "kujirachan"), ("Meta", "meta"),
+                         ("Strata", "strata"), ("AtomicChat", "atomicchat"),
+                         ("AngelSlim", "angelslim"), ("Abiray", "abiray"),
+                         ("SC117", "sc117"), ("community", "community")):
+        if marker.lower() in text.lower():
+            return slug
+    woerter = re.split(r"[^a-z0-9]+", text.lower())
+    return (woerter[0] if woerter and woerter[0] else "")[:24]
+
+
+def _scherb_stamm(name: str) -> str:
+    """Der Name einer Modelldatei ohne Erweiterung und ohne Scherbennummer — die Klammer,
+    die Teil 1 und Teil 2 desselben Modells über alle Ordner hinweg zusammenhält."""
+    stamm = _stamm_datei(name)
+    stamm = re.sub(r"[-_.]?0*\d{4,5}-of-\d{4,5}$", "", stamm, flags=re.IGNORECASE)
+    return stamm.lower()
+
+
+def _echt_datei(name: str) -> bool:
+    """Ist die Datei eine echte Modellgruppe (und kein mmproj/MTP-/PLE-/Expert-Profil-Beiwerk)?"""
+    nied = str(name).lower()
+    return not any(w in nied for w in ("mmproj", "mtp", "dflash", "dspark",
+                                       "ple-gguf", "expert-profile", "tokenizer"))
+
+
+def _prepared_ansicht(name: str, menue: dict[str, Any]) -> bool:
+    """Ist die Datei Strata eigene geschnittene Ansicht (`trunk40-<bau>.gguf`, 28.12.2026,
+    control models `_is_prepared_view`)? Sie gehört zum Modell ihres Baus und wird nicht als
+    eigene Gruppe gezählt — sonst bleibt ein Ordner mit nur ihr als Fehlerbild stehen."""
+    nied = str(name).lower()
+    if nied == "trunk40.gguf":
+        return True
+    return any(nied == f"trunk40-{str(bau.get('size') or '').lower()}.gguf"
+               for spec in menue.values() for bau in (spec.get("bauten") or []))
+
+
+def _ist_sicht(fonds: list[dict[str, Any]], menue: dict[str, Any]) -> bool:
+    """Ist die Gruppe ganz aus geschnittenen Ansichten aufgebaut (keine eigene Modellgruppe)?"""
+    return all(_prepared_ansicht(next((n for n in (f["dateien"] or []) if _echt_datei(n)), ""),
+                                 menue)
+               for f in fonds)
+
+
+def _dateien_gleich(a: Path, b: Path) -> bool:
+    """Identische Dateien: gleiche Größe, gleicher Kopf- und Schwanzstück-Hash. Ein kompletter
+    Hash wäre bei 40-GB-Dateien zu langsam; die Prüfstücke gegen Betrug sind hier nicht nötig —
+    es geht um doppelte Kopien desselben Downloads."""
+    try:
+        if a.stat().st_size != b.stat().st_size:
+            return False
+        with a.open("rb") as fa, b.open("rb") as fb:
+            if hashlib.sha256(fa.read(4_000_000)).hexdigest() != \
+                    hashlib.sha256(fb.read(4_000_000)).hexdigest():
+                return False
+            size = a.stat().st_size
+            if size > 8_000_000:
+                fa.seek(-4_000_000, os.SEEK_END)
+                fb.seek(-4_000_000, os.SEEK_END)
+                if hashlib.sha256(fa.read(4_000_000)).hexdigest() != \
+                        hashlib.sha256(fb.read(4_000_000)).hexdigest():
+                    return False
+        return True
+    except OSError:
+        return False
+
+
+def layout_plan(ordner_list: list[str], menue: dict[str, Any],
+                dienende: list[str] | None = None) -> dict[str, Any]:
+    """Der Plan, gemischte Modellordner zu sortieren: jede Modellgruppe zieht in ihren
+    eigenen Ordner `<maker>-<family>/<build>/` (28.12.2026, Benutzer). Scherben derselben
+    Datei werden ordnerübergreifend zusammengeführt; doppelte Kopien bleiben als eine stehen.
+
+    Der Plan ändert nichts; `layout_ausfuehren` verschiebt und die bestehende Pfadheilung
+    stellt die Configs auf die neuen Orte. Familien, die gerade dienen, bleiben stehen.
+    Ein Ordner, der nur eine Modellgruppe beherbermt, gilt als sauber und bleibt ruhen.
+    Eine Familie gilt nur als passend, wenn mindestens ein Titelwort des Menüs im Namen
+    steht — sonst schreibt ein Bildmodell bald seine Datei in einen Modellordner."""
+    dienende = [str(n) for n in (dienende or [])]
+    titel_wort = {str(schluessel): [wort for wort in
+                                    re.split(r"[^a-z0-9]+", str(spec.get("title") or "").lower())
+                                    if len(wort) >= 3]
+                  for schluessel, spec in menue.items()}
+    geber_fuer = {(str(schluessel), str(bau.get("size") or "")): str(bau.get("geber") or "")
+                  for schluessel, spec in menue.items()
+                  for bau in (spec.get("bauten") or [])}
+    funde = model_funde(ordner_list, menue)["funde"]
+
+    # 1. Gruppen über alle Ordner: (familie, bau, scherb-stamm) -> Liste der Funde; dazu die
+    #     Ordner, die mehrere echte Modellgruppen beherbergen (der kranke Zustand). Strata
+    #     eigene geschnittene Ansicht (`prepared/trunk40-…`) zählt nicht als eigene Gruppe.
+    je_stamm_ordner: dict[str, set[str]] = {}
+    for fund in funde:
+        stamm = next((_scherb_stamm(n) for n in (fund["dateien"] or [])
+                      if _echt_datei(n) and not _prepared_ansicht(n, menue)), "")
+        if stamm:
+            je_stamm_ordner.setdefault(str(fund["ordner"]), set()).add(stamm)
+    gemischt = {ort for ort, staemme in je_stamm_ordner.items() if len(staemme) > 1}
+
+    laufende_pfade: set[str] = set()
+    for lauf in run_info():
+        daten = {}
+        try:
+            daten = json.loads(Path(str(lauf.get("config") or "")).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+        for feld in ("args", "user_args"):
+            laufende_pfade.update(str(w) for w in (daten.get(feld) or []) if str(w).startswith("/"))
+
+    gruppen: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for fund in funde:
+        familie, modell = str(fund["familie"] or ""), str(fund["modell"] or "")
+        name = next((n for n in (fund["dateien"] or []) if _echt_datei(n)), "")
+        stamm = _scherb_stamm(name) if name else ""
+        if not (familie and modell and stamm):
+            continue
+        woerter = titel_wort.get(familie) or []
+        titel_treffer = any(re.search(rf"(^|[^a-z0-9]){re.escape(wort)}([^a-z0-9]|$)", stamm)
+                            for wort in woerter)
+        if not titel_treffer:
+            # ohne Titelwort entscheidet der längste Bauname aus dem Menü, der ganz im
+            # Dateinamen steht: `UkisAI-GSQ-RCO-IQ3_S` ist redend, ein bloßes `Q4_K_M` nicht.
+            # Gleich lange Baunamen gewinnt die Familie, die auch im Pfad steht.
+            nied = str(name).lower()
+            ort_nied = str(fund["ordner"]).lower()
+            treffer = max(((str(bau.get("size") or ""), str(schluessel), str(bau.get("size") or ""))
+                           for schluessel, spec in menue.items()
+                           for bau in (spec.get("bauten") or [])
+                           if str(bau.get("size") or "").lower() in nied),
+                          key=lambda t: (str(t[1]).lower() in ort_nied, len(t[0])),
+                          default=("", "", ""))
+            if len(treffer[0]) >= 10 and treffer[1]:
+                familie, modell = treffer[1], treffer[2]   # the build name names the maker
+            elif len(modell) < 12:
+                continue                                   # the match was only the size
+        gruppen.setdefault((familie, modell, stamm), []).append(fund)
+
+    zuege: list[dict[str, Any]] = []
+    dubletten: list[dict[str, Any]] = []
+    ordner_neu: list[str] = []
+    uebersprungen: list[dict[str, str]] = []
+    betroffen: set[str] = set()
+    familien_ordner: dict[str, str] = {}
+    je_bau: dict[tuple[str, str], set[str]] = {}
+    for (familie, modell, stamm), fonds in gruppen.items():
+        if _ist_sicht(fonds, menue):                   # Strata's own view: not a build of its own
+            continue
+        je_bau.setdefault((familie, modell), set()).add(stamm)
+    for (familie, modell, stamm), fonds in sorted(gruppen.items()):
+        if any(name == familie or name.startswith(familie + "-") for name in dienende):
+            uebersprungen.append({"ordner": fonds[0]["ordner"], "grund": "model is serving",
+                                  "familie": familie})
+            continue
+        ist_sicht = _ist_sicht(fonds, menue)
+        ort = {str(f["ordner"]) for f in fonds}
+        if not ist_sicht and not (ort & gemischt or len(ort) > 1):
+            continue                                   # the folder is already clean
+        maker = _maker_slug(geber_fuer.get((familie, modell), ""))
+        grund = None
+        for gewaehlt in ordner_list:
+            pfad = Path(str(gewaehlt))
+            if any(Path(o) == pfad or pfad in Path(o).parents for o in ort):
+                grund = pfad
+                break
+        if grund is None:
+            grund = Path(sorted(ort)[0]).parent
+        familie_ordner = grund / f"{maker}-{familie}" if maker else grund / familie
+        bau_ordner = modell.lower()
+        if len(je_bau.get((familie, modell)) or ()) > 1:
+            kurz = re.sub(rf"^{re.escape(familie.lower())}[-_.]", "", stamm)
+            bau_ordner = f"{modell.lower()}-{kurz}"
+        ziel = familie_ordner / bau_ordner
+        strich = len(zuege)
+        gemerkt: dict[str, str] = {}
+        for fund in sorted(fonds, key=lambda f: (len(Path(str(f["ordner"])).parents),
+                                                 str(f["ordner"]))):
+            for name in fund["dateien"] or []:
+                quelle = Path(str(fund["ordner"])) / str(name)
+                if not quelle.is_file():
+                    continue
+                if str(quelle) in laufende_pfade:      # the serving model keeps its places
+                    uebersprungen.append({"ordner": str(quelle.parent),
+                                          "grund": "model is serving", "familie": familie})
+                    continue
+                schluessel = str(name).lower()
+                # Strata's own view goes to the plain build folder, not to a folder of its own
+                zield = (familie_ordner / modell.lower() if _prepared_ansicht(name, menue)
+                         else ziel) / str(name)
+                if quelle == zield:                    # already in the right place
+                    gemerkt.setdefault(schluessel, str(quelle))
+                    continue
+                if Path(zield).is_file():              # a file already stands at the target
+                    wenn = Path(zield)
+                    if _dateien_gleich(wenn, quelle):
+                        dubletten.append({"pfad": str(quelle), "behalten": str(wenn)})
+                    else:
+                        uebersprungen.append({"ordner": str(quelle.parent),
+                                              "grund": "a copy with other content stands at the target",
+                                              "familie": familie})
+                    continue
+                if schluessel in gemerkt:              # a copy seen before: one stays
+                    wenn = Path(gemerkt[schluessel])
+                    if _dateien_gleich(wenn, quelle):
+                        dubletten.append({"pfad": str(quelle), "behalten": str(wenn)})
+                    else:
+                        uebersprungen.append({"ordner": str(quelle.parent),
+                                              "grund": "a copy with other content stands here",
+                                              "familie": familie})
+                    continue
+                gemerkt[schluessel] = str(quelle)
+                zuege.append({"von": str(quelle), "nach": str(zield),
+                              "bytes": quelle.stat().st_size})
+        if len(zuege) > strich:                       # only a group that really moves
+            ordner_neu.append(str(ziel))              # makes a new folder and a new config path
+            familien_ordner.setdefault(familie, str(familie_ordner))
+            betroffen.add(f"{familie}-{modell.lower()}")
+
+    # 2. Hilfsdateien: was in einem aufgelösten Ordner übrig bleibt (mmproj, MTP,
+    #     Expert-Profil, Tokenizer-Beiwerk) und zu keiner Modellgruppe gehört, zieht in den
+    #     Familienordner daneben; was zu keiner sortierten Familie paßt, bleibt stehen.
+    hilfs: list[dict[str, str]] = []
+    bewegt = {str(Path(z["von"])) for z in zuege}
+    muster = ("mmproj", "expert-profile", "dflash", "dspark", "tokenizer")
+    for ort in sorted(gemischt):
+        pfad = Path(ort)
+        if not pfad.is_dir():
+            continue
+        familie = max((f for f in familien_ordner if f in ort.lower()), key=len, default="")
+        try:
+            dateien = sorted(pfad.iterdir())
+        except OSError:
+            continue
+        for datei in dateien:
+            if not datei.is_file() or str(datei) in bewegt:
+                continue
+            nied = datei.name.lower()
+            if not (any(w in nied for w in muster)
+                    or re.search(r"(^|[-_.\s])mtp([-_.\s]|\d|$)", nied)):
+                continue
+            if not familie:
+                uebersprungen.append({"ordner": ort, "grund": "no sorted family folder",
+                                      "familie": ""})
+                continue
+            ziel_pfad = str(Path(familien_ordner[familie]) / datei.name)
+            vorher = next((h for h in hilfs if h["nach"] == ziel_pfad), None)
+            if vorher:                       # the same sidecar name stands in two folders
+                if _dateien_gleich(Path(vorher["von"]), datei):
+                    dubletten.append({"pfad": str(datei), "behalten": vorher["von"]})
+                continue
+            hilfs.append({"von": str(datei), "nach": ziel_pfad})
+
+    # 3. Ordner, die nach dem Umzug leer sind: was nicht zieht und keine Markierung ist,
+    #     bleibt zurück; nur Ordner, deren ganzer Inhalt wandert oder fällt, werden getilgt.
+    quellen_ordner = ({str(Path(z["von"]).parent) for z in zuege} |
+                      {str(Path(str(d.get("pfad") or "")).parent) for d in dubletten})
+    weg = {str(Path(str(z["von"]))) for z in zuege} | \
+          {str(Path(str(d.get("pfad") or ""))) for d in dubletten} | \
+          {str(Path(str(h["von"]))) for h in hilfs}
+    leer: list[str] = []
+    for ort in sorted(quellen_ordner):
+        pfad = Path(ort)
+        if not pfad.is_dir():
+            continue
+        try:
+            rest = [p for p in pfad.iterdir()
+                    if str(p) not in weg
+                    and not p.name.lower().endswith((".done", ".prepared.json", ".log"))]
+        except OSError:
+            continue
+        if not rest:
+            leer.append(ort)
+    # Ordner, die nur noch aus getilgten Ordnern bestehen (Strata's `prepared/` Gerüst), fallen
+    for ort in list(leer):
+        vater = str(Path(ort).parent)
+        if vater in quellen_ordner or vater in leer:
+            continue
+        try:
+            if leer and all(str(p) in leer for p in Path(vater).iterdir()):
+                leer.append(vater)
+        except OSError:
+            pass
+
+    # 4. Ordner, die kein Modell und keine Datei mehr haben (auch schon vor dem Plan leer),
+    #    fallen; nie der gewählte Wurzelordner selbst, nie ein Ziel, nie über zwei Ebenen.
+    ziele = {str(Path(z["nach"]).parent) for z in zuege} | {str(Path(h["nach"]).parent) for h in hilfs}
+    for gewaehlt in ordner_list:
+        grund = Path(str(gewaehlt))
+        if not grund.is_dir():
+            continue
+        for wurzel, _, _ in os.walk(grund):
+            pfad = Path(wurzel)
+            if pfad == grund or len(pfad.parents) - len(grund.parents) > 2 or str(pfad) in ziele:
+                continue
+            try:
+                if not any(p.is_file() for p in pfad.rglob("*")):
+                    leer.append(str(pfad))
+            except OSError:
+                pass
+
+    return {"zuege": zuege, "hilfsdateien": hilfs, "dubletten": dubletten,
+            "ordner_neu": ordner_neu, "leere_ordner": leer, "uebersprungen": uebersprungen,
+            "modelle": sorted(betroffen), "gesichtet": len(funde)}
+
+
+def layout_ausfuehren(plan: dict[str, Any]) -> dict[str, Any]:
+    """Der Umzug: verschieben, doppelte Kopien tilgen, leere Ordner räumen, danach die Pfade
+    der Configs heilen. Jede Config behält ihre Vorher-Kopie; gestartet wird nie automatisch."""
+    protokoll: list[str] = []
+    verschoben = 0
+    fehlgeschlagen = 0                            # only a move that did not work counts
+    for zug in plan.get("zuege") or []:
+        quelle, ziel = Path(str(zug["von"])), Path(str(zug["nach"]))
+        if not quelle.is_file() or quelle == ziel:
+            continue
+        ziel.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.replace(quelle, ziel)
+        except OSError:
+            try:
+                shutil.move(str(quelle), str(ziel))
+            except OSError as exc:
+                protokoll.append(f"{quelle.name}: {exc}")
+                fehlgeschlagen += 1
+                continue
+        verschoben += 1
+        for marke in (".done", ".prepared.json"):
+            alt = Path(str(quelle) + marke)
+            if alt.is_file():
+                try:
+                    os.replace(alt, Path(str(ziel) + marke))
+                except OSError:
+                    pass
+    for zug in plan.get("hilfsdateien") or []:
+        quelle, ziel = Path(str(zug["von"])), Path(str(zug["nach"]))
+        if quelle.is_file() and quelle != ziel:
+            ziel.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.replace(quelle, ziel)
+                verschoben += 1
+            except OSError as exc:
+                protokoll.append(f"{quelle.name}: {exc}")
+                fehlgeschlagen += 1
+    ziel_von_vorher = {str(Path(str(z["von"]))): str(z["nach"]) for z in plan.get("zuege") or []}
+    for dublette in plan.get("dubletten") or []:
+        pfad = Path(str(dublette.get("pfad") or ""))
+        behalten = Path(str(dublette.get("behalten") or ""))
+        behalten = Path(ziel_von_vorher.get(str(behalten), str(behalten)))
+        if pfad.is_file() and behalten.is_file() and _dateien_gleich(pfad, behalten):
+            try:
+                pfad.unlink()
+                protokoll.append(f"{pfad.name}: duplicate copy removed")
+            except OSError:
+                pass
+    for ort in sorted(plan.get("leere_ordner") or [],
+                      key=lambda o: -len(Path(str(o)).parents)):   # tiefste zuerst
+        pfad = Path(str(ort))
+        try:
+            if pfad.is_dir() and all(
+                    p.name.lower().endswith((".done", ".prepared.json", ".log"))
+                    or not p.is_file() for p in pfad.iterdir()):
+                for marke in list(pfad.iterdir()):
+                    marke.unlink()
+                pfad.rmdir()
+                protokoll.append(f"{ort}: folder removed")
+        except OSError:
+            pass
+    geheilt = 0
+    for name in plan.get("modelle") or []:
+        try:
+            if pfad_wiederherstellung(name):
+                geheilt += int(pfad_anwenden(name).get("geaendert") or 0)
+        except (OSError, ValueError):
+            pass
+    return {"ok": not fehlgeschlagen, "verschoben": verschoben, "geaenderte_pfade": geheilt,
+            "meldungen": protokoll}

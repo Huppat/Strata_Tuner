@@ -521,6 +521,87 @@ async function autoCheck() {
   }
 }
 
+// ------------------------------------------------------------------ folder layout (0.1.33)
+// A mixed model folder (two models in one folder, shards split over folders, copies) is what
+// Strata itself refuses when it sets a model up: "the folder holds more than one model". The
+// helper proposes the moves that sort it — one folder per model group — and the card shows
+// them; one button runs the plan (dry run first, then moves plus the path heal). The user
+// asked for exactly this layout on 28.12.2026: maker folders, build subfolders, lowercase.
+let layoutPlan = null;
+
+async function layoutLoad() {
+  try {
+    const answer = await ask("/api/models/layout", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ aktion: "plan" }) });
+    layoutPlan = answer.plan || null;
+  } catch (errors) { layoutPlan = null; }
+  layoutRender();
+}
+
+function layoutRender() {
+  const field = $("layout-card");
+  if (!field) return;
+  const plan = layoutPlan;
+  if (!plan || !(plan.zuege || []).length) {
+    field.hidden = true;
+    field.innerHTML = "";
+    return;
+  }
+  field.hidden = false;
+  field.innerHTML = "";
+  const head = document.createElement("div");
+  head.className = "cards-head";
+  const titel = document.createElement("h2");
+  titel.textContent = t("ui.layout.title");
+  head.append(titel);
+  field.append(head);
+  const note = document.createElement("p");
+  note.className = "note";
+  note.textContent = t("ui.layout.text", { zahl: String((plan.zuege || []).length) });
+  field.append(note);
+  const liste = document.createElement("ul");
+  liste.className = "check-lines";
+  for (const zug of (plan.zuege || []).slice(0, 12)) {
+    const item = document.createElement("li");
+    item.textContent = `${homePath(zug.von)} → ${homePath(zug.nach)}`;
+    liste.append(item);
+  }
+  if ((plan.zuege || []).length > 12) {
+    const item = document.createElement("li");
+    item.textContent = t("ui.layout.more", { zahl: String((plan.zuege || []).length - 12) });
+    liste.append(item);
+  }
+  for (const dub of (plan.dubletten || []).slice(0, 6)) {
+    const item = document.createElement("li");
+    item.textContent = t("ui.layout.dup", { name: String(dub.pfad).split("/").pop() });
+    liste.append(item);
+  }
+  for (const grund of (plan.uebersprungen || []).slice(0, 4)) {
+    const item = document.createElement("li");
+    item.textContent = `${homePath(grund.ordner)}: ${grund.grund}`;
+    liste.append(item);
+  }
+  field.append(liste);
+  const button = document.createElement("button");
+  button.className = "primary gruen";
+  button.textContent = t("ui.layout.button");
+  button.addEventListener("click", async () => {
+    if (!window.confirm(t("ui.layout.ask"))) return;
+    button.disabled = true;
+    try {
+      const answer = await ask("/api/models/layout", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ aktion: "ausfuehren" }) });
+      notice(t("ui.layout.done", { zahl: String(answer.verschoben || 0) }));
+      layoutPlan = null;
+      await redraw();
+      autoCheck();
+    } catch (errors) { notice(errors.message); button.disabled = false; }
+  });
+  field.append(button);
+}
+
 async function engineBlock(field, single) {
   const finding = (single.prüfung || []).find((f) => f.punkt === "engine" && f.form);
   if (!finding) return;
@@ -1215,6 +1296,7 @@ $("refresh").addEventListener("click", async () => {
     await redraw();
     notice("");
     autoCheck();
+    layoutLoad();
   } catch (errors) { notice(errors.message); }
   $("refresh").disabled = false;
 });
@@ -1242,6 +1324,7 @@ $("folder-add").addEventListener("click", async () => {
     await redraw();
     notice("");
     autoCheck();
+    layoutLoad();
   } catch (errors) { notice(errors.message); }
   $("folder-add").disabled = false;
 });
@@ -1251,4 +1334,5 @@ lexiconLoad().then(async () => {
   await redraw();
   if (lastReport && lastReport.install && lastReport.install.laufend) pollSet();
   autoCheck();
+  layoutLoad();
 });

@@ -46,7 +46,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.32"
+FASSUNG = "0.1.33"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -440,6 +440,10 @@ MODELLE = {"menue": None, "zeit": 0.0}
 #: wenige Sekunden pro Ordner, deshalb bleibt der Stand stehen; er wird neu geholt, wenn sich
 #: die Ordnerliste ändert, beim Auffrischen oder nach einer Viertelstunde.
 MODELLFONDE: dict[str, Any] = {"zeit": 0.0, "ordner": None, "stand": None}
+
+#: the last layout plan shown on the models page (28.12.2026): the page asks for the plan,
+#: the confirm button runs it — kept here so the execute call needs no scan of its own
+_LAYOUTPLAN: dict[str, Any] = {}
 
 #: Stratas Inspektion je installiertem Modell (`strata models inspect`): sie hört, was fehlt,
 #: und fragt das Terminal — deshalb pro Modell höchstens einmal je Viertelstunde.
@@ -1581,6 +1585,27 @@ def model_dienen(name: str, pfad: str) -> dict:
                                force=True, reporter=lambda s: print(s, flush=True))
 
 
+def model_layout(aktion: str) -> dict:
+    """Der Umzugsplan für gemischte Modellordner und, nach Rückfrage, der Umzug selbst
+    (28.12.2026, Benutzer: zwei Qwen-Modelle in einem Ordner — Strata meckert beim Start).
+    Dient gerade eine Familie, bleibt sie stehen; nach dem Umzug heilt die Pfadheilung."""
+    dienende = []
+    try:
+        dienende = sorted(strata_io._dienende_modellnamen())
+    except Exception:                                  # noqa: BLE001 - ohne Lauf geht der Plan auch
+        pass
+    ordner = list(dict.fromkeys(strata_io.modell_ordner_lesen()
+                                + modell_ordner_auto(strata_io.models_installed())))
+    menue = models_menu_cached()
+    if aktion == "ausfuehren":
+        bericht = strata_io.layout_ausfuehren(_LAYOUTPLAN)
+        models_refresh()
+        return bericht
+    _LAYOUTPLAN.clear()
+    _LAYOUTPLAN.update(strata_io.layout_plan(ordner, menue, dienende=dienende))
+    return {"plan": _LAYOUTPLAN}
+
+
 def model_pfade(name: str, *, bestaetigt: bool) -> dict:
     """Pfade eines Modells berichtigen: ohne Rückfrage der Plan (welche Datei, welcher Pfad,
     wo die Datei wirklich liegt), mit Rückfrage das Umschreiben — jede Datei behält eine
@@ -1950,6 +1975,8 @@ class Treatment(BaseHTTPRequestHandler):
                                         str(body.get("pfad", ""))))
             elif path == "/api/models/check":
                 self._json(check_model(str(body.get("modellname", ""))))
+            elif path == "/api/models/layout":
+                self._json(model_layout(str(body.get("aktion", "plan"))))
             elif path == "/api/models/paths":
                 self._json(model_pfade(str(body.get("modellname", "")),
                                           bestaetigt=bool(body.get("bestaetigt"))))
