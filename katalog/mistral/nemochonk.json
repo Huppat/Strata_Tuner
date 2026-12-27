@@ -1,0 +1,167 @@
+{
+ "familie": "nemochonk",
+ "gemeinsam": [
+  {
+   "art": "haupt",
+   "bytes": 1075544064,
+   "hf": "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata",
+   "name": "NemoChonk-Nano-95B-A7B-DMTP5.strata",
+   "sha256": "af6e03223b72cf7533fee38bd378751f35c94bb081b6051ea75d68ab227aa86a"
+  },
+  {
+   "art": "haupt",
+   "bytes": 1075544064,
+   "hf": "Kujirachan/NemoChonk-Nano-95B-A7B-Preview-CHiPS-Abliterated-Strata",
+   "name": "NemoChonk-Nano-95B-A7B-DMTP5.strata",
+   "sha256": "af6e03223b72cf7533fee38bd378751f35c94bb081b6051ea75d68ab227aa86a"
+  },
+  {
+   "art": "haupt",
+   "bytes": 1742110720,
+   "hf": "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata",
+   "name": "NemoChonk-Nano-95B-A7B-Vision.strata",
+   "sha256": "61441ddcea8bba6e78495407f3e85ce6b2d04b9c15a16012b664d32c4b7259bf"
+  },
+  {
+   "art": "haupt",
+   "bytes": 1742110720,
+   "hf": "Kujirachan/NemoChonk-Nano-95B-A7B-Preview-CHiPS-Abliterated-Strata",
+   "name": "NemoChonk-Nano-95B-A7B-Vision.strata",
+   "sha256": "61441ddcea8bba6e78495407f3e85ce6b2d04b9c15a16012b664d32c4b7259bf"
+  },
+  {
+   "art": "draft",
+   "bytes": 19998636842,
+   "hf": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+   "name": "consolidated-00001-of-00004.safetensors",
+   "sha256": "f7a6ffbcbe96242076b318ede8d13e9e38564722a32408d8518a8120ba25ba3e"
+  },
+  {
+   "art": "draft",
+   "bytes": 19978548978,
+   "hf": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+   "name": "consolidated-00002-of-00004.safetensors",
+   "sha256": "6b7d762f3d42c0814af95b8072eeb80cf6fdf84bce5a11872cc76d8d7b5f156e"
+  },
+  {
+   "art": "draft",
+   "bytes": 19998712196,
+   "hf": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+   "name": "consolidated-00003-of-00004.safetensors",
+   "sha256": "c223213ae9037270e62d21d140c9df7dea0811c7f7cd5586b2cb1eeb59e3e1c5"
+  },
+  {
+   "art": "draft",
+   "bytes": 3314684526,
+   "hf": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+   "name": "consolidated-00004-of-00004.safetensors",
+   "sha256": "259048d286b6ba23b26c9664336be73976a7d9f296ac975420152c9a26b5bf54"
+  },
+  {
+   "art": "draft",
+   "bytes": 5169469,
+   "hf": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+   "name": "consolidated.safetensors.index.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 3908,
+   "hf": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+   "name": "params.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 33528416,
+   "hf": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+   "name": "tekken.json",
+   "sha256": "27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c"
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 3908,
+   "hf": "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata",
+   "name": "tokenizer/params.json",
+   "sha256": ""
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 3908,
+   "hf": "Kujirachan/NemoChonk-Nano-95B-A7B-Preview-CHiPS-Abliterated-Strata",
+   "name": "tokenizer/params.json",
+   "sha256": ""
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 33528416,
+   "hf": "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata",
+   "name": "tokenizer/tekken.json",
+   "sha256": "27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c"
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 33528416,
+   "hf": "Kujirachan/NemoChonk-Nano-95B-A7B-Preview-CHiPS-Abliterated-Strata",
+   "name": "tokenizer/tekken.json",
+   "sha256": "27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c"
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 22176222,
+   "hf": "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata",
+   "name": "tokenizer/tokenizer.json",
+   "sha256": "d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3"
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 22176222,
+   "hf": "Kujirachan/NemoChonk-Nano-95B-A7B-Preview-CHiPS-Abliterated-Strata",
+   "name": "tokenizer/tokenizer.json",
+   "sha256": "d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3"
+  }
+ ],
+ "hersteller": {
+  "strata-pack": {
+   "Compact": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 38153666560,
+      "hf": "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata",
+      "name": "NemoChonk-Nano-95B-A7B-Compact.strata",
+      "sha256": "27d479070590101277acbeed0efdc0c525b0ee06bbc5b14d464e208560a60812"
+     },
+     {
+      "art": "haupt",
+      "bytes": 38153666560,
+      "hf": "Kujirachan/NemoChonk-Nano-95B-A7B-Preview-CHiPS-Abliterated-Strata",
+      "name": "NemoChonk-Nano-95B-A7B-Compact.strata",
+      "sha256": "ff4e94d1bb4841fcc9a6a0d54c1f51a2e7158b4be9e69e042d498ab87cdb10a4"
+     }
+    ],
+    "hf": "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata"
+   },
+   "Ultra": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 50699124736,
+      "hf": "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata",
+      "name": "NemoChonk-Nano-95B-A7B-Ultra.strata",
+      "sha256": "ee07f145f15acf958082bae3028c328d13b88d1acc2140597dc1cffc2c84eb1c"
+     },
+     {
+      "art": "haupt",
+      "bytes": 50699124736,
+      "hf": "Kujirachan/NemoChonk-Nano-95B-A7B-Preview-CHiPS-Abliterated-Strata",
+      "name": "NemoChonk-Nano-95B-A7B-Ultra.strata",
+      "sha256": "ee07f145f15acf958082bae3028c328d13b88d1acc2140597dc1cffc2c84eb1c"
+     }
+    ],
+    "hf": "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata"
+   }
+  }
+ },
+ "titel": "Mistral 5 Nano NemoChonk-Nano-95B-A7B"
+}

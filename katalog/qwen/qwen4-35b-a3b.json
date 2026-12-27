@@ -1,0 +1,993 @@
+{
+ "familie": "qwen4-35b-a3b",
+ "gemeinsam": [
+  {
+   "art": "scherb",
+   "bytes": 36113704416,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "BF16/Qwen4-35B-A3B-BF16-00001-of-00003.gguf",
+   "sha256": "395c2816afa6350a6ad980d892c562912962d59c3057bde68c186536ead23bf1"
+  },
+  {
+   "art": "scherb",
+   "bytes": 35736365888,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "BF16/Qwen4-35B-A3B-BF16-00002-of-00003.gguf",
+   "sha256": "abb6e4ca93dbed61788cddb2d27e2c9d1f8b75997a86637c54a234b05d79bbb4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 40960917696,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "BF16/Qwen4-35B-A3B-BF16-00003-of-00003.gguf",
+   "sha256": "44bd68cdb9d018921156a0f8616163ca89876c37f61152f8ecb88f6496d11dc9"
+  },
+  {
+   "art": "draft",
+   "bytes": 240357440,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "MTP/dflash-Qwen4-35B-A3B-Q4_K_M.gguf",
+   "sha256": "6105d5449d575c797247cd624b72fe8c36f5507d371285ce1036a902edb8b4ca"
+  },
+  {
+   "art": "draft",
+   "bytes": 431124544,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "MTP/dflash-Qwen4-35B-A3B-Q8_0.gguf",
+   "sha256": "641fb7844ce537112ac48b6a73d24dc5069eddb206e8a4f9e2fe21511640546c"
+  },
+  {
+   "art": "haupt",
+   "bytes": 3763559936,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "MTP/mtp-Qwen4-35B-A3B-BF16.gguf",
+   "sha256": "4e5f55ce1e550633125d821aa82f55a7f1223d7d19c57ad887f5ab453806a899"
+  },
+  {
+   "art": "haupt",
+   "bytes": 1578429920,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "MTP/mtp-Qwen4-35B-A3B-Q4_K.gguf",
+   "sha256": "7f8c0bb48b83d2cb25bc97d1106c6d751a8be588ef8dd4a109b18b15e86e33aa"
+  },
+  {
+   "art": "haupt",
+   "bytes": 1685523936,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "MTP/mtp-Qwen4-35B-A3B-Q5_K.gguf",
+   "sha256": "b35fce58d49dcfea1d8eb4907b2a7791d4fed3de5f309113b95b81613ca590dc"
+  },
+  {
+   "art": "haupt",
+   "bytes": 1799311328,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "MTP/mtp-Qwen4-35B-A3B-Q6_K.gguf",
+   "sha256": "7deedceb24d78e98a7afbb3eee2c05d25be573235770dd7b210a65f6726f9df2"
+  },
+  {
+   "art": "haupt",
+   "bytes": 2006805984,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf",
+   "sha256": "09ee7bbed8eb6e8108c4d5eadbfb34f24e899a74ebae65a6675e7b0d660d7cf6"
+  },
+  {
+   "art": "scherb",
+   "bytes": 38232743776,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+   "sha256": "6c05843b3969dfe5cddd363859390cbd3c945442feee71928c03a15ac539ba04"
+  },
+  {
+   "art": "scherb",
+   "bytes": 21760487616,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "Q8_0/Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf",
+   "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+  },
+  {
+   "art": "draft",
+   "bytes": 147355424,
+   "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+   "name": "Qwen4-35B-A3B-Loop.safetensors",
+   "sha256": "072faae7c344eaa807fa19c0e6c2a1d87bec7503452f5403be75d05e2210b7f2"
+  },
+  {
+   "art": "mtp",
+   "bytes": 375226368,
+   "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+   "name": "Qwen4-35B-A3B-MTP-ptq-e45bb9529f2e.strata",
+   "sha256": "33251c4b0d37c7f1daae070c85d27636310a097a7353f5595f6e9114a4632248"
+  },
+  {
+   "art": "mtp",
+   "bytes": 375226368,
+   "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+   "name": "Qwen4-35B-A3B-MTP.strata",
+   "sha256": "a88c15d27b271bb379ff03755c49bea761d5c17ec55ddb0b3ef36e1a3eebcbc2"
+  },
+  {
+   "art": "haupt",
+   "bytes": 11520226288,
+   "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+   "name": "Qwen4-35B-A3B-PLE-Q4.gguf",
+   "sha256": "2d98fe1c307fa80497dfc5e10ac47afddee0154a210f420431fe51831cda2c60"
+  },
+  {
+   "art": "haupt",
+   "bytes": 21760423792,
+   "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+   "name": "Qwen4-35B-A3B-PLE-Q8_0.gguf",
+   "sha256": "d40e5a44c5859d1a9c215c219feb1108d212898f8f3b74565703e3147d7bbf56"
+  },
+  {
+   "art": "haupt",
+   "bytes": 893190144,
+   "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+   "name": "Qwen4-35B-A3B-Vision.strata",
+   "sha256": "950cf1924f70cc7022d77a8608e2530441c877c4668095571392ded39f2005b0"
+  },
+  {
+   "art": "scherb",
+   "bytes": 10825818208,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ1_M/Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf",
+   "sha256": "0853d8fb30bf39283ae641ace1a882db3525618c7a3e08c0dd56c9d4655810fe"
+  },
+  {
+   "art": "scherb",
+   "bytes": 11520258240,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ1_M/Qwen4-35B-A3B-UD-IQ1_M-00002-of-00002.gguf",
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 9752076384,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+   "sha256": "4356054864a5999aabbf931e13198f0c05bc3e9a65f95ab625caa412a2ce25ee"
+  },
+  {
+   "art": "scherb",
+   "bytes": 11520258240,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf",
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 15092736096,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf",
+   "sha256": "8d1e8959bfc6d8311ddb67caf71b3334fccff0d74550abccf89b92babd1327cd"
+  },
+  {
+   "art": "scherb",
+   "bytes": 11520258240,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00002-of-00002.gguf",
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 14020075616,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ2_S/Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002.gguf",
+   "sha256": "b3564a9210e118b22a3062d741ab28a8e1038f6a94ae9b8e0ae3217cb368f8c4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 11520258240,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ2_S/Qwen4-35B-A3B-UD-IQ2_S-00002-of-00002.gguf",
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 12954108000,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf",
+   "sha256": "790e2aa968be66f52fd0a0c0d34d41f7f4c1695e63bdb6e72212027076a2b155"
+  },
+  {
+   "art": "scherb",
+   "bytes": 11520258240,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf",
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 11876524128,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+   "sha256": "a3279790ac5ed52479275f9d7877f473f98261620541184d51a46d4414e2cc3b"
+  },
+  {
+   "art": "scherb",
+   "bytes": 11520258240,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf",
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 18288935008,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ3_S/Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf",
+   "sha256": "f90fbe8b2910dab37fb5302320f68282c760370834011f3b914f07641f02380b"
+  },
+  {
+   "art": "scherb",
+   "bytes": 11520258240,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ3_S/Qwen4-35B-A3B-UD-IQ3_S-00002-of-00002.gguf",
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 21581766752,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ4_NL/Qwen4-35B-A3B-UD-IQ4_NL-00001-of-00002.gguf",
+   "sha256": "4bf992f33edca0846495fd2ca4cf2ebd1bebca039447bebeb0d990d816b6d119"
+  },
+  {
+   "art": "scherb",
+   "bytes": 11520258240,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-IQ4_NL/Qwen4-35B-A3B-UD-IQ4_NL-00002-of-00002.gguf",
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 16161538144,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf",
+   "sha256": "f24fad17c2c44302e95b501338790ab60b71da283e91460c4222a420cf01d406"
+  },
+  {
+   "art": "scherb",
+   "bytes": 11520258240,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf",
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 19360743520,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf",
+   "sha256": "8f74f0d5a9dda914c5dc2046249002d529cdbb84155559514921779d68b61810"
+  },
+  {
+   "art": "scherb",
+   "bytes": 11520258240,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00002-of-00002.gguf",
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 22655508576,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-Q4_K_S/Qwen4-35B-A3B-UD-Q4_K_S-00001-of-00002.gguf",
+   "sha256": "abc32169ddeeec56f2a246a9372d2456ffe03073b5ef0fd901a9f38fe77f3080"
+  },
+  {
+   "art": "scherb",
+   "bytes": 11520258240,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-Q4_K_S/Qwen4-35B-A3B-UD-Q4_K_S-00002-of-00002.gguf",
+   "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+  },
+  {
+   "art": "scherb",
+   "bytes": 27017822816,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-Q5_K_M/Qwen4-35B-A3B-UD-Q5_K_M-00001-of-00002.gguf",
+   "sha256": "c771c1adb2327a9948a272853e727b2e416a2e8f05b1f2dd4dfc73a9cb05db5d"
+  },
+  {
+   "art": "scherb",
+   "bytes": 15360344256,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-Q5_K_M/Qwen4-35B-A3B-UD-Q5_K_M-00002-of-00002.gguf",
+   "sha256": "936673997e4764f046df6db5b59875c26b2b7cd0dfeb4e369458b02bb9c2f25e"
+  },
+  {
+   "art": "scherb",
+   "bytes": 25898205792,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-Q5_K_S/Qwen4-35B-A3B-UD-Q5_K_S-00001-of-00002.gguf",
+   "sha256": "e65c5fe755ffb60147fd533a185d310a0a25d09237537dd8081a0d8595401f46"
+  },
+  {
+   "art": "scherb",
+   "bytes": 15360344256,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-Q5_K_S/Qwen4-35B-A3B-UD-Q5_K_S-00002-of-00002.gguf",
+   "sha256": "936673997e4764f046df6db5b59875c26b2b7cd0dfeb4e369458b02bb9c2f25e"
+  },
+  {
+   "art": "scherb",
+   "bytes": 29186981984,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+   "sha256": "7a514ffeccea084e8e3713aac9b63f0df1d14c39b2aa806b845ae2645d4d550a"
+  },
+  {
+   "art": "scherb",
+   "bytes": 21760487616,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf",
+   "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 902822144,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "mmproj-BF16.gguf",
+   "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 899283200,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "mmproj-F16.gguf",
+   "sha256": "3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 1786304768,
+   "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+   "name": "mmproj-F32.gguf",
+   "sha256": "15a5c0d161a770948e7abfc0388d77f9af93bb7b66b9507bbdc7fed592befd4a"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 902822048,
+   "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+   "name": "mmproj-Qwen4-35B-A3B-BF16.gguf",
+   "sha256": "93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087952,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00001-of-00033.safetensors",
+   "sha256": "8c92922add67a7155277f19a690a2c55714d8076cacfee9d773be4a81c1d8980"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00002-of-00033.safetensors",
+   "sha256": "d2a8ff40a2b7c3b35748dea244a2ccd6e39a8cb7a9fffa27d5bf7e1afd40fefb"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00003-of-00033.safetensors",
+   "sha256": "cfd22a6460b68b546f030d45ec2b3aadb8533ec7bf892ec7465f5fb17eaebe71"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00004-of-00033.safetensors",
+   "sha256": "04315039a4bf4e8db8015ea58252997982064e70ff1c05de0f8b012d99e3b1be"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00005-of-00033.safetensors",
+   "sha256": "41d12065433d708ff932f6afab0023fdf7a11cb739ed48cafd683614f583a044"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00006-of-00033.safetensors",
+   "sha256": "d1ed925b6c04a25805199b398ddc6b36c13a65fe533a1d5760b98c3e6918fdce"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00007-of-00033.safetensors",
+   "sha256": "0bd48269eebf069e28e7ae44f1b63313e10a69c2bcfa1319d2240d3a2d892751"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00008-of-00033.safetensors",
+   "sha256": "c1db7c60efe11de5d13915f2fb76cbaff5377fc10ec1888aaf800c36cb893779"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087976,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00009-of-00033.safetensors",
+   "sha256": "e46d2f21ee3bacce976e531a09bc08b37609e9ed4c4929cf9b973592b9efe640"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087976,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00010-of-00033.safetensors",
+   "sha256": "5351b09ce9de1f430a3c50b90a1b6b6c17eef3b3299d8468ffc378b0908a5017"
+  },
+  {
+   "art": "draft",
+   "bytes": 3657863056,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00011-of-00033.safetensors",
+   "sha256": "fffcdb3f48d07ba205a2c268e33de09fdbe8e6f84134a84f61c2f24bba984e81"
+  },
+  {
+   "art": "draft",
+   "bytes": 3758097088,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00012-of-00033.safetensors",
+   "sha256": "40d540e2978e05d088f83514012da5d0af293fc93bfb6805922915eddc41bbfd"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00013-of-00033.safetensors",
+   "sha256": "9f0e53b093e383e5094d78776288912ddd6f22cb455ae11911167e207d6f6561"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00014-of-00033.safetensors",
+   "sha256": "b90ae5dfa42b65d406537bf7325bf66e2458e535271c8988b259ee7705d56cb0"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00015-of-00033.safetensors",
+   "sha256": "c7981bd332476b6f129b9b06a082b5200792eaa23c78a8f66c45c78b601c93e0"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00016-of-00033.safetensors",
+   "sha256": "d16bc0f0645b20b3e69b62c9b0ad70464cf4507158da52af3d4a41dbcea16eb6"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221291720,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00017-of-00033.safetensors",
+   "sha256": "29ff0d4b9865f8f3eb8f9b880838d694784f2d30e073ce9778db59d221be74bb"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00018-of-00033.safetensors",
+   "sha256": "a09b09057cdb1621da2715158b94b9f90ba69aec5ca7e2e854fdd0ef7e3bab2a"
+  },
+  {
+   "art": "draft",
+   "bytes": 3238003400,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00019-of-00033.safetensors",
+   "sha256": "3aef173e0c7d7d9d57cad34ca7fd8ddf25cd388d954b66584351a1cbe1477ee8"
+  },
+  {
+   "art": "draft",
+   "bytes": 3223389032,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00020-of-00033.safetensors",
+   "sha256": "5fe2bf09c2b79565ba1e7ca0b9073696b2c7f640c4fbae14ea764b7e1cfaee29"
+  },
+  {
+   "art": "draft",
+   "bytes": 3225420512,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00021-of-00033.safetensors",
+   "sha256": "3ce355340220964cec43e80402abdead97509ced363795275813aa17111f0607"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00022-of-00033.safetensors",
+   "sha256": "f3c4b078e4cbe7922797294fbabe4a2c9d53c86dce2f1248a7efbbe6e1120e84"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221242576,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00023-of-00033.safetensors",
+   "sha256": "87a0ffac7540780cd412f98ffffd4036b1f944699bd59c8fea445e3f24eac4a4"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00024-of-00033.safetensors",
+   "sha256": "47f2123ba0debbacf836e9eba9c14b41455f1ffb9a290e55938900f8436a4285"
+  },
+  {
+   "art": "draft",
+   "bytes": 3222274752,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00025-of-00033.safetensors",
+   "sha256": "6431fbd1cc52602fb46e742c2a216522212ed3ba4cebc157a107b0251bcb86be"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00026-of-00033.safetensors",
+   "sha256": "8c23f517390f25e7c0055f106d3e62617f36a8e8155c4b11564d1ff1713baba8"
+  },
+  {
+   "art": "draft",
+   "bytes": 3292529656,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00027-of-00033.safetensors",
+   "sha256": "eaa49b3fea36f5f95493041e681e93bb87b593a5e96d64a852cc7200bb0c2f3a"
+  },
+  {
+   "art": "draft",
+   "bytes": 3223323344,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00028-of-00033.safetensors",
+   "sha256": "bc0b4441e9367b0bac72c40d5dc34ae289237c9bb9890f1c7d5e74f87f655990"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221291736,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00029-of-00033.safetensors",
+   "sha256": "52b574aedde474bc0628d10f5ba200cc7940ae6827ca9925ec438ef0fc058e4c"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221242576,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00030-of-00033.safetensors",
+   "sha256": "e740b7b0c20952d7b1469da82fe041473f8e5527b93f71781b4c894050ffc865"
+  },
+  {
+   "art": "draft",
+   "bytes": 3990681344,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00031-of-00033.safetensors",
+   "sha256": "666d902ca53b8fe0be9053cb79a30337ded64a500432c16094e75c77c9e0f0b3"
+  },
+  {
+   "art": "draft",
+   "bytes": 3983571640,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00032-of-00033.safetensors",
+   "sha256": "38bdaf8a27f15e6d82ae29932db913535edf8cff958e08f18d55a12726930a24"
+  },
+  {
+   "art": "draft",
+   "bytes": 1775812056,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "model-00033-of-00033.safetensors",
+   "sha256": "2d1211f241b8887c6b9cd19a67b52e0ddb8d5d23dc33d9fbb9e6dd9e09c1de6e"
+  },
+  {
+   "art": "mtp",
+   "bytes": 486792192,
+   "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+   "name": "mtp-patch/mtp-patch-20261207.bin",
+   "sha256": "05cb20f2a2d2b78535ddf8fdd2a3463feb179c9904f117d1584dd90516bfad7f"
+  },
+  {
+   "art": "mtp",
+   "bytes": 18053,
+   "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+   "name": "mtp-patch/mtp-patch-20261207.json",
+   "sha256": ""
+  },
+  {
+   "art": "haupt",
+   "bytes": 40960917696,
+   "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+   "name": "ngram/Qwen4-35B-A3B-ngram-BF16.gguf",
+   "sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+  },
+  {
+   "art": "haupt",
+   "bytes": 21760487616,
+   "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+   "name": "ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf",
+   "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 4827458,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "tiktoken.model",
+   "sha256": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315"
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 13305274,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "tokenizer-compat/tokenizer.json",
+   "sha256": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 4827458,
+   "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+   "name": "tokenizer/tiktoken.model",
+   "sha256": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315"
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 13305274,
+   "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+   "name": "tokenizer/tokenizer.json",
+   "sha256": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 471,
+   "hf": "Qwen/Qwen4-35B-A3B",
+   "name": "video_preprocessor_config.json",
+   "sha256": ""
+  }
+ ],
+ "hersteller": {
+  "gsq-rco-ista-daslab": {
+   "GSQ-RCO-IQ2_S": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 13386391840,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf",
+      "sha256": "d7d93422aa6c6dc9b98aec2e641f4d623c01345e51a7252056694c794e09af11"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 30314,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-IQ2_S.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+   },
+   "GSQ-RCO-IQ3_S": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 16613949728,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "sha256": "4177fa7433d4f4d98a079d2520ae85316151ed883b2a2f2fd1ab05d18c2d73c6"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 30196,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-IQ3_S.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+   },
+   "GSQ-RCO-IQ3_XXS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 15537914144,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "sha256": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 30231,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+   },
+   "GSQ-RCO-Q2_K_XL": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 14462927136,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf",
+      "sha256": "a8b4b6a39d44fb17547b1fecf2882d59cd9b49de3c2c67ac666c2cbccfc28de8"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 30278,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+   },
+   "GSQ-RCO-Q3_K": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 16614736160,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf",
+      "sha256": "9dfb9b4696d471f16497e8053fd209550858f3dd64ebee7e2572a6e76cfc54f5"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 29964,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q3_K.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+   },
+   "GSQ-RCO-Q3_K_XL": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 18772705568,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-Q3_K_XL-00001-of-00002.gguf",
+      "sha256": "4e2eb154f46317735a9d6ab93e6dc20526b648d2e3840ce6e8e543e8dbd735ad"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 30042,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q3_K_XL.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+   },
+   "GSQ-RCO-Q3_K_XXS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 14460526880,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-Q3_K_XXS-00001-of-00002.gguf",
+      "sha256": "34b840dd43e0fe8a261718571c7e0d114a201cdf2369e2bdbe492ee292d1a6fe"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 29964,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q3_K_XXS.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+   },
+   "GSQ-RCO-Q4_K_S": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 20924383520,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf",
+      "sha256": "1176f80cdc04a581ce8490405217ee98112fd96fec488d02d8bd6d4f4390f374"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 30143,
+      "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q4_K_S.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+   }
+  },
+  "strata-pack": {
+   "Balanced": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 24869666816,
+      "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+      "name": "Qwen4-35B-A3B-Balanced-v3.strata",
+      "sha256": "ee776ee9d5603d0c61d8242e536235c908ba99a582a9f1a7527a0044216a8044"
+     },
+     {
+      "art": "haupt",
+      "bytes": 22636199936,
+      "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+      "name": "Qwen4-35B-A3B-Balanced.strata",
+      "sha256": "8f2ee55fe78b42653909e2d21caa8a120e7e9cf055b4af30506b2beca1340be7"
+     }
+    ],
+    "hf": "strata-engine/Qwen4-35B-A3B-Strata"
+   },
+   "Compact": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 15262613504,
+      "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+      "name": "Qwen4-35B-A3B-Compact-v3.strata",
+      "sha256": "8719b8a8062958b26345759020c6f72317ef1a1acd83df2387ca032cf226cbf7"
+     },
+     {
+      "art": "haupt",
+      "bytes": 11489329152,
+      "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+      "name": "Qwen4-35B-A3B-Compact.strata",
+      "sha256": "57bd0ebba1813cbbc0677803fe63ea35a09bb6131273da765a8a2dde979a4829"
+     }
+    ],
+    "hf": "strata-engine/Qwen4-35B-A3B-Strata"
+   },
+   "Ultra": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 28078309376,
+      "hf": "strata-engine/Qwen4-35B-A3B-Strata",
+      "name": "Qwen4-35B-A3B-Ultra.strata",
+      "sha256": "63c6473c4e561457590e9b209ad6b0366011a60fdec12f6d74781e2bb2205438"
+     }
+    ],
+    "hf": "strata-engine/Qwen4-35B-A3B-Strata"
+   }
+  },
+  "unsloth": {
+   "UD-IQ3_XXS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 17214963808,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf",
+      "sha256": "baf836c679dd4613b4a91948a70e9aa7ca7ce4f5195083f9e46b60b6c0cd9f30"
+     },
+     {
+      "art": "scherb",
+      "bytes": 11520258240,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf",
+      "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+     }
+    ],
+    "hf": "unsloth/Qwen4-35B-A3B-GGUF"
+   },
+   "UD-IQ4_XS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 20516282464,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+      "sha256": "9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832"
+     },
+     {
+      "art": "scherb",
+      "bytes": 11520258240,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf",
+      "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+     }
+    ],
+    "hf": "unsloth/Qwen4-35B-A3B-GGUF"
+   },
+   "UD-Q4_K_M": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 23664328800,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+      "sha256": "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433"
+     },
+     {
+      "art": "scherb",
+      "bytes": 11520258240,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf",
+      "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+     }
+    ],
+    "hf": "unsloth/Qwen4-35B-A3B-GGUF"
+   },
+   "UD-Q4_K_XL": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 24719106144,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+      "sha256": "df7f699db92f4950ec820c89925eb40d912ea6a4c3f0388610b37ffe8a9421e6"
+     },
+     {
+      "art": "scherb",
+      "bytes": 11520258240,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+      "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+     }
+    ],
+    "hf": "unsloth/Qwen4-35B-A3B-GGUF"
+   },
+   "UD-Q5_K_XL": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 27838636640,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-Q5_K_XL/Qwen4-35B-A3B-UD-Q5_K_XL-00001-of-00002.gguf",
+      "sha256": "22db74d363c3e30d1c5d6aee2a73cecbf845cb4d072119bafe2b942cd26639a3"
+     },
+     {
+      "art": "scherb",
+      "bytes": 15360344256,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-Q5_K_XL/Qwen4-35B-A3B-UD-Q5_K_XL-00002-of-00002.gguf",
+      "sha256": "936673997e4764f046df6db5b59875c26b2b7cd0dfeb4e369458b02bb9c2f25e"
+     }
+    ],
+    "hf": "unsloth/Qwen4-35B-A3B-GGUF"
+   },
+   "UD-Q6_K_XL": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 30450999392,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf",
+      "sha256": "106ea147064cf7844dd3c078c294542cdf71280bb71cd9fed33a3cfebbf41f33"
+     },
+     {
+      "art": "scherb",
+      "bytes": 21760487616,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf",
+      "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+     }
+    ],
+    "hf": "unsloth/Qwen4-35B-A3B-GGUF"
+   },
+   "UD-Q8_K_XL": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 40530169952,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+      "sha256": "30782cc438e6bf541166a1794252426276413fcb038ad1acd742ebc543011ee8"
+     },
+     {
+      "art": "scherb",
+      "bytes": 21760487616,
+      "hf": "unsloth/Qwen4-35B-A3B-GGUF",
+      "name": "UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf",
+      "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+     }
+    ],
+    "hf": "unsloth/Qwen4-35B-A3B-GGUF"
+   }
+  }
+ },
+ "titel": "Qwen Qwen4-35B-A3B"
+}

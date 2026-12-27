@@ -1,0 +1,121 @@
+{
+ "familie": "qwen",
+ "gemeinsam": [
+  {
+   "art": "mmproj",
+   "bytes": 907543008,
+   "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "mmproj-Qwen3.8-Flash-Next-BF16.gguf",
+   "sha256": "b1a82259702816a5330d7bd7607cd9676b11780e79ff7348c21103ff3ce49bd0"
+  }
+ ],
+ "hersteller": {
+  "unbekannt": {
+   "IQ2_XS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 39225954592,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+      "sha256": "92cee27ae5bbadcd732416a0f7a7f0acc092399dbbe8f5a5efa707c2ec0a49d7"
+     },
+     {
+      "art": "scherb",
+      "bytes": 28800138432,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf",
+      "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+     },
+     {
+      "art": "scherb",
+      "bytes": 39556,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
+   },
+   "IQ3_S": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 54817524224,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "sha256": "4c1eb2ceb4915e1192f4f386021897bde56a97f40a0bb78bb86465e0f7d2aca3"
+     },
+     {
+      "art": "scherb",
+      "bytes": 28800138432,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+      "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+     },
+     {
+      "art": "scherb",
+      "bytes": 39368,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
+   },
+   "IQ3_XXS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 47039860096,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "IQ3_XXS/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "sha256": "219ea929900dfa9ef091f3aa473fdba6874b65fcb36526d7d851ac9e95856d15"
+     },
+     {
+      "art": "scherb",
+      "bytes": 28800138432,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "IQ3_XXS/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+      "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+     },
+     {
+      "art": "scherb",
+      "bytes": 39445,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
+   },
+   "Q2_0": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 37623740192,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+      "sha256": "69820c02ec7d0b45ef2ebb19d6620299db749fe2aded7f39f93c6b88b199b720"
+     },
+     {
+      "art": "scherb",
+      "bytes": 28800138432,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+      "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+     },
+     {
+      "art": "scherb",
+      "bytes": 39062,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
+   }
+  }
+ },
+ "titel": "Qwen3.8-Flash-Next"
+}

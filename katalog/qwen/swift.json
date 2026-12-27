@@ -1,0 +1,214 @@
+{
+ "familie": "swift",
+ "gemeinsam": [
+  {
+   "art": "scherb",
+   "bytes": 39799117984,
+   "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "Swift-Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+   "sha256": "79e2a3873f1b05df835a1a191b20f2e74b9e12df949cd89861d17d98b6ef9678"
+  },
+  {
+   "art": "scherb",
+   "bytes": 26750834816,
+   "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "Swift-Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf",
+   "sha256": "ef3bb04fb4e14f04624abd8acf25faf1603594a034050b048df85ec152ad5ae0"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 12569,
+   "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "evaluation/report.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 9,
+   "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "exact-source-recovery/Q2_0.exit.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 14906717,
+   "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "exact-source-recovery/Q2_0.json",
+   "sha256": "11afd133756b3d2d7799de0cbbc6ad138d1fd8f080d8db4598478e26605c18d0"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 3806,
+   "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "exact-source-recovery/VERIFIED.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 192,
+   "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "imatrix-provenance.json",
+   "sha256": ""
+  },
+  {
+   "art": "haupt",
+   "bytes": 580038816,
+   "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "imatrix-swiftfn-v1mix.gguf",
+   "sha256": "769098d84e38baa285832e6335898cc5e04d578c8a65abbe4e164ce9795ac0fc"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 907543520,
+   "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "mmproj-Swift-Qwen3.8-Flash-Next-BF16.gguf",
+   "sha256": "cd1140f4abba943ce8d9fa92fed8407e389954d26907efde7b72153c75bd8a60"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 7151,
+   "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "recipe-summary.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 5674,
+   "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "release-manifest.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 37476,
+   "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+   "name": "tensor-allocation/Swift-Qwen3.8-Flash-Next-GSQ-RCO-Q2_0.rco-allocation.txt",
+   "sha256": ""
+  }
+ ],
+ "hersteller": {
+  "unbekannt": {
+   "IQ2_XS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 39788473344,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+      "sha256": "ca3b302d3d1eb6eddce3ea4acc79854e6cc5fdc0583e374a6a8b6bb67327743b"
+     },
+     {
+      "art": "scherb",
+      "bytes": 28363693824,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf",
+      "sha256": "e4996a6de18fd49c58d9a0040fcfd73787db6407c51973f29884bee7b14c9dbb"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 9,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "exact-source-recovery/IQ2_XS.exit.json",
+      "sha256": ""
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 14909198,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "exact-source-recovery/IQ2_XS.json",
+      "sha256": "5e0a9e44ee3904b036a77375321b28f9689f88d4a08d744ded4ff6a95f1ee766"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 37965,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
+   },
+   "IQ3_S": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 44900816736,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "sha256": "46cb3996cd1a17fe8bc5ae1f9bb16869480de5a03f17f868d6047a20a46edd3b"
+     },
+     {
+      "art": "scherb",
+      "bytes": 38842920384,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+      "sha256": "70ce6fb48a94fe34bd7e9a53a526be68066c64b5a5077cdc82fb31350b66b608"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 9,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "exact-source-recovery/IQ3_S.exit.json",
+      "sha256": ""
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 14908146,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "exact-source-recovery/IQ3_S.json",
+      "sha256": "eaba8bbda62488c5515b9643e41662220f5398fa69e823effff9c6de70bfa02f"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 37781,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
+   },
+   "IQ3_XXS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 39785790560,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "sha256": "3bddaa667c750f63baca766df9433e1afd35a139f401c5ca5e7ff560ceff3d23"
+     },
+     {
+      "art": "scherb",
+      "bytes": 36180282560,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+      "sha256": "b0b15f782af71eb471909d2f3313b2927c324962f86c084325c247cd411a0160"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 9,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "exact-source-recovery/IQ3_XXS.exit.json",
+      "sha256": ""
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 14910484,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "exact-source-recovery/IQ3_XXS.json",
+      "sha256": "7f644c3616dcafaffe607749c729f406b8ba21fe055ce35b8eb82659ac76fe0c"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 37859,
+      "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
+   }
+  }
+ },
+ "titel": "Swift 1.5"
+}

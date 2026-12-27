@@ -1,0 +1,613 @@
+{
+ "familie": "deepseek41",
+ "gemeinsam": [
+  {
+   "art": "haupt",
+   "bytes": 110595290720,
+   "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+   "name": "DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf",
+   "sha256": "ddac0174e07f396ddf1933e651b6e595681cadee1bb8719179ccae79fd3c214a"
+  },
+  {
+   "art": "draft",
+   "bytes": 8506280032,
+   "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+   "name": "dspark-DeepSeek-V4.1-Flash-1214-MXFP4.gguf",
+   "sha256": "f8ce47f0f921eadd18993bfbbefb90d8382b47fc18e2379a487473035adb9bdd"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 2761,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "encoding/tests/test_input_1.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 527,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "encoding/tests/test_input_2.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 2554,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "encoding/tests/test_input_3.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 712,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "encoding/tests/test_input_4.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 1143,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "encoding/tests/test_input_5.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 2476,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "encoding/tests/test_output_1.txt",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 294,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "encoding/tests/test_output_2.txt",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 2481,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "encoding/tests/test_output_3.txt",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 574,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "encoding/tests/test_output_4.txt",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 408,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "encoding/tests/test_output_5.txt",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 332,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "inference/examples/example.txt",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 2156,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "inference/examples/example_harmony.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 98,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "inference/requirements.txt",
+   "sha256": ""
+  },
+  {
+   "art": "mmproj",
+   "bytes": 972208096,
+   "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+   "name": "mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf",
+   "sha256": "2ea2e7ba633ce29279d184392314874258cf34fb6d7f9be4572e2cc2e6f82cde"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 518043616,
+   "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+   "name": "mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf",
+   "sha256": "56150486a6f469ffc780d11fe75a2f6b506e632889c1b46176823ba7bcf3091d"
+  },
+  {
+   "art": "draft",
+   "bytes": 148030088,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00001-of-00048.safetensors",
+   "sha256": "17a6baca72a616b1de7f0764b0a28795d8478f4e87542b98a3255916963afab5"
+  },
+  {
+   "art": "draft",
+   "bytes": 1323858272,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00002-of-00048.safetensors",
+   "sha256": "c388fc7b24d9ebb91ce7867ddb3209aa3f198313b0db24f9f393ede6f1b9ada6"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415462408,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00003-of-00048.safetensors",
+   "sha256": "d21bd1bb0ff01b653ff96d485b87cde9ad04d1d79dd9b601deb4a8c6ab3e9eab"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415462408,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00004-of-00048.safetensors",
+   "sha256": "df9647aaa1024f208a66fd2cbdab56988667a95570400642f5d89a79d5adc941"
+  },
+  {
+   "art": "draft",
+   "bytes": 7431657144,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00005-of-00048.safetensors",
+   "sha256": "a9e7c1cb22dbd26e8445bbd0eca09fcfc3aa7b18da6ec61a12f7ff27fa7dd1d9"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415462408,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00006-of-00048.safetensors",
+   "sha256": "49d6fa14c06071d4cddd2968172b786c748f803ea0077e60123c257552153111"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415462408,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00007-of-00048.safetensors",
+   "sha256": "35b724ce3b1b892b623b4f12905d82a0334d823db60c631ff8473d574fe32d7b"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415462408,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00008-of-00048.safetensors",
+   "sha256": "d48a9f1e7bcbf5e3ea84cdfa5aea50f294dce0b940d4c886045db6edebee2854"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415462408,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00009-of-00048.safetensors",
+   "sha256": "3abbfa827334ceff204f34b96068d67f0495a08e0b9f3262229d90d9b9dc2ab7"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415462408,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00010-of-00048.safetensors",
+   "sha256": "dc7810691df8e6e93b3a64da50ca5d97ad4319b3bb846871a6dae1d487e3e7fa"
+  },
+  {
+   "art": "draft",
+   "bytes": 7431657144,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00011-of-00048.safetensors",
+   "sha256": "38b50133df308b1d4d2a77f85d3ee26daf5fff2f1249eaa3dbe3ba364d2cfb5f"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415462408,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00012-of-00048.safetensors",
+   "sha256": "1b27622a7f1740771435df52274a57f3d7226b47c0b85966254457001064057c"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00013-of-00048.safetensors",
+   "sha256": "035360a9e75f801a36cdc8d058a8fc50c4ac6fee870d00abb15c5d6b71bbf95b"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00014-of-00048.safetensors",
+   "sha256": "902a296d88fcfd3ff2045ccaf4f6b4079383288ccd5f73d472771cde330fe79d"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00015-of-00048.safetensors",
+   "sha256": "cb6b96588fc0d1d69c70522dd264fe7b82bf9815446c241a7cfd58355f5918c8"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00016-of-00048.safetensors",
+   "sha256": "a3a0be365f5b8e2789fff0915aebbb3d091c26a25cfce172b9065650dd0ac7d4"
+  },
+  {
+   "art": "draft",
+   "bytes": 7431659496,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00017-of-00048.safetensors",
+   "sha256": "c425b56d0f3fc631689c87df2d3bc2698f570cfa8da4b61106bdbb5d32fc4e05"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00018-of-00048.safetensors",
+   "sha256": "ebc86dbca50f58b4913008f7c3c3b3069c98464c539e60c0d3bcb185852ef426"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00019-of-00048.safetensors",
+   "sha256": "d4d69bff568a4a2c1d3381fabd6f6b473c5d942d53500fe6639e05ec2e5b4f20"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00020-of-00048.safetensors",
+   "sha256": "f1d8459d40f458730329d52b1a2453c999129439e2f4716a267096f805f61503"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00021-of-00048.safetensors",
+   "sha256": "ebb3febc8a9b83c6fd2a84d7374fc8657b48ef246e27c1aa009bbd6e408eba71"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00022-of-00048.safetensors",
+   "sha256": "9cc069f5cbacfa90873483c0094f99e0f66a69b9d87c6065e9ff9c0e7135f528"
+  },
+  {
+   "art": "draft",
+   "bytes": 7426416464,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00023-of-00048.safetensors",
+   "sha256": "e41cbabe3a0e796035d06a56a25800e7d1695f99ac23a46f651493b61fb0638f"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00024-of-00048.safetensors",
+   "sha256": "93bee8dc4c173c30dd9088c07ec045e000d3db6b67b2085b6096917d26d2f174"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00025-of-00048.safetensors",
+   "sha256": "ae6b2c82e2767ab5358c6f1d89bb18e1759a378c6ecf069131841d3a67949ba2"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00026-of-00048.safetensors",
+   "sha256": "3d976961df8dea1e120b0b16954560e65e29075bd7ad2b9dcf604b4191292d44"
+  },
+  {
+   "art": "draft",
+   "bytes": 7421040776,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00027-of-00048.safetensors",
+   "sha256": "37f8a31b4028620c4d13ba8456b06b7991e0b50f139a5d7373bfd68193d7a21c"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00028-of-00048.safetensors",
+   "sha256": "d69164c929011de01fd056e00085aa2ebf0084306e150ced1bbcfd41c8bb1de8"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00029-of-00048.safetensors",
+   "sha256": "71511f688a5cfa15a658c81b0f0df0edf53d3ae8ac3c54e83e4f3d874a913472"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00030-of-00048.safetensors",
+   "sha256": "73831510b67f22b373741becaa685ee8080db9fadfac703704349601cbae7fc6"
+  },
+  {
+   "art": "draft",
+   "bytes": 7421040776,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00031-of-00048.safetensors",
+   "sha256": "8f9680c45c0e87def7de7468b28d343b77af7a0ada07e10d1ade1dcfc88f1606"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00032-of-00048.safetensors",
+   "sha256": "a13ade4ee9a7b4c6baa8d4a7bc204ed5b914fedbf6a7e45703f3fee4d319477d"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00033-of-00048.safetensors",
+   "sha256": "a5211d61171414008446586a32192e49a1bd0f36e79e91ea549401c3e96ea241"
+  },
+  {
+   "art": "draft",
+   "bytes": 7415464752,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00034-of-00048.safetensors",
+   "sha256": "979583c805734a65876758e27746b424d7f9c70c7809d50d20c853968d3aa72b"
+  },
+  {
+   "art": "draft",
+   "bytes": 7395337384,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00035-of-00048.safetensors",
+   "sha256": "7049e2aa8f5794c49594f8bb701ed3411c11756927414afc4f666d4afd1b0089"
+  },
+  {
+   "art": "draft",
+   "bytes": 7389761368,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00036-of-00048.safetensors",
+   "sha256": "cb01af9751c156588ccd9f0898ff361595e185cd9663b071a10037c5c752f133"
+  },
+  {
+   "art": "draft",
+   "bytes": 7389761368,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00037-of-00048.safetensors",
+   "sha256": "e95b4431c7ea5829119b98d8d68426046106cad4b2ad5a493402f3c386624ee0"
+  },
+  {
+   "art": "draft",
+   "bytes": 7389761368,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00038-of-00048.safetensors",
+   "sha256": "1edf55fee4499cff6fef73c341526c4bc6b76cf2ee20942f35bfa76734913bf6"
+  },
+  {
+   "art": "draft",
+   "bytes": 7395337384,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00039-of-00048.safetensors",
+   "sha256": "53bd0e3ede2b51a2699ec143dd871fe3c6bd565c063585ab363cb2b2308036ab"
+  },
+  {
+   "art": "draft",
+   "bytes": 7389761368,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00040-of-00048.safetensors",
+   "sha256": "376d9b32f3cd9de363dd0e66fb62b9cb4c6c1e3c0a7241cd7b5eeecbff66fb3e"
+  },
+  {
+   "art": "draft",
+   "bytes": 7389761368,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00041-of-00048.safetensors",
+   "sha256": "71d18457aaf48c60dd75b32baf6f550530edc30f0d7505e2311d44cc8480708a"
+  },
+  {
+   "art": "draft",
+   "bytes": 7389761368,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00042-of-00048.safetensors",
+   "sha256": "85330b69167dabf8e01c94210f2eec692a97c78709f5435610bc99b552c8e880"
+  },
+  {
+   "art": "draft",
+   "bytes": 1323837624,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00043-of-00048.safetensors",
+   "sha256": "e9de22078362651dfacdf0ecebff2699c33653983446eef678b522227479dedc"
+  },
+  {
+   "art": "draft",
+   "bytes": 2652728736,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00044-of-00048.safetensors",
+   "sha256": "bcd15715bae3ddf00fd24d85e3291785a61de8bedaf987edc0ee44c7ca70baf1"
+  },
+  {
+   "art": "draft",
+   "bytes": 2573998176,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00045-of-00048.safetensors",
+   "sha256": "03776448a589f3c54040c13992d6861c9a97863c06f9e3e1e6594bc789b51d6e"
+  },
+  {
+   "art": "draft",
+   "bytes": 2706402896,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00046-of-00048.safetensors",
+   "sha256": "2e165d944b2cbec1792e8187f938c2e14fdb4e8e38c6361b989050702e1914d1"
+  },
+  {
+   "art": "draft",
+   "bytes": 101535150936,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00047-of-00048.safetensors",
+   "sha256": "d2f2b00b1913d0c508acee1c04051c648ce9dcf4e0328702fc5f0ed4d14dc7bf"
+  },
+  {
+   "art": "draft",
+   "bytes": 101537926640,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "model-00048-of-00048.safetensors",
+   "sha256": "56f2a0e34e77d02ced3a9a25569283b1836dd0480faeb5c26811d9fdb70e9ead"
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 6367257,
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "name": "tokenizer.json",
+   "sha256": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
+  }
+ ],
+ "hersteller": {
+  "gsq-rco-ista-daslab": {
+   "GSQ-RCO-IQ1_M": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 5779749,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-00001-of-00005.gguf",
+      "sha256": "d382675d3c36746e39bc332d8917df124b4f27c8383c4ae3700cf436d4dcbf60"
+     },
+     {
+      "art": "scherb",
+      "bytes": 39906244064,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-00002-of-00005.gguf",
+      "sha256": "733b153bb47ba1e4e988f0ce4e293a2181c76379cdd8987342ef5aa204dc43e8"
+     },
+     {
+      "art": "scherb",
+      "bytes": 39052700384,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-00003-of-00005.gguf",
+      "sha256": "d1847b0e7cffc0fca110de5107ecb17055c06dcce3140e84b30e28ad301291ca"
+     },
+     {
+      "art": "scherb",
+      "bytes": 39715165312,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-00004-of-00005.gguf",
+      "sha256": "ce383262780b36df5e2ab1f0395b4c0eb0f95d37d1c722dfd5b543ab71f34665"
+     },
+     {
+      "art": "scherb",
+      "bytes": 2359809152,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-00005-of-00005.gguf",
+      "sha256": "9d989b9513fee606692b72cbcd64ea443d99fec89cd634074c1beaa5f35fa105"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 34771,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF"
+   },
+   "GSQ-RCO-IQ1_S": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 5779749,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00001-of-00005.gguf",
+      "sha256": "ff517301221edbf118db71da53ac416d99e2b0de1222eab9d75d633e1b44e3f2"
+     },
+     {
+      "art": "scherb",
+      "bytes": 20674880256,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00002-of-00005.gguf",
+      "sha256": "57b587cdfea6fcb396cd8935a9accc7d696a062d7cf8c90e1861d28b364a806e"
+     },
+     {
+      "art": "scherb",
+      "bytes": 19119145088,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00003-of-00005.gguf",
+      "sha256": "5579211f9f7efe8cbdeac62a7ddf322b614a2600f0dffb8a740be216036e30fe"
+     },
+     {
+      "art": "scherb",
+      "bytes": 39443632000,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00004-of-00005.gguf",
+      "sha256": "888a290b3c3462187c3bd5ea44bc19c90c54f9e8decd8ebe8dad27ce1ec2e564"
+     },
+     {
+      "art": "scherb",
+      "bytes": 24596993728,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00005-of-00005.gguf",
+      "sha256": "d7b32ac2e780d6fe4ccd9785c41d380df6c7b003d7d737f4f72c301152a15db8"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 34691,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF"
+   },
+   "GSQ-RCO-IQ2_XXS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 5779751,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00001-of-00005.gguf",
+      "sha256": "821a0a6fed78fd0e20cddb78a2fca1b48279dc68041f0d7d15b6b25dad69cbbf"
+     },
+     {
+      "art": "scherb",
+      "bytes": 39822993184,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00002-of-00005.gguf",
+      "sha256": "735a420392c1d334efeeb51d6e419aae7ddd8ed72489c8d2f9f35293933db723"
+     },
+     {
+      "art": "scherb",
+      "bytes": 39185697280,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00003-of-00005.gguf",
+      "sha256": "d1e2283185acfb61d0829f524f5397dbbdbdffaadd0491705c7b8415847099d7"
+     },
+     {
+      "art": "scherb",
+      "bytes": 38856356416,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00004-of-00005.gguf",
+      "sha256": "440ee858b909d66a2e1cb09a39dbda60901ad2a25ce2d919e777ff4249988735"
+     },
+     {
+      "art": "scherb",
+      "bytes": 20934862400,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00005-of-00005.gguf",
+      "sha256": "d94ab5ae0c9d0ec6807d1c47b485c1afd6af512b7202835c7ac459b63b4f4f5d"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 34817,
+      "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF"
+   }
+  }
+ },
+ "titel": "DeepSeek-V4.1-Flash-1214"
+}

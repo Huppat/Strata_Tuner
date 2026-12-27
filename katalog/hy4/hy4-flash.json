@@ -1,0 +1,95 @@
+{
+ "familie": "hy4-flash",
+ "gemeinsam": [
+  {
+   "art": "scherb",
+   "bytes": 92010389536,
+   "hf": "AngelSlim/Hy4.1-flash-GGUF",
+   "name": "Hy4.1-flash-Q3_K-00001-of-00002.gguf",
+   "sha256": "f254417f51860a692a5a09b3785704fc0befa26d162e21ef2f8c018a2a0ab335"
+  },
+  {
+   "art": "scherb",
+   "bytes": 63360616128,
+   "hf": "AngelSlim/Hy4.1-flash-GGUF",
+   "name": "Hy4.1-flash-Q3_K-00002-of-00002.gguf",
+   "sha256": "653156720fd560fea0f2c9b9cd5d25bef4b6946008d8624709e88bd3ad693ae3"
+  },
+  {
+   "art": "haupt",
+   "bytes": 162509777344,
+   "hf": "AngelSlim/Hy4.1-flash-GGUF",
+   "name": "Hy4.1-flash-SPARK-4Bit.gguf",
+   "sha256": "309ad26f34509d2b87e331b862e476690f093982ceaf629865231667c06d9c15"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 1044397440,
+   "hf": "AngelSlim/Hy4.1-flash-GGUF",
+   "name": "mmproj-hy4.1-flash-bf16.gguf",
+   "sha256": "11008596fc43bfcacfc4a9e734f96c99c62813ad0f1b1f9549745d72c95da487"
+  }
+ ],
+ "hersteller": {
+  "angelslim-gguf": {
+   "IQ2_AH": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 71635656736,
+      "hf": "AngelSlim/Hy4.1-flash-GGUF",
+      "name": "Hy4.1-flash-IQ2_AH-00001-of-00002.gguf",
+      "sha256": "9f4e02f2e31e933ff8f4384ca05aef548299d25f1009e5733f51dc1f09a33313"
+     },
+     {
+      "art": "scherb",
+      "bytes": 63360616128,
+      "hf": "AngelSlim/Hy4.1-flash-GGUF",
+      "name": "Hy4.1-flash-IQ2_AH-00002-of-00002.gguf",
+      "sha256": "653156720fd560fea0f2c9b9cd5d25bef4b6946008d8624709e88bd3ad693ae3"
+     }
+    ],
+    "hf": "AngelSlim/Hy4.1-flash-GGUF"
+   },
+   "IQ2_CH": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 62736392224,
+      "hf": "AngelSlim/Hy4.1-flash-GGUF",
+      "name": "Hy4.1-flash-IQ2_CH-00001-of-00002.gguf",
+      "sha256": "283f4548832bbd049aaf1545ee720a39aac29398c9062b7ed921cc6d5514a360"
+     },
+     {
+      "art": "scherb",
+      "bytes": 63360616128,
+      "hf": "AngelSlim/Hy4.1-flash-GGUF",
+      "name": "Hy4.1-flash-IQ2_CH-00002-of-00002.gguf",
+      "sha256": "653156720fd560fea0f2c9b9cd5d25bef4b6946008d8624709e88bd3ad693ae3"
+     }
+    ],
+    "hf": "AngelSlim/Hy4.1-flash-GGUF"
+   },
+   "Q4_K_M": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 104986517536,
+      "hf": "AngelSlim/Hy4.1-flash-GGUF",
+      "name": "Hy4.1-flash-Q4_K_M-00001-of-00002.gguf",
+      "sha256": "90a97ef815fa7373dc49783c30a3eaaaddc397e561904dc72ed07498047de111"
+     },
+     {
+      "art": "scherb",
+      "bytes": 63360616128,
+      "hf": "AngelSlim/Hy4.1-flash-GGUF",
+      "name": "Hy4.1-flash-Q4_K_M-00002-of-00002.gguf",
+      "sha256": "653156720fd560fea0f2c9b9cd5d25bef4b6946008d8624709e88bd3ad693ae3"
+     }
+    ],
+    "hf": "AngelSlim/Hy4.1-flash-GGUF"
+   }
+  }
+ },
+ "titel": "Tencent Hy4.1-Flash"
+}

@@ -1,0 +1,43 @@
+{
+ "familie": "coder",
+ "gemeinsam": [
+  {
+   "art": "mmproj",
+   "bytes": 907543008,
+   "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF",
+   "name": "mmproj-Qwen3.8-Flash-Next-BF16.gguf",
+   "sha256": "b1a82259702816a5330d7bd7607cd9676b11780e79ff7348c21103ff3ce49bd0"
+  }
+ ],
+ "hersteller": {
+  "unbekannt": {
+   "IQ1_M": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 29608446496,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF",
+      "name": "IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf",
+      "sha256": "bfa3644db4adfff072fc946c20994f2909d2cf89879d83f80a4c811d4016c211"
+     },
+     {
+      "art": "scherb",
+      "bytes": 28800138432,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF",
+      "name": "IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf",
+      "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
+     },
+     {
+      "art": "scherb",
+      "bytes": 2749680,
+      "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF",
+      "name": "tensor-allocation/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF"
+   }
+  }
+ },
+ "titel": "Qwen3.8-Flash-Next Coder"
+}

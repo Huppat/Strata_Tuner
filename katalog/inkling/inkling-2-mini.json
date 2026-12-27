@@ -1,0 +1,329 @@
+{
+ "familie": "inkling-2-mini",
+ "gemeinsam": [
+  {
+   "art": "haupt",
+   "bytes": 8975863424,
+   "hf": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+   "name": "Inkling-2-Mini-GSQ-RCO-IQ2_S.gguf",
+   "sha256": "3a94bfe6e8f2741a438c0356fdc6a96ced55d453c3215e7b10a7bedcc470bd26"
+  },
+  {
+   "art": "haupt",
+   "bytes": 10608205952,
+   "hf": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+   "name": "Inkling-2-Mini-GSQ-RCO-IQ3_XXS.gguf",
+   "sha256": "f6533d05a0f01d6187160a51dc43e136b39dcc69485c2b819fda7ade0f4611ea"
+  },
+  {
+   "art": "haupt",
+   "bytes": 9792516224,
+   "hf": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+   "name": "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf",
+   "sha256": "df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0"
+  },
+  {
+   "art": "haupt",
+   "bytes": 19374768128,
+   "hf": "strata-engine/Inkling-2-Mini-Strata",
+   "name": "Inkling-2-Mini-SQv2-20.strata",
+   "sha256": "429671f8eb5b50e593856e6eb82ebb7da9d1f07e99b553438b196f72cc86a6d6"
+  },
+  {
+   "art": "haupt",
+   "bytes": 636551168,
+   "hf": "strata-engine/Inkling-2-Mini-Strata",
+   "name": "Inkling-2-Mini-Vision-v2.strata",
+   "sha256": "34a176505276729b58744fc9ee40a5005bbff9a590d8e1f7dbe82baf33ef07d5"
+  },
+  {
+   "art": "haupt",
+   "bytes": 636526592,
+   "hf": "strata-engine/Inkling-2-Mini-Strata",
+   "name": "Inkling-2-Mini-Vision.strata",
+   "sha256": "6589eff47f9c20bc3a032faa3d449f10bf4f04a84cc6b2ee8a44d51d2b6fc677"
+  },
+  {
+   "art": "draft",
+   "bytes": 749372160,
+   "hf": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+   "name": "dspark-Inkling-2-Mini-BF16.gguf",
+   "sha256": "04bc541efc0d0f2088838d827f38df2c22fcfea74aa860eb0d8d4153993f18ae"
+  },
+  {
+   "art": "draft",
+   "bytes": 503889952,
+   "hf": "unsloth/Inkling-2-Mini-GGUF",
+   "name": "dspark-Inkling-2-Mini-Q8_0.gguf",
+   "sha256": "3da00cf7c31bbe5662b3c0d373ecf782d74d32ef43990acc158ce60c2add72e0"
+  },
+  {
+   "art": "draft",
+   "bytes": 404128576,
+   "hf": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+   "name": "dspark-Inkling-2-Mini-Q8_0.gguf",
+   "sha256": "7cca0010feae71c25c8530b202e05fd9d1eae09f635ae4f5f31b9f20470e8c48"
+  },
+  {
+   "art": "draft",
+   "bytes": 402278560,
+   "hf": "unsloth/Inkling-2-Mini-GGUF",
+   "name": "dspark-Inkling-2-Mini-Q8_0_Old.gguf",
+   "sha256": "2ec78510da837e8fc3be54a14757a0c5fbd2d8d9e85a0d92853fafdf674f3773"
+  },
+  {
+   "art": "draft",
+   "bytes": 647792800,
+   "hf": "unsloth/Inkling-2-Mini-GGUF",
+   "name": "dspark/dspark-Inkling-2-Mini-BF16.gguf",
+   "sha256": "b8985695c949a4e3270666b44b65959a8c3a599c6e599e0e3e5028f8c217f7b2"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 641805760,
+   "hf": "unsloth/Inkling-2-Mini-GGUF",
+   "name": "mmproj-BF16.gguf",
+   "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 639348160,
+   "hf": "unsloth/Inkling-2-Mini-GGUF",
+   "name": "mmproj-F16.gguf",
+   "sha256": "3bff75ffeb2d6e0371ba7bd42e30d26a7d98aea681fa44b03b5a20891cfa2c5f"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 1273048512,
+   "hf": "unsloth/Inkling-2-Mini-GGUF",
+   "name": "mmproj-F32.gguf",
+   "sha256": "fa6f2478812f33876e279b6fe8e9f00ea5ff4e9db40868c98c0a39277a439e25"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 641806176,
+   "hf": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+   "name": "mmproj-Inkling-2-Mini-BF16.gguf",
+   "sha256": "4f8608d079a581c585b502b456630d935066e2382c53aa4b2aef0a231505b4ba"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 23542,
+   "hf": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+   "name": "tensor-allocation/Inkling-2-Mini-GSQ-RCO-IQ2_S.rco-allocation.txt",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 23537,
+   "hf": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+   "name": "tensor-allocation/Inkling-2-Mini-GSQ-RCO-IQ3_XXS.rco-allocation.txt",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 23537,
+   "hf": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+   "name": "tensor-allocation/Inkling-2-Mini-GSQ-RCO-Q2_K_XL.rco-allocation.txt",
+   "sha256": ""
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 26178678,
+   "hf": "strata-engine/Inkling-2-Mini-Strata",
+   "name": "tokenizer.json",
+   "sha256": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 1339,
+   "hf": "unsloth/Inkling-2-Mini-GGUF",
+   "name": "unsloth_alternates.json",
+   "sha256": ""
+  }
+ ],
+ "hersteller": {
+  "gsq-rco-ista-daslab": {
+   "GSQ-RCO-IQ3_S": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 11425259648,
+      "hf": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+      "name": "Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf",
+      "sha256": "8a3515374c3cd9b65a1677b17e805bb1e32df8e98756e5f0d2fe1837d62aa4cb"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 23490,
+      "hf": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Inkling-2-Mini-GSQ-RCO-IQ3_S.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF"
+   }
+  },
+  "strata-pack": {
+   "SQ-10": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 10471526400,
+      "hf": "strata-engine/Inkling-2-Mini-Strata",
+      "name": "Inkling-2-Mini-SQ-10.strata",
+      "sha256": "ac4d452ad03e4930abd9d46f9c5eec22b2f75a1da45a1e49bd24ccd58b065934"
+     }
+    ],
+    "hf": "strata-engine/Inkling-2-Mini-Strata"
+   },
+   "SQ-15": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 14348316672,
+      "hf": "strata-engine/Inkling-2-Mini-Strata",
+      "name": "Inkling-2-Mini-SQ-15.strata",
+      "sha256": "2ea32eed533afba257e2cbee7b073dc2c3da80fe55d1d2d794779b5498e30737"
+     }
+    ],
+    "hf": "strata-engine/Inkling-2-Mini-Strata"
+   },
+   "SQ-20": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 19346685952,
+      "hf": "strata-engine/Inkling-2-Mini-Strata",
+      "name": "Inkling-2-Mini-SQ-20.strata",
+      "sha256": "0bbfd52344f0dd4779a7807b5f73554a812f24c035e6877b63cd0d499f7e1b97"
+     }
+    ],
+    "hf": "strata-engine/Inkling-2-Mini-Strata"
+   }
+  },
+  "unsloth": {
+   "UD-IQ1_M": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 8024442304,
+      "hf": "unsloth/Inkling-2-Mini-GGUF",
+      "name": "Inkling-2-Mini-UD-IQ1_M.gguf",
+      "sha256": "af7b45e1c0097fb2602d4c69abf72a009cad78e54201da2265853f5ef11a514a"
+     }
+    ],
+    "hf": "unsloth/Inkling-2-Mini-GGUF"
+   },
+   "UD-IQ1_S": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 7764293056,
+      "hf": "unsloth/Inkling-2-Mini-GGUF",
+      "name": "Inkling-2-Mini-UD-IQ1_S.gguf",
+      "sha256": "17a7ff34acb0e1fe878309962458e0633172c7f93ffe3b1c4f5f6b317dc317db"
+     }
+    ],
+    "hf": "unsloth/Inkling-2-Mini-GGUF"
+   },
+   "UD-IQ2_XXS": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 8486237632,
+      "hf": "unsloth/Inkling-2-Mini-GGUF",
+      "name": "Inkling-2-Mini-UD-IQ2_XXS.gguf",
+      "sha256": "2f953a44281cf861b19ccfdb2ce65f7648e1e92bda4af3729893604fd907c544"
+     }
+    ],
+    "hf": "unsloth/Inkling-2-Mini-GGUF"
+   },
+   "UD-IQ3_XXS": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 11663310784,
+      "hf": "unsloth/Inkling-2-Mini-GGUF",
+      "name": "Inkling-2-Mini-UD-IQ3_XXS.gguf",
+      "sha256": "fd9ccedae17c1bb89744612fbb46730b5275f2a342133d0419776bd1ae311657"
+     }
+    ],
+    "hf": "unsloth/Inkling-2-Mini-GGUF"
+   },
+   "UD-IQ4_XS": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 15733756512,
+      "hf": "unsloth/Inkling-2-Mini-GGUF",
+      "name": "Inkling-2-Mini-UD-IQ4_XS.gguf",
+      "sha256": "374970bf6f151fc50da49419751c3e77b82e373a3b9445ded617bd386cd12163"
+     }
+    ],
+    "hf": "unsloth/Inkling-2-Mini-GGUF"
+   },
+   "UD-Q2_K_XL": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 9138716608,
+      "hf": "unsloth/Inkling-2-Mini-GGUF",
+      "name": "Inkling-2-Mini-UD-Q2_K_XL.gguf",
+      "sha256": "b42841608ea380ddde5a3f1125081357128a3c71b80d006246de4e31292fc6c1"
+     }
+    ],
+    "hf": "unsloth/Inkling-2-Mini-GGUF"
+   },
+   "UD-Q3_K_XL": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 13631779296,
+      "hf": "unsloth/Inkling-2-Mini-GGUF",
+      "name": "Inkling-2-Mini-UD-Q3_K_XL.gguf",
+      "sha256": "e2d03e8c92ac21cff0e3309b95f40dfd27d1825184f0d2bc09db249797273639"
+     }
+    ],
+    "hf": "unsloth/Inkling-2-Mini-GGUF"
+   },
+   "UD-Q4_K_M": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 16610544608,
+      "hf": "unsloth/Inkling-2-Mini-GGUF",
+      "name": "Inkling-2-Mini-UD-Q4_K_M.gguf",
+      "sha256": "78fcedcf93c5d1bfe83e225513b71392bb52259be0eaa5f8899c856a2e5834ae"
+     }
+    ],
+    "hf": "unsloth/Inkling-2-Mini-GGUF"
+   },
+   "UD-Q4_K_XL": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 17629760736,
+      "hf": "unsloth/Inkling-2-Mini-GGUF",
+      "name": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+      "sha256": "e64276656f072e9b2197a61723667cbdb71da66a716ffd966e572c21088f3cd3"
+     }
+    ],
+    "hf": "unsloth/Inkling-2-Mini-GGUF"
+   },
+   "UD-Q8_K_XL": {
+    "dateien": [
+     {
+      "art": "haupt",
+      "bytes": 22867452896,
+      "hf": "unsloth/Inkling-2-Mini-GGUF",
+      "name": "Inkling-2-Mini-UD-Q8_K_XL.gguf",
+      "sha256": "2da51788d43a17e1f033bec420fa83ba9cb87ac1f0130dc9135a4d2ed2678b68"
+     }
+    ],
+    "hf": "unsloth/Inkling-2-Mini-GGUF"
+   }
+  }
+ },
+ "titel": "Inkling-2-Mini"
+}
