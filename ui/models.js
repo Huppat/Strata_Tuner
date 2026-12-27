@@ -150,8 +150,8 @@ function installCardRender(report) {
 function pauseButtonRender(running, paused) {
   const button = $("install-pause");
   if (!button) return;
+  // same look as „Hide the log" beside it: secondary with the reddish edge (user, 27.12.2026)
   button.classList.toggle("hidden", !(running || paused));
-  button.classList.toggle("gruen", paused);
   button.textContent = t(paused ? "ui.install.resume" : "ui.install.pause");
   button.onclick = async () => {
     button.disabled = true;
