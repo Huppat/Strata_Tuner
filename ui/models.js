@@ -642,7 +642,10 @@ function familyCard(family) {
   const zeilen = (family.bauten || []);
   const installiert = zeilen.filter((b) => b.installiert).length;
   const defekte = zeilen.filter((b) => b.defekt).length;
-  const offen = installiert > 0 || defekte > 0 || zeilen.length <= 2;
+  // offen, wenn das Modell installiert, kaputt oder als Datei gefunden ist — nur
+  // beschreibungstextliche Familien (Titel, by, HF-Link) bleiben zu (27.12.2026, Benutzer)
+  const offen = installiert > 0 || defekte > 0 || zeilen.some((b) => b.gefunden)
+                || zeilen.length <= 2;
 
   const kopf = document.createElement("div");
   kopf.className = "fam-kopf";
@@ -713,7 +716,8 @@ function familyCard(family) {
 
 function groupBlock(hersteller, family, bauten) {
   // one maker inside a family (Unsloth, Kujirachan, ISTA-DASLab …): a quiet section label,
-  // foldable; a group with an installed or broken model opens by itself, the rest starts folded
+  // foldable; a group with an installed, broken or found model opens by itself,
+  // the rest starts folded
   const block = document.createElement("div");
   block.className = "fam-gruppe";
   const kopf = document.createElement("div");
@@ -740,7 +744,8 @@ function groupBlock(hersteller, family, bauten) {
   const inhalt = document.createElement("div");
   for (const bau of bauten) inhalt.appendChild(modelRow(bau, family));
   block.appendChild(inhalt);
-  const offen = installiert > 0 || defekte > 0 || bauten.length <= 2;
+  const offen = installiert > 0 || defekte > 0 || bauten.some((b) => b.gefunden)
+                || bauten.length <= 2;
   if (bauten.length > 2) {
     kopf.classList.add("klappbar");
     foldableHead(kopf, inhalt, pfeil, offen);
