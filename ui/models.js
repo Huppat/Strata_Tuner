@@ -618,11 +618,11 @@ function layoutRender() {
       const answer = await ask("/api/models/layout", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ aktion: "ausfuehren" }) });
-      notice(t("ui.layout.done", { zahl: String(answer.verschoben || 0) }));
-      layoutPlan = null;
-      layoutRender();          // the card must vanish with the finished plan — user (28.12.2026)
-      await redraw();
-      autoCheck();
+      // the user (28.12.2026): reload the page when the run ends — the fresh page shows the
+      // done message and every card in its new state; sessionStorage carries the message over
+      // the reload
+      sessionStorage.setItem("layout-done", String(answer.verschoben || 0));
+      window.location.reload();
     } catch (errors) { notice(errors.message); button.disabled = false; }
   });
   field.append(button);
@@ -1361,4 +1361,9 @@ lexiconLoad().then(async () => {
   if (lastReport && lastReport.install && lastReport.install.laufend) pollSet();
   autoCheck();
   layoutLoad();
+  const fertig = sessionStorage.getItem("layout-done");
+  if (fertig !== null) {
+    sessionStorage.removeItem("layout-done");
+    notice(t("ui.layout.done", { zahl: fertig }));
+  }
 });
