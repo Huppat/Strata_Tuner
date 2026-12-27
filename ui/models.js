@@ -620,6 +620,7 @@ function layoutRender() {
         body: JSON.stringify({ aktion: "ausfuehren" }) });
       notice(t("ui.layout.done", { zahl: String(answer.verschoben || 0) }));
       layoutPlan = null;
+      layoutRender();          // the card must vanish with the finished plan — user (28.12.2026)
       await redraw();
       autoCheck();
     } catch (errors) { notice(errors.message); button.disabled = false; }
