@@ -15,6 +15,7 @@ Das Skript benutzt nur die Python-Standardbibliothek. Strata und Python 3 werden
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -177,6 +178,23 @@ StartupNotify=false
     say(f"Desktop-Starter: {desktop_file}")
 
 
+def fern_commit() -> str:
+    """Der aktuelle Stand von `main` auf GitHub; leer, wenn GitHub nicht antwortet.
+
+    Der Helfer vergleicht seinen eigenen Stand mit diesem Zweigpunkt — die Standdatei im
+    Datenordner sagt ihm, welcher das war. Ohne diese Datei bliebe der Update-Knopf nach
+    jeder frischen Installation rot (Benutzer, 27.12.2026)."""
+    anfrage = urllib.request.Request(
+        f"https://api.github.com/repos/{REPOSITORY}/commits/main",
+        headers={"User-Agent": "Strata-Tuner-Installer",
+                 "Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(anfrage, timeout=30) as antwort:
+            return str(json.loads(antwort.read().decode("utf-8", "replace")).get("sha") or "")
+    except (urllib.error.URLError, OSError, ValueError):
+        return ""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Installiert den Strata Tuner")
     parser.add_argument("--directory", help="Zielordner ohne Dialog (für Tests und Skripte)")
@@ -205,6 +223,14 @@ def main() -> int:
             # so erkennt das Start-Icon den alten Helfer danach wieder und kann ihn neu starten.
             shutil.copytree(source, target, ignore=ignore_files, dirs_exist_ok=True)
             (target / "start.sh").chmod(0o755)
+            # Die Standdatei des Selbstupdates: sie merkt den Zweigpunkt dieses Pakets, damit der
+            # Helfer später „aktuell" meldet — nicht nur beim Installer, auch beim Selbstupdate
+            # schreibt derselbe Weg die Datei (Benutzer, 27.12.2026).
+            stand = fern_commit()
+            if stand:
+                (target / "daten").mkdir(exist_ok=True)
+                (target / "daten" / "selbstupdate.json").write_text(
+                    json.dumps({"commit": stand}), encoding="utf-8")
             if not args.no_desktop:
                 install_desktop(target)
     except (OSError, ValueError, zipfile.BadZipFile, urllib.error.URLError) as exc:
