@@ -1392,6 +1392,7 @@
  "ui.lan.short": "Show a configuration and restart Strata. Nothing is written.",
  "ui.lan.title": "Strata Tuner — LAN",
  "ui.lan.tuner_not_reachable": "start the LAN tuner on this computer first",
+ "ui.layout.ask": "Move these files and folders and rewrite the paths in the start files? Nothing starts by itself, and each config keeps a copy of its old version.",
  "ui.layout.button": "Reorganize folders",
  "ui.layout.done": "the folders are sorted: {zahl} files moved, the configs point to the new places",
  "ui.layout.dup": "a copy of the same file stands in another folder — it is removed",
