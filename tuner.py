@@ -579,6 +579,9 @@ def models_state() -> dict:
                          "hf": list(spec.get("hf") or []), "bauten": bauten})
 
     defekte = []
+    # Die fremden Paket-Referenzen aller Modelle in einem Durchgang — je Modell die
+    # Config-Liste neu zu lesen, kostet auf der Seite zwanzig Sekunden (27.12.2026).
+    fremde_packs = strata_io.alle_pack_ordner()
     for datensatz in installiert:
         name = str(datensatz["modellname"])
         zuordnung = andere_namen.get(name)
@@ -588,7 +591,7 @@ def models_state() -> dict:
                                       values={"zahl": datensatz["fehlend"]}))
         # Die Paket-Metadaten auf dem Laufwerk kennen manchmal Pfade von einem anderen System
         # (anderer Mountpunkt, umgezogener Ordner) — die Größenprüfung sieht das nicht.
-        packs = strata_io.pack_ausstaende(name)
+        packs = fremde_packs.get(name) or {}
         if packs:
             gruende.append(language.t("helper.model_pack_foreign",
                                       values={"zahl": sum(len(w) for w in packs.values())}))

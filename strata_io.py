@@ -3891,22 +3891,6 @@ def pfad_anwenden(name: str, *, suche: dict[str, Any] | None = None) -> dict[str
             "dateien": geaendert}
 
 
-def _pack_ordner(name: str) -> list[str]:
-    """Die Paket-Ordner, die die Configs eines Modells nennen: das --pack-Argument und das
-    pack-Feld. Die Ordner enthalten die Metadaten, die auf Modell- und Paketdateien zeigen."""
-    out: list[str] = []
-    for p in _dateien_eines_modells(name):
-        data = _load(p)
-        for schüssel in ("args", "user_args"):
-            folgen = data.get(schüssel) or []
-            for lauf, token in enumerate(folgen):
-                if str(token) == "--pack" and lauf + 1 < len(folgen):
-                    out.append(str(folgen[lauf + 1]))
-        if isinstance(data.get("pack"), str) and data.get("pack"):
-            out.append(str(data["pack"]))
-    return list(dict.fromkeys(out))
-
-
 def _pfad_werte(daten: Any) -> list[str]:
     """Alle absoluten Pfad-Werte in einer JSON-Struktur (die Referenzen der Paket-Metadaten)."""
     out: list[str] = []
@@ -3922,24 +3906,84 @@ def _pfad_werte(daten: Any) -> list[str]:
     return out
 
 
+def _pack_ordner_aus_datei(pfad: Path) -> list[str]:
+    """Die Paket-Ordner einer einzelnen Config-Datei: das --pack-Argument und das pack-Feld."""
+    data = _load(pfad)
+    out: list[str] = []
+    for schüssel in ("args", "user_args"):
+        folgen = data.get(schüssel) or []
+        for lauf, token in enumerate(folgen):
+            if str(token) == "--pack" and lauf + 1 < len(folgen):
+                out.append(str(folgen[lauf + 1]))
+    if isinstance(data.get("pack"), str) and data.get("pack"):
+        out.append(str(data["pack"]))
+    return out
+
+
+def _pack_ordner(name: str) -> list[str]:
+    """Die Paket-Ordner, die die Configs eines Modells nennen: das --pack-Argument und das
+    pack-Feld. Die Ordner enthalten die Metadaten, die auf Modell- und Paketdateien zeigen."""
+    out: list[str] = []
+    for p in _dateien_eines_modells(name):
+        out += _pack_ordner_aus_datei(p)
+    return list(dict.fromkeys(out))
+
+
+def _pack_ausstaende_ordner(ordner: str) -> list[str]:
+    """Fehlende Referenzen eines einzelnen Paketordners: Pfade, die seine Metadaten-Dateien
+    zeigen und die dieser Rechner nicht hat."""
+    basis = Path(ordner)
+    if not basis.is_dir():
+        return []
+    fehlt: list[str] = []
+    for json_datei in sorted(basis.glob("*.json")):
+        try:
+            daten = json.loads(json_datei.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for wert in _pfad_werte(daten):
+            if not Path(wert).exists() and wert not in fehlt:
+                fehlt.append(wert)
+    return fehlt
+
+
+def alle_pack_ordner() -> dict[str, dict[str, list[str]]]:
+    """Die fremden Paket-Referenzen aller Modelle in einem Durchgang:
+    {Modellname: {Paketordner: fehlende Referenzen}}. Jede Config-Datei und jeder
+    Paketordner wird genau einmal gelesen — die Seite darf nicht je Modell die ganze
+    Config-Liste von vorn lesen (20 Sekunden für zehn Modelle waren das, 27.12.2026)."""
+    packje: dict[str, list[str]] = {}
+    for k in configs():
+        modell = str(k.get("modell") or "")
+        pfad = str(k.get("pfad") or "")
+        if modell and pfad and Path(pfad).is_file():
+            packje.setdefault(modell, []).extend(_pack_ordner_aus_datei(Path(pfad)))
+    for modellname, datensatz in _install_records().items():
+        if datensatz.get("_datei"):
+            p = INSTALL_FOLDER / f"strata-{datensatz['_datei']}.json"
+            if p.is_file():
+                packje.setdefault(str(modellname), []).extend(_pack_ordner_aus_datei(p))
+    geprüfte: dict[str, list[str]] = {}
+    out: dict[str, dict[str, list[str]]] = {}
+    for modell, ordner in packje.items():
+        stand: dict[str, list[str]] = {}
+        for ordner in dict.fromkeys(ordner):
+            if ordner not in geprüfte:
+                geprüfte[ordner] = _pack_ausstaende_ordner(ordner)
+            if geprüfte[ordner]:
+                stand[ordner] = geprüfte[ordner]
+        if stand:
+            out[modell] = stand
+    return out
+
+
 def pack_ausstaende(name: str) -> dict[str, list[str]]:
     """Was die Paket-Metadaten eines Modells referenzieren, aber dieser Rechner nicht hat:
     {Paketordner: fehlende Referenzen}. Ein so gebauter Lauf ist von einem anderen System
     oder aus einem umgezogenen Ordner gekommen — lesend, keine Änderung."""
     stand: dict[str, list[str]] = {}
     for ordner in _pack_ordner(name):
-        basis = Path(ordner)
-        if not basis.is_dir():
-            continue
-        fehlt: list[str] = []
-        for json_datei in sorted(basis.glob("*.json")):
-            try:
-                daten = json.loads(json_datei.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
-            for wert in _pfad_werte(daten):
-                if not Path(wert).exists() and wert not in fehlt:
-                    fehlt.append(wert)
+        fehlt = _pack_ausstaende_ordner(ordner)
         if fehlt:
             stand[ordner] = fehlt
     return stand
