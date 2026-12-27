@@ -75,10 +75,10 @@ def main() -> int:
         (grund / "ornith-122b").mkdir()          # leer, aber Familienname: fällt
         (grund / "trunk40-UD-Q8_K_XL.gguf").write_bytes(b"x" * 2_000_000)   # ambiguous name:
         (grund / "Qwen-Image-2.1").mkdir()       # two families share this build name
-        (grund / "strata-inkling-2-mini").mkdir()          # already clean maker folder …
+        (grund / "strata-inkling-2-mini").mkdir()          # old maker folder (old rule) …
         (grund / "strata-inkling-2-mini" / "Inkling-2-Mini-SQ-10.strata").write_bytes(
-            b"x" * 2_000_000)                                          # … and its side file
-        (grund / "inkling-2-mini").mkdir()                            # waits in the old one
+            b"x" * 2_000_000)                              # … merges into the plain folder
+        (grund / "inkling-2-mini").mkdir()                 # the plain family folder wins
         (grund / "inkling-2-mini" / "tokenizer.json").write_bytes(b"x" * 1000)
         (grund / "Qwen-Image-2.1" / "text_encoder").mkdir()
 
@@ -117,8 +117,11 @@ def main() -> int:
             fund(f"mmproj zieht nicht in den Familienordner: {hilfs}")
         if not any(v.endswith("expert-profile-40x256.bin") for v in hilfs):
             fund(f"Expert-Profil zieht nicht mit: {hilfs}")
-        if hilfs.get("inkling-2-mini/tokenizer.json") != "strata-inkling-2-mini/tokenizer.json":
-            fund(f"Tokenizer zieht nicht in den vorhandenen Familienordner: {hilfs}")
+        if hilfs.get("inkling-2-mini/tokenizer.json") is not None:
+            fund(f"Tokenizer zieht aus dem eigenen Familienordner um: {hilfs}")
+        if hilfs.get("strata-inkling-2-mini/Inkling-2-Mini-SQ-10.strata") != \
+                "inkling-2-mini/Inkling-2-Mini-SQ-10.strata":
+            fund(f"der Maker-Altordner wird nicht zusammengef\u00fchrt: {hilfs}")
         if any("Qwen-Image" in z for z in zuege):
             fund(f"das Bildmodell wird in einen Familienordner geschoben: {zuege}")
         if any("DMTP5" in z for z in zuege) or any("DMTP5" in h for h in hilfs):
@@ -135,10 +138,13 @@ def main() -> int:
             fund("die doppelte Kopie steht noch")
         if zweit.exists():
             fund(f"der Zweitordner ist nicht getilgt: {list(zweit.iterdir())}")
-        if (grund / "inkling-2-mini").exists():
-            fund("der alte Inkling-Ordner ist nicht getilgt")
-        if not (grund / "strata-inkling-2-mini" / "tokenizer.json").is_file():
-            fund("das Tokenizer-Beiwerk fehlt im Familienordner")
+        if (grund / "strata-inkling-2-mini").exists():
+            fund(f"der Maker-Altordner ist nicht getilgt: "
+                 f"{list((grund / 'strata-inkling-2-mini').iterdir())}")
+        if not (grund / "inkling-2-mini" / "tokenizer.json").is_file():
+            fund("das Tokenizer-Beiwerk fehlt im eigenen Familienordner")
+        if not (grund / "inkling-2-mini" / "Inkling-2-Mini-SQ-10.strata").is_file():
+            fund("die SQ-10-Datei zog nicht in den alten Familienordner")
         if not (grund / "unsloth-qwen4-35b-a3b" / "mtp-rt-blk40" / "dense.bin").is_file():
             fund("der Beiwerk-Ordner mtp-rt-blk40 zog nicht mit")
         if not (grund / "unsloth-qwen4-35b-a3b" / "mmproj-BF16.gguf").is_file():

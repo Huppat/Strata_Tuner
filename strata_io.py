@@ -4410,12 +4410,15 @@ def model_funde(ordner_list: list[str], menue: dict[str, Any]) -> dict[str, Any]
 #: "the folder holds more than one model"). Clean folders stay where they are.
 def _maker_slug(geber: str) -> str:
     """Der Ordnername des Herausgebers: klein, mit Bindestrich (Benutzer, 28.12.2026:
-    `unsloth-qwen4-35b-a3b`, `ista-daslab-qwen4-35b-a3b`, `ukisai-qwen4-35b-a3b`)."""
+    `unsloth-qwen4-35b-a3b`, `ista-daslab-qwen4-35b-a3b`, `ukisai-qwen4-35b-a3b`).
+    Strata-eigene Packs bleiben ohne Präfix — Strata ist die Engine, nicht der Hersteller
+    (Benutzer, 28.12.2026: „Nemo-Chonk ist doch schon die Familie. Man muss doch kein
+    Strata davor.“), also einfach `nemochonk` statt `strata-nemochonk`."""
     text = str(geber or "")
     for marker, slug in (("ISTA-DASLab", "ista-daslab"), ("GSQ-RCO", "ista-daslab"),
                          ("UkisAI", "ukisai"), ("Unsloth", "unsloth"),
                          ("Kujirachan", "kujirachan"), ("Meta", "meta"),
-                         ("Strata", "strata"), ("AtomicChat", "atomicchat"),
+                         ("Strata", ""), ("AtomicChat", "atomicchat"),
                          ("AngelSlim", "angelslim"), ("Abiray", "abiray"),
                          ("SC117", "sc117"), ("community", "community")):
         if marker.lower() in text.lower():
@@ -4601,16 +4604,40 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
         if _ist_sicht(fonds, menue):                   # Strata's own view: not a build of its own
             continue
         je_bau.setdefault((familie, modell), set()).add(stamm)
+    # the plain family folders that already stand under the chosen roots win: one model,
+    # one folder (user 28.12.2026: `nemochonk` stays, `strata-nemochonk` merges into it).
+    # A family that has real maker folders keeps them: the plain name only wins when the
+    # prefixed folders are old Strata leftovers (Strata itself is no maker, 28.12.2026).
+    familien_exact: dict[str, str] = {}
+    maker_kuerzel = {m for m in (_maker_slug(str(g)) for g in geber_fuer.values()) if m}
+    for gewaehlt in ordner_list:
+        try:
+            kinder = sorted(Path(str(gewaehlt)).iterdir())
+        except OSError:
+            continue
+        for kind in kinder:
+            if not kind.is_dir() or str(kind) in gemischt:
+                continue
+            for f in menue:
+                if kind.name.lower() == str(f).lower() and not any(
+                        k.name.lower() == f"{m}-{str(f).lower()}"
+                        for k in kinder for m in maker_kuerzel):
+                    familien_exact.setdefault(str(f), str(kind))
     for (familie, modell, stamm), fonds in sorted(gruppen.items()):
         if any(name == familie or name.startswith(familie + "-") for name in dienende):
             uebersprungen.append({"ordner": fonds[0]["ordner"], "grund": "model is serving",
                                   "familie": familie})
             continue
+        maker = _maker_slug(geber_fuer.get((familie, modell), ""))
         ist_sicht = _ist_sicht(fonds, menue)
         ort = {str(f["ordner"]) for f in fonds}
-        if not ist_sicht and not (ort & gemischt or len(ort) > 1):
+        alt = familien_exact.get(str(familie))
+        # a group that stands outside the plain family folder of its family is not clean:
+        # `strata-nemochonk` merges back into `nemochonk` (28.12.2026)
+        verschleppt = bool(alt) and any(Path(o) != Path(alt)
+                                        and Path(alt) not in Path(o).parents for o in ort)
+        if not ist_sicht and not verschleppt and not (ort & gemischt or len(ort) > 1):
             continue                                   # the folder is already clean
-        maker = _maker_slug(geber_fuer.get((familie, modell), ""))
         grund = None
         for gewaehlt in ordner_list:
             pfad = Path(str(gewaehlt))
@@ -4619,7 +4646,8 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                 break
         if grund is None:
             grund = Path(sorted(ort)[0]).parent
-        familie_ordner = grund / f"{maker}-{familie}" if maker else grund / familie
+        familie_ordner = (Path(alt) if alt else
+                          grund / f"{maker}-{familie}" if maker else grund / familie)
         bau_ordner = modell.lower()
         if len(je_bau.get((familie, modell)) or ()) > 1:
             kurz = re.sub(rf"^{re.escape(familie.lower())}[-_.]", "", stamm)
@@ -4671,25 +4699,37 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
             betroffen.add(f"{familie}-{modell.lower()}")
 
     # the family folders that already stand under the chosen roots are destinations too:
-    # a side file in an old mixed folder belongs into the maker folder of its family even
-    # when that family's own groups did not move (28.12.2026: nemochonk/tokenizer)
+    # a side file in an old mixed folder belongs into the family folder even when that
+    # family's own groups did not move (28.12.2026: nemochonk/tokenizer). The plain
+    # family name wins over a maker-prefixed folder.
     for gewaehlt in ordner_list:
         grund = Path(str(gewaehlt))
         try:
             kinder = sorted(grund.iterdir())
         except OSError:
             continue
-        for kind in kinder:
-            name = kind.name.lower()
-            if kind.is_dir() and any(name.endswith("-" + str(f).lower()) for f in menue):
-                familie = next(str(f) for f in menue if name.endswith("-" + str(f).lower()))
-                familien_ordner.setdefault(familie, str(kind))
+        for genau in (True, False):        # plain family name first, prefixed only as fallback
+            for kind in kinder:
+                name = kind.name.lower()
+                if not kind.is_dir() or str(kind) in gemischt:
+                    continue
+                for f in menue:
+                    if (name == str(f).lower() if genau
+                            else name.endswith("-" + str(f).lower())):
+                        if genau and any(k.name.lower() == f"{m}-{str(f).lower()}"
+                                         for k in kinder for m in maker_kuerzel):
+                            continue       # real maker folders keep the lead
+                        familien_ordner.setdefault(str(f), str(kind))
 
     # 2. Hilfsdateien: was in einem aufgelösten Ordner übrig bleibt (mmproj, MTP,
     #     Expert-Profil, Tokenizer-Beiwerk) und zu keiner Modellgruppe gehört, zieht in den
     #     Familienordner daneben; was zu keiner sortierten Familie paßt, bleibt stehen.
     hilfs: list[dict[str, str]] = []
     bewegt = {str(Path(z["von"])) for z in zuege}
+    # folders the plan empties (model groups moved out, duplicates dropped): their side
+    # files sort through to the family folder even when the folder carries its name
+    quellen = {str(Path(str(z["von"])).parent) for z in zuege} | \
+              {str(Path(str(d.get("pfad") or "")).parent) for d in dubletten}
     muster = ("mmproj", "expert-profile", "dflash", "dspark", "tokenizer")
     aux_ordner = set(gemischt) | {str(Path(str(z["von"])).parent) for z in zuege}
     for gewaehlt in ordner_list:        # alte Mischordner mit Familiennamen mitnehmen: sie
@@ -4711,12 +4751,19 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
             familie = max((str(f) for f in menue
                            if pfad.name.lower() == str(f).lower()
                            or pfad.name.lower().endswith("-" + str(f).lower())), default="")
-        # a maker folder (maker slug + family) that is not mixed holds its side files where
-        # they stand; an old mixed folder of the same family name keeps being sorted through
-        if ort not in gemischt:
+        plain = familien_exact.get(str(familie)) if familie else ""
+        # an old maker-prefixed folder beside the plain family folder of the same family
+        # merges into it: one model, one folder (user 28.12.2026: Strata is the engine,
+        # not a maker — `strata-nemochonk` goes back into `nemochonk`)
+        zusammen = bool(plain) and plain != ort and pfad.name.lower().endswith(
+            "-" + str(familie).lower())
+        # a family folder (plain name, or maker slug + family) that is not mixed and not
+        # emptied by this plan holds its side files where they stand; an old mixed folder
+        # keeps being sorted through
+        if ort not in gemischt and ort not in quellen and not zusammen:
             maker_kuerzel = {_maker_slug(str(g)) for g in geber_fuer.values() if str(g)}
-            if any(pfad.name.lower() == f"{m}-{str(f).lower()}"
-                   for m in maker_kuerzel for f in menue):
+            if any(pfad.name.lower() == (f"{m}-{str(f).lower()}" if m else str(f).lower())
+                   for m in maker_kuerzel | {""} for f in menue):
                 continue
         try:
             dateien = sorted(pfad.iterdir())
@@ -4725,13 +4772,20 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
         for datei in dateien:
             if (not datei.is_file() and not datei.is_dir()) or str(datei) in bewegt:
                 continue
+            if datei.is_dir():                      # empty leftovers (build folders that
+                try:                                # moved out) stay: the drop step
+                    next(datei.iterdir())           # removes them anyway
+                except StopIteration:
+                    continue
             nied = datei.name.lower()
-            if not (any(w in nied for w in muster)
-                    or re.search(r"(^|[-_.\s])mtp([-_.\s]|\d|$)", nied)):
+            if not zusammen and not (any(w in nied for w in muster)
+                                      or re.search(r"(^|[-_.\s])mtp([-_.\s]|\d|$)", nied)):
                 continue
             if str(datei) in laufende_pfade:         # the serving model keeps its places
                 continue
             ziel_ordner, verweiser = _beeiwerk_ziel_ordner(str(datei), familie, familien_ordner)
+            if zusammen:                            # everything in the old folder goes up
+                ziel_ordner = plain
             if ziel_ordner is None:
                 if familie:                # only report when a family was actually named
                     uebersprungen.append({"ordner": ort, "grund": "no sorted family folder",
@@ -4770,7 +4824,8 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
         try:
             rest = [p for p in pfad.iterdir()
                     if str(p) not in weg
-                    and not p.name.lower().endswith((".done", ".prepared.json", ".log"))]
+                    and not p.name.lower().endswith((".done", ".prepared.json", ".log"))
+                    and not (p.is_dir() and not any(p.iterdir()))]
         except OSError:
             continue
         if not rest:
