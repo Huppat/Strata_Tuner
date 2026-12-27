@@ -65,9 +65,16 @@ def main() -> int:
             for name in namen:
                 (ordner / name).write_bytes(b"x" * 2_000_000)
         (zweit / "Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf.done").write_text("x")
+        (zweit / "mtp-rt-blk40").mkdir()            # Beiwerk-Ordner: zieht mit, Ordner fällt
+        (zweit / "mtp-rt-blk40" / "dense.bin").write_bytes(b"x" * 1000)
         vorbereitet = gemischt / "prepared" / "UD-Q8_K_XL"
         vorbereitet.mkdir(parents=True)
         (vorbereitet / "trunk40-UD-Q8_K_XL.gguf").write_bytes(b"x" * 2_000_000)
+        (grund / "llama-kv-cache").mkdir()
+        (grund / "tmp").mkdir()
+        (grund / "ornith-122b").mkdir()          # leer, aber Familienname: fällt
+        (grund / "Qwen-Image-2.1").mkdir()
+        (grund / "Qwen-Image-2.1" / "text_encoder").mkdir()
 
         # 1. dienende Familie: kein Zug für sie, Grund in uebersprungen
         plan = strata_io.layout_plan([str(grund), str(gemischt)], MENUE,
@@ -119,6 +126,8 @@ def main() -> int:
             fund("die doppelte Kopie steht noch")
         if zweit.exists():
             fund(f"der Zweitordner ist nicht getilgt: {list(zweit.iterdir())}")
+        if not (grund / "unsloth-qwen4-35b-a3b" / "mtp-rt-blk40" / "dense.bin").is_file():
+            fund("der Beiwerk-Ordner mtp-rt-blk40 zog nicht mit")
         if not (grund / "unsloth-qwen4-35b-a3b" / "mmproj-BF16.gguf").is_file():
             fund("mmproj nicht im Familienordner")
         if not (grund / "unsloth-qwen4-35b-a3b" / "ud-q8_k_xl" / "trunk40-UD-Q8_K_XL.gguf").is_file():
@@ -127,6 +136,11 @@ def main() -> int:
             fund(f"das prepared-Gerüst ist nicht getilgt: {list(vorbereitet.iterdir())}")
         if (gemischt / "prepared").exists():
             fund("der prepared-Ordner selbst ist nicht getilgt")
+        if not (grund / "llama-kv-cache").is_dir() or not (grund / "tmp").is_dir() \
+                or not (grund / "Qwen-Image-2.1" / "text_encoder").is_dir():
+            fund(f"leere Platzhalterordner wurden getilgt: {sorted(p.name for p in grund.iterdir())}")
+        if (grund / "ornith-122b").exists():
+            fund("der leere Familienordner wurde nicht getilgt")
 
         # 4. derselbe Stand noch einmal geprüft: jetzt sauber, keine Züge mehr
         plan = strata_io.layout_plan([str(grund)], MENUE)

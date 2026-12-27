@@ -3883,7 +3883,8 @@ def _pfad_stellen(data: dict[str, Any]) -> list[str]:
             text = str(token)
             if ("/" in text or "\\" in text) and not text.startswith("--") and text not in werte:
                 werte.append(text)
-    for schüssel in ("tokenizer", "exe", "cwd", "model", "pack", "mtp", "draft_model"):
+    for schüssel in ("tokenizer", "exe", "cwd", "model", "pack", "mtp", "qwen4_mtp",
+                     "draft_model"):
         text = data.get(schüssel)
         if isinstance(text, str) and ("/" in text or "\\" in text) and text not in werte:
             werte.append(text)
@@ -3933,7 +3934,8 @@ def _wege_ersetzen(data: dict[str, Any], tausche: dict[str, str]) -> list[str]:
             if neu:
                 listing[i] = neu
                 geändert.append(str(token))
-    for schüssel in ("tokenizer", "exe", "cwd", "model", "pack", "mtp", "draft_model"):
+    for schüssel in ("tokenizer", "exe", "cwd", "model", "pack", "mtp", "qwen4_mtp",
+                     "draft_model"):
         alt = data.get(schüssel)
         if not isinstance(alt, str):
             continue
@@ -4421,6 +4423,39 @@ def _ist_sicht(fonds: list[dict[str, Any]], menue: dict[str, Any]) -> bool:
                for f in fonds)
 
 
+def _beeiwerk_ziel_ordner(aux_pfad: str, familie: str,
+                          familien_ordner: dict[str, str]) -> tuple[str | None, str]:
+    """Wohin ein Beiwerk (Datei oder Ordner) zieht: neben das Modell, das in einer Config auf
+    es zeigt (28.12.2026: `mtp-rt-blk40` der ukisai Config), sonst der Familienordner. Kein
+    Ziel, wenn beides fehlt. Dazu der Modellname der verweisenden Config (leer, wenn keine
+    verweist) — nach dem Umzug muß genau diese Config auf den neuen Ort geheilt werden."""
+    try:
+        configs = list(RUN_FOLDER.glob("*.json")) + list(INSTALL_FOLDER.glob("*.json"))
+    except OSError:
+        configs = []
+    for cfg in configs:
+        try:
+            data = json.loads(cfg.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+
+        def wege(d: Any) -> list[str]:
+            if isinstance(d, dict):
+                return [w for v in d.values() for w in wege(v)]
+            if isinstance(d, list):
+                return [w for v in d for w in wege(v)]
+            return [str(d)] if isinstance(d, str) else []
+        alle_wege = wege(data)
+        if aux_pfad not in alle_wege:
+            continue
+        modell = str(data.get("model_name") or cfg.stem.removeprefix("strata-"))
+        for weg in alle_wege:
+            if weg.endswith((".gguf", ".strata")) and Path(weg).is_file() and weg != aux_pfad:
+                return str(Path(weg).parent), modell
+        break
+    return familien_ordner.get(familie), ""
+
+
 def _dateien_gleich(a: Path, b: Path) -> bool:
     """Identische Dateien: gleiche Größe, gleicher Kopf- und Schwanzstück-Hash. Ein kompletter
     Hash wäre bei 40-GB-Dateien zu langsam; die Prüfstücke gegen Betrug sind hier nicht nötig —
@@ -4483,8 +4518,14 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
             daten = json.loads(Path(str(lauf.get("config") or "")).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass
-        for feld in ("args", "user_args"):
-            laufende_pfade.update(str(w) for w in (daten.get(feld) or []) if str(w).startswith("/"))
+
+        def wege(d: Any) -> list[str]:
+            if isinstance(d, dict):
+                return [w for v in d.values() for w in wege(v)]
+            if isinstance(d, list):
+                return [w for v in d for w in wege(v)]
+            return [str(d)] if isinstance(d, str) else []
+        laufende_pfade.update(w for w in wege(daten) if w.startswith("/"))
 
     gruppen: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
     for fund in funde:
@@ -4600,30 +4641,57 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
     hilfs: list[dict[str, str]] = []
     bewegt = {str(Path(z["von"])) for z in zuege}
     muster = ("mmproj", "expert-profile", "dflash", "dspark", "tokenizer")
-    for ort in sorted(gemischt):
+    aux_ordner = set(gemischt) | {str(Path(str(z["von"])).parent) for z in zuege}
+    for gewaehlt in ordner_list:        # alte Mischordner mit Familiennamen mitnehmen: sie
+        grund = Path(str(gewaehlt))    # haben nach dem Umzug oft nur noch Beiwerk
+        if not grund.is_dir():
+            continue
+        for wurzel, _, _ in os.walk(grund):
+            if len(Path(wurzel).parents) - len(grund.parents) > 2:
+                continue
+            name = Path(wurzel).name.lower()
+            if any(name == str(f).lower() or name.endswith("-" + str(f).lower()) for f in menue):
+                aux_ordner.add(str(Path(wurzel)))
+    for ort in sorted(aux_ordner):
         pfad = Path(ort)
         if not pfad.is_dir():
             continue
         familie = max((f for f in familien_ordner if f in ort.lower()), key=len, default="")
+        if not familie:
+            familie = max((str(f) for f in menue
+                           if pfad.name.lower() == str(f).lower()
+                           or pfad.name.lower().endswith("-" + str(f).lower())), default="")
         try:
             dateien = sorted(pfad.iterdir())
         except OSError:
             continue
         for datei in dateien:
-            if not datei.is_file() or str(datei) in bewegt:
+            if (not datei.is_file() and not datei.is_dir()) or str(datei) in bewegt:
                 continue
             nied = datei.name.lower()
             if not (any(w in nied for w in muster)
                     or re.search(r"(^|[-_.\s])mtp([-_.\s]|\d|$)", nied)):
                 continue
-            if not familie:
-                uebersprungen.append({"ordner": ort, "grund": "no sorted family folder",
-                                      "familie": ""})
+            if str(datei) in laufende_pfade:         # the serving model keeps its places
                 continue
-            ziel_pfad = str(Path(familien_ordner[familie]) / datei.name)
+            ziel_ordner, verweiser = _beeiwerk_ziel_ordner(str(datei), familie, familien_ordner)
+            if ziel_ordner is None:
+                uebersprungen.append({"ordner": ort, "grund": "no sorted family folder",
+                                      "familie": familie})
+                continue
+            if verweiser:            # the config that shows at this sidecar must be healed
+                betroffen.add(verweiser)
+            ziel_pfad = str(Path(ziel_ordner) / datei.name)
+            if ziel_pfad == str(datei):              # already next to its model
+                continue
+            if Path(ziel_pfad).exists():             # something already stands at the target
+                uebersprungen.append({"ordner": ort, "grund": "a file or folder stands at the target",
+                                      "familie": familie})
+                continue
             vorher = next((h for h in hilfs if h["nach"] == ziel_pfad), None)
-            if vorher:                       # the same sidecar name stands in two folders
-                if _dateien_gleich(Path(vorher["von"]), datei):
+            if vorher:                               # the same name stands in two folders
+                if datei.is_file() and Path(vorher["von"]).is_file() \
+                        and _dateien_gleich(Path(vorher["von"]), datei):
                     dubletten.append({"pfad": str(datei), "behalten": vorher["von"]})
                 continue
             hilfs.append({"von": str(datei), "nach": ziel_pfad})
@@ -4631,7 +4699,8 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
     # 3. Ordner, die nach dem Umzug leer sind: was nicht zieht und keine Markierung ist,
     #     bleibt zurück; nur Ordner, deren ganzer Inhalt wandert oder fällt, werden getilgt.
     quellen_ordner = ({str(Path(z["von"]).parent) for z in zuege} |
-                      {str(Path(str(d.get("pfad") or "")).parent) for d in dubletten})
+                      {str(Path(str(d.get("pfad") or "")).parent) for d in dubletten} |
+                      {str(Path(str(h["von"])).parent) for h in hilfs})
     weg = {str(Path(str(z["von"]))) for z in zuege} | \
           {str(Path(str(d.get("pfad") or ""))) for d in dubletten} | \
           {str(Path(str(h["von"]))) for h in hilfs}
@@ -4648,10 +4717,15 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
             continue
         if not rest:
             leer.append(ort)
-    # Ordner, die nur noch aus getilgten Ordnern bestehen (Strata's `prepared/` Gerüst), fallen
+    # Ordner, die nur noch aus getilgten Ordnern bestehen (Strata's `prepared/` Gerüst), fallen —
+    # aber nie über die gewählten Wurzelordner hinaus.
+    grund_ordner = {str(Path(str(g)).resolve()) for g in ordner_list}
     for ort in list(leer):
         vater = str(Path(ort).parent)
-        if vater in quellen_ordner or vater in leer:
+        if vater in quellen_ordner or vater in leer or vater in grund_ordner:
+            continue
+        if not any(Path(vater) != Path(g) and str(Path(vater)).startswith(g + "/")
+                   for g in grund_ordner):
             continue
         try:
             if leer and all(str(p) in leer for p in Path(vater).iterdir()):
@@ -4660,7 +4734,9 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
             pass
 
     # 4. Ordner, die kein Modell und keine Datei mehr haben (auch schon vor dem Plan leer),
-    #    fallen; nie der gewählte Wurzelordner selbst, nie ein Ziel, nie über zwei Ebenen.
+    #    fallen; nie der gewählte Wurzelordner selbst, nie ein Ziel, nie über zwei Ebenen —
+    #    und nur, wenn der Name nach einem Modellordner aussieht (Familienname aus dem Menü).
+    #    Leere Platzhalter wie `llama-kv-cache` oder `tmp` bleiben stehen.
     ziele = {str(Path(z["nach"]).parent) for z in zuege} | {str(Path(h["nach"]).parent) for h in hilfs}
     for gewaehlt in ordner_list:
         grund = Path(str(gewaehlt))
@@ -4669,6 +4745,10 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
         for wurzel, _, _ in os.walk(grund):
             pfad = Path(wurzel)
             if pfad == grund or len(pfad.parents) - len(grund.parents) > 2 or str(pfad) in ziele:
+                continue
+            if not any(pfad.name.lower() == str(f).lower()
+                       or pfad.name.lower().endswith("-" + str(f).lower())
+                       for f in menue):
                 continue
             try:
                 if not any(p.is_file() for p in pfad.rglob("*")):
@@ -4711,14 +4791,18 @@ def layout_ausfuehren(plan: dict[str, Any]) -> dict[str, Any]:
                     pass
     for zug in plan.get("hilfsdateien") or []:
         quelle, ziel = Path(str(zug["von"])), Path(str(zug["nach"]))
-        if quelle.is_file() and quelle != ziel:
+        if (quelle.is_file() or quelle.is_dir()) and quelle != ziel:
             ziel.parent.mkdir(parents=True, exist_ok=True)
             try:
                 os.replace(quelle, ziel)
                 verschoben += 1
-            except OSError as exc:
-                protokoll.append(f"{quelle.name}: {exc}")
-                fehlgeschlagen += 1
+            except OSError:
+                try:
+                    shutil.move(str(quelle), str(ziel))
+                    verschoben += 1
+                except OSError as exc:
+                    protokoll.append(f"{quelle.name}: {exc}")
+                    fehlgeschlagen += 1
     ziel_von_vorher = {str(Path(str(z["von"]))): str(z["nach"]) for z in plan.get("zuege") or []}
     for dublette in plan.get("dubletten") or []:
         pfad = Path(str(dublette.get("pfad") or ""))
