@@ -591,6 +591,10 @@ button.tuner-chip.rot { background: #f8e8e6; color: #b42318; border-color: #b423
 .model-sizes { font-size: 12px; opacity: .8; white-space: nowrap; text-align: right; }
 .model-aktionen { display: inline-flex; gap: 8px; justify-content: flex-end; }
 .model-aktionen button { font-size: 12px; padding: 6px 12px; }
+/* the start fields: serving chip, the model's start files as a small dropdown, Start button */
+.model-start { display: inline-flex; gap: 8px; align-items: center; }
+.model-start select { max-width: 190px; font-size: 12px; padding: 5px 8px; }
+.model-start .note { font-size: 12px; white-space: nowrap; margin: 0; }
 @media (max-width: 760px) {
   .model-row { grid-template-columns: minmax(0, 1fr) auto auto; }
   .model-about { grid-column: 1 / -1; -webkit-line-clamp: 2; }

@@ -184,6 +184,7 @@ async function modelDelete(name) {
     await frage("/api/models/delete", { method: "POST",
       body: JSON.stringify({ modellname: name, bestaetigt: true }) });
     notice(t("ui.delete.done", { name: name }));
+    STARTDATEIEN = null;
     await zeichne();
   } catch (errors) { notice(errors.message); }
 }
@@ -546,6 +547,12 @@ function rowButton(bau, family, report) {
     zeile.appendChild(checkButton(bau.installiert));
     const status = standChip(bau.installiert);
     if (status) zeile.appendChild(status);
+    // the start fields (dropdown of this model's start files + Start) fill in from the
+    // helper's list, which the page fetchs after rendering (27.12.2026, user)
+    const start = document.createElement("span");
+    start.className = "model-start";
+    start.dataset.modell = String(bau.installiert);
+    zeile.appendChild(start);
     const loeschen = document.createElement("button");
     loeschen.className = "secondary danger";
     loeschen.textContent = t("ui.model.delete");
@@ -555,7 +562,9 @@ function rowButton(bau, family, report) {
     zeile.appendChild(loeschen);
   }
   const downloadable = weger === "strata" || weger === "strata_name";
-  if (!bau.installiert && downloadable) {
+  if (!bau.installiert && downloadable && !bau.gefunden) {
+    // a found file has no Install button: the helper would set the very file up, so the
+    // green Setup button is the honest one here (27.12.2026, user)
     const einstand = document.createElement("button");
     einstand.className = "primary";
     einstand.textContent = t("ui.model.install");
@@ -826,6 +835,7 @@ function defektCard(report) {
             body: JSON.stringify({ modellname: eintrag.modellname }) });
           notice((er.meldungen || []).join(" "));
         } catch (errors) { notice(errors.message); ausbessern.disabled = false; }
+        STARTDATEIEN = null;
         await zeichne();
       });
       buttons.appendChild(ausbessern);
@@ -997,6 +1007,10 @@ function render(report) {
       const aktionen = document.createElement("span");
       aktionen.className = "model-aktionen";
       aktionen.appendChild(checkButton(datensatz.modellname));
+      const start = document.createElement("span");
+      start.className = "model-start";
+      start.dataset.modell = String(datensatz.modellname);
+      aktionen.appendChild(start);
       const loeschen = document.createElement("button");
       loeschen.className = "secondary danger";
       loeschen.textContent = t("ui.model.delete");
@@ -1007,6 +1021,9 @@ function render(report) {
     }
     halter.appendChild(card);
   }
+  // the start fields fill from the helper's list, fetched after the first render
+  startfelderFullen();
+  if (!STARTDATEIEN) startdateienLaden();
 }
 
 async function zeichne() {
@@ -1017,6 +1034,89 @@ async function zeichne() {
   }
 }
 
+// --------------------------------------------------------------------- start files (27.12.2026)
+// Installed models carry a Start button; when a model has more than one start file, the row
+// also shows a dropdown of them — the same files the options page lists, only the ones that
+// belong to this model. The helper answers in one call after the page has rendered, so the
+// page itself keeps answering in seconds (user).
+
+let STARTDATEIEN = null;   // {modelle: name -> start files, dienende: serving names}
+
+async function startdateienLaden() {
+  try {
+    STARTDATEIEN = await frage("/api/models/startdateien");
+  } catch (errors) {
+    STARTDATEIEN = STARTDATEIEN || { modelle: {}, dienende: [] };
+  }
+  startfelderFullen();
+}
+
+function startfelderFullen() {
+  for (const feld of document.querySelectorAll(".model-start")) startfeldFullen(feld);
+}
+
+function startfeldFullen(feld) {
+  feld.replaceChildren();
+  const name = feld.dataset.modell;
+  if (!STARTDATEIEN) {
+    const hinweis = document.createElement("span");
+    hinweis.className = "note";
+    hinweis.textContent = t("ui.model.start.loading");
+    feld.appendChild(hinweis);
+    return;
+  }
+  if ((STARTDATEIEN.dienende || []).includes(name)) {
+    const chip = document.createElement("span");
+    chip.className = "model-badge installiert";
+    chip.textContent = t("ui.model.serving");
+    feld.appendChild(chip);
+  }
+  const dateien = (STARTDATEIEN.modelle || {})[name] || [];
+  if (!dateien.length) {
+    const hinweis = document.createElement("span");
+    hinweis.className = "note";
+    hinweis.textContent = t("ui.model.start.no_file");
+    feld.appendChild(hinweis);
+    return;
+  }
+  let auswahl = null;
+  if (dateien.length > 1) {
+    // more than one start file: the running one is preselected, the others follow
+    auswahl = document.createElement("select");
+    for (const k of dateien) {
+      const option = document.createElement("option");
+      option.value = k.pfad;
+      option.textContent = k.anzeige + (k.laeuft ? " · " + t("ui.model.serving") : "");
+      option.title = k.pfad;
+      if (k.laeuft) option.selected = true;
+      auswahl.appendChild(option);
+    }
+    feld.appendChild(auswahl);
+  }
+  const knopf = document.createElement("button");
+  knopf.className = "primary";
+  knopf.textContent = t("ui.model.start");
+  knopf.disabled = Boolean(lastReport && lastReport.install && lastReport.install.laufend);
+  knopf.title = dateien.length > 1 ? t("ui.model.start.title") : dateien[0].pfad;
+  knopf.addEventListener("click", async () => {
+    const pfad = auswahl ? auswahl.value : dateien[0].pfad;
+    const datei = String(pfad).split("/").pop();
+    if (!window.confirm(t("ui.model.start.ask", { titel: name, datei: datei }))) return;
+    knopf.disabled = true;
+    knopf.textContent = t("ui.model.start.starts");
+    try {
+      await frage("/api/models/start", { method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ modellname: name, pfad: pfad }) });
+      notice(t("ui.model.start.done", { titel: name }));
+    } catch (errors) {
+      notice(errors.message);
+    }
+    await startdateienLaden();
+  });
+  feld.appendChild(kopf);
+}
+
 function pollSet() {
   if (poller) return;
   poller = setInterval(async () => {
@@ -1024,6 +1124,7 @@ function pollSet() {
     if (!(lastReport && lastReport.install && lastReport.install.laufend)) {
       clearInterval(poller);
       poller = null;
+      await startdateienLaden();   // the run wrote new start files: show them
     }
   }, 2000);
 }
@@ -1037,6 +1138,7 @@ $("refresh").addEventListener("click", async () => {
   $("refresh").disabled = true;
   try {
     await frage("/api/models/refresh", { method: "POST", body: "{}" });
+    STARTDATEIEN = null;
     await zeichne();
     notice("");
   } catch (errors) { notice(errors.message); }
@@ -1051,6 +1153,7 @@ $("repair-all").addEventListener("click", async () => {
       headers: { "content-type": "application/json" }, body: "{}" });
     notice((er.modelle || []).map((e) =>
       `${e.modellname}: ${(e.meldungen || []).join(" ")}`).join("; "));
+    STARTDATEIEN = null;
     await zeichne();
   } catch (errors) { notice(errors.message); }
   $("repair-all").disabled = false;

@@ -45,7 +45,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.22"
+FASSUNG = "0.1.23"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -1487,6 +1487,43 @@ def reparat_info(name: str) -> dict:
     return {}
 
 
+def model_startdateien() -> dict:
+    """Die Startdateien zu jedem installierten Modell — dieselben Einträge, die die Optionsseite
+    zeigt, nur nach Modellname sortiert: die Modellseite holt das nach dem Rendern und füllt
+    damit ihre Start-Auswahl. Gehört zu einem Modell keine Lauf-Config, ist die Installations-
+    datei selbst die eine Startdatei (27.12.2026, Benutzer)."""
+    eintraege = strata_io.configs(EXTRA_FOLDER)
+    dienende = sorted(strata_io._dienende_modellnamen())
+    modelle: dict[str, list[dict[str, Any]]] = {}
+    for name, daten in strata_io._install_records().items():
+        dateien = [{"pfad": str(k["pfad"]), "anzeige": str(k.get("anzeige") or ""),
+                    "port": k.get("port"), "laeuft": bool(k.get("laeuft"))}
+                   for k in eintraege if str(k.get("modell") or "") == name and k.get("pfad")]
+        if not dateien:
+            datei = strata_io.INSTALL_FOLDER / f"strata-{daten.get('_datei') or name}.json"
+            if datei.is_file():
+                dateien = [{"pfad": str(datei), "anzeige": name,
+                            "port": daten.get("port"), "laeuft": name in dienende}]
+        modelle[name] = dateien
+    return {"modelle": modelle, "dienende": dienende}
+
+
+def model_dienen(name: str, pfad: str) -> dict:
+    """Ein installiertes Modell direkt von der Modellseite dienen lassen: die gewählte Startdatei
+    muss nachweislich zu diesem Modell gehören, dann startet sie der Arbeiter auf ihrem Port —
+    derselbe Weg wie der Startknopf der Hauptseite. Das Modell auf dem Port wird vorher
+    angehalten; die Rückfrage der Seite sagt das ausdrücklich."""
+    if not name:
+        return {"fehler": language.t("helper.model_name_missing")}
+    dateien = model_startdateien()["modelle"].get(str(name)) or []
+    datei = next((k for k in dateien if k["pfad"] == str(pfad)), None)
+    if not datei:
+        return {"fehler": language.t("helper.model_start_no_file",
+                                     values={"datei": str(pfad) or "—"})}
+    return strata_io.new_start(config=datei["pfad"], port=int(datei.get("port") or 8080),
+                               force=True, reporter=lambda s: print(s, flush=True))
+
+
 def model_pfade(name: str, *, bestaetigt: bool) -> dict:
     """Pfade eines Modells berichtigen: ohne Rückfrage der Plan (welche Datei, welcher Pfad,
     wo die Datei wirklich liegt), mit Rückfrage das Umschreiben — jede Datei behält eine
@@ -1691,6 +1728,8 @@ class Treatment(BaseHTTPRequestHandler):
             self._json(beginning())
         elif path == "/api/models":
             self._json(models_state())
+        elif path == "/api/models/startdateien":
+            self._json(model_startdateien())
         elif path == "/api/config":
             oneself = frage.get("pfad", [""])[0]
             try:
@@ -1845,6 +1884,9 @@ class Treatment(BaseHTTPRequestHandler):
             elif path == "/api/models/setup":
                 self._json(install_start(str(body.get("familie", "")), str(body.get("modell", "")),
                                             gguf_dir=str(body.get("ordner", ""))))
+            elif path == "/api/models/start":
+                self._json(model_dienen(str(body.get("modellname", "")),
+                                        str(body.get("pfad", ""))))
             elif path == "/api/models/check":
                 self._json(check_model(str(body.get("modellname", ""))))
             elif path == "/api/models/paths":
