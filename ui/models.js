@@ -195,7 +195,7 @@ async function modelDelete(name) {
 // says what would stop a start. The page shows what the helper found; it checks nothing itself.
 function checkButton(name) {
   const button = document.createElement("button");
-  button.className = "secondary";
+  button.className = "secondary warn";
   button.textContent = t("helper.check.running_short");
   button.title = t("helper.check.running_title_model");
   button.addEventListener("click", async () => {
@@ -544,15 +544,16 @@ function rowButton(build, family, report) {
   const running = Boolean(report.install.laufend);
   const route = String(build.weg || "strata");
   if (build.installiert) {
-    actionsBox.appendChild(checkButton(build.installiert));
-    const status = statusChip(build.installiert);
-    if (status) actionsBox.appendChild(status);
     // the start fields (dropdown of this model's start files + Start) fill in from the
-    // helper's list, which the page fetches after rendering (27.12.2026, user)
+    // helper's list, which the page fetches after rendering (27.12.2026, user); the user
+    // wanted Start left of Check, Start in green and Check in orange (27.12.2026, user)
     const start = document.createElement("span");
     start.className = "model-start";
     start.dataset.modell = String(build.installiert);
     actionsBox.appendChild(start);
+    actionsBox.appendChild(checkButton(build.installiert));
+    const status = statusChip(build.installiert);
+    if (status) actionsBox.appendChild(status);
     const del = document.createElement("button");
     del.className = "secondary danger";
     del.textContent = t("ui.model.delete");
@@ -1093,7 +1094,7 @@ function startFieldFill(field) {
     field.appendChild(select);
   }
   const button = document.createElement("button");
-  button.className = "primary";
+  button.className = "primary gruen";
   button.textContent = t("ui.model.start");
   button.disabled = Boolean(lastReport && lastReport.install && lastReport.install.laufend);
   button.title = files.length > 1 ? t("ui.model.start.title") : files[0].pfad;
