@@ -4581,7 +4581,8 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                            for schluessel, spec in menue.items()
                            for bau in (spec.get("bauten") or [])
                            if str(bau.get("size") or "").lower() in nied),
-                          key=lambda t: (str(t[1]).lower() in ort_nied, len(t[0])),
+                          key=lambda t: (str(t[1]).lower() in ort_nied, len(t[0]),
+                                         str(t[1]) == familie),
                           default=("", "", ""))
             if len(treffer[0]) >= 10 and treffer[1]:
                 familie, modell = treffer[1], treffer[2]   # the build name names the maker
@@ -4695,6 +4696,13 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
             familie = max((str(f) for f in menue
                            if pfad.name.lower() == str(f).lower()
                            or pfad.name.lower().endswith("-" + str(f).lower())), default="")
+        # a maker folder (maker slug + family) that is not mixed holds its side files where
+        # they stand; an old mixed folder of the same family name keeps being sorted through
+        if ort not in gemischt:
+            maker_kuerzel = {_maker_slug(str(g)) for g in geber_fuer.values() if str(g)}
+            if any(pfad.name.lower() == f"{m}-{str(f).lower()}"
+                   for m in maker_kuerzel for f in menue):
+                continue
         try:
             dateien = sorted(pfad.iterdir())
         except OSError:
@@ -4710,8 +4718,9 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                 continue
             ziel_ordner, verweiser = _beeiwerk_ziel_ordner(str(datei), familie, familien_ordner)
             if ziel_ordner is None:
-                uebersprungen.append({"ordner": ort, "grund": "no sorted family folder",
-                                      "familie": familie})
+                if familie:                # only report when a family was actually named
+                    uebersprungen.append({"ordner": ort, "grund": "no sorted family folder",
+                                          "familie": familie})
                 continue
             if verweiser:            # the config that shows at this sidecar must be healed
                 betroffen.add(verweiser)

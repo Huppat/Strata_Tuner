@@ -24,15 +24,15 @@ def fund(text: str) -> None:
     print("  Fund:", text)
 
 
-MENUE = {"qwen4-35b-a3b": {
+MENUE = {"inkling-2-mini": {"title": "Inkling 2 Mini",
+                            "bauten": [{"size": "UD-Q8_K_XL", "geber": "Unsloth"}]},
+         "qwen4-35b-a3b": {
     "title": "Qwen4 35B A3B",
     "bauten": [{"size": "UD-Q8_K_XL", "geber": "Unsloth"},
                {"size": "UD-Q6_K_XL", "geber": "Unsloth"},
                {"size": "UkisAI-GSQ-RCO-IQ3_S", "geber": "UkisAI (Swift fine-tune)"},
                {"size": "UD-Q4_K_XL", "geber": "GSQ-RCO · ISTA-DASLab"}]},
-    "ornith-122b": {"title": "Ornith 122B", "bauten": [{"size": "Q4_K_M", "geber": "Strata"}]},
-    "inkling-2-mini": {"title": "Inkling 2 Mini", "bauten": [{"size": "UD-Q8_K_XL",
-                                                              "geber": "Unsloth"}]}}
+    "ornith-122b": {"title": "Ornith 122B", "bauten": [{"size": "Q4_K_M", "geber": "Strata"}]}}
 
 
 def relativ(pfad: str, grund: Path) -> str:
@@ -73,7 +73,8 @@ def main() -> int:
         (grund / "llama-kv-cache").mkdir()
         (grund / "tmp").mkdir()
         (grund / "ornith-122b").mkdir()          # leer, aber Familienname: fällt
-        (grund / "Qwen-Image-2.1").mkdir()
+        (grund / "trunk40-UD-Q8_K_XL.gguf").write_bytes(b"x" * 2_000_000)   # ambiguous name:
+        (grund / "Qwen-Image-2.1").mkdir()       # two families share this build name
         (grund / "Qwen-Image-2.1" / "text_encoder").mkdir()
 
         # 1. dienende Familie: kein Zug für sie, Grund in uebersprungen
@@ -96,14 +97,15 @@ def main() -> int:
                 "unsloth-qwen4-35b-a3b/ud-q6_k_xl/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf",
             "qwen4-35b-a3b/trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf":
                 "ukisai-qwen4-35b-a3b/ukisai-gsq-rco-iq3_s/trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf",
-            "qwen4-35b-a3b/prepared/UD-Q8_K_XL/trunk40-UD-Q8_K_XL.gguf":
+            # the root view wins, the prepared twin copy drops out
+            "trunk40-UD-Q8_K_XL.gguf":
                 "unsloth-qwen4-35b-a3b/ud-q8_k_xl/trunk40-UD-Q8_K_XL.gguf",
         }
         for von, nach in soll.items():
             if zuege.get(von) != nach:
                 fund(f"Zug {von}: {zuege.get(von)} erwartet {nach}")
-        if len(plan["dubletten"]) != 2:
-            fund(f"Dubletten: {len(plan['dubletten'])}, erwartet 2")
+        if len(plan["dubletten"]) != 3:
+            fund(f"Dubletten: {len(plan['dubletten'])}, erwartet 3")
         hilfs = {relativ(h["von"], grund): relativ(h["nach"], grund)
                  for h in plan["hilfsdateien"]}
         if "qwen4-35b-a3b/mmproj-BF16.gguf" not in hilfs:
