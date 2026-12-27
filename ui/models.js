@@ -473,9 +473,52 @@ function statusChip(name) {
   if (!finding) return null;
   const chip = document.createElement("span");
   chip.className = "chip" + (finding === "startbar" ? "" : " warn");
+  chip.dataset.chip = String(name);
   chip.textContent = t(finding === "startbar" ? "ui.model.check_ok"
                      : "helper.check.model_befund." + finding);
   return chip;
+}
+
+// The rescan (28.12.2026, user: „Rescan Model Ordner“): after the page has loaded or the
+// rescan button ran, the helper checks every installed model against its config in the
+// background — one call at a time so the page keeps answering — and the row chip lights up
+// as each answer arrives. The check card itself stays untouched; only the rows report.
+function installedNames() {
+  const names = [];
+  for (const family of (lastReport || {}).familien || []) {
+    for (const build of family.bauten || []) {
+      if (build.installiert && !names.includes(build.installiert)) names.push(build.installiert);
+    }
+  }
+  for (const record of (lastReport || {}).andere || []) {
+    if (record.modellname && !names.includes(record.modellname)) names.push(record.modellname);
+  }
+  return names;
+}
+
+let autoCheckToken = 0;
+
+async function autoCheck() {
+  const token = ++autoCheckToken;
+  for (const name of installedNames()) {
+    if (token !== autoCheckToken) return;           // a newer rescan replaced this run
+    if (lastBefund[name]) continue;                 // already reported in this session
+    let report;
+    try {
+      report = await ask("/api/models/check", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ modellname: name }) });
+    } catch (errors) {
+      continue;                                      // the row stays as it is; Check answers
+    }
+    if (token !== autoCheckToken) return;
+    lastBefund[name] = report.befund;
+    for (const old of document.querySelectorAll("[data-chip]")) {
+      if (old.dataset.chip !== name) continue;
+      const fresh = statusChip(name);
+      if (fresh) old.replaceWith(fresh);
+    }
+  }
 }
 
 async function engineBlock(field, single) {
@@ -1168,8 +1211,10 @@ $("refresh").addEventListener("click", async () => {
   try {
     await ask("/api/models/refresh", { method: "POST", body: "{}" });
     START_FILES = null;
+    for (const key of Object.keys(lastBefund)) delete lastBefund[key];
     await redraw();
     notice("");
+    autoCheck();
   } catch (errors) { notice(errors.message); }
   $("refresh").disabled = false;
 });
@@ -1196,6 +1241,7 @@ $("folder-add").addEventListener("click", async () => {
       body: JSON.stringify({ aktion: "waehlen" }) });
     await redraw();
     notice("");
+    autoCheck();
   } catch (errors) { notice(errors.message); }
   $("folder-add").disabled = false;
 });
@@ -1204,4 +1250,5 @@ lexiconLoad().then(async () => {
   pageTextsAdjust();
   await redraw();
   if (lastReport && lastReport.install && lastReport.install.laufend) pollSet();
+  autoCheck();
 });

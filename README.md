@@ -38,6 +38,8 @@ settings stay where they are, the installer asks nothing.
 - **Any model, even from your own files.** The models page installs everything Strata
   offers, repairs broken installations, and builds the config from model files that already
   stand on disk — no download needed. **Start** and **Stop engine** are one button each.
+  **Rescan model folders** reads the disk again after you copied files in yourself, and
+  checks every installed model against its config.
 - **Strata updates from the page.** The tuner checks for a newer Strata for this card and
   model, and only switches over once the new build passes its test start.
 - **LAN page (optional).** `sh start.sh --lan` lets another machine in the network drive
