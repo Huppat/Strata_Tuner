@@ -794,24 +794,6 @@ function defektCard(report) {
   hinweis.textContent = t("ui.defekt.note");
   card.appendChild(hinweis);
   const laufend = Boolean(report.install.laufend);
-  if (defekte.some((e) => e.pfad_reparat)) {
-    const sammel = document.createElement("button");
-    sammel.className = "primary";
-    sammel.textContent = t("ui.defekt.repair_all");
-    sammel.disabled = laufend;
-    sammel.addEventListener("click", async () => {
-      if (!window.confirm(t("ui.defekt.repair_all_ask"))) return;
-      sammel.disabled = true;
-      try {
-        const er = await frage("/api/models/repair_all", { method: "POST",
-          headers: { "content-type": "application/json" }, body: "{}" });
-        notice((er.modelle || []).map((e) =>
-          `${e.modellname}: ${(e.meldungen || []).join(" ")}`).join("; "));
-      } catch (errors) { notice(errors.message); sammel.disabled = false; }
-      await zeichne();
-    });
-    card.appendChild(sammel);
-  }
   for (const eintrag of defekte) {
     const zeile = document.createElement("div");
     zeile.className = "model-row";
@@ -976,6 +958,8 @@ function render(report) {
   const halter = $("familien");
   halter.replaceChildren();
   for (const family of report.familien || []) halter.appendChild(familyCard(family));
+  if ((report.defekt || []).some((e) => e.pfad_reparat)) $("repair-all").classList.remove("hidden");
+  else $("repair-all").classList.add("hidden");
   const funde = fundeCard(report);
   if (funde) halter.appendChild(funde);
   const defekt = defektCard(report);
@@ -1052,6 +1036,19 @@ $("refresh").addEventListener("click", async () => {
     notice("");
   } catch (errors) { notice(errors.message); }
   $("refresh").disabled = false;
+});
+
+$("repair-all").addEventListener("click", async () => {
+  if (!window.confirm(t("ui.defekt.repair_all_ask"))) return;
+  $("repair-all").disabled = true;
+  try {
+    const er = await frage("/api/models/repair_all", { method: "POST",
+      headers: { "content-type": "application/json" }, body: "{}" });
+    notice((er.modelle || []).map((e) =>
+      `${e.modellname}: ${(e.meldungen || []).join(" ")}`).join("; "));
+    await zeichne();
+  } catch (errors) { notice(errors.message); }
+  $("repair-all").disabled = false;
 });
 
 $("folder-add").addEventListener("click", async () => {

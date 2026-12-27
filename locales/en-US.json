@@ -1282,6 +1282,7 @@
  "ui.defekt.note": "These installed models cannot serve: files or components are missing. Repair re-downloads only what is missing — existing files stay untouched.",
  "ui.defekt.repair": "Repair",
  "ui.defekt.repair_all": "Repair all",
+ "ui.defekt.repair_all.title": "Moves paths to where the files really stand and rebuilds foreign packs — for every model at once; nothing downloads unattended",
  "ui.defekt.repair_all_ask": "Repair every model whose paths or packs do not match this machine? Files are found where they really stand — no downloads start here.",
  "ui.defekt.ask_pfad": "Move the paths of {name} to where its files really stand, and rebuild its pack for this machine? No download starts.",
  "ui.defekt.title": "Broken / incomplete",
