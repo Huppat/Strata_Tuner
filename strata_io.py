@@ -4670,6 +4670,21 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
             familien_ordner.setdefault(familie, str(familie_ordner))
             betroffen.add(f"{familie}-{modell.lower()}")
 
+    # the family folders that already stand under the chosen roots are destinations too:
+    # a side file in an old mixed folder belongs into the maker folder of its family even
+    # when that family's own groups did not move (28.12.2026: nemochonk/tokenizer)
+    for gewaehlt in ordner_list:
+        grund = Path(str(gewaehlt))
+        try:
+            kinder = sorted(grund.iterdir())
+        except OSError:
+            continue
+        for kind in kinder:
+            name = kind.name.lower()
+            if kind.is_dir() and any(name.endswith("-" + str(f).lower()) for f in menue):
+                familie = next(str(f) for f in menue if name.endswith("-" + str(f).lower()))
+                familien_ordner.setdefault(familie, str(kind))
+
     # 2. Hilfsdateien: was in einem aufgelösten Ordner übrig bleibt (mmproj, MTP,
     #     Expert-Profil, Tokenizer-Beiwerk) und zu keiner Modellgruppe gehört, zieht in den
     #     Familienordner daneben; was zu keiner sortierten Familie paßt, bleibt stehen.
