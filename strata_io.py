@@ -1240,6 +1240,7 @@ Engine 0.1.93, obwohl die Heilung das gekonnt hätte."""
             return
         geändert = heal_paths(daten)
         geändert += heal_dopplungen(daten)
+        geändert += heal_grenzen(daten)
         if not geändert:
             return
         try:
@@ -1253,6 +1254,9 @@ Engine 0.1.93, obwohl die Heilung das gekonnt hätte."""
         for nebendatei in (eintrag.get("dateien") or {}).values():
             if str(nebendatei).endswith(".json"):
                 heilen(str(nebendatei))
+            elif str(nebendatei).endswith(".sh"):
+                meldungen.extend(f"{Path(str(nebendatei)).name}: {f} für die Datei gesetzt"
+                                 for f in heal_skript(str(nebendatei)))
     # Alles, was `configs()` ausspart (Witwen-Läufe, Kopien, fremde Slugs): dieselben Ordner,
     # die Strata selbst mit Startdateien füllt. Hier heilt jede JSON: auch Witwen- und
     # Neben dateien (.tune, .choices) und Kopien können tote Paketpfade tragen — die Datei-
@@ -1265,9 +1269,12 @@ Engine 0.1.93, obwohl die Heilung das gekonnt hätte."""
     for ordner in (RUN_FOLDER, DEFAULTS_FOLDER, INSTALL_FOLDER):
         if not ordner.is_dir():
             continue
-        for datei in sorted(ordner.glob("*.json")):
+        for datei in sorted(ordner.glob("*")):
             if heilbar(datei):
                 heilen(str(datei))
+            elif datei.name.startswith("run-") and datei.name.endswith(".sh"):
+                meldungen.extend(f"{datei.name}: {f} für die Datei gesetzt"
+                                 for f in heal_skript(str(datei)))
     for ordner_text in (zusatz_ordner or []):
         ordner = Path(ordner_text)
         if not ordner.is_dir():
@@ -1287,18 +1294,11 @@ def _pfad_rest(match: re.Match) -> str:
     return rest.lstrip("/")
 
 
-def heal_paths(data: dict[str, Any]) -> list[str]:
-    """Komponentenpfade der Config auf installierte Pakete stellen; meldet die geänderten Felder.
+def _heal_pfad_text(text: Any, meldungen: list[str]) -> Any:
+    """Jede Paket- und Terminalverweisung in einem Text auf das jetzige Paket stellen; meldet mit.
 
-    Pfade, deren Ordner nicht mehr da sind, gehen auf das nächste passende Paket über. Seit dem
-    24.12.2026 zieht die Heilung auch veraltete Pfade nach vorn: ein Pfad auf ein Paket, das
-    zwar noch auf der Platte liegt, aber eine ältere Fassung ist als die neueste gleiche Bauart,
-    wird umgeschrieben — eine Startdatei zeigte so monatelang auf die Engine 0.1.73, deren
-    `--help` einen Segfault schreibt, während das System längst 0.1.93 installiert hatte.
-    Ersetzt wird nur, wenn die neue Fassung dieselbe Datei ebenfalls hat; sonst bleibt der
-    lebendige alte Pfad stehen. Die Werte bleiben variabel: wer später ein anderes Paket
-    installiert, dessen Update zieht die Verweisung beim nächsten Start nach."""
-    änderungen: list[str] = []
+    heal_paths und heal_skript teilen sich das: dasselbe Muster läuft über JSON-Werte wie über
+    die Zeilen eines Startskripts (run-*.sh)."""
 
     def ausweg(match: re.Match) -> str:
         artalt, name = match.group(1), match.group(2)
@@ -1311,7 +1311,7 @@ def heal_paths(data: dict[str, Any]) -> list[str]:
             rest = _pfad_rest(match)
             if rest and not (ordner / neu / rest).exists():
                 return match.group(0)
-        änderungen.append(f"{artalt}/{name} → {artalt}/{neu}")
+        meldungen.append(f"{artalt}/{name} → {artalt}/{neu}")
         return match.group(0).replace(f"/{artalt}/{name}", f"/{artalt}/{neu}")
 
     def terminalweg(match: re.Match) -> str:
@@ -1325,16 +1325,56 @@ def heal_paths(data: dict[str, Any]) -> list[str]:
         rest = _pfad_rest(match)
         if rest and not (TERMINAL_ROOT / aktuell / rest).exists():
             return match.group(0)
-        änderungen.append(f"terminal/{name} → terminal/{aktuell}")
+        meldungen.append(f"terminal/{name} → terminal/{aktuell}")
         return match.group(0).replace(f"/terminal/{name}", f"/terminal/{aktuell}")
+
+    if "components/" in text:
+        text = _PFADART.sub(ausweg, text)
+    if "/strata/terminal/" in text:
+        text = _TERMINALPFAD.sub(terminalweg, text)
+    return text
+
+
+def heal_skript(datei: Path | str) -> list[str]:
+    """Die Paketordner eines Startskripts (run-*.sh) auf die jetzigen Pakete stellen.
+
+    Die Skripte gehören zu derselben Modellinstallation wie die JSON-Dateien, stehen aber als
+    Shellzeilen da, die kein read_config liest (27.12.2026, Benutzer: „hat er wieder die
+    Versionen in den Configs nicht angepasst"): run-qwen36 hielt control 0.1.62 fest, während
+    die Pakete längst 0.1.96 kannten. Dasselbe Muster wie in heal_paths zieht auch hier die
+    Fassung nach vorn; die Rechte der Datei bleiben, weil nur der Text neu geschrieben wird."""
+    pfad = Path(str(datei))
+    try:
+        text = pfad.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return []
+    meldungen: list[str] = []
+    neu = _heal_pfad_text(text, meldungen)
+    if not meldungen or neu == text:
+        return []
+    try:
+        pfad.write_text(neu, encoding="utf-8")
+    except OSError:
+        return []
+    return meldungen
+
+
+def heal_paths(data: dict[str, Any]) -> list[str]:
+    """Komponentenpfade der Config auf installierte Pakete stellen; meldet die geänderten Felder.
+
+    Pfade, deren Ordner nicht mehr da sind, gehen auf das nächste passende Paket über. Seit dem
+    24.12.2026 zieht die Heilung auch veraltete Pfade nach vorn: ein Pfad auf ein Paket, das
+    zwar noch auf der Platte liegt, aber eine ältere Fassung ist als die neueste gleiche Bauart,
+    wird umgeschrieben — eine Startdatei zeigte so monatelang auf die Engine 0.1.73, deren
+    `--help` einen Segfault schreibt, während das System längst 0.1.93 installiert hatte.
+    Ersetzt wird nur, wenn die neue Fassung dieselbe Datei ebenfalls hat; sonst bleibt der
+    lebendige alte Pfad stehen. Die Werte bleiben variabel: wer später ein anderes Paket
+    installiert, dessen Update zieht die Verweisung beim nächsten Start nach."""
+    änderungen: list[str] = []
 
     def besuch(feld: Any) -> Any:
         if isinstance(feld, str):
-            if "components/" in feld:
-                feld = _PFADART.sub(ausweg, feld)
-            if "/strata/terminal/" in feld:
-                feld = _TERMINALPFAD.sub(terminalweg, feld)
-            return feld
+            return _heal_pfad_text(feld, änderungen)
         if isinstance(feld, dict):
             for schluessel in list(feld):
                 feld[schluessel] = besuch(feld[schluessel])
@@ -1651,6 +1691,7 @@ START_GRENZEN: tuple[dict[str, Any], ...] = (
     {
         "flag": "--kv-resident",
         "prüfung": lambda value: value > 0 and value < 20480,
+        "heilung": lambda value: 20480,
         "text": "--kv-resident takes 0 or at least 20480 cells",
         "quelle": "--help of engine 0.1.94 and of the q4_lite builds 0.1.89 and 0.1.93 on the "
                   "mounted install (read 25.12.2026): '--kv-resident N ... (min 20480)'; this "
@@ -1664,6 +1705,52 @@ START_GRENZEN: tuple[dict[str, Any], ...] = (
         "quelle": "--help of engine 0.1.94: '--logits-stride N ... N>1 requires --max-new 1'",
     },
 )
+
+
+def heal_grenzen(data: dict[str, Any]) -> list[str]:
+    """Zahlen, die die Engine an ihrer Stelle nicht annimmt, auf den erlaubten Wert stellen.
+
+    Zu jeder Grenze in START_GRENZEN steht die `heilung`: Sie macht aus dem abgelehnten Wert
+    den kleinsten erlaubten, und die Prüfung ruft danach nicht mehr den Startabbruch hervor.
+    Am 27.12.2026 schrieb der Q8-Lauf `--kv-resident 4096` (und die Steuerung vorher 16384),
+    obwohl die Engine 0 oder ab 20480 nimmt — das Modell ließ sich nicht starten. Die Werte
+    bleiben in allen vier Arg-Listen konsistent, damit Control den Snapshot nicht als vom
+    Menschen entfernt liest (derselbe Grund wie bei heal_dopplungen)."""
+    meldungen: list[str] = []
+    werte = arguments(data)
+    for grenze in START_GRENZEN:
+        heilung = grenze.get("heilung")
+        if not heilung:
+            continue
+        flag = str(grenze["flag"])
+        text = str(werte.get(flag) or "").split()
+        if not text:
+            continue
+        try:
+            zahl = number_value(text[0])
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(zahl, (int, float)) or not grenze["prüfung"](zahl):
+            continue
+        neu = str(heilung(zahl))
+        geändert = False
+        for schluessel in ("args", "user_args", "args_written", "args_derived"):
+            liste = data.get(schluessel)
+            if not isinstance(liste, list):
+                continue
+            gruppen = groups(liste)
+            if not any(g and str(g[0]) == flag for g in gruppen):
+                continue
+            neu_flach = [str(t) for g in gruppen
+                         for t in ([flag, neu] if g and str(g[0]) == flag else g)]
+            if neu_flach != [str(t) for t in liste]:
+                data[schluessel] = neu_flach
+                geändert = True
+        if geändert:
+            meldungen.append(f"{flag}: der Wert {zahl} steht unter der Engine-Grenze — "
+                             f"auf {neu} gesetzt ({grenze['text']})")
+    return meldungen
+
 
 #: Die Zeilen im Engine-Protokoll, die einen fehlgeschlagenen Start anzeigen.
 START_BRUCH: tuple[str, ...] = (
@@ -2631,7 +2718,7 @@ def new_start(profil: str | None = None, config: str | None = None, port: int | 
         # sonst wieder den gelöschten Ordner).
         try:
             daten = read_config(config)
-            geaendert = heal_paths(daten) + heal_dopplungen(daten)
+            geaendert = heal_paths(daten) + heal_dopplungen(daten) + heal_grenzen(daten)
             if geaendert:
                 write_config(daten)
                 if reporter:
