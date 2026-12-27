@@ -586,6 +586,12 @@ def models_state() -> dict:
         if datensatz.get("fehlend"):
             gruende.append(language.t("helper.model_paths_missing",
                                       values={"zahl": datensatz["fehlend"]}))
+        # Die Paket-Metadaten auf dem Laufwerk kennen manchmal Pfade von einem anderen System
+        # (anderer Mountpunkt, umgezogener Ordner) — die Größenprüfung sieht das nicht.
+        packs = strata_io.pack_ausstaende(name)
+        if packs:
+            gruende.append(language.t("helper.model_pack_foreign",
+                                      values={"zahl": sum(len(w) for w in packs.values())}))
         # die Inspektion hört, was die Größenprüfung nicht sieht: fehlende Engine, alte Teile.
         stand = _inspect_zustand(str(datensatz.get("id") or name)) if (
             datensatz.get("fehlend") or not zuordnung or
@@ -610,7 +616,8 @@ def models_state() -> dict:
             if zuordnung and str(zuordnung.get("weg") or "") in ("strata", "strata_name"):
                 reparierbar = {"familie": zuordnung["familie"], "modell": zuordnung["modell"]}
             defekte.append({"modellname": name, "groessen": datensatz.get("gesamt_bytes"),
-                            "gruende": gruende, "teile": teile, "reparat": reparierbar})
+                            "gruende": gruende, "teile": teile, "reparat": reparierbar,
+                            "pfad_reparat": bool(packs) or bool(datensatz.get("fehlend"))})
     andere = []
     for datensatz in installiert:
         name = str(datensatz["modellname"])
@@ -1491,6 +1498,81 @@ def model_pfade(name: str, *, bestaetigt: bool) -> dict:
     return bericht
 
 
+def model_reparatur(name: str) -> dict:
+    """Der Reparatiren-Kopf eines Modells, ohne Download: Pin-Pfade, die dieser Rechner nicht
+    kennt, werden auf die Orte umgeschrieben, an denen die Dateien wirklich liegen (jede Config
+    behält ihre Vorher-Kopie), und Pakete, deren Metadaten von einem anderen System stammen,
+    werden für dieses System neu gebaut. Echte Lücken — Dateien, die nirgends zu finden sind —
+    bleiben zurück und melden, dass der Download sie holt; gestartet wird danach nie."""
+    if not name:
+        return {"fehler": language.t("helper.model_name_missing")}
+    meldungen: list[str] = []
+    memo: dict[str, Any] = {}
+    plan = strata_io.pfad_wiederherstellung(name, suche=memo)
+    if plan:
+        angewandt = strata_io.pfad_anwenden(name, suche=memo)
+        meldungen.append(language.t("helper.repair.pfade",
+                                    values={"zahl": int(angewandt.get("geaendert") or 0)}))
+    status = 0
+    packs = strata_io.pack_ausstaende(name)
+    if packs:
+        gguf = strata_io._modell_ordner(name)
+        info = reparat_info(name)
+        luecken = bool(strata_io.pfad_pruefung(name)["fehlend"])
+        for ordner, fehlen in packs.items():
+            if luecken:
+                meldungen.append(language.t("helper.repair.pack_luecke"))
+                status = 1
+                continue
+            if not gguf:
+                meldungen.append(language.t("helper.repair.pack_ohne_datei",
+                                            values={"ordner": ordner}))
+                status = 1
+                continue
+            if not info:
+                meldungen.append(language.t("helper.repair.pack_ohne_bau"))
+                status = 1
+                continue
+            zahl, texte = strata_io.pack_neubau(ordner, gguf,
+                                                str(info["familie"]), str(info["modell"]))
+            if zahl != 0:
+                # this family has no prepare-pack: the full setup from the files re-validates
+                # the model and rebuilds the pack — without a download while files are intact
+                zahl, texte = strata_io.setup_ordner_einrichten(str(info["familie"]),
+                                                                str(info["modell"]), gguf)
+            if zahl == 0:
+                meldungen.append(language.t("helper.repair.pack_neu",
+                                            values={"zahl": len(fehlen), "ordner": ordner}))
+            else:
+                status = status or zahl
+                meldungen.append(language.t("helper.repair.pack_fehler",
+                                            values={"ordner": ordner, "text": texte}))
+    rest = strata_io.pfad_pruefung(name)
+    if rest.get("fehlend"):
+        meldungen.append(language.t("helper.repair.download_noetig",
+                                    values={"zahl": len(rest["fehlend"])}))
+        status = status or 1
+    models_refresh()
+    return {"ok": not status, "status": status, "meldungen": meldungen}
+
+
+def model_reparatur_all() -> dict:
+    """Der Reparatiren-Kopf oben auf der Seite: für jedes installierte Modell dasselbe wie
+    sein Einzelknopf. Modelle, deren Dateien echt fehlen, werden nur gemeldet — ihr Download
+    bleibt dem Einzelknopf überlassen, kein Sammelknopf läutet ungefragt große Downloads an."""
+    modelle = []
+    for datensatz in strata_io.models_installed():
+        name = str(datensatz["modellname"])
+        stand = strata_io.pfad_pruefung(name)
+        if not stand["fehlend"] and not stand["packs"]:
+            continue
+        bericht = model_reparatur(name)
+        modelle.append({"modellname": name, "status": bericht.get("status"),
+                        "meldungen": bericht.get("meldungen") or []})
+    models_refresh()
+    return {"ok": all(not e["status"] for e in modelle), "modelle": modelle}
+
+
 # ------------------------------------------------------------------ die Engine einer Modellform
 
 #: Stand des Nachholens einer Formen-Engine. Es läuft immer nur einer: Stratas update-Lock sitzt im
@@ -1765,6 +1847,10 @@ class Treatment(BaseHTTPRequestHandler):
             elif path == "/api/models/paths":
                 self._json(model_pfade(str(body.get("modellname", "")),
                                           bestaetigt=bool(body.get("bestaetigt"))))
+            elif path == "/api/models/repair":
+                self._json(model_reparatur(str(body.get("modellname", ""))))
+            elif path == "/api/models/repair_all":
+                self._json(model_reparatur_all())
             elif path == "/api/check":
                 self._json(check_config(str(body.get("pfad", ""))))
             elif path == "/api/engine/info":

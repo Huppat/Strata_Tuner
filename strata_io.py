@@ -3582,6 +3582,58 @@ def such_ordner() -> list[Path]:
     return [p for p in dict.fromkeys(wurzeln) if p.is_dir()]
 
 
+#: Mountpunkte, die die Pfadsuche nie betritt (Sondermüll, Live-Systeme, Netze).
+_SUCH_AUS = ("/run", "/dev", "/proc", "/sys", "/snap", "/boot", "/tmp", "/var", "/usr",
+               "/etc", "/lib", "/lib64", "/opt", "/srv")
+#: Dateisysteme, über die man nicht herlaufen lässt: Netze können hängen.
+_NETZ_FS = ("nfs", "nfs4", "cifs", "smb3", "smb2", "smbfs", "sshfs", "9p", "davfs",
+            "webdav", "fuse", "fuse.sshfs")
+
+
+def laufwerks_wurzeln() -> list[Path]:
+    """Die Mountpunkte echter Speichergeräte: `findmnt` nennt sie samt Gerät. Pfade, die von
+    einem anderen System stammen, findet man nur, wenn man die Laufwerke mit durchsucht —
+    das Laufwerk heißt auf jedem System anders. Unter Windows decken die gewählten Ordner
+    und das Home alles ab; dort gibt es findmnt nicht."""
+    if os.name == "nt":
+        return []
+    try:
+        ruf = subprocess.run(["findmnt", "-rn", "-o", "TARGET,SOURCE,FSTYPE"],
+                             capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return _mount_ziele(ruf.stdout)
+
+
+def _mount_ziele(text: str) -> list[Path]:
+    """Welche Mountpunkte die Pfadsuche betritt: nur echte Geräte, keine Netze, keine
+    Sondermüll-Ordner, nie die Wurzel selbst."""
+    funde: list[Path] = []
+    for zeile in text.splitlines():
+        teile = zeile.split()
+        if len(teile) < 3:
+            continue
+        ziel, quelle, datei_typ = teile[0], teile[1], teile[-1]
+        if not quelle.startswith("/dev/") or datei_typ in _NETZ_FS:
+            continue
+        if ziel == "/" or any(ziel == ordner or ziel.startswith(ordner + "/")
+                              for ordner in _SUCH_AUS):
+            continue
+        p = Path(ziel)
+        if p.is_dir():
+            funde.append(p)
+    return funde
+
+
+def pfad_such_wurzeln() -> list[Path]:
+    """Die Wurzeln, in denen die Pfadberichtigung verschwundene Dateien sucht: gewählte
+    Modellordner, Stratas eigener Ordner, das Home und die Mountpunkte echter Laufwerke.
+    Damit findet ein Modell auch dann sein Zuhause, wenn das Laufwerk auf diesem System
+    einen anderen Namen trägt oder das Home umgezogen ist."""
+    wurzeln = such_ordner() + [HOME] + laufwerks_wurzeln()
+    return [p for p in dict.fromkeys(wurzeln) if p.is_dir()]
+
+
 def datei_suchen(name: str, ordner: list[Path], *, tiefe: int = 4,
                  zeitbudget: float = 10.0, höchstens: int = 40000) -> list[str]:
     """Den Ort eines Dateinamens in den gesuchten Ordnern: alle Fundorte, flachste zuerst.
@@ -3762,7 +3814,7 @@ def pfad_wiederherstellung(name: str, *, suche: dict[str, Any] | None = None,
     dieselbe Datei oder derselbe Ordner wirklich liegt. Die Suche vergleicht auch relative
     Pfad-Endungen; mehrdeutige Treffer bleiben ohne automatische Umschreibung."""
     memo = {} if suche is None else suche
-    orten = such_ordner() if wurzeln is None else wurzeln
+    orten = pfad_such_wurzeln() if wurzeln is None else wurzeln
     plan: list[dict[str, Any]] = []
     for p in _dateien_eines_modells(name):
         data = _load(p)
@@ -3812,12 +3864,12 @@ def _wege_ersetzen(data: dict[str, Any], tausche: dict[str, str]) -> list[str]:
     return list(dict.fromkeys(geändert))
 
 
-def pfad_anwenden(name: str) -> dict[str, Any]:
+def pfad_anwenden(name: str, *, suche: dict[str, Any] | None = None) -> dict[str, Any]:
     """Schreibt die verschwundenen Pfade der Modeldateien auf die Orte, an denen die Dateien
     wirklich liegen — wie der Plan sie zeigt. Jede Datei behält ihre alte Fassung als
     .vor-tuner; eine Startdatei mit einem verschwundenen Pfad, für den nirgends ein Gegenstück
     zu finden ist, bleibt unberührt (dafür ist der Download da)."""
-    plan = pfad_wiederherstellung(name)
+    plan = pfad_wiederherstellung(name, suche=suche)
     gruppen: dict[str, list[dict[str, Any]]] = {}
     for eintrag in plan:
         gruppen.setdefault(eintrag["datei"], []).append(eintrag)
@@ -3837,6 +3889,126 @@ def pfad_anwenden(name: str) -> dict[str, Any]:
                           "paar": {e["alt"]: e["neu"] for e in einträge}})
     return {"ok": True, "geaendert": sum(len(d["stellen"]) for d in geaendert),
             "dateien": geaendert}
+
+
+def _pack_ordner(name: str) -> list[str]:
+    """Die Paket-Ordner, die die Configs eines Modells nennen: das --pack-Argument und das
+    pack-Feld. Die Ordner enthalten die Metadaten, die auf Modell- und Paketdateien zeigen."""
+    out: list[str] = []
+    for p in _dateien_eines_modells(name):
+        data = _load(p)
+        for schüssel in ("args", "user_args"):
+            folgen = data.get(schüssel) or []
+            for lauf, token in enumerate(folgen):
+                if str(token) == "--pack" and lauf + 1 < len(folgen):
+                    out.append(str(folgen[lauf + 1]))
+        if isinstance(data.get("pack"), str) and data.get("pack"):
+            out.append(str(data["pack"]))
+    return list(dict.fromkeys(out))
+
+
+def _pfad_werte(daten: Any) -> list[str]:
+    """Alle absoluten Pfad-Werte in einer JSON-Struktur (die Referenzen der Paket-Metadaten)."""
+    out: list[str] = []
+    if isinstance(daten, dict):
+        for wert in daten.values():
+            out += _pfad_werte(wert)
+    elif isinstance(daten, list):
+        for wert in daten:
+            out += _pfad_werte(wert)
+    elif isinstance(daten, str) and (daten.startswith("/")
+                                     or re.match(r"^[A-Za-z]:[\\/]", daten)):
+        out.append(daten)
+    return out
+
+
+def pack_ausstaende(name: str) -> dict[str, list[str]]:
+    """Was die Paket-Metadaten eines Modells referenzieren, aber dieser Rechner nicht hat:
+    {Paketordner: fehlende Referenzen}. Ein so gebauter Lauf ist von einem anderen System
+    oder aus einem umgezogenen Ordner gekommen — lesend, keine Änderung."""
+    stand: dict[str, list[str]] = {}
+    for ordner in _pack_ordner(name):
+        basis = Path(ordner)
+        if not basis.is_dir():
+            continue
+        fehlt: list[str] = []
+        for json_datei in sorted(basis.glob("*.json")):
+            try:
+                daten = json.loads(json_datei.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            for wert in _pfad_werte(daten):
+                if not Path(wert).exists() and wert not in fehlt:
+                    fehlt.append(wert)
+        if fehlt:
+            stand[ordner] = fehlt
+    return stand
+
+
+def _modell_ordner(name: str) -> str:
+    """Der Ordner, in dem die GGUF-Dateien eines Modells liegen (woher das Paket stammt):
+    der Ordner der ersten vorhandenen GGUF-Datei aus seinen Configs."""
+    for p in _dateien_eines_modells(name):
+        data = _load(p)
+        for token in (data.get("args") or []) + (data.get("user_args") or []):
+            text = str(token)
+            if text.lower().endswith(".gguf") and Path(text).is_file():
+                return str(Path(text).parent)
+    return ""
+
+
+def pack_neubau(ordner: str, gguf_ordner: str, familie: str = "", modell: str = "",
+                timeout: int = 4 * 3600) -> tuple[int, str]:
+    """Das Paket neu bauen, damit es die Pfade dieses Rechners kennt: `strata install …
+    --gguf-dir <Modellordner> --prepare-pack <Paketordner>` — nur das Paket, kein Modell-
+    Download, keine Config-Änderung. Gibt (Rückgabezahl, letzte Zeilen) zurück."""
+    befehl = strata_command() + ["install", "--gguf-dir", str(gguf_ordner),
+                                 "--prepare-pack", str(ordner)]
+    if familie:
+        befehl += ["--family", familie]
+    if modell:
+        befehl += ["--model", modell]
+    befehl += ["--yes"]
+    try:
+        ruf = subprocess.run(befehl, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return -1, str(exc)
+    zeilen = [z.strip() for z in (ruf.stdout or "").splitlines() if z.strip()]
+    return ruf.returncode, " · ".join(zeilen[-4:])
+
+
+def setup_ordner_einrichten(familie: str, modell: str, gguf_ordner: str,
+                            timeout: int = 4 * 3600) -> tuple[int, str]:
+    """Das volle Setup aus den Dateien des Ordners: prüft das Modell (Größe und SHA-256) und
+    baut sein Paket neu — nichts wird nachgeladen, solange die Dateien heil sind. `--no-start`
+    hält einen dienenden Server an; der Tuner startet über die Knöpfe der Seite."""
+    befehl = strata_command() + ["install", "--family", str(familie), "--model", str(modell),
+                                 "--gguf-dir", str(gguf_ordner), "--yes", "--no-start"]
+    try:
+        ruf = subprocess.run(befehl, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return -1, str(exc)
+    zeilen = [z.strip() for z in (ruf.stdout or "").splitlines() if z.strip()]
+    return ruf.returncode, " · ".join(zeilen[-4:])
+
+
+def pfad_pruefung(name: str) -> dict[str, Any]:
+    """Der lesende Pfadstand eines installierten Modells: fehlende Pin-Pfade und Paketordner,
+    deren Metadaten dieser Rechner nicht kennt. Die teure Suche nach den echten Orten bleibt
+    dem Reparaturlauf überlassen — diese Auskunft kostet nur `stat`-Aufrufe und zwei JSONs.
+    Laufzeit-Erzeugnisse (der Expert-Cache im Ordner cache/) zählen nicht als fehlend —
+    Strata schreibt sie beim Dienen selbst neu, genau wie `models_installed` das hält."""
+    fehlend: list[str] = []
+    for p in _dateien_eines_modells(name):
+        data = _load(p)
+        if not data:
+            continue
+        for wert in _pfad_stellen(data):
+            if Path(wert).exists() or Path(wert).parent.name == "cache":
+                continue
+            if wert not in fehlend:
+                fehlend.append(wert)
+    return {"fehlend": fehlend, "packs": pack_ausstaende(name)}
 
 
 def ordner_dialog() -> str:

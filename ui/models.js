@@ -794,6 +794,24 @@ function defektCard(report) {
   hinweis.textContent = t("ui.defekt.note");
   card.appendChild(hinweis);
   const laufend = Boolean(report.install.laufend);
+  if (defekte.some((e) => e.pfad_reparat)) {
+    const sammel = document.createElement("button");
+    sammel.className = "primary";
+    sammel.textContent = t("ui.defekt.repair_all");
+    sammel.disabled = laufend;
+    sammel.addEventListener("click", async () => {
+      if (!window.confirm(t("ui.defekt.repair_all_ask"))) return;
+      sammel.disabled = true;
+      try {
+        const er = await frage("/api/models/repair_all", { method: "POST",
+          headers: { "content-type": "application/json" }, body: "{}" });
+        notice((er.modelle || []).map((e) =>
+          `${e.modellname}: ${(e.meldungen || []).join(" ")}`).join("; "));
+      } catch (errors) { notice(errors.message); sammel.disabled = false; }
+      await zeichne();
+    });
+    card.appendChild(sammel);
+  }
   for (const eintrag of defekte) {
     const zeile = document.createElement("div");
     zeile.className = "model-row";
@@ -807,7 +825,24 @@ function defektCard(report) {
     zeile.appendChild(grund);
     const buttons = document.createElement("span");
     buttons.className = "model-aktionen";
-    if (eintrag.reparat) {
+    if (eintrag.pfad_reparat) {
+      const ausbessern = document.createElement("button");
+      ausbessern.className = "primary";
+      ausbessern.textContent = t("ui.defekt.repair");
+      ausbessern.disabled = laufend;
+      ausbessern.addEventListener("click", async () => {
+        if (!window.confirm(t("ui.defekt.ask_pfad", { name: eintrag.modellname }))) return;
+        ausbessern.disabled = true;
+        try {
+          const er = await frage("/api/models/repair", { method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ modellname: eintrag.modellname }) });
+          notice((er.meldungen || []).join(" "));
+        } catch (errors) { notice(errors.message); ausbessern.disabled = false; }
+        await zeichne();
+      });
+      buttons.appendChild(ausbessern);
+    } else if (eintrag.reparat) {
       const ausbessern = document.createElement("button");
       ausbessern.className = "primary";
       ausbessern.textContent = t("ui.defekt.repair");
