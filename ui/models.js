@@ -142,6 +142,35 @@ function installCardRender(report) {
   }
   log.textContent = report.protokoll || "";
   $("install-abort").classList.toggle("hidden", !report.protokoll);
+  pauseButtonRender(Boolean(running), Boolean(job.pausiert));
+}
+
+// the pause button beside the log: Pause while the run goes on, Resume after a pause —
+// the download picks up at the half-written files (user, 27.12.2026)
+function pauseButtonRender(running, paused) {
+  const button = $("install-pause");
+  if (!button) return;
+  button.classList.toggle("hidden", !(running || paused));
+  button.classList.toggle("gruen", paused);
+  button.textContent = t(paused ? "ui.install.resume" : "ui.install.pause");
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      if (running) {
+        await ask("/api/models/install/pause", { method: "POST", body: "{}" });
+        notice(t("ui.install.paused_note"));
+      } else {
+        await ask("/api/models/install/resume", { method: "POST", body: "{}" });
+        notice("");
+        pollSet();
+      }
+    } catch (errors) {
+      notice(errors.message);
+    } finally {
+      button.disabled = false;
+    }
+    await redraw();
+  };
 }
 
 async function modelStart(family, build, title) {

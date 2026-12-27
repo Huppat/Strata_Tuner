@@ -45,7 +45,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.26"
+FASSUNG = "0.1.27"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -424,7 +424,12 @@ def tuner_neustart() -> None:
 #: die letzte Fortschrittszeile (Prozent, haben/sind GB).
 INSTALL: dict[str, Any] = {"laufend": False, "familie": "", "modell": "", "titel": "",
                            "protokoll": "", "meldung": "", "status": None,
-                           "fortschritt": None, "fertig_am": 0.0, "beginn_am": 0.0}
+                           "fortschritt": None, "fertig_am": 0.0, "beginn_am": 0.0,
+                           "pausiert": False, "gguf_dir": "", "models_dir": ""}
+
+#: Der laufende Einstands-Prozess — der Pause-Knopf hält ihn an, der Resume-Knopf startet
+#: denselben Befehl neu (Strata setzt den Download dann bei den halbfertigen Dateien fort).
+_INSTALL_PROC: "subprocess.Popen | None" = None
 
 #: Das Menü der Control-Fassung zu lesen braucht Sekunden — der Stand bleibt deshalb stehen und
 #: wird nach jedem Einstand, jeder Löschung und auf den Knopf „Liste auffrischen" neu geholt.
@@ -651,7 +656,7 @@ def models_state() -> dict:
             "scan_uebersprungen": int(scan.get("uebersprungen") or 0),
             "install": {feld: INSTALL[feld] for feld in
                         ("laufend", "familie", "modell", "titel", "meldung", "status",
-                         "fortschritt", "fertig_am", "beginn_am")},
+                         "fortschritt", "fertig_am", "beginn_am", "pausiert")},
             "protokoll": INSTALL["protokoll"]}
 
 
@@ -752,7 +757,8 @@ def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
     INSTALL.update({"laufend": True, "familie": familie, "modell": modell,
                     "titel": f"{spec.get('title') or familie} · {modell}",
                     "protokoll": "", "meldung": "", "status": None, "fortschritt": None,
-                    "fertig_am": 0.0, "beginn_am": time.time()})
+                    "fertig_am": 0.0, "beginn_am": time.time(), "pausiert": False,
+                    "gguf_dir": gguf_dir, "models_dir": models_dir})
     try:
         threading.Thread(target=_install_run,
                          kwargs={"familie": familie, "modell": modell, "gguf_dir": gguf_dir,
@@ -763,6 +769,38 @@ def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
                         "meldung": language.t("helper.install_aborted", values={"exc": exc})})
         return {"fehler": INSTALL["meldung"]}
     return {"ok": True, "laufend": True}
+
+
+def install_pause() -> dict:
+    """Den laufenden Einstands-Lauf anhalten: der Prozess wird beendet, die halbfertigen
+    Dateiteile bleiben stehen — Resume startet denselben Befehl und Strata setzt den Download
+    bei den vorhandenen Teilen fort. Ein Neustart danach ist sicher (Benutzer, 27.12.2026)."""
+    if not INSTALL["laufend"]:
+        return {"fehler": language.t("helper.install_no_run")}
+    INSTALL["pausiert"] = True
+    proc = _INSTALL_PROC
+    try:
+        if proc and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+    except OSError as exc:
+        return {"fehler": language.t("helper.install_aborted", values={"exc": exc})}
+    return {"ok": True, "pausiert": True}
+
+
+def install_resume() -> dict:
+    """Den angehaltenen Lauf weitersagen: derselbe Befehl, dieselben Ordner — die halben
+    Dateien im Zielordner bleiben stehen und werden weitergefüllt."""
+    if INSTALL["laufend"]:
+        return {"fehler": language.t("helper.install_running_already",
+                                     values={"titel": INSTALL["titel"]})}
+    if not INSTALL.get("pausiert"):
+        return {"fehler": language.t("helper.install_no_run")}
+    return install_start(str(INSTALL.get("familie") or ""), str(INSTALL.get("modell") or ""),
+                         str(INSTALL.get("gguf_dir") or ""))
 
 
 #: Was setup sagt, wenn eine gefundene Datei nicht die veröffentlichte ist (Größen- oder
@@ -792,6 +830,7 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
     Mal ohne Ordner nach — herunterladen statt den Fund zu erzwingen."""
     lines: list[str] = []
     fortschritt_letzte = False
+    global _INSTALL_PROC
 
     def notify(zeile: str) -> None:
         nonlocal fortschritt_letzte
@@ -816,6 +855,7 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
             proc = subprocess.Popen(befehl, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     text=True, bufsize=1,
                                     env=dict(os.environ, PYTHONUNBUFFERED="1"))
+            _INSTALL_PROC = proc
             for zeile in proc.stdout:
                 zeile = zeile.strip()
                 if not zeile:
@@ -831,14 +871,20 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
                     fortschritt_letzte = True
                 notify(zeile)
             status = proc.wait(timeout=4 * 3600)
-            if status == 0 or versuch == 2 or not gguf_dir or not _setup_verwirft_datei(
-                    "\n".join(lines)):
+            if (status == 0 or INSTALL.get("pausiert") or versuch == 2
+                    or not gguf_dir or not _setup_verwirft_datei("\n".join(lines))):
                 break
-        INSTALL["status"] = status
-        if status == 0:
+        if INSTALL.get("pausiert"):
+            # der Pause-Knopf: halbe Dateien bleiben stehen, Resume setzt den Download dort fort
+            INSTALL["status"] = None
+            INSTALL["meldung"] = language.t("helper.install_paused",
+                                            values={"titel": INSTALL["titel"]})
+        elif status == 0:
+            INSTALL["status"] = 0
             INSTALL["meldung"] = language.t("helper.install_done", values={"titel": INSTALL["titel"]})
             models_refresh()
         else:
+            INSTALL["status"] = status
             INSTALL["meldung"] = language.t("helper.install_failed", values={"zahl": status})
     except (OSError, subprocess.SubprocessError) as exc:
         INSTALL["status"] = -1
@@ -847,6 +893,7 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
         INSTALL["status"] = -1
         INSTALL["meldung"] = language.t("helper.install_aborted", values={"exc": exc})
     finally:
+        _INSTALL_PROC = None
         INSTALL["laufend"] = False
         INSTALL["fertig_am"] = time.time()
 
@@ -1873,6 +1920,10 @@ class Treatment(BaseHTTPRequestHandler):
                 self._json(self._after_measure(body))
             elif path == "/api/models/install":
                 self._json(install_start(str(body.get("familie", "")), str(body.get("modell", ""))))
+            elif path == "/api/models/install/pause":
+                self._json(install_pause())
+            elif path == "/api/models/install/resume":
+                self._json(install_resume())
             elif path == "/api/models/refresh":
                 models_refresh()
                 self._json({"ok": True})
