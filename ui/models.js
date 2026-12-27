@@ -543,11 +543,13 @@ function layoutRender() {
   const field = $("layout-card");
   if (!field) return;
   const plan = layoutPlan;
-  if (!plan || !(plan.zuege || []).length) {
+  if (!plan) {
     field.hidden = true;
     field.innerHTML = "";
     return;
   }
+  const zuege = plan.zuege || [], hilfs = plan.hilfsdateien || [];
+  const dubletten = plan.dubletten || [], leer = plan.leere_ordner || [];
   field.hidden = false;
   field.innerHTML = "";
   const head = document.createElement("div");
@@ -556,25 +558,48 @@ function layoutRender() {
   titel.textContent = t("ui.layout.title");
   head.append(titel);
   field.append(head);
+  if (!zuege.length && !hilfs.length && !dubletten.length && !leer.length) {
+    // the user (28.12.2026): the card must say something — "scanned, all in order" too
+    const note = document.createElement("p");
+    note.className = "note";
+    note.textContent = t("ui.layout.ok");
+    field.append(note);
+    return;
+  }
   const note = document.createElement("p");
   note.className = "note";
-  note.textContent = t("ui.layout.text", { zahl: String((plan.zuege || []).length) });
+  note.textContent = t("ui.layout.text", { zahl: String(zuege.length + hilfs.length) });
   field.append(note);
   const liste = document.createElement("ul");
   liste.className = "check-lines";
-  for (const zug of (plan.zuege || []).slice(0, 12)) {
+  for (const zug of zuege.slice(0, 12)) {
     const item = document.createElement("li");
     item.textContent = `${homePath(zug.von)} → ${homePath(zug.nach)}`;
     liste.append(item);
   }
-  if ((plan.zuege || []).length > 12) {
+  if (zuege.length > 12) {
     const item = document.createElement("li");
-    item.textContent = t("ui.layout.more", { zahl: String((plan.zuege || []).length - 12) });
+    item.textContent = t("ui.layout.more", { zahl: String(zuege.length - 12) });
     liste.append(item);
   }
-  for (const dub of (plan.dubletten || []).slice(0, 6)) {
+  for (const zug of hilfs.slice(0, 8)) {
+    const item = document.createElement("li");
+    item.textContent = `${t("ui.layout.sidecar")}: ${homePath(zug.von)} → ${homePath(zug.nach)}`;
+    liste.append(item);
+  }
+  if (hilfs.length > 8) {
+    const item = document.createElement("li");
+    item.textContent = t("ui.layout.more", { zahl: String(hilfs.length - 8) });
+    liste.append(item);
+  }
+  for (const dub of dubletten.slice(0, 6)) {
     const item = document.createElement("li");
     item.textContent = t("ui.layout.dup", { name: String(dub.pfad).split("/").pop() });
+    liste.append(item);
+  }
+  for (const ordner of leer.slice(0, 6)) {
+    const item = document.createElement("li");
+    item.textContent = t("ui.layout.empty", { name: homePath(ordner) });
     liste.append(item);
   }
   for (const grund of (plan.uebersprungen || []).slice(0, 4)) {
