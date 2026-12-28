@@ -24,10 +24,14 @@ def fund(text: str) -> None:
 
 DATEN = {"familie": "testfamilie", "titel": "Test Familie", "hersteller": {"unsloth": {
     "UD-Q8_K_XL": {"hf": "unsloth/x", "dateien": [
-        {"name": "UD-Q8_K_XL/a.gguf", "art": "scherb", "bytes": 10, "sha256": "a" * 64},
-        {"name": "UD-Q8_K_XL/b.gguf", "art": "scherb", "bytes": 10, "sha256": "b" * 64},
-        {"name": "mmproj.gguf", "art": "mmproj", "bytes": 5, "sha256": "c" * 64},
-        {"name": "mtp-x.gguf", "art": "mtp", "bytes": 5, "sha256": "d" * 64},
+        {"name": "UD-Q8_K_XL/a.gguf", "art": "scherb", "bytes": 10, "sha256": "a" * 64,
+         "hf": "unsloth/x"},
+        {"name": "UD-Q8_K_XL/b.gguf", "art": "scherb", "bytes": 10, "sha256": "b" * 64,
+         "hf": "unsloth/x"},
+        {"name": "mmproj.gguf", "art": "mmproj", "bytes": 5, "sha256": "c" * 64,
+         "hf": "unsloth/x"},
+        {"name": "mtp-x.gguf", "art": "mtp", "bytes": 5, "sha256": "d" * 64,
+         "hf": "unsloth/x"},
     ]}}}}
 
 
@@ -53,6 +57,25 @@ def main() -> int:
         leer = tabelle.abgleich(DATEN, "Ganz-Anders", [str(grund)])
         if leer:
             fund(f"Baue ohne Tabellenbild: {leer}")
+
+    # der Ordner-Vorcheck für setup aus eigener Hand: Größe und Marker zählen
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus)
+        (grund / "a.gguf").write_bytes(b"x" * 10)           # richtige Größe, Marker passt
+        (grund / "a.gguf.done").write_text("sha256 " + "a" * 64 + "\n")
+        (grund / "mmproj.gguf").write_bytes(b"x" * 999)     # falsche Größe
+        (grund / "mtp-x.gguf").write_bytes(b"x" * 5)        # Größe passt, Marker weicht ab
+        (grund / "mtp-x.gguf.done").write_text("sha256 " + "9" * 64 + "\n")
+        bericht = tabelle.ordner_pruefen(DATEN, "UD-Q8_K_XL", str(grund))
+        if [s["name"] for s in bericht["fehlt"]] != ["b.gguf"]:
+            fund(f"Ordner fehlt: {bericht['fehlt']}")
+        if bericht["fehlt"][0]["hf"] != "unsloth/x":
+            fund(f"Ordner fehlt ohne HF-Ordner: {bericht['fehlt']}")
+        if [(s["name"], s["grund"]) for s in bericht["abweichungen"]] != \
+                [("mmproj.gguf", "groesse"), ("mtp-x.gguf", "pruefumme")]:
+            fund(f"Ordner Abweichungen: {bericht['abweichungen']}")
+        if bericht["da"] != 3 or bericht["ganz"] != 4:   # da zählt: a, mmproj, mtp-x
+            fund(f"Ordner Zählung: da={bericht['da']} ganz={bericht['ganz']}")
 
     # die echte Tabelle: qwen4 kennt UD-Q8_K_XL mit den zwei Scherben
     daten = tabelle.laden("qwen4-35b-a3b")

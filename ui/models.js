@@ -290,7 +290,7 @@ function modelCheckShow(report) {
     item.className = "check-fehler";
     item.textContent = t("helper.check.tabelle_fehlt");
     const value = document.createElement("code");
-    value.textContent = fehlt.name;
+    value.textContent = fehlt.hf ? fehlt.name + " — " + fehlt.hf : fehlt.name;
     item.append(value);
     line.append(item);
     field.append(line);
@@ -319,6 +319,7 @@ function modelCheckShow(report) {
       item.textContent = angebot.tempo
         ? t("helper.check.tabelle_tempo", { datei: angebot.name })
         : t("helper.check.tabelle_angbot", { datei: angebot.name });
+      if (angebot.hf) item.textContent += " — " + angebot.hf;
       line.append(item);
     }
     field.append(line);

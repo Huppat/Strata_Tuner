@@ -68,6 +68,44 @@ def marker_pruefumme(pfad: Path) -> str:
     return fund.group(1) if fund else ""
 
 
+def ordner_pruefen(daten: dict[str, Any], modell: str, ordner: str) -> dict[str, Any]:
+    """Der Vorcheck für setup aus eigenem Ordner: wie die Dateien des Ordners zur
+    Soll-Liste des Baus stehen — da, fehlend, abweichend (Größe und Prüfumme aus dem
+    Marker, ohne die Datei zu lesen). Leeres Bild, wenn die Tabelle den Bau nicht kennt."""
+    soll = bau_dateien(daten, modell)
+    if not soll:
+        return {}
+    vorhanden: dict[str, Path] = {}
+    try:
+        for pfad in Path(ordner).rglob("*"):
+            if pfad.is_file() and not pfad.name.startswith("."):
+                vorhanden.setdefault(pfad.name.lower(), pfad)
+    except OSError:
+        return {}
+    da, fehlt, abweichungen = 0, [], []
+    for satz in soll:
+        name = str(satz.get("name") or "").rsplit("/", 1)[-1]
+        ort = vorhanden.get(name.lower())
+        if ort is None:
+            fehlt.append({"name": name, "art": str(satz.get("art") or ""),
+                          "hf": str(satz.get("hf") or "")})
+            continue
+        da += 1
+        groesse = int(satz.get("bytes") or 0)
+        if groesse:
+            try:
+                if ort.stat().st_size != groesse:
+                    abweichungen.append({"name": name, "grund": "groesse"})
+                    continue
+            except OSError:
+                continue
+        soll_summe = str(satz.get("sha256") or "")
+        ist_summe = marker_pruefumme(ort)
+        if soll_summe and ist_summe and soll_summe != ist_summe:
+            abweichungen.append({"name": name, "grund": "pruefumme"})
+    return {"da": da, "ganz": len(soll), "fehlt": fehlt, "abweichungen": abweichungen}
+
+
 def abgleich(daten: dict[str, Any], modell: str, ordner: list[str]) -> dict[str, Any]:
     """Soll (Tabelle) gegen Ist (Ordnerinhalt): fehlt Pflicht, fehlt optional, weicht
     die Prüfumme ab. Die Suche findet Dateien beim Namen (Scherbenordner im HF-Pfad
@@ -94,7 +132,7 @@ def abgleich(daten: dict[str, Any], modell: str, ordner: list[str]) -> dict[str,
         ort = vorhanden.get(name.lower())
         if ort is None:
             satz_str = {"name": name, "art": art, "bytes": int(satz.get("bytes") or 0),
-                        "tempo": art in TEMPO}
+                        "hf": str(satz.get("hf") or ""), "tempo": art in TEMPO}
             (fehlt if art in PLICHT else angebote).append(satz_str)
             continue
         soll_summe = str(satz.get("sha256") or "")

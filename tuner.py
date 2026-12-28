@@ -836,6 +836,28 @@ def _setup_verwirft_datei(protokoll: str) -> bool:
     return any(m in protokoll for m in VERWERFUNG_MERKMALE)
 
 
+def _tabelle_ordner_note(familie: str, modell: str, gguf_dir: str) -> str:
+    """Der Vorcheck für setup aus eigenem Ordner: die Tabelle kennt den Soll-Zustand des
+    Baus. Fehlende Dateien nennen das HF-Repo, abweichende melden Grund (Größe, Prüfumme
+    aus dem Marker) — die Zeilen stehen im Protokoll, bevor setup sich verhakt."""
+    daten = tabelle.laden(familie)
+    if not daten:
+        return ""
+    bericht = tabelle.ordner_pruefen(daten, modell, gguf_dir)
+    if not bericht or (bericht["da"] == bericht["ganz"]
+                       and not bericht["fehlt"] and not bericht["abweichungen"]):
+        return ""
+    zeilen = [language.t("helper.install_tabelle_ordner",
+                         values={"da": bericht["da"], "ganz": bericht["ganz"]})]
+    for satz in bericht["fehlt"]:
+        zeilen.append(language.t("helper.install_tabelle_fehlt",
+                                 values={"datei": satz["name"], "hf": satz["hf"] or "?"}))
+    for satz in bericht["abweichungen"]:
+        zeilen.append(language.t("helper.install_tabelle_abweichung",
+                                 values={"datei": satz["name"], "grund": satz["grund"]}))
+    return "\n".join(zeilen)
+
+
 def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: str = "") -> None:
     """Den Einstands-Lauf beim Terminal mitlesen: jede Zeile ins Protokoll, die Prozentzahl in
     den Fortschritt. Strata schreibt seinen Download-Fortschritt mit \r — im Textmodus werden
@@ -859,6 +881,10 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
 
     try:
         status = None
+        if gguf_dir:
+            notiz = _tabelle_ordner_note(familie, modell, gguf_dir)
+            if notiz:
+                notify(notiz)
         for versuch in (1, 2):
             befehl = _install_befehl(familie, modell,
                                      gguf_dir if versuch == 1 else "", models_dir)
