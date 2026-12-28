@@ -24,46 +24,55 @@ lassen — Läufe und Einstellungen bleiben stehen, der Installer fragt nichts.
 
 ## Was kann es
 
-- **Auto-Tune.** Ein Klick: Jede passende Tempo-Option wird allein gegen den Stand davor
-  gemessen, danach wird die Gruppe aller Gewinner noch einmal zusammen gemessen. Jeder
-  Kandidat muss dabei drei Testrätsel beantworten (Zählen, Rechnen, eine kurze Geschichte):
-  Wer falsch antwortet, fällt raus.
-- **Bench-Plan.** Optionen anhäkeln — bis zu zehn Testwerte pro Option — und ein einziger
-  Lauf misst alles. Stratas eigene Vorschläge stehen schon in der Liste; die Suche findet
-  jede Option beim Namen.
-- **Auswertung.** Die Seite weiß, was frühere Läufe zu dieser Config gezeigt haben, und
-  empfiehlt die besten Optionen; ein Klick, und sie stehen in der Testgruppe.
+**Optionen, die deine Engine wirklich hat.** Der Tuner zeigt jede Einstellung, die deine
+Modellfamilie wirklich kann — gelesen aus der Hilfe der eigenen Engine, nicht aus einem
+Handbuch. Über 320 Optionen, in Tabellen, die zu Glimmer, Inkling, NemoChonk, DeepSeek und
+den anderen genau passen. Ein leeres Feld entfernt die Option aus der Startdatei — sauber,
+nachvollziehbar, mit Sicherheitsnetz für die Schalter, die drinbleiben müssen. Die Zeile oben
+auf der Seite zeigt, was läuft: Modell, Engine, Familie, Backend, Karten und Port.
 
-<img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp1.png"
-     alt="Configs nach Familien sortiert, Optionen mit der Bench-Spalte, rechts der Messplan" width="430">
+<img src="docs/promo/img/main-page.png"
+     alt="Die Hauptseite des Tuners: oben die Config-Auswahl, dazu die Optionsliste mit Suche, die Auswertungs-Karte und der Übernehmen-Knopf" width="430">
 
-- **Jedes Modell, auch aus eigenen Dateien.** Die Modell-Seite installiert alles, was Strata
-  anbietet, repariert kaputte Einrichtungen und baut die Config aus Modelldateien, die schon
-  auf der Platte stehen — ganz ohne Download. **„Start engine“** und **„Stop engine“** sind
-  je ein Knopf. **„Rescan model folders“** liest die Platte neu, nachdem man selbst Dateien
-  hinkopiert hat, und prüft jedes eingerichtete Modell gegen seine Config. Wenn ein Ordner
-  mehr als ein Modell enthält — solche Ordner lehnt Strata ab — bietet die Seite an, sie zu
-  sortieren: ein Ordner je Modell, nach dem Herausgeber benannt.
-- **Strata-Updates von der Seite.** Der Tuner prüft, ob es ein neues Strata für diese
-  Grafikkarte und dieses Modell gibt, und wechselt erst, wenn der neue Build den Teststart
-  bestanden hat.
-- **LAN-Seite (optional).** Mit `sh start.sh --lan` steuert ein anderer Rechner im Netz den
-  Tuner.
+**15 Familien, ein Werkzeug.** Qwen3.8-Flash-Next (dazu Coder, Unsloth, Gyro, NVFP4),
+Swift 1.5, Qwen3.6/35B, Qwen4-35B, Ornith, Hy4.1-Flash, Inkling-2-Mini, Ling-3.2-Air,
+NemoChonk-Nano-95B, Muse-Glimmer 30B, DeepSeek-V4.1-Flash — installieren, starten und tunen
+aus einem Fenster. Die Modell-Seite fügt oben Modellordner hinzu und liest die Platte neu;
+jede Familie listet ihre Bauten mit Status, Größen und den Knöpfen für Install, Start, Check
+und Delete. Bauten, die schon auf der Platte stehen, werden aus diesen Dateien eingerichtet —
+ganz ohne Download.
 
-Die Zeile oben zeigt, was läuft — Modell, Engine, Familie, Backend, Karten, Port — und die
-Update-Prüfung für diese Karte und dieses Modell:
+<img src="docs/promo/img/models-top.png"
+     alt="Anfang der Modell-Seite: der grüne Knopf „Add Model Folder“, dazu „Rescan model folders“ und die Ordnerleiste mit ihrem remove-Knopf" width="430">
 
-<img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp2.png"
-     alt="Die Engine-Zeile (Modell, Engine, Familie, Backend, Karten, Port, Bilder) und die Update-Zeile" width="430">
+<img src="docs/promo/img/models-families.png"
+     alt="Modellfamilien mit ihren Bauten: eingezeichnet, kaputt und laufend als Status, dazu Größen und die Knöpfe für Install, Start, Check und Delete" width="430">
 
-Die Modell-Seite mit ihren Ordnern und den gefundenen Dateien:
+**Messen statt raten.** Der Benchmark läuft am echten Modell: Wert setzen, messen, schauen,
+was passiert ist. Auto-Tune nimmt dir die Arbeit an einem Klick ab — jede passende Tempo-
+Option wird allein gegen den Stand davor gemessen, danach wird die Gruppe aller Gewinner noch
+einmal zusammen gemessen, und jeder Kandidat muss drei Testrätsel beantworten (Zählen,
+Rechnen, eine kurze Geschichte): wer falsch antwortet, fällt raus. Der Tuner stellt Tempo
+gegen Antwortqualität, und jede Einstellung ist markiert mit „confirmed faster here“,
+„slower here“, „quality lost“ oder „not measured“. Am Ende steht eine Empfehlung, und ein
+Klick legt sie in den Korb.
 
-<img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp4.png"
-     alt="Anfang der Modell-Seite: der grüne Knopf „Add Model Folder“, der freie Modell-Platz, Familien mit installierten (grün) und kaputten (rot) Zeilen" width="430">
+<img src="docs/promo/img/evaluation.png"
+     alt="Die Auswertungs-Karte mit ihren Status-Marken und der Empfehlungs-Zeile" width="430">
 
-<img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp3.png"
-     alt="Modelldateien aus eigenen Ordnern mit dem grünen Knopf „Setup (uses your files)“" width="430">
+**Eine Option, viele Werte, ein Lauf.** Mehrere Testwerte eintragen (Semikolon, neue Zeile
+oder ein Bereich mit Schritten) — der Tuner bencht sie einzeln der Reihe nach und zeigt sie
+nebeneinander in der Ergebnisspalte. Mehrere Optionen zusammen bencht er als Kombination.
+Stratas eigene Vorschläge stehen schon in der Liste, und die Suche findet jede Option beim
+Namen.
 
-Der Tuner arbeitet mit jeder Modellfamilie, die Strata hat — die Optionsliste wird vom Strata
-auf dem eigenen Rechner gelesen, nicht aus einer festen Tabelle. übernommen wird nichts ohne
-deinen Klick, und jeder Lauf bleibt zum späteren Vergleichen gespeichert.
+<img src="docs/promo/img/bench-plan.png"
+     alt="Der Messplan: die angehakte Option mit ihren Kandidaten-Werten, Runden und Zeit, dazu die Knöpfe „Measure one by one“ und „Measure together“" width="430">
+
+Zwei Dinge bleiben nur einen Klick entfernt: **Strata-Updates von der Seite** — der Tuner
+prüft, ob es ein neues Strata für diese Grafikkarte und dieses Modell gibt, und wechselt erst,
+wenn der neue Build den Teststart bestanden hat — und die **LAN-Seite** (optional): Mit
+`sh start.sh --lan` steuert ein anderer Rechner im Netz den Tuner.
+
+Übernommen wird nichts ohne deinen Klick, und jeder Lauf bleibt zum späteren Vergleichen
+gespeichert.

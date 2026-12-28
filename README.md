@@ -23,44 +23,52 @@ settings stay where they are, the installer asks nothing.
 
 ## What it can do
 
-- **Auto-Tune.** One click: each fitting speed option is measured alone against the state
-  before, then the group of winners is measured together. Every candidate must also answer
-  three test riddles (counting, arithmetic, a short story): wrong answer, option dropped.
-- **Bench planner.** Tick options into the plan — up to ten test values per option — and one
-  run measures everything at once. Strata's own suggestions are already in the list; the
-  search finds any option by name.
-- **Evaluation.** The page knows what past runs showed for this config and recommends the
-  best options; one click and they stand in the test group.
+**Options your engine actually has.** The tuner shows every setting your model family really
+supports — read from the engine's own help, not from a manual. Over 320 options, in tables
+that fit Glimmer, Inkling, NemoChonk, DeepSeek and the rest exactly. An empty field removes
+the option from the start file — clean, traceable, with a safety net for the flags that must
+stay. The top line of the page says what is running: model, engine, family, backend, cards
+and port.
 
-<img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp1.png"
-     alt="Configs grouped by families, options with the Bench column, the measurement plan on the right" width="720">
+<img src="docs/promo/img/main-page.png"
+     alt="The tuner's main page: configuration picker at the top, the option list with its search, the evaluation card and the apply button" width="720">
 
-- **Any model, even from your own files.** The models page installs everything Strata
-  offers, repairs broken installations, and builds the config from model files that already
-  stand on disk — no download needed. **Start** and **Stop engine** are one button each.
-  **Rescan model folders** reads the disk again after you copied files in yourself, and
-  checks every installed model against its config. If a folder holds more than one model —
-  Strata refuses those — the page offers to sort them: one folder per model, named after
-  the publisher.
-- **Strata updates from the page.** The tuner checks for a newer Strata for this card and
-  model, and only switches over once the new build passes its test start.
-- **LAN page (optional).** `sh start.sh --lan` lets another machine in the network drive
-  the tuner.
+**15 families, one tool.** Qwen3.8-Flash-Next (plus Coder, Unsloth, Gyro, NVFP4 variants),
+Swift 1.5, Qwen3.6/35B, Qwen4-35B, Ornith, Hy4.1-Flash, Inkling-2-Mini, Ling-3.2-Air,
+NemoChonk-Nano-95B, Muse-Glimmer 30B, DeepSeek-V4.1-Flash — install, serve and tune them all
+from one window. The models page adds and rescans model folders right at the top, and every
+family lists its builds with status chips, download and RAM sizes, and the buttons for
+install, start, check and delete. Builds that already stand on the disk are set up from those
+files, without a download.
 
-The top line shows what is running — model, engine, family, backend, cards, port — and the
-update check for this card and model:
+<img src="docs/promo/img/models-top.png"
+     alt="Top of the models page: the green button “Add Model Folder”, “Rescan model folders”, and the folder bar with its remove button" width="720">
 
-<img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp2.png"
-     alt="The engine line (model, engine, family, backend, cards, port, pictures) and the update line" width="720">
+<img src="docs/promo/img/models-families.png"
+     alt="Model families with their builds: installed, broken and serving-now chips, sizes, and the install, start, check and delete buttons" width="720">
 
-The models page with its folders and the found files:
+**Measure, don't guess.** The benchmark runs against your real model: set a value, measure,
+see what happened. Auto-Tune takes one click for the whole job — each fitting speed option is
+measured alone against the state before, then the group of winners is measured together, and
+every candidate has to answer three test riddles (counting, arithmetic, a short story): wrong
+answer, option dropped. The tuner weighs speed against answer quality, and each setting is
+marked “confirmed faster here”, “slower here”, “quality lost” or “not measured”. At the end a
+recommendation stands, and one click puts it into the basket.
 
-<img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp4.png"
-     alt="Top of the models page: the green button „Add Model Folder“, the free model disk, families with installed (green) and broken (red) rows" width="720">
+<img src="docs/promo/img/evaluation.png"
+     alt="The evaluation card with its status marks and the recommendation line" width="720">
 
-<img src="https://raw.githubusercontent.com/Huppat/Strata_Tuner/bilder/bsp3.png"
-     alt="Model files from your own folders with the green button „Setup (uses your files)“" width="720">
+**One option, many values, one run.** Enter several test values (semicolon, new line, or a
+range with steps) — the tuner benches them one by one and shows them side by side in the
+result column. Bench several options together and it measures them as a combination. Strata's
+own suggestions stand in the list already, and the search finds any option by name.
 
-The tuner works with every model family Strata has — the option list is read from the Strata
-on your own machine, not from a fixed table. Nothing is applied without your click, and every
-run stays stored for later comparison.
+<img src="docs/promo/img/bench-plan.png"
+     alt="The measurement plan: the ticked option with its candidate values, the rounds and time settings, and the buttons “Measure one by one” and “Measure together”" width="720">
+
+Two more things stay one click away: **Strata updates from the page** — the tuner checks for a
+newer Strata for this card and model and only switches over once the new build passes its
+test start — and the optional **LAN page**: `sh start.sh --lan` lets another machine in the
+network drive the tuner.
+
+Nothing is applied without your click, and every run stays stored for later comparison.
