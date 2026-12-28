@@ -25,9 +25,9 @@ settings stay where they are, the installer asks nothing.
 
 **Options your engine actually has.** The tuner shows every setting your model family really
 supports — read from the engine's own help, not from a manual. Over 320 options, in tables
-that fit Glimmer, Inkling, NemoChonk, DeepSeek and the rest exactly. An empty field removes
-the option from the start file — clean, traceable, with a safety net for the flags that must
-stay. The top line of the page says what is running: model, engine, family, backend, cards
+that fit Glimmer, Inkling, NemoChonk, DeepSeek and the rest exactly.
+clean, traceable, with a safety net for the flags that must stay.
+The top line of the page says what is running: model, engine, family, backend, cards
 and port.
 
 <img src="docs/promo/img/main-page.png"
