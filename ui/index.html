@@ -54,29 +54,30 @@
 
 <section class="update" id="update" hidden></section>
 
+<section class="filter-row">
+  <label class="switch-field">
+    <input type="checkbox" id="only-possible" checked>
+    <span data-key="ui.only_possible">show only changeable options</span>
+  </label>
+  <label class="switch-field">
+    <input type="checkbox" id="only-speed">
+    <span data-key="ui.only_speed">show only speed options</span>
+  </label>
+  <label class="switch-field">
+    <input type="checkbox" id="also-diagnosis">
+    <span data-key="ui.also_diagnosis">show diagnostics and experiments</span>
+  </label>
+</section>
+
 <nav class="tab" id="tab">
   <a href="/ergebnis.html" data-key="ui.tab.result">Result Page</a>
-  <div class="tab-filter">
-    <label class="tab-group">
-      <span data-key="ui.group">Group</span>
-      <select id="group"></select>
-    </label>
-    <label class="switch-field">
-      <input type="checkbox" id="only-possible" checked>
-      <span data-key="ui.only_possible">show only changeable options</span>
-    </label>
-    <label class="switch-field">
-      <input type="checkbox" id="only-speed">
-      <span data-key="ui.only_speed">show only speed options</span>
-    </label>
-    <label class="switch-field">
-      <input type="checkbox" id="also-diagnosis">
-      <span data-key="ui.also_diagnosis">show diagnostics and experiments</span>
-    </label>
-    <input id="option-suche" type="search" data-placeholder-key="ui.option_search"
-           placeholder="search options by name" data-title-key="ui.option_search.title"
-           title="the search looks only through the option names, not through the explanations">
-  </div>
+  <label class="tab-group">
+    <span data-key="ui.group">Group</span>
+    <select id="group"></select>
+  </label>
+  <input id="option-suche" type="search" data-placeholder-key="ui.option_search"
+         placeholder="search options by name" data-title-key="ui.option_search.title"
+         title="the search looks only through the option names, not through the explanations">
 </nav>
 </div>
 

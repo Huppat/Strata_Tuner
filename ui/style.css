@@ -346,14 +346,13 @@ main.view {
 .tab a, .tab button, .tab input, .tab select { background: var(--neutral-surface); color: var(--text); border: 1px solid var(--edge);
   border-radius: 8px; padding: 6px 12px; font-size: 13.5px; text-decoration: none; }
 .tab input { flex: 0 1 260px; }
-/* Group und die drei Haken gehören zur Optionsliste: sie stehen rechts in der Tab-Zeile,
-   direkt vor der Suche, und laufen bei schmalem Fenster untereinander weiter. */
-.tab-filter { display: flex; flex-wrap: nowrap; gap: 8px 12px; align-items: center; margin-left: auto; }
-.tab-group { display: flex; align-items: center; gap: 6px; }
+/* Die drei Haken der Optionsliste stehen in einer eigenen Reihe ueber den Tabs; Group und
+   Suche folgen direkt in der Tab-Zeile, links buendig hinter dem Tab-Link. */
+.filter-row { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 10px 0 0; }
+.filter-row .switch-field { white-space: nowrap; }
+.tab-group { display: flex; align-items: center; gap: 6px; margin-left: 12px; }
 .tab-group > span { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-mild); }
 .tab-group select { max-width: 220px; }
-.tab-filter .switch-field { white-space: nowrap; }
-.tab-filter input[type="search"] { flex: 0 1 220px; }
 .tab a.tab-current, .tab button.tab-current { background: var(--accent); color: var(--accent-text);
   border-color: var(--accent); }
 .link { color: var(--accent); font-size: 13.5px; text-decoration: underline; align-self: center; }
