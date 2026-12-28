@@ -66,9 +66,15 @@ class Optionsvorschlag:
 
 
 def family_of_config(data: dict[str, Any]) -> str:
-    """Die Modellfamilie dieser Config für die automatische Optionsauswahl."""
+    """Die Modellfamilie dieser Config für die automatische Optionsauswahl.
+
+    Die Formen-Engine entscheidet: eine Glimmer-Config darf nie die Flash-Next-Reihen der
+    Strata-Tabelle bekommen (28.12.2026: ohne diesen Zweig fiel sie auf „flash-next“ zurück und
+    die Optionsseite zeigte `--prefill` und `--adapt-async`, die strata-glimmer nicht annimmt).
+    Stratas Tabelle kennt die Formen nicht: für sie springt auto_tune.extra_option ein.
+    """
     fine = strata_io.model_family(data)
-    if fine in ("qwen4", "inkling2", "nemochonk", "dsv41"):
+    if fine in ("qwen4", "inkling2", "nemochonk", "dsv41", "glimmer", "ling32", "hy4"):
         return fine
     texte = " ".join(str(data.get(field) or "") for field in
                      ("model_name", "model", "exe", "pack", "profil", "arch")).lower()
@@ -240,7 +246,9 @@ def tips(config: dict[str, Any], *, allowed_placement: bool = True,
 #: Wie das Schalterwort der Kontextgröße bei dieser Engine heißt. NemoChonk und Ling 3.2 sagen
 #: `--ctx`, Hy4-Flash und Muse-Glimmer `--max-context` (serve/hy4_kind.py:105, serve/muse_kind.py);
 #: die Namen stehen wörtlich in der Inventur dieser Familien.
-CONTEXT_FLAG = {"nemochonk": "--ctx", "ling32": "--ctx"}
+CONTEXT_FLAG = {"nemochonk": "--ctx", "ling32": "--ctx",
+                # strata-glimmer 0.1.94 auf diesem Rechner: `[--capacity|--ctx N]` in der Aufrufzeile
+                "glimmer": "--ctx"}
 
 
 def context_flag(familie: str) -> str:
