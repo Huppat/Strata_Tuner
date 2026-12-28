@@ -36,6 +36,18 @@ def startdatei(**werte) -> Path:
     return pfad
 
 
+def fehlende_form() -> tuple[str, str]:
+    """Eine Form, deren Engine auf diesem Rechner wirklich fehlt — die Prüfung darf nicht
+    von einer fest eingekauften Form ausgehen (29.12.2026, Benutzer: Glimmer war als
+    „fehlend" im Test stand, war aber längst installiert und der Prüfer meldete ins Leere).
+    Leer, wenn alle bekannten Formen installiert sind — dann sagt der Prüfer das."""
+    for form in ("dsv41", "ling32", "hy4"):
+        exe = "component:strata-" + form.replace("_", "-")
+        if strata_io.engine_form({"exe": exe}) == form and not strata_io._engine_path(exe):
+            return form, exe
+    return "", ""
+
+
 # ------------------------------------------------------------------ die Form einer Config
 
 def formen_lesen() -> None:
@@ -60,7 +72,11 @@ def formen_lesen() -> None:
 
 def bericht_mit_form() -> None:
     """Der Prüfbericht nennt die Form mit, damit der Bildschirm danach fragen kann."""
-    pfad = startdatei(exe="component:strata-glimmer")     # eine Form ohne Engine auf diesem Rechner
+    form, exe = fehlende_form()
+    if not form:
+        print("  Hinweis: alle bekannten Formen-Engine sind installiert — nichts geprüft")
+        return
+    pfad = startdatei(exe=exe)                            # eine Form ohne Engine auf diesem Rechner
     bericht = strata_io.start_check(str(pfad))
     engine = next((f for f in bericht["prüfung"] if f["punkt"] == "engine"), None)
     if not engine:
@@ -68,7 +84,7 @@ def bericht_mit_form() -> None:
         return
     if engine["befund"] != "fehler":
         fund(f"eine fehlende Formen-Engine wird als {engine['befund']} gemeldet")
-    if engine.get("form") != "glimmer":
+    if engine.get("form") != form:
         fund(f"die Form fehlt im Prüfbefund: {engine.get('form')!r}")
     if not engine["text"]:
         fund("der Engine-Fund hat keinen Text")
@@ -173,8 +189,11 @@ def listen_mit_engine() -> None:
         strata_io.EINSTELLUNGEN = basis / "einstellungen.json"
         strata_io.RUN_FOLDER.mkdir(parents=True, exist_ok=True)
         strata_io.DEFAULTS_FOLDER.mkdir(parents=True, exist_ok=True)
-        for slug, exe in (("fehlende-form", "component:strata-glimmer"),
-                          ("allgemeine-engine", "component:strata-engine")):
+        form, fehl_exe = fehlende_form()
+        eintraege = [("allgemeine-engine", "component:strata-engine")]
+        if form:
+            eintraege.insert(0, ("fehlende-form", fehl_exe))
+        for slug, exe in eintraege:
             (strata_io.RUN_FOLDER / f"{slug}.json").write_text(json.dumps(
                 {"exe": exe, "port": 59998, "args": ["--ctx", "1024"]}), encoding="utf-8")
             (strata_io.DEFAULTS_FOLDER / f"{slug}.json").write_text(
@@ -182,9 +201,9 @@ def listen_mit_engine() -> None:
         punkte = {k["slug"]: k for k in strata_io.configs()}
         fehlend = punkte.get("fehlende-form") or {}
         da = punkte.get("allgemeine-engine") or {}
-        if fehlend.get("engine_da") is not False:
+        if form and fehlend.get("engine_da") is not False:
             fund(f"eine fehlende Formen-Engine wird in der Liste nicht gemeldet: {fehlend}")
-        if fehlend.get("engine_form") != "glimmer":
+        if form and fehlend.get("engine_form") != form:
             fund(f"die Liste nennt die Form nicht: {fehlend.get('engine_form')!r}")
         if da.get("engine_da") is not True:
             fund(f"eine vorhandene Engine wird in der Liste als fehlend gemeldet: {da}")
