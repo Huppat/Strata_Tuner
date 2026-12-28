@@ -22,6 +22,12 @@ Seite](https://github.com/Huppat/Strata_Tuner/releases) geht genauso offline:
 `python3 install.py`. Updates: den Installer einfach noch mal über denselben Ordner laufen
 lassen — Läufe und Einstellungen bleiben stehen, der Installer fragt nichts.
 
+**Schon Modelle vorhanden?** Einmal Strata installieren und in Strata ein vorhandenes
+Modell installieren — dabei den Modellordner angeben. Mehr nicht: Der Tuner durchsucht den
+Ordner jedes installierten Modells von selbst, alle anderen Modelle im selben Ordner
+erscheinen also auf der Modellseite — ohne zusätzlichen Pfad. Modelle, die woanders
+liegen, fügst du über die Modellseite hinzu: ein Klick, keine Config-Dateien.
+
 ## Was kann es
 
 **Optionen, die deine Engine wirklich hat.** Der Tuner zeigt jede Einstellung, die deine

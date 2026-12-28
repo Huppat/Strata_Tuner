@@ -21,6 +21,12 @@ page](https://github.com/Huppat/Strata_Tuner/releases) installs offline the same
 `python3 install.py`. Updates: run the installer again over the same folder — runs and
 settings stay where they are, the installer asks nothing.
 
+**Already have models?** Install Strata once and install one existing model in Strata,
+pointing it at your model folder. That is all: the tuner searches the folder of every
+installed model by itself, so all the other models in the same folder appear on the model
+page without any extra path. Models that live somewhere else: add their folder on the
+model page — one click, no config files.
+
 ## What it can do
 
 **Options your engine actually has.** The tuner shows every setting your model family really
