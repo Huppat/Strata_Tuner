@@ -467,6 +467,7 @@ def models_refresh() -> None:
     MODELLE["menue"] = None
     INSPECT.clear()
     MODELLFONDE["stand"] = None
+    strata_io.vergesse_vorrat()
     models_menu_cached()
 
 

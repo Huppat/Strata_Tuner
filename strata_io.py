@@ -23,6 +23,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -240,6 +241,18 @@ def _terminal_json(extra: list[str], timeout: int = 120) -> dict[str, Any]:
     return {}
 
 
+#: Die zwei Terminal-Auskünfte, die jede Config-Aufzählung braucht: jeder Aufruf kostet einen
+#: vollen Unterprozess des mitgebrachten Python (Interpreter und Bibliotheken einige hundert MB).
+#: Seit dem 28.12.2026 gemessen: der Helfer las 1-2 GB/s von der Platte, weil bei jedem Seiten-
+#: abfrage dieselben Abfragen neu gestartet wurden und der Modellserver (47 GB RAM) alles aus dem
+#: Speicherhalter warf. Beide Antworten dienen deshalb aus kurzem Vorrat; die Sperre hindert
+#: gleichzeitige Seitenanfragen daran, dieselbe Abfrage mehrfach zu starten.
+REGISTRY_ALT = 15.0
+registry_sperre = threading.Lock()
+registry_vorrat: list[dict[str, Any]] = []
+registry_zeit = 0.0
+
+
 def model_registry() -> list[dict[str, Any]]:
     """Die Modellinstallationen, wie Strata sie selbst meldet: `id`, `name`, `source_config`,
     `component_status`.
@@ -247,8 +260,16 @@ def model_registry() -> list[dict[str, Any]]:
     Die Registry entscheidet, welche Installationsdatei zu einem Modell gehört. Ein Vergleich der
     Modellpfade greift daneben: `strata-iq3_xxs.json` und `strata-iq3_xxs Kopie.json` zeigen auf
     verschiedene Mounts, und nur die Registry kennt die maßgebliche Datei."""
-    return [m for m in (_terminal_json(["models", "list", "--output", "json"]).get("models") or [])
-            if isinstance(m, dict)]
+    global registry_vorrat, registry_zeit
+    with registry_sperre:
+        if registry_vorrat and time.time() - registry_zeit < REGISTRY_ALT:
+            return [dict(m) for m in registry_vorrat]
+        modelle = [m for m in
+                   (_terminal_json(["models", "list", "--output", "json"]).get("models") or [])
+                   if isinstance(m, dict)]
+        if modelle:
+            registry_vorrat, registry_zeit = modelle, time.time()
+        return [dict(m) for m in modelle]
 
 
 #: Die Familienwörter der Startvorgaben: dort steht oft nur der Engine-Name.
@@ -2358,7 +2379,34 @@ def model_start_check(name: str) -> dict[str, Any]:
             "inspektion": zustand}
 
 
+#: Dasselbe Muster wie bei `model_registry`: die Dienen-Auskunft braucht jede Aufzählung, und
+#: ihr Terminal-Aufruf startet denselben schweren Unterprozess. Fünf Sekunden Vorrat, damit der
+#: Seitenknopf „dient gerade“ nicht jeden Anfragetakt ein Terminal starten lässt.
+RUN_INFO_ALT = 5.0
+run_info_sperre = threading.Lock()
+run_info_vorrat: list[dict[str, Any]] = []
+run_info_zeit = 0.0
+
+
+def vergesse_vorrat() -> None:
+    """Nach Einstand, Löschung oder eigenem Start: die Terminal-Auskünfte sind neu zu holen."""
+    global registry_vorrat, registry_zeit, run_info_vorrat, run_info_zeit
+    with registry_sperre, run_info_sperre:
+        registry_vorrat, registry_zeit = [], 0.0
+        run_info_vorrat, run_info_zeit = [], 0.0
+
+
 def run_info() -> list[dict[str, Any]]:
+    global run_info_vorrat, run_info_zeit
+    with run_info_sperre:
+        if run_info_vorrat and time.time() - run_info_zeit < RUN_INFO_ALT:
+            return [dict(lauf) for lauf in run_info_vorrat]
+        dient = _run_info_lesen()
+        run_info_vorrat, run_info_zeit = dient, time.time()
+        return [dict(lauf) for lauf in dient]
+
+
+def _run_info_lesen() -> list[dict[str, Any]]:
     """Was gerade dient: über das Terminal, damit Adresse und Port stimmen.
 
     Dient ein Modell, das der Tuner selbst gestartet hat (nach einem Messlauf mit „übernehmen“),
@@ -2810,6 +2858,7 @@ def new_start(profil: str | None = None, config: str | None = None, port: int | 
             ready, reason = worker.start(timeout=900.0, reporter=reporter)
         except PortBusyError as exc:
             ready, reason = False, str(exc)
+        vergesse_vorrat()          # was hier dient, hat sich gerade geändert
         return {"ok": ready, "befehl": f"Arbeiter auf Port {int(port or 8080)} aus {config}",
                 "quelle": str(config), "ausgabe": reason or "",
                 "fehler": "" if ready else (reason or "der Arbeiter startet nicht")}
@@ -2819,6 +2868,7 @@ def new_start(profil: str | None = None, config: str | None = None, port: int | 
     if port:
         cmd += ["--port", str(port)]
     result = _run(cmd)
+    vergesse_vorrat()              # das Terminal hat gerade ein anderes Modell übernommen
     if before and not result.get("ok"):
         result["vorher"] = before
     return result
@@ -3096,6 +3146,7 @@ def worker_stop(port: int, reporter=None) -> bool:
             os.kill(engine_pid, signal.SIGKILL)
         except OSError:
             pass
+    vergesse_vorrat()              # der Port ist wieder frei: die Dienen-Auskunft neu holen
     return True
 
 
@@ -3140,6 +3191,7 @@ def engine_stop(timeout: float = 20.0, reporter=None) -> str:
     pids = engine_process()
     if not pids:
         return ""
+    vergesse_vorrat()              # hier stirbt ein Engine-Prozess: die Dienen-Auskunft neu holen
     if reporter:
         reporter(f"die Engine (Prozess {' '.join(map(str, pids))}) gibt den Speicher nicht frei; "
                f"sie wird hart beendet")
