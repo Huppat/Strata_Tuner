@@ -1462,6 +1462,7 @@
  "ui.config.not_saved": "not saved",
  "ui.config.port_on": "port {port}",
  "ui.config.running_on": "runs on {port}",
+ "ui.config.group_last": "Last used",
  "ui.config.tuning": "tuning: {name}{seit}",
  "ui.config_first_choose": "Choose a config first.",
  "ui.config_loads_not": "This config does not load: {grund}",

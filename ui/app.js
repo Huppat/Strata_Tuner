@@ -128,7 +128,9 @@ async function beginningLoad() {
   sweepShow(state.beginning.sweep);
   const configs = state.beginning.configs || [];
   const pendingPath = (state.beginning.laufende || []).find((l) => l.config)?.config;
+  const zuletzt = localStorage.getItem("strata.config.last");
   const first = configs.find((k) => k.pfad === pendingPath) ||
+                configs.find((k) => k.pfad === zuletzt) ||
                 configs.find((k) => k.laeuft) || configs[0];
   if (first) await configOpen(first.pfad);
 }
@@ -159,11 +161,22 @@ function configChoiceSelect(path) {
 
 function configChoiceBuild() {  const choice = $("config");
   choice.innerHTML = "";
+  const all = state.beginning.configs || [];
+  // Das zuletzt geöffnete Modell steht ganz oben: man sieht die Seite, die man gerade
+  // bearbeitet hat, zuerst — nicht die erste Config der Liste (Benutzer, 28.12.2026).
+  const zuletzt = all.find((k) => k.pfad === localStorage.getItem("strata.config.last"));
   const groups = new Map();
-  for (const k of state.beginning.configs || []) {
+  for (const k of all) {
+    if (zuletzt && k.pfad === zuletzt.pfad) continue;
     const caption = k.familie || t("ui.config_without_family");
     if (!groups.has(caption)) groups.set(caption, []);
     groups.get(caption).push(k);
+  }
+  if (zuletzt) {
+    const block = document.createElement("optgroup");
+    block.label = t("ui.config.group_last");
+    block.append(configOptionBuild(zuletzt));
+    choice.append(block);
   }
   for (const [caption, configs] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
     const block = document.createElement("optgroup");
@@ -287,6 +300,8 @@ function planSecure() {
 
 async function configOpen(path) {
   if (!path) { notice(t("ui.config_first_choose")); return; }
+  // Die zuletzt geöffnete Config prägt die Reihenfolge im Dropdown (Benutzer, 28.12.2026).
+  localStorage.setItem("strata.config.last", path);
   const sequence = ++configLoadSequence;
   configChoiceSelect(path);
   let payload;
@@ -303,6 +318,7 @@ async function configOpen(path) {
     // desgleichen) zeigt die Startdatei derselben Konfiguration. Das Dropdown muß das mitmachen,
     // sonst zeigt es eine andere Config an, als die Seite bearbeitet.
     configChoiceSelect(ziel);
+    localStorage.setItem("strata.config.last", ziel);
     if (payload.hinweis) notice(payload.hinweis);
   }
   if (state.config && state.config.pfad !== ziel) {
