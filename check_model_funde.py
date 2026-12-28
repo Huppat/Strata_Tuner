@@ -126,9 +126,12 @@ def main() -> int:
     # Download an zu bieten): die Modellseite muss nach einem abgebrochenen Setup-Lauf
     # einen Download anbieten — mit Ordner-Information im Bericht und ohne Fundordner.
     models_js = (Path(__file__).resolve().parent / "ui" / "models.js").read_text(encoding="utf-8")
+    models_html = (Path(__file__).resolve().parent / "ui" / "models.html").read_text(encoding="utf-8")
     tuner = (Path(__file__).resolve().parent / "tuner.py").read_text(encoding="utf-8")
-    if "ui.install.download" not in models_js or "download: true" not in models_js:
-        fund("die Modellseite bietet nach einem gestoppten Setup keinen Download an")
+    if "ui.install.missing" not in models_js or "download: true" not in models_js:
+        fund("die Modellseite fragt nach fehlenden Teilen nicht per Popup")
+    if "download-frage" not in models_html:
+        fund("das Frage-Popup der Modellseite fehlt")
     if '"pausiert", "gguf_dir"' not in tuner:
         fund("der Install-Bericht nennt den Fundordner nicht")
     if "trotz_download" not in tuner:

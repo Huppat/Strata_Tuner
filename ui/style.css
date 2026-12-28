@@ -346,6 +346,18 @@ main.view {
   border-radius: 6px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .result { font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; margin: 10px 0 0; color: var(--text-mild); }
 .hidden { display: none; }
+/* Frage-Popup der Modellseite: gelber Rand, eigene Mitte, zwei Knöpfe — ein übersehener
+   Knopf oben reichte nicht (Benutzer, 29.12.2026). */
+.popup { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
+  background: rgba(0, 0, 0, .5); }
+.popup.hidden { display: none; }
+.popup .popup-kasten { max-width: 430px; width: calc(100% - 48px); padding: 18px;
+  border: 1px solid var(--warn-text); border-radius: 12px; background: var(--base); }
+.popup h3 { margin: 0 0 8px; font-size: 15px; color: var(--warn-text); }
+.popup p { margin: 0 0 14px; color: var(--text-mild); font-size: 13px; line-height: 1.5;
+  overflow-wrap: anywhere; }
+.popup-aktionen { display: flex; gap: 10px; }
+.popup-aktionen button { flex: 1; }
 
 /* Die Reiter über dem Inhalt: Optionen und Ergebnis. */
 .tab { display: flex; flex-wrap: wrap; gap: 8px 10px; padding: 12px 0 0; align-items: center; }

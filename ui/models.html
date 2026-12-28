@@ -39,7 +39,6 @@
     <div class="install-bar"><div id="install-bar" class="install-bar-fuellung"></div></div>
     <div class="action">
       <button id="install-abort" class="secondary danger hidden" data-key="ui.install.hide_log">Hide the log</button>
-      <button id="install-download" class="secondary hidden"></button>
       <button id="install-pause" class="secondary danger hidden" data-key="ui.install.pause">Pause</button>
     </div>
     <pre class="result" id="install-log"></pre>
@@ -54,6 +53,17 @@
 <footer class="footer">
   <span id="footer-links"></span>
 </footer>
+
+<div id="download-frage" class="popup hidden">
+  <div class="popup-kasten">
+    <h3 data-key="ui.install.missing.title">Download the missing parts?</h3>
+    <p id="download-frage-text"></p>
+    <div class="popup-aktionen">
+      <button id="download-frage-ja" class="primary warn"></button>
+      <button id="download-frage-nein" class="secondary"></button>
+    </div>
+  </div>
+</div>
 <script src="models.js"></script>
 </body>
 </html>
