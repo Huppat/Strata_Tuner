@@ -2056,7 +2056,7 @@ $("plan-clear").addEventListener("click", () => {
 $("engine-start").addEventListener("click", engineStart);
 $("engine-stop").addEventListener("click", engineStop);
 $("engine-new").addEventListener("click", engineNewStart);
-$("check-config").addEventListener("click", configCheck);
+$("check-config").addEventListener("click", () => configCheck(true));
 
 // --------------------------------------------------------------------------- tuner self-update
 
@@ -2344,10 +2344,17 @@ function checkRest(weiche, elemente) {
   return [umschalter, ruhe];
 }
 
-function checkShow(bericht) {
+function checkShow(bericht, manuell) {
   const field = $("check");
   if (!field) return;
-  if (!bericht || !bericht.pfad) { field.hidden = true; field.innerHTML = ""; return; }
+  const wichtig = (bericht && bericht.prüfung || []).filter((f) => f.befund === "fehler"
+    || f.befund === "warnung");
+  if (!bericht || !bericht.pfad || (!wichtig.length && !manuell)) {
+    // Der Auto-Lauf beim Config-Waehlen bleibt stumm, solange nichts zu melden ist: ein Fehler
+    // oder eine Warnung blendet die Karte ein, und der Knopf "Check Config" zeigt sie auch
+    // dann, wenn alles in Ordnung ist.
+    field.hidden = true; field.innerHTML = ""; return;
+  }
   field.hidden = false;
   field.classList.remove("kompakt");
   field.innerHTML = "";
@@ -2363,8 +2370,6 @@ function checkShow(bericht) {
   head.append(badge);
   field.append(head);
 
-  const wichtig = (bericht.prüfung || []).filter((f) => f.befund === "fehler"
-    || f.befund === "warnung");
   const weiche = (bericht.prüfung || []).filter((f) => f.befund !== "fehler"
     && f.befund !== "warnung");
   if (!wichtig.length) field.classList.add("kompakt");
@@ -2502,26 +2507,30 @@ async function engineBlock(field, bericht) {
 
 // Der Prüfbericht zu einer Config: er wird beim Laden mitgeholt und auf Knopfdruck neu geholt.
 // Welche Antwort zählt, entscheidet die Folge — sonst überschreibt ein langsamer Bericht einer
-// zuvor geöffneten Config den gerade offenen.
+// zuvor geöffneten Config den gerade offenen. Der Knopf heisst manuell: nur er zeigt die Karte
+// auch dann, wenn die Prüfung nichts zu melden hat.
 let checkFolge = 0;
 
-async function configCheck() {
+async function configCheck(manuell = false) {
   const path = state.config?.pfad || $("path").value.trim();
   const field = $("check");
   if (!path) { notice(t("helper.no_config")); return; }
   const folge = ++checkFolge;
   const knopf = $("check-config");
   if (knopf) knopf.disabled = true;
-  if (field) {
+  if (field && manuell) {
     field.hidden = false;
     field.innerHTML = `<div class="cards-head"><h2>${text(t("helper.check.running"))}</h2></div>`;
   }
   try {
     const bericht = await send("/api/check", { pfad: path });
-    if (folge === checkFolge) checkShow(bericht);
+    if (folge === checkFolge) checkShow(bericht, manuell);
   } catch (errors) {
     // Der Bericht ist die Antwort des Helfers: ein Fehler gehört in das Feld, nicht über die Seite.
+    // Auch der Auto-Lauf zeigt ihn — ohne Antwort ist nicht zu beurteilen, ob die Config startet.
     if (folge === checkFolge && field) {
+      field.hidden = false;
+      field.classList.remove("kompakt");
       field.innerHTML = `<div class="cards-head"><h2>${text(t("helper.check.running"))}</h2>` +
         `<span class="chip warn">${text(errors.message)}</span></div>`;
     }
