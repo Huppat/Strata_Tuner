@@ -1856,6 +1856,7 @@
  "ui.update.again": "Check again",
  "ui.update.available": "Strata update available",
  "ui.update.check_running": "Strata update: the check is still running …",
+ "ui.update.checked_at": "last checked {zeit}",
  "ui.update.model_stop": "stop the running model for this and restart it afterwards",
  "ui.update.model_stop_title": "Strata can only stop a model running through `strata launch`. Otherwise the tuner stops the worker itself and then starts the same config file again.",
  "ui.update.newest_state": "Strata is up to date",

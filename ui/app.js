@@ -2206,6 +2206,22 @@ function updateShow(snap) {
     (newRows.length ? t("ui.update.available") : t("ui.update.newest_state"));
   field.append(heading);
 
+  const versucht = Number(snap["geprüft_am"] || 0);
+  if (versucht) {
+    // Der Helfer prüft nur beim Start und auf Knopfdruck. Ohne diese Zeile stünde tagelang
+    // „up to date“, obwohl die Auskunft von einem früheren Tag ist.
+    const termin = new Date(versucht * 1000);
+    const uhr = termin.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
+    const zeit = termin.toDateString() === new Date().toDateString()
+      ? uhr
+      : `${termin.toLocaleDateString("en-US", { day: "2-digit", month: "short" })} ${uhr}`;
+    const hinweis = document.createElement("span");
+    hinweis.className = "zeit";
+    hinweis.textContent = t("ui.update.checked_at", { zeit: zeit });
+    hinweis.title = termin.toLocaleString("en-US");
+    field.append(hinweis);
+  }
+
   for (const text of (report.fehler ? [report.fehler] : newRows)) {
     const line = document.createElement("span");
     line.className = "chip";

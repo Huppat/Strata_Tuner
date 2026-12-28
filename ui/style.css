@@ -186,6 +186,7 @@ button:where(:focus-visible, .focus) { outline: 2px solid var(--accent); outline
   border: 1px solid var(--edge); background: var(--base); white-space: normal;
 }
 .update .chip.warn { border-color: var(--warn-text); color: var(--warn-text); }
+.update .zeit { color: var(--text-mild); font-size: 12px; }
 .update .action { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
 .update pre {
   flex: 1 1 100%; font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap;
