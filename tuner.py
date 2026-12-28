@@ -1446,6 +1446,15 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
             data["env"] = env
         elif opt.class_name == "engine" and name.startswith("--") and action != "environment":
             strata_io.set_value(data, name, value)
+            if name == "--mmproj" and str(data.get("family") or "") == "glimmer":
+                # Die Serve-Schicht liest den Bildleser-Pfad zuerst im Config-Schlüssel nach:
+                # strata_control/pictures.py:474 und serve/ds_pictures.py:103 nehmen
+                # `cfg["glimmer_mmproj"]` und fallen erst danach auf das Argument zurück. Ohne
+                # diesen Schlüssel bliebe der alte Pfad stehen, und beide Leser widersprächen sich.
+                if value in (None, "", False):
+                    data.pop("glimmer_mmproj", None)
+                else:
+                    data["glimmer_mmproj"] = str(value)
         else:
             _set_keys(data, name, value)
         protokol.append({"name": name, "wert": value, "erg": language.t("apply.set"),
