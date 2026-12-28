@@ -360,7 +360,12 @@ main.view {
 .tab-group { display: flex; align-items: center; gap: 6px; }
 .tab-group > span { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-mild); }
 .tab-group select { max-width: 220px; }
-.tab a.tab-jump { margin-left: auto; border-color: var(--warn-text); color: var(--warn-text); }
+.tab a.tab-jump { margin-left: auto; margin-right: 200px; transform: translateX(50%);
+  background: transparent; border-color: var(--warn-text); color: var(--warn-text); }
+@media (max-width: 1180px) {
+  /* Ohne rechte Leiste: der Sprung bleibt einfach rechts am Rand stehen. */
+  .tab a.tab-jump { margin-right: 0; transform: none; }
+}
 .tab a.tab-current, .tab button.tab-current { background: var(--accent); color: var(--accent-text);
   border-color: var(--accent); }
 .link { color: var(--accent); font-size: 13.5px; text-decoration: underline; align-self: center; }
