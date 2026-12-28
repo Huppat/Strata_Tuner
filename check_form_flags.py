@@ -13,6 +13,7 @@ Aufruf: python3 check_form_flags.py
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -31,7 +32,9 @@ WERKZEUG = ("--version", "--info", "--export-tokenizer", "--selfcheck", "--bench
             # die Anfrage-Schalter der Engine: der Tuner setzt sie über die Anfrage-Zeilen
             # (temperature, max_tokens, seed), nicht als Engine-Schalter
             "--temp", "--temperature", "--max-tokens", "--ids", "--n", "--greedy", "--seed",
-            "--top-k", "--top-p", "--repeat-penalty", "--effort", "--thinking")
+            "--top-k", "--top-p", "--repeat-penalty", "--effort", "--thinking",
+            # Mess- und Prüfläufe der Engine (strata-inkling 0.1.83 auf diesem Rechner):
+            "--gen", "--prompt-len", "--kld-eval", "--verify-hash")
 
 #: Schalter, die unter einem andern Namen im Katalog stehen: der Engine-Name gilt als gedeckt,
 #: wenn die andere Reihe da ist (`--batch` ist der Alias von `--parallel` in der Aufrufzeile)
@@ -45,22 +48,40 @@ def fund(text: str) -> None:
 
 
 def form_ordner() -> list[tuple[str, Path]]:
-    """Formname -> eine installierte Engine dieser Form (neueste Fassung)."""
+    """Formname -> die Engine dieser Form (neueste Fassung), wie sie die Startdatei ausführt.
+
+    Die Form-Ordner nennen ihre Engine in `engine-component.json` (`entrypoint`); daneben stehen
+    Werkzeuge wie `strata-vision` (der Bildleser), die keine Modell-Engine sind — 28.12.2026:
+    der q4-lite-Ordner enthält `strata` und `strata-vision`, und die reine Namenssuche erwischte
+    das Werkzeug.
+    """
     out: list[tuple[str, Path]] = []
     if not SHAPES.is_dir():
         return out
     for form in sorted(p.name for p in SHAPES.iterdir() if p.is_dir()):
-        treffer = sorted((SHAPES / form / "engine").glob("*/strata-*")) if \
-            (SHAPES / form / "engine").is_dir() else []
-        if treffer:
-            out.append((form, treffer[-1]))
+        ordner = sorted((SHAPES / form / "engine").glob("*/")) if (SHAPES / form / "engine").is_dir() else []
+        if not ordner:
+            continue
+        neueste = ordner[-1]
+        eintrag = neueste / "engine-component.json"
+        name = ""
+        if eintrag.is_file():
+            try:
+                name = str(json.loads(eintrag.read_text(encoding="utf-8")).get("entrypoint") or "")
+            except (OSError, ValueError):
+                name = ""
+        engine = (neueste / name) if name and (neueste / name).is_file() else (neueste / f"strata-{form}")
+        if not engine.is_file():
+            engine = neueste / "strata"
+        if engine.is_file():
+            out.append((form, engine))
     return out
 
 
 def hauptfamilie(form: str) -> str:
     """Die Familienreihe des Kataloges, die zu dieser Form gehört."""
     return {"glimmer": "glimmer", "inkling2": "inkling2", "nemochonk": "nemochonk",
-            "ling32": "ling32", "hy4": "hy4", "q4_lite": "qwen4"}.get(form, "")
+            "ling32": "ling32", "hy4": "hy4", "q4_lite": "qwen"}.get(form, "")
 
 
 def hilfe_flags(engine: Path) -> set[str]:
@@ -74,15 +95,18 @@ def hilfe_flags(engine: Path) -> set[str]:
         return set()
     text = f"{proc.stdout or ''}\n{proc.stderr or ''}"
     block = re.split(r"\n\s*\n", text, maxsplit=1)[0]
+    erste = (block.strip().splitlines() or [""])[0]
+    if re.match(r"^\s*\S+\s+(generate|serve|launch|info|version)\b", erste):
+        return set()          # ein Werkzeug-Aufruf der Engine, keine Schalter-Sammlung
     if len(block.splitlines()) > 60:
         return set()                               # eine Prosaseite ist kein Schalterbeweis
     return set(re.findall(r"--[a-z][a-z0-9-]*", block))
 
 
-#: Bisher ist nur die Glimmer-Reihe vollständig gegen ihre Engine geprüft (28.12.2026, Benutzer).
+#: Vollständig gegen ihre Engine geprüft sind glimmer und inkling2 (28.12.2026, Benutzer).
 #: Die Lücken der andern Formen werden gedruckt, aber nicht als Fehler gewertet — sonst wäre die
 #: Batterie grün, während die Tabelle nachweislich Schalter der Engine nicht kennt.
-OFFENE_FAMILIEN = ("inkling2", "q4_lite")
+OFFENE_FAMILIEN = ("ling32", "hy4", "dsv41")
 
 
 def main() -> int:
