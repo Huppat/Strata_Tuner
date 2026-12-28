@@ -35,15 +35,71 @@ def familien_datei(familie: str) -> Path | None:
     return treffer[0] if treffer else None
 
 
+def laden_frei(pfad: Path) -> dict[str, Any]:
+    """Der Inhalt einer Familien-JSON direkt am Pfad; leer bei jedem Fehler."""
+    try:
+        return json.loads(Path(pfad).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def laden(familie: str) -> dict[str, Any]:
     """Der Inhalt einer Familien-JSON; leer, wenn es die Familie nicht gibt."""
     pfad = familien_datei(familie)
-    if pfad is None:
+    return laden_frei(pfad) if pfad is not None else {}
+
+
+#: index of the whole table: lower file name -> its table entries (built once per run)
+_ZEIGER: dict[str, list[dict[str, str]]] | None = None
+
+
+def zeiger() -> dict[str, list[dict[str, str]]]:
+    """Jeder Dateiname der Tabelle, klein, mit seinen Einträgen (Familie, Bau, Hersteller,
+    Art). Der Index wird einmal gebaut und für den Lauf gemerkt."""
+    global _ZEIGER
+    if _ZEIGER is not None:
+        return _ZEIGER
+    index: dict[str, list[dict[str, str]]] = {}
+    for pfad in sorted(GRUND.glob("*/*.json")):
+        daten = laden_frei(pfad)
+        familie = str(daten.get("familie") or pfad.stem)
+        for hersteller, baue in (daten.get("hersteller") or {}).items():
+            for bau, info in (baue or {}).items():
+                for satz in info.get("dateien") or []:
+                    name = str(satz.get("name") or "").rsplit("/", 1)[-1].lower()
+                    if not name:
+                        continue
+                    index.setdefault(name, []).append({
+                        "familie": familie, "modell": str(bau), "geber": str(hersteller),
+                        "art": str(satz.get("art") or "")
+                    })
+    _ZEIGER = index
+    return index
+
+
+def zuordnung(dateinamen: list[str]) -> dict[str, str]:
+    """Was die Tabelle über die Dateinamen einer Modellgruppe weiß: familie, modell und
+    geber — leer, wenn die Tabelle die Namen nicht kennt oder sie nicht eindeutig zu einer
+    Familie gehören. Beiwerk-Arten (mmproj, draft, beiwerk) nennen nur die Familie, nie den
+    Bau, und `seiten` sagt, dass nur Beiwerk die Familie nannte (28.12.2026: die Layout-Karte
+    soll Familien nicht mehr aus Namen raten)."""
+    haupt: list[dict[str, str]] = []
+    seiten: list[dict[str, str]] = []
+    for name in dateinamen:
+        for satz in zeiger().get(str(name).lower(), ()):
+            (haupt if satz["art"] in PLICHT else seiten).append(satz)
+    treffer = haupt or seiten
+    if not treffer:
         return {}
-    try:
-        return json.loads(pfad.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    familien = {str(s["familie"]) for s in treffer}
+    if len(familien) > 1:
+        return {}                                    # two families: nothing is decided
+    modelle = {str(s["modell"]) for s in haupt}
+    geber = {str(s["geber"]) for s in treffer if s["geber"] != "unbekannt"}
+    return {"familie": next(iter(familien)),
+            "modell": next(iter(modelle)) if len(modelle) == 1 else "",
+            "geber": next(iter(geber)) if len(geber) == 1 else "",
+            "seiten": "" if haupt else "seiten"}
 
 
 def bau_dateien(daten: dict[str, Any], modell: str) -> list[dict[str, Any]]:

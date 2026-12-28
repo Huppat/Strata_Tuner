@@ -32,6 +32,7 @@ from typing import Any
 
 import catalog
 import language
+import tabelle
 
 HOME = Path.home()
 
@@ -4361,15 +4362,19 @@ def model_funde(ordner_list: list[str], menue: dict[str, Any]) -> dict[str, Any]
                             bestung = (trefferpunkte, schluessel, baugroesse)
                     if bestung:
                         familie, modell = bestung[1], bestung[2]
+                tipp = _tabelle_hinweis(name, menue)
                 schluessel = f"{datei.parent}|{_stamm_datei(name)}"
                 fund = funde.setdefault(schluessel, {
                     "stamm": _stamm_datei(name), "ordner": str(datei.parent),
                     "dateien": [], "bytes": 0, "familie": "", "modell": "",
-                    "mmproj": False, "seiten": False})
+                    "mmproj": False, "seiten": False, "tabelle": {}})
                 fund["dateien"].append(name)
                 fund["bytes"] += groesse
                 if familie and not fund["familie"]:
                     fund["familie"], fund["modell"] = familie, modell
+                if tipp and (not fund["tabelle"]
+                             or (fund["tabelle"].get("seiten") and not tipp.get("seiten"))):
+                    fund["tabelle"] = tipp
                 nied = name.lower()
                 if "mmproj" in nied:
                     fund["mmproj"] = True
@@ -4408,6 +4413,38 @@ def model_funde(ordner_list: list[str], menue: dict[str, Any]) -> dict[str, Any]
 #: a folder is only worth sorting when it holds more than one model group or one group lies
 #: split over several folders (28.12.2026, user: `strata models import` then answers
 #: "the folder holds more than one model"). Clean folders stay where they are.
+def _tabelle_hinweis(name: str, menue: dict[str, Any]) -> dict[str, str]:
+    """Was die Datei-Tabelle (katalog/) über genau diesen Dateinamen weiß: Familie, Bau und
+    Hersteller-Schlüssel. Leeres Bild, wenn die Tabelle den Namen nicht kennt oder die Familie
+    nicht im Menü steht — die Tabelle entscheidet über dem Namensraten (28.12.2026, Benutzer:
+    die Layout-Karte soll Familien nicht raten)."""
+    tipp = tabelle.zuordnung([name])
+    familie = str(tipp.get("familie") or "")
+    if not familie or familie not in menue:
+        return {}
+    geber = str(tipp.get("geber") or "")
+    if geber == "unbekannt":
+        geber = ""
+    return {"familie": familie, "modell": str(tipp.get("modell") or ""),
+            "geber": geber, "seiten": str(tipp.get("seiten") or "")}
+
+
+def _tabelle_maker(fonds: list[dict[str, Any]], menue: dict[str, Any]) -> str:
+    """Der Hersteller-Präfix aus der Tabelle, wenn das Menü zu dem Bau keinen Geber nennt:
+    der Hersteller-Schlüssel der Tabelle ist ihr slug aus dem Menü-Geber, über ihn findet sich
+    der Geber zurück — `strata-pack` bleibt ohne Präfix (Strata ist die Engine, 28.12.2026)."""
+    schluessel = next(((f.get("tabelle") or {}).get("geber") or "" for f in fonds
+                       if (f.get("tabelle") or {}).get("geber")), "")
+    if not schluessel or "strata" in schluessel:
+        return ""
+    for spec in menue.values():
+        for bau in spec.get("bauten") or []:
+            geber = str(bau.get("geber") or "")
+            if geber and re.sub(r"[^a-z0-9]+", "-", geber.lower()).strip("-") == schluessel:
+                return _maker_slug(geber)
+    return ""
+
+
 def _maker_slug(geber: str) -> str:
     """Der Ordnername des Herausgebers: klein, mit Bindestrich (Benutzer, 28.12.2026:
     `unsloth-qwen4-35b-a3b`, `ista-daslab-qwen4-35b-a3b`, `ukisai-qwen4-35b-a3b`).
@@ -4567,6 +4604,11 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
     gruppen: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
     for fund in funde:
         familie, modell = str(fund["familie"] or ""), str(fund["modell"] or "")
+        tipp = fund.get("tabelle") or {}
+        if tipp.get("familie") and tipp.get("familie") != familie:
+            # the table names this exact file: it decides over the menu's name guess
+            # (28.12.2026, Happ 4) — a bare `model-00001-of-00003.gguf` finds its family
+            familie, modell = str(tipp["familie"]), str(tipp.get("modell") or modell)
         name = next((n for n in (fund["dateien"] or []) if _echt_datei(n)), "")
         stamm = _scherb_stamm(name) if name else ""
         if not (familie and modell and stamm):
@@ -4574,7 +4616,7 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
         woerter = titel_wort.get(familie) or []
         titel_treffer = any(re.search(rf"(^|[^a-z0-9]){re.escape(wort)}([^a-z0-9]|$)", stamm)
                             for wort in woerter)
-        if not titel_treffer:
+        if not titel_treffer and not tipp.get("familie"):
             # ohne Titelwort entscheidet der längste Bauname aus dem Menü, der ganz im
             # Dateinamen steht: `UkisAI-GSQ-RCO-IQ3_S` ist redend, ein bloßes `Q4_K_M` nicht.
             # Gleich lange Baunamen gewinnt die Familie, die auch im Pfad steht.
@@ -4629,6 +4671,8 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                                   "familie": familie})
             continue
         maker = _maker_slug(geber_fuer.get((familie, modell), ""))
+        if not maker:
+            maker = _tabelle_maker(fonds, menue)   # the table knows the maker of these files
         ist_sicht = _ist_sicht(fonds, menue)
         ort = {str(f["ordner"]) for f in fonds}
         alt = familien_exact.get(str(familie))
@@ -4800,13 +4844,16 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                 continue
             if str(datei) in laufende_pfade:         # the serving model keeps its places
                 continue
-            ziel_ordner, verweiser = _beeiwerk_ziel_ordner(str(datei), familie, familien_ordner)
+            ziel_familie = (familie
+                            or str(_tabelle_hinweis(datei.name, menue).get("familie") or ""))
+            ziel_ordner, verweiser = _beeiwerk_ziel_ordner(str(datei), ziel_familie,
+                                                           familien_ordner)
             if zusammen:                            # everything in the old folder goes up
                 ziel_ordner = plain
             if ziel_ordner is None:
-                if familie:                # only report when a family was actually named
+                if ziel_familie:             # only report when a family was actually named
                     uebersprungen.append({"ordner": ort, "grund": "no sorted family folder",
-                                          "familie": familie})
+                                          "familie": ziel_familie})
                 continue
             if verweiser:            # the config that shows at this sidecar must be healed
                 betroffen.add(verweiser)
@@ -4815,7 +4862,7 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                 continue
             if Path(ziel_pfad).exists():             # something already stands at the target
                 uebersprungen.append({"ordner": ort, "grund": "a file or folder stands at the target",
-                                      "familie": familie})
+                                      "familie": ziel_familie})
                 continue
             vorher = next((h for h in hilfs if h["nach"] == ziel_pfad), None)
             if vorher:                               # the same name stands in two folders

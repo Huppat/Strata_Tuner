@@ -77,6 +77,24 @@ def main() -> int:
         if bericht["da"] != 3 or bericht["ganz"] != 4:   # da zählt: a, mmproj, mtp-x
             fund(f"Ordner Zählung: da={bericht['da']} ganz={bericht['ganz']}")
 
+    # der Familien-Index: die Tabelle nennt Familie, Bau und Hersteller zu einem Dateinamen
+    index = tabelle.zeiger()
+    if "qwen4-35b-a3b-gsq-rco-iq3_s-00001-of-00002.gguf" not in index:
+        fund("der Index kennt die qwen4-Scherbe nicht")
+    bild = tabelle.zuordnung(["qwen4-35b-a3b-gsq-rco-iq3_s-00001-of-00002.gguf"])
+    if (bild.get("familie"), bild.get("modell"), bild.get("geber")) != \
+            ("qwen4-35b-a3b", "GSQ-RCO-IQ3_S", "gsq-rco-ista-daslab"):
+        fund(f"Zuordnung der Scherbe: {bild}")
+    if tabelle.zuordnung(["qwen4-35b-a3b-gsq-rco-iq3_s-00001-of-00002.gguf",
+                          "inkling-2-mini-sq-10.strata"]):
+        fund("zwei Familien werden entschieden")
+    seite = tabelle.zuordnung(["mmproj-muse-glimmer-1.5-30b-bf16.gguf"])
+    if (seite.get("familie"), seite.get("modell"), seite.get("seiten")) != \
+            ("glimmer", "", "seiten"):
+        fund(f"Beiwerk-Zuordnung: {seite}")
+    if tabelle.zuordnung(["irgendein-datei-name.gguf"]):
+        fund("eine fremde Datei wird einer Familie zugeschrieben")
+
     # die echte Tabelle: qwen4 kennt UD-Q8_K_XL mit den zwei Scherben
     daten = tabelle.laden("qwen4-35b-a3b")
     if not daten:

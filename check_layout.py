@@ -59,6 +59,8 @@ def main() -> int:
                             "trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf",
                             "Qwen-Image-2.1-Q4_K_M.gguf",
                             "NemoChonk-Nano-95B-A7B-DMTP5.gguf",
+                            "Inkling-2-Mini-UD-Q4_K_M.gguf",     # the menu does not name this
+                                                                  # build: the table does
                             "mmproj-BF16.gguf", "expert-profile-40x256.bin"]),
                 (zweit, ["Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf",
                          "trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf"])):
@@ -107,6 +109,10 @@ def main() -> int:
                 "unsloth-qwen4-35b-a3b/ud-q6_k_xl/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf",
             "qwen4-35b-a3b/trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf":
                 "ukisai-qwen4-35b-a3b/ukisai-gsq-rco-iq3_s/trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf",
+            # the table names this build although the menu does not know it; the plain
+            # family folder of the same family keeps the lead (one model, one folder)
+            "qwen4-35b-a3b/Inkling-2-Mini-UD-Q4_K_M.gguf":
+                "inkling-2-mini/ud-q4_k_m/Inkling-2-Mini-UD-Q4_K_M.gguf",
             # the root view wins, the prepared twin copy drops out
             "trunk40-UD-Q8_K_XL.gguf":
                 "unsloth-qwen4-35b-a3b/ud-q8_k_xl/trunk40-UD-Q8_K_XL.gguf",
@@ -124,9 +130,11 @@ def main() -> int:
             fund(f"Expert-Profil zieht nicht mit: {hilfs}")
         if hilfs.get("inkling-2-mini/tokenizer.json") is not None:
             fund(f"Tokenizer zieht aus dem eigenen Familienordner um: {hilfs}")
-        if hilfs.get("strata-inkling-2-mini/Inkling-2-Mini-SQ-10.strata") != \
-                "inkling-2-mini/Inkling-2-Mini-SQ-10.strata":
-            fund(f"der Maker-Altordner wird nicht zusammengef\u00fchrt: {hilfs}")
+        if zuege.get("strata-inkling-2-mini/Inkling-2-Mini-SQ-10.strata") != \
+                "inkling-2-mini/sq-10/Inkling-2-Mini-SQ-10.strata":
+            # the table names the pack (family inkling-2-mini, build SQ-10): it joins the
+            # plain family folder as its own build folder, like on the live disk
+            fund(f"der Maker-Altordner wird nicht zusammengef\u00fchrt: {zuege}")
         if zuege.get("strata-inkling-2-mini/ud-q8_k_xl/Inkling-2-Mini-UD-Q8_K_XL.gguf") != \
                 "inkling-2-mini/ud-q8_k_xl/Inkling-2-Mini-UD-Q8_K_XL.gguf":
             fund(f"der Zug aus dem Bauordner fehlt: {zuege}")
@@ -153,8 +161,11 @@ def main() -> int:
                  f"{list((grund / 'strata-inkling-2-mini').iterdir())}")
         if not (grund / "inkling-2-mini" / "tokenizer.json").is_file():
             fund("das Tokenizer-Beiwerk fehlt im eigenen Familienordner")
-        if not (grund / "inkling-2-mini" / "Inkling-2-Mini-SQ-10.strata").is_file():
+        if not (grund / "inkling-2-mini" / "sq-10" / "Inkling-2-Mini-SQ-10.strata").is_file():
             fund("die SQ-10-Datei zog nicht in den alten Familienordner")
+        if not (grund / "inkling-2-mini" / "ud-q4_k_m"
+                / "Inkling-2-Mini-UD-Q4_K_M.gguf").is_file():
+            fund("der Tabellen-Bau zog nicht in seinen Familienordner")
         if not (grund / "inkling-2-mini" / "ud-q8_k_xl" / "Inkling-2-Mini-UD-Q8_K_XL.gguf"
                 ).is_file():
             fund("die UD-Q8-Datei zog nicht in den Familienordner")
