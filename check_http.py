@@ -272,6 +272,10 @@ def check_undefined_names(files: dict[str, str]) -> None:
         quell = re.sub(r"\.\.\.", " ", quell_code(text))   # Spread: Punkte sind kein Zugriff
         definiert = set(re.findall(r"\b(?:function|class)\s+([A-Za-z_$][\w$]*)", quell))
         definiert |= set(re.findall(r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)", quell))
+        # the other names of a multi-declarator line (`const a = 1, b = 2`): every
+        # assignment target counts as defined, not just the first in the line
+        definiert |= {m.group(1) for m in re.finditer(
+            r"(?<![\w$.])([A-Za-z_$][\w$]*)\s*=(?!=)", quell)}
         for parts in re.findall(r"\b(?:const|let|var)\s*[\[{]([^}\]]*)[\]}]", quell):
             definiert |= {t.split(":")[-1].strip() for t in parts.split(",")
                           if re.fullmatch(r"[A-Za-z_$][\w$]*", t.split(":")[-1].strip())}

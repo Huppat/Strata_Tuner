@@ -134,7 +134,7 @@ def main() -> int:
                 bericht = tuner.model_reparatur("test")
                 if angwandt.get("name") != "test":
                     fund("die Pfadkorrektur läuft nicht")
-                if not any("pack rebuilt" in m for m in bericht["meldungen"]):
+                if not any("rebuilt for this machine" in m for m in bericht["meldungen"]):
                     fund(f"der Paketneubau fehlt in der Meldung: {bericht['meldungen']}")
                 # 6. Echte Lücke: kein Paketneubau, kein Download — der Knopf meldet ihn nur.
                 bericht2 = tuner.model_reparatur("test2")
