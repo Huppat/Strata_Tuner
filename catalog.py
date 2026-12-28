@@ -707,6 +707,39 @@ ENGINE_OPTS: tuple[Opt, ...] = (
         result="option.mtp_gguf.result",
         result_long="option.mtp_gguf.result_long",
         origin="option.mtp_gguf.origin"),
+    # Die folgenden Reihen lesen in Strata-Steuerung 0.1.96 (Strata's Control package) — die
+    # ncx-Engine fehlt auf diesem Rechner, sie sind also gelesen, nicht gemessen. Die Werte
+    # stehen wörtlich in strata_control/nemochonk_fit.py (ENGINE_FLAGS 79-86, PACK_ENGINE_FLAGS
+    # 174-175, pack_args 186-206) und in serve/nemochonk_kind.py.
+    Opt("--mtp", "draft", "option.mtp.engine.nemochonk.text",
+        "enum", "engine", values=("0", "1"), default="0", answer="placement", families=NEMO,
+        result="option.mtp.engine.nemochonk.result",
+        origin="option.mtp.engine.nemochonk.origin"),
+    Opt("--mtp-dir", "draft", "option.mtp_dir.engine.nemochonk.text",
+        "path", "engine", answer="placement", families=NEMO, needs=("mtp",),
+        result="option.mtp_dir.engine.nemochonk.result",
+        origin="option.mtp_dir.engine.nemochonk.origin"),
+    Opt("--cpu-experts", "vram", "option.cpu_experts.engine.nemochonk.text",
+        "int", "engine", min=0, answer="placement", families=NEMO,
+        result="option.cpu_experts.engine.nemochonk.result",
+        origin="option.cpu_experts.engine.nemochonk.origin"),
+    Opt("--spec-pack", "draft", "option.spec_pack.engine.nemochonk.text",
+        "path", "engine", answer="placement", families=NEMO, backends=("metal",),
+        result="option.spec_pack.engine.nemochonk.result",
+        origin="option.spec_pack.engine.nemochonk.origin"),
+    Opt("--vram-gib1", "vram", "option.vram_gib1.engine.nemochonk.text",
+        "number", "engine", min=0, answer="placement", families=NEMO, needs=("two_cards",),
+        result="option.vram_gib1.engine.nemochonk.result",
+        origin="option.vram_gib1.engine.nemochonk.origin"),
+    Opt("--peer-device", "cards", "option.peer_device.engine.nemochonk.text",
+        "int", "engine", min=0, answer="placement", families=NEMO, needs=("two_cards",),
+        result="option.peer_device.engine.nemochonk.result",
+        origin="option.peer_device.engine.nemochonk.origin"),
+    Opt("--peer-direct", "cards", "option.peer_direct.engine.nemochonk.text",
+        "enum", "engine", values=("0", "1"), default="1", answer="placement", families=NEMO,
+        needs=("two_cards",),
+        result="option.peer_direct.engine.nemochonk.result",
+        origin="option.peer_direct.engine.nemochonk.origin"),
 )
 
 # Flags, die die Engine annimmt, aber keine Tuning-Option sind: Pfade, Diagnose, Experimente.
@@ -787,6 +820,37 @@ DSV41_OPTS: tuple[Opt, ...] = (
         result="option.verbose.result"),
     Opt("--eos", "developer", "option.eos.text", "int", "engine", min=0, families=("dsv41",), answer="neutral",
         result="option.eos.result"),
+    # Die folgenden Reihen lesen in Strata-Steuerung 0.1.96: die DeepSeek-Engine fehlt auf diesem
+    # Rechner, sie sind also gelesen, nicht gemessen. Die Werte stehen wörtlich in
+    # strata_control/dsv41_fit.py (ENGINE_FLAGS 34-43, launch_plan 212-242) und
+    # serve/dsv41_kind.py (engine_args 97-139); dsv41_family.py nennt die Vorgaben
+    # (PARALLEL_MAX 8, choices 1/2/4/8, Zeile 240-242, DEFAULT_PARALLEL 1, DEFAULT_DSPARK 280).
+    Opt("--mmproj", "model", "option.mmproj.engine.dsv41.text",
+        "path", "engine", answer="placement", families=("dsv41",), needs=("vision_program",),
+        result="option.mmproj.engine.dsv41.result",
+        origin="option.mmproj.engine.dsv41.origin"),
+    Opt("--vision-mode", "model", "option.vision_mode.engine.dsv41.text",
+        "enum", "engine", values=("cpu", "gpu"), answer="placement", families=("dsv41",),
+        needs=("vision_program",),
+        result="option.vision_mode.engine.dsv41.result",
+        origin="option.vision_mode.engine.dsv41.origin"),
+    Opt("--vision-resident", "model", "option.vision_resident.engine.dsv41.text",
+        "bool", "engine", answer="placement", families=("dsv41",), needs=("vision_program",),
+        result="option.vision_resident.engine.dsv41.result",
+        origin="option.vision_resident.engine.dsv41.origin"),
+    Opt("--engram", "files", "option.engram.engine.dsv41.text",
+        "path", "engine", answer="placement", families=("dsv41",),
+        result="option.engram.engine.dsv41.result",
+        origin="option.engram.engine.dsv41.origin"),
+    Opt("--dspark-gguf", "draft", "option.dspark_gguf.engine.dsv41.text",
+        "path", "engine", answer="placement", families=("dsv41",), needs=("dspark_on",),
+        result="option.dspark_gguf.engine.dsv41.result",
+        origin="option.dspark_gguf.engine.dsv41.origin"),
+    Opt("--parallel", "context", "option.parallel.engine.dsv41.text",
+        "int", "engine", min=1, max=8, values=("1", "2", "4", "8"), default="1",
+        answer="neutral", families=("dsv41",),
+        result="option.parallel.engine.dsv41.result",
+        origin="option.parallel.engine.dsv41.origin"),
 )
 
 # ------------------------------------------------- Muse-Glimmer (strata-glimmer, strata-muse)
@@ -1020,6 +1084,13 @@ LING32_OPTS: tuple[Opt, ...] = (
         needs=("vision_program",),
         result="option.vision_max_pixels.result",
         origin="option.vision_max_pixels.origin"),
+    # Gelesen in Strata-Steuerung 0.1.96 (die Ling-Engine fehlt auf diesem Rechner): der Pfad
+    # steht in args, ling32_family.py 68-74 schreibt ihn, serve/ling32_kind.py 146-165 wirft ihn
+    # weg, wenn die Engine `images≠1` meldet.
+    Opt("--vision", "files", "option.vision.engine.ling32.text",
+        "path", "engine", answer="placement", families=LING32,
+        result="option.vision.engine.ling32.result",
+        origin="option.vision.engine.ling32.origin"),
 )
 
 # ----------------------------------------------------------- Hy4-Flash (strata-hy4)
@@ -1106,6 +1177,24 @@ HY4_OPTS: tuple[Opt, ...] = (
         needs=("vision_program",),
         result="option.vision_shard.result",
         origin="option.vision_shard.origin"),
+    # Die folgenden drei Reihen lesen in Strata-Steuerung 0.1.96 (die Hy4-Engine fehlt auf diesem
+    # Rechner): setup.py 14987-14989 schreibt --vision und --engram in args, serve/hy4_kind.py
+    # 165-173 macht --vision-mode aus dem Schlüssel vision_mode (cpu oder gpu, cpu ohne Karten-
+    # platz), hy4_family.py 40 hält DEFAULT_VISION True fest und serve wirft das Bild, wenn
+    # `--info` mit images≠1 meldet.
+    Opt("--vision", "files", "option.vision.engine.hy4.text",
+        "path", "engine", answer="placement", families=HY4,
+        result="option.vision.engine.hy4.result",
+        origin="option.vision.engine.hy4.origin"),
+    Opt("--vision-mode", "model", "option.vision_mode.engine.hy4.text",
+        "enum", "engine", values=("cpu", "gpu"), default="cpu", answer="placement", families=HY4,
+        needs=("vision_program",),
+        result="option.vision_mode.engine.hy4.result",
+        origin="option.vision_mode.engine.hy4.origin"),
+    Opt("--engram", "files", "option.engram.engine.hy4.text",
+        "path", "engine", answer="placement", families=HY4,
+        result="option.engram.engine.hy4.result",
+        origin="option.engram.engine.hy4.origin"),
 )
 
 # --------------------------------------------------------------- Inkling-2-Mini (strata-inkling)
@@ -1222,6 +1311,36 @@ INKLING_OPTS: tuple[Opt, ...] = (
         result="option.fast_kernels.engine.inkling2.result",
         result_long="option.fast_kernels.engine.inkling2.result_long",
         origin="option.fast_kernels.engine.inkling2.origin"),
+    # Die folgenden sechs Reihen nennt die Hilfsseite nicht; der Läufer-Datei selbst sind ihre
+    # Schalter-Wörter aber zu entnehmen (28.12.2026 auf diesem Rechner gemessen: `grep` in
+    # strata-inkling 0.1.83, die Wörter stehen in der Datei), und serve/inkling_kind.py schreibt
+    # sie nur dann in die Startzeile, wenn die Datei das Schalter-Wort enthält (Zeilen 380-386,
+    # 407-410). Die Werte stehen wörtlich in strata_control/inkling_family.py (Zeilen 43-51) und
+    # serve/inkling_kind.py.
+    Opt("--conversation-cache-dir", "cache", "option.conversation_cache_dir.engine.inkling2.text",
+        "path", "engine", answer="neutral", families=INKLING2,
+        result="option.conversation_cache_dir.engine.inkling2.result",
+        origin="option.conversation_cache_dir.engine.inkling2.origin"),
+    Opt("--conversation-cache-gb", "cache", "option.conversation_cache_gb.engine.inkling2.text",
+        "number", "engine", min=0, default="8", answer="neutral", families=INKLING2,
+        result="option.conversation_cache_gb.engine.inkling2.result",
+        origin="option.conversation_cache_gb.engine.inkling2.origin"),
+    Opt("--slot-cache-mib", "cache", "option.slot_cache_mib.engine.inkling2.text",
+        "int", "engine", min=0, answer="neutral", families=INKLING2,
+        result="option.slot_cache_mib.engine.inkling2.result",
+        origin="option.slot_cache_mib.engine.inkling2.origin"),
+    Opt("--draft-adapt", "draft", "option.draft_adapt.engine.inkling2.text",
+        "bool", "engine", default="on", answer="placement", families=INKLING2,
+        result="option.draft_adapt.engine.inkling2.result",
+        origin="option.draft_adapt.engine.inkling2.origin"),
+    Opt("--draft-beam", "draft", "option.draft_beam.engine.inkling2.text",
+        "int", "engine", min=1, max=8, default="1", answer="placement", families=INKLING2,
+        result="option.draft_beam.engine.inkling2.result",
+        origin="option.draft_beam.engine.inkling2.origin"),
+    Opt("--threads", "cpu", "option.threads.engine.inkling2.text",
+        "int", "engine", min=1, answer="neutral", families=INKLING2,
+        result="option.threads.engine.inkling2.result",
+        origin="option.threads.engine.inkling2.origin"),
 )
 
 # --------------------------------------------------------------------------- Laufzeit-Konfiguration (Keys)
