@@ -82,7 +82,13 @@ def gaps_show() -> int:
                     break
             if not expects and not any(familie in hilfe for familie in opt.families):
                 expects = quelltyp(opt.name, capture)
-        if expects and expects != opt.typ and opt.typ not in ("text", "path_list"):
+        # auto_int ist eine Zahl plus auto: der Hilfettext kuendigt mit N nur die Zahl an,
+        # die Engine nimmt zusaetzlich den auto-Pfad (gemessen an der Engine 0.1.94 auf
+        # diesem Rechner: ihr Text "it needs --expert-cache 1 or auto"; die Hilfe der
+        # --expert-cache-device1 schreibt selbst "N|auto"). Der Katalog bleibt richtig.
+        if expects and opt.typ not in ("text", "path_list") and \
+                not (opt.typ == "auto_int" and expects == "int") and \
+                expects != opt.typ:
             gathered["typ"].append(f"{opt.name}: Katalog {opt.typ}, Hilfetext der Engine {expects}")
         zahlentyp = opt.typ in ("int", "number")
         if zahlentyp and not (opt.values or opt.min is not None or opt.max is not None or opt.tip):
