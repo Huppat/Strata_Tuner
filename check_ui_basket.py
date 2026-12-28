@@ -69,6 +69,8 @@ const context = vm.createContext({
       { opt: { name: "temp", klasse: "live", typ: "number", werte: [], min: 0, max: 2,
         schritt: "0.01", uebernehmbar: true },
         urteil: { anwendbar: true } },
+      { opt: { name: "pfad", klasse: "engine", typ: "path", werte: [], uebernehmbar: true },
+        urteil: { anwendbar: true }, aktuell: "/alt/vertippt.bin" },
     ],
     basket: new Map(), measurePlan: new Map(),
   },
@@ -352,6 +354,23 @@ assert(run('basketHakchen(state.options[2].opt, state.options[2].urteil, () => t
 assert(run('basketHakchen(state.options[3].opt, state.options[3].urteil, () => true)') === null,
        "request-only option has a basket checkbox");
 
+// An option that stands in the config: an empty field is its removal, not a missing value
+// (user report 28.12.2026: a mistyped path could never be cleared again).
+run('state.basket.clear()');
+const leerHaekchen = basketCheckbox("pfad", "");
+leerHaekchen.checked = true;
+leerHaekchen.listeners.change();
+assert(basket("pfad") && basket("pfad").wert === null && basket("pfad").entfernen === true,
+       "empty field on a set option did not become a removal");
+run('state.basket.clear()');
+run('planBasketButton("pfad", () => "", "engine").click()');
+assert(basket("pfad") && basket("pfad").wert === null && basket("pfad").klasse === "engine",
+       "the plan button lost the removal change");
+run('state.basket.clear()');
+const leerPlan = run('planBasketButton("ctx", () => "", "engine")');
+leerPlan.click();
+assert(!run('state.basket.has("ctx")'), "an option that is not in the config gained a removal");
+
 // The evaluation only fills the basket. The measured value stays in the measurement plan
 // that produced the result; no new measurement entry is created.
 run('state.basket.clear()');
@@ -376,16 +395,20 @@ assert(basket("switch").wert === false, "package button did not preserve off");
 run('state.basket.clear()');
 run('state.basket.set("ctx", { name: "ctx", wert: "768", klasse: "engine", aktion: "" })');
 run('state.basket.set("switch", { name: "switch", wert: false, klasse: "server", aktion: "" })');
+run('state.basket.set("pfad", { name: "pfad", wert: null, klasse: "engine", aktion: "", entfernen: true })');
 run('state.config = { pfad: "/test.json" }');
 assert(posted.length === 0, "basket changes wrote to the helper before Apply");
 run('apply()').then(async () => {
   assert(posted.length === 1 && posted[0].path === "/api/apply", "Apply did not call /api/apply");
   const changes = posted[0].payload.aenderungen;
-  assert(Array.isArray(changes) && changes.length === 2, "Apply payload is incomplete");
+  assert(Array.isArray(changes) && changes.length === 3, "Apply payload is incomplete");
   assert(changes.find((change) => change.name === "ctx").wert === "768",
          "Apply lost the numeric value");
   assert(changes.find((change) => change.name === "switch").wert === false,
          "Apply lost false");
+  const entfernung = changes.find((change) => change.name === "pfad");
+  assert(entfernung && entfernung.wert === null && entfernung.entfernen === true,
+         "Apply lost the empty-field removal");
   assert(run('state.basket.size') === 0, "successful Apply did not clear the basket");
 
   // The evaluation card deletes the saved runs of this config, but only after a confirmation.
@@ -450,7 +473,8 @@ def main() -> int:
     if probe.returncode:
         print(f"  Basket-UI-Test fehlgeschlagen: {probe.stderr.strip()[:600]}")
         return 1
-    print("  Basket-UI: neue Basket-Spalte, Plan-Knopf, Werte, false/aus, Leerfelder und Sperren")
+    print("  Basket-UI: neue Basket-Spalte, Plan-Knopf, Werte, false/aus, Leerfelder, "
+          "Entfernen und Sperren")
     return 0
 
 

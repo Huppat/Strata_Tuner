@@ -199,13 +199,53 @@ def learned_save_file_next_to_profile() -> list[str]:
     return findings
 
 
+def empty_field_removes_the_option() -> list[str]:
+    """Ein leeres Eingabefeld meint „diese Option entfernen".
+
+    Benutzer (28.12.2026): ein vertippter Pfad ließ sich nie ganz löschen — das Feld leer zu
+    machen war abgelehnt. Der Helfer nimmt einen leeren Wert jetzt als Entfernung: der Schalter
+    fällt aus args **und** user_args, und das Protokoll sagt „removed". Der Snapshot
+    args_written behält ihn: strata_control/user_args.py, capture liest das Verschwinden aus
+    args ausdrücklich als Handentfernung, sonst würde Control die Flag wieder einsetzen.
+    """
+    import strata_io
+    import tuner
+
+    findings: list[str] = []
+    with tempfile.TemporaryDirectory() as ordner:
+        path = _copy(Path(ordner), "leer.json")
+        grund = json.loads(path.read_text(encoding="utf-8"))
+        if "--expert-profile" not in (grund.get("args") or []):
+            return []                      # die Vorlage dieser Prüfung braucht den Schalter
+        data = dict(grund)
+        data["user_args"] = [t for g in strata_io.groups(grund.get("user_args") or [])
+                             if g and g[0] != "--expert-profile-save" for t in g]
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        antwort = tuner.apply(str(path), [{"name": "--expert-profile", "klasse": "engine",
+                                                "wert": None}], new_start=False)
+        erg = antwort["protokoll"][0]
+        if not str(erg.get("erg", "")).startswith("removed"):
+            findings.append(f"leeres Feld meldet nicht entfernt: {erg.get('erg')!r}")
+        neu = json.loads(path.read_text(encoding="utf-8"))
+        for liste in ("args", "user_args"):
+            if "--expert-profile" in (neu.get(liste) or []):
+                findings.append(f"{liste} nennt den Schalter noch")
+        if "--expert-profile" not in (neu.get("args_written") or []):
+            findings.append("args_written verlor den Schalter — Control deutet die Entfernung "
+                            "sonst als Standard, nicht als Handentfernung")
+        if "--expert-profile-save" in (neu.get("user_args") or []):
+            findings.append("ohne Profil entstand ein Save-Flag")
+    return findings
+
+
 def main() -> int:
     _Import_prepare(sys.argv[1] if len(sys.argv) > 1 else None)
     findings = 0
     for nam, probe in (("Grund-Option nicht in die Config", base_option_goes_not_into_the_config),
                        ("Liste kennt Übernahme", options_list_knows_the_apply),
                        ("Textwert aus der Werteliste", text_value_from_the_list),
-                       ("Save-Datei neben dem Profil", learned_save_file_next_to_profile)):
+                       ("Save-Datei neben dem Profil", learned_save_file_next_to_profile),
+                       ("leeres Feld entfernt die Option", empty_field_removes_the_option)):
         try:
             fehl = probe()
         except (ImportError, AttributeError, AssertionError, KeyError, TypeError) as exc:

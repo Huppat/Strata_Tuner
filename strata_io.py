@@ -854,6 +854,24 @@ def set_value(data: dict[str, Any], flag: str, value: Any) -> None:
     data["user_args"] = [t for g in grp for t in g]
 
 
+def remove_value(data: dict[str, Any], flag: str) -> None:
+    """Einen Wert ganz aus der Config holen: aus user_args **und** aus args.
+
+    Ein leeres Feld auf dem Bildschirm meint „diese Option soll weg". set_value alone trifft nur
+    user_args; was die Steuerung vorher in args geschrieben hat, bliebe in der Startzeile stehen
+    (28.12.2026: das Bildlese-Feld der Glimmer-Config — sein --mmproj steht in args, ein
+    Löschen über das leere Feld tat nichts). Der Snapshot args_written bleibt absichtlich
+    stehen: strata_control/user_args.py, capture liest ein Verschwinden aus args ausdrücklich
+    als „der Mensch hat die Flag von Hand entfernt" — genau das ist gemeint.
+    """
+    set_value(data, flag, None)
+    if flag == "--model":
+        return                       # das Modell ist keine einstellbare Option
+    args = data.get("args")
+    if isinstance(args, list):
+        data["args"] = [token for g in groups(args) if g and g[0] != flag for token in g]
+
+
 def set_draft(data: dict[str, Any], value: Any) -> bool:
     """Den Entwurf über den jeweils verwendeten Config-Schlüssel schreiben.
 

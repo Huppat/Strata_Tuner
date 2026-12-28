@@ -1445,7 +1445,12 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
                 env[name] = str(value)
             data["env"] = env
         elif opt.class_name == "engine" and name.startswith("--") and action != "environment":
-            strata_io.set_value(data, name, value)
+            if value in (None, "") or value is False:
+                # Ein leeres Feld meint „diese Option soll weg": sie muss aus user_args und aus
+                # args fallen, sonst bleibt der von der Steuerung geschriebene Wert stehen.
+                strata_io.remove_value(data, name)
+            else:
+                strata_io.set_value(data, name, value)
             if name == "--mmproj" and str(data.get("family") or "") == "glimmer":
                 # Die Serve-Schicht liest den Bildleser-Pfad zuerst im Config-Schlüssel nach:
                 # strata_control/pictures.py:474 und serve/ds_pictures.py:103 nehmen
@@ -1457,8 +1462,12 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
                     data["glimmer_mmproj"] = str(value)
         else:
             _set_keys(data, name, value)
-        protokol.append({"name": name, "wert": value, "erg": language.t("apply.set"),
-                             "warnung": verdict.warning_text()})
+        # Ein leerer Wert ist kein „gesetzt", sondern das Verschwinden der Option — das Protokoll
+        # soll auf dem Bildschirm genau das sagen (Benutzer, 28.12.2026).
+        entfernt = value in (None, "") or value is False
+        protokol.append({"name": name, "wert": value,
+                         "erg": language.t("apply.removed" if entfernt else "apply.set"),
+                         "warnung": verdict.warning_text()})
     _gelernte_save_anlegen(data)
     written_files = strata_io.write_config(data)
     result = {"pfad": written_files, "protokoll": protokol}

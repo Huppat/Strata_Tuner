@@ -930,6 +930,14 @@ function basketValue(opt, value) {
   return value;
 }
 
+function konfigWertVorhanden(name, klasse) {
+  // Steht diese Option wirklich in der Config? Nur dann ist ein leeres Feld eine Änderung:
+  // es meint „diese Option entfernen". Die Zeilen der Optionsliste tragen dafür `aktuell`.
+  const zeilen = (state.options || []).filter((z) => z.opt.name === name &&
+                                                    (!klasse || z.opt.klasse === klasse));
+  return zeilen.some((z) => z.aktuell !== null && z.aktuell !== undefined && z.aktuell !== "");
+}
+
 function configBasketChange(name, value, fallback = {}) {
   if (fallback.uebernehmbar === false || fallback.klasse === "anfrage") return null;
   const treffer = state.options.filter((z) => z.opt.name === name);
@@ -939,12 +947,18 @@ function configBasketChange(name, value, fallback = {}) {
   // bleibt messbar, kommt aber nie in den Config-Korb. Bei mehreren Klassen wählt die
   // anwendbare Zeile der gleichen Klasse; ein nicht schreibbarer Fallback wird abgelehnt.
   if ((fallback.klasse && !hit) || (treffer.length && !hit)) return null;
+  const klasse = (hit ? hit.opt.klasse : fallback.klasse) || "engine";
+  const aktion = hit ? liveAction(hit.opt) : (fallback.aktion || "");
+  // Ein leeres Feld ist keine Config-Änderung — außer die Option steht schon in der Datei:
+  // dann meint es „diese Option entfernen", und der Helfer nimmt einen leeren Wert genau so
+  // (strata_io.remove_value, tuner.py). null ist bei einem Schalter dagegen „aus“.
+  const typ = hit ? hit.opt.typ : "text";
+  if (value === undefined || value === "" || (value === null && typ !== "bool")) {
+    if (!konfigWertVorhanden(name, fallback.klasse)) return null;
+    return { name, wert: null, klasse, aktion, entfernen: true };
+  }
   const opt = hit ? hit.opt : { typ: "text" };
-  // Ein leeres Feld ist keine Config-Änderung. null ist bei einem Schalter dagegen „aus“.
-  if (value === undefined || value === "" || (value === null && opt.typ !== "bool")) return null;
-  return { name, wert: basketValue(opt, value),
-           klasse: (hit ? hit.opt.klasse : fallback.klasse) || "engine",
-           aktion: hit ? liveAction(hit.opt) : (fallback.aktion || "") };
+  return { name, wert: basketValue(opt, value), klasse, aktion };
 }
 
 function merke(opt, value) {
@@ -1044,7 +1058,11 @@ function bodyShow() {
   for (const [name, change] of state.basket) {
     const line = document.createElement("div");
     line.className = "piece";
-    line.innerHTML = `<span>${name}<br><span class="value">→ ${change.wert === true || change.wert === "an" ? t("ui.input.on") : change.wert === false || change.wert === null || change.wert === "aus" ? t("ui.input.off") : text(change.wert)}</span></span>`;
+    const pfeil = change.entfernen ? t("ui.basket.remove_value")
+      : change.wert === true || change.wert === "an" ? t("ui.input.on")
+      : change.wert === false || change.wert === null || change.wert === "aus" ? t("ui.input.off")
+      : text(change.wert);
+    line.innerHTML = `<span>${name}<br><span class="value">→ ${pfeil}</span></span>`;
     const route = document.createElement("button");
     route.className = "secondary";
     route.textContent = t("ui.basket.path");
