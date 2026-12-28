@@ -2349,6 +2349,7 @@ function checkShow(bericht) {
   if (!field) return;
   if (!bericht || !bericht.pfad) { field.hidden = true; field.innerHTML = ""; return; }
   field.hidden = false;
+  field.classList.remove("kompakt");
   field.innerHTML = "";
 
   const head = document.createElement("div");
@@ -2366,16 +2367,18 @@ function checkShow(bericht) {
     || f.befund === "warnung");
   const weiche = (bericht.prüfung || []).filter((f) => f.befund !== "fehler"
     && f.befund !== "warnung");
+  if (!wichtig.length) field.classList.add("kompakt");
   if (wichtig.length) {
     const lines = document.createElement("ul");
     lines.className = "check-lines";
     for (const fund of wichtig) lines.append(checkZeile(fund));
     field.append(lines);
   } else {
-    const ok = document.createElement("p");
+    // Nichts zu melden: der Hinweis sitzt in der Kopfzeile, die Karte bleibt eine Zeile hoch.
+    const ok = document.createElement("span");
     ok.className = "note";
     ok.textContent = t("ui.check.alles_ok");
-    field.append(ok);
+    head.append(ok);
   }
 
   const dateien = (bericht.dateien || []).slice();
@@ -2383,7 +2386,12 @@ function checkShow(bericht) {
   if (dateien.length && dateienWarnung) field.append(checkChips(dateien));
   const verbergen = [];
   if (dateien.length && !dateienWarnung) verbergen.push(checkChips(dateien));
-  if (weiche.length || verbergen.length) field.append(...checkRest(weiche, verbergen));
+  if (weiche.length || verbergen.length) {
+    const [umschalter, ruhe] = checkRest(weiche, verbergen);
+    if (!wichtig.length) head.append(umschalter);
+    else field.append(umschalter);
+    field.append(ruhe);
+  }
   engineBlock(field, bericht);
 }
 
