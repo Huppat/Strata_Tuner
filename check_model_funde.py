@@ -122,6 +122,18 @@ def main() -> int:
         finally:
             strata_io.models_import_plan = plan_ant
 
+    # Stationäre Regel (Benutzer, 28.12.2026: Setup stoppt bei fehlender Shard, ohne
+    # Download an zu bieten): die Modellseite muss nach einem abgebrochenen Setup-Lauf
+    # einen Download anbieten — mit Ordner-Information im Bericht und ohne Fundordner.
+    models_js = (Path(__file__).resolve().parent / "ui" / "models.js").read_text(encoding="utf-8")
+    tuner = (Path(__file__).resolve().parent / "tuner.py").read_text(encoding="utf-8")
+    if "ui.install.download" not in models_js or "download: true" not in models_js:
+        fund("die Modellseite bietet nach einem gestoppten Setup keinen Download an")
+    if '"pausiert", "gguf_dir"' not in tuner:
+        fund("der Install-Bericht nennt den Fundordner nicht")
+    if "trotz_download" not in tuner:
+        fund("der Helfer kann den Fundordner beim Download nicht umgehen")
+
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0
 

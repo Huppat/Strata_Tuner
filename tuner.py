@@ -663,7 +663,7 @@ def models_state() -> dict:
             "scan_uebersprungen": int(scan.get("uebersprungen") or 0),
             "install": {feld: INSTALL[feld] for feld in
                         ("laufend", "familie", "modell", "titel", "meldung", "status",
-                         "fortschritt", "fertig_am", "beginn_am", "pausiert")},
+                         "fortschritt", "fertig_am", "beginn_am", "pausiert", "gguf_dir")},
             "protokoll": INSTALL["protokoll"]}
 
 
@@ -728,7 +728,8 @@ def _setup_ordner_pruefen(familie: str, modell: str, gguf_dir: str) -> dict:
                                  values={"ordner": gguf_dir, "werklich": wahl, "gewaehlt": modell})}
 
 
-def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
+def install_start(familie: str, modell: str, gguf_dir: str = "", *,
+                  trotz_download: bool = False) -> dict:
     """`strata install --family … --model … --yes` anstoßen (auch als Reparatur eines defekten
     Modells: Strata prüft die vorhandenen Dateien an ihren Pins und lädt nur die fehlenden
     nach); mit `gguf_dir` wird dasselbe Setup aus einem eigenen Ordner gebaut — die Dateien,
@@ -745,7 +746,16 @@ def install_start(familie: str, modell: str, gguf_dir: str = "") -> dict:
         return {"fehler": language.t("helper.model_build_unknown", values={"modell": modell})}
     models_dir = ""
     if not gguf_dir:
-        gguf_dir, models_dir = _install_ziele(familie, modell)
+        if trotz_download:
+            # Das Angebot nach einem gestoppten Setup: Strata lädt selbst herunter — in den
+            # ersten gewählten Modellordner, nicht in den Fundordner. Das ist Stratas eigener
+            # Rat aus der eigenen Meldung („drop --gguf-dir to download it“), und der
+            # Fundordner würde sonst sofort wieder abbrechen (Benutzer, 28.12.2026: Setup
+            # stoppt bei fehlender Shard, ohne etwas anzubieten).
+            gewaehlt = strata_io.modell_ordner_lesen()
+            models_dir = str(gewaehlt[0]) if gewaehlt else ""
+        else:
+            gguf_dir, models_dir = _install_ziele(familie, modell)
     if str(gewahlt.get("weg") or "") in ("datei", "alt") and not gguf_dir:
         return {"fehler": language.t("helper.model_no_download", values={"modell": modell})}
     if gguf_dir and not Path(gguf_dir).is_dir():
@@ -2037,7 +2047,8 @@ class Treatment(BaseHTTPRequestHandler):
             elif path == "/api/recheck":
                 self._json(self._after_measure(body))
             elif path == "/api/models/install":
-                self._json(install_start(str(body.get("familie", "")), str(body.get("modell", ""))))
+                self._json(install_start(str(body.get("familie", "")), str(body.get("modell", "")),
+                                            trotz_download=bool(body.get("download"))))
             elif path == "/api/models/install/pause":
                 self._json(install_pause())
             elif path == "/api/models/install/resume":

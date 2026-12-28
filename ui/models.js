@@ -142,6 +142,15 @@ function installCardRender(report) {
   }
   log.textContent = report.protokoll || "";
   $("install-abort").classList.toggle("hidden", !report.protokoll);
+  // A setup that stopped on missing files must not end in "fix it yourself": Strata's own
+  // note says "drop --gguf-dir to download it" — the button does exactly that.
+  const runter = $("install-download");
+  const failed = !running && job.status !== null && job.status !== undefined && job.status !== 0;
+  const angebot = failed && Boolean(job.gguf_dir);
+  runter.classList.toggle("hidden", !angebot);
+  runter.textContent = t("ui.install.download");
+  runter.title = t("ui.install.download.title", { ordner: job.gguf_dir || "" });
+  runter.onclick = angebot ? (() => modelDownload(job.familie, job.modell, job.titel)) : null;
   pauseButtonRender(Boolean(running), Boolean(job.pausiert));
 }
 
@@ -191,6 +200,19 @@ async function modelSetup(folder, family, build, title) {
   try {
     await ask("/api/models/setup", { method: "POST",
       body: JSON.stringify({ familie: family, modell: build, ordner: folder }) });
+    notice("");
+    await redraw();
+    pollSet();
+  } catch (errors) { notice(errors.message); }
+}
+
+async function modelDownload(family, build, title) {
+  // the setup stopped on missing files: let Strata download them, its own note says
+  // "drop --gguf-dir to download it" — the helper runs exactly that without the folder
+  if (!window.confirm(t("ui.install.download.ask", { titel: title }))) return;
+  try {
+    await ask("/api/models/install", { method: "POST",
+      body: JSON.stringify({ familie: family, modell: build, download: true }) });
     notice("");
     await redraw();
     pollSet();
