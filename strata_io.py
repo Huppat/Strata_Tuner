@@ -4777,6 +4777,23 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                     next(datei.iterdir())           # removes them anyway
                 except StopIteration:
                     continue
+            herkunft = next((str(Path(str(z["von"])).parent) for z in zuege
+                             if str(Path(str(z["von"])).parent) == str(datei)
+                             and Path(str(z["nach"])).parent.name == datei.name), "")
+            if herkunft:
+                # the build folder itself already stands at its target (its model files
+                # moved there in this plan): only its leftovers follow, one by one —
+                # moving the folder whole would nest it (28.12.2026: sq-10/sq-10)
+                ziel_ordner = str(Path(next(str(z["nach"]) for z in zuege
+                                            if str(Path(str(z["von"])).parent) == str(datei)
+                                            and Path(str(z["nach"])).parent.name == datei.name)).parent)
+                for teil in sorted(datei.iterdir()):
+                    fall = str(Path(ziel_ordner) / teil.name)
+                    if str(teil) in bewegt or str(teil) in laufende_pfade \
+                            or Path(fall).exists():
+                        continue
+                    hilfs.append({"von": str(teil), "nach": fall})
+                continue
             nied = datei.name.lower()
             if not zusammen and not (any(w in nied for w in muster)
                                       or re.search(r"(^|[-_.\s])mtp([-_.\s]|\d|$)", nied)):
@@ -4825,7 +4842,11 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
             rest = [p for p in pfad.iterdir()
                     if str(p) not in weg
                     and not p.name.lower().endswith((".done", ".prepared.json", ".log"))
-                    and not (p.is_dir() and not any(p.iterdir()))]
+                    and not (p.is_dir() and not any(p.iterdir()))
+                    and not (p.is_dir() and all(    # a build folder whose own contents all
+                        str(x) in weg               # move out counts as gone, not as rest
+                        or x.name.lower().endswith((".done", ".prepared.json", ".log"))
+                        or (x.is_dir() and not any(x.iterdir())) for x in p.iterdir()))]
         except OSError:
             continue
         if not rest:
@@ -4905,6 +4926,24 @@ def layout_ausfuehren(plan: dict[str, Any]) -> dict[str, Any]:
     for zug in plan.get("hilfsdateien") or []:
         quelle, ziel = Path(str(zug["von"])), Path(str(zug["nach"]))
         if (quelle.is_file() or quelle.is_dir()) and quelle != ziel:
+            if quelle.is_dir() and ziel.is_dir():
+                # the target folder already stands (its model files moved first): the
+                # leftovers merge into it instead of nesting (28.12.2026: sq-10/sq-10)
+                for teil in sorted(quelle.iterdir()):
+                    fall = Path(ziel) / teil.name
+                    if fall.exists():
+                        continue
+                    try:
+                        os.replace(teil, fall)
+                        verschoben += 1
+                    except OSError:
+                        try:
+                            shutil.move(str(teil), str(fall))
+                            verschoben += 1
+                        except OSError as exc:
+                            protokoll.append(f"{teil.name}: {exc}")
+                            fehlgeschlagen += 1
+                continue
             ziel.parent.mkdir(parents=True, exist_ok=True)
             try:
                 os.replace(quelle, ziel)

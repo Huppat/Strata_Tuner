@@ -78,6 +78,11 @@ def main() -> int:
         (grund / "strata-inkling-2-mini").mkdir()          # old maker folder (old rule) …
         (grund / "strata-inkling-2-mini" / "Inkling-2-Mini-SQ-10.strata").write_bytes(
             b"x" * 2_000_000)                              # … merges into the plain folder
+        (grund / "strata-inkling-2-mini" / "ud-q8_k_xl").mkdir()   # build folder inside it:
+        (grund / "strata-inkling-2-mini" / "ud-q8_k_xl" / "Inkling-2-Mini-UD-Q8_K_XL.gguf"
+         ).write_bytes(b"x" * 2_000_000)                   # file moves first, the folder
+        (grund / "strata-inkling-2-mini" / "ud-q8_k_xl" / "Inkling-2-Mini-UD-Q8_K_XL.gguf.done"
+         ).write_text("x")                                 # must never nest on the way
         (grund / "inkling-2-mini").mkdir()                 # the plain family folder wins
         (grund / "inkling-2-mini" / "tokenizer.json").write_bytes(b"x" * 1000)
         (grund / "Qwen-Image-2.1" / "text_encoder").mkdir()
@@ -85,7 +90,7 @@ def main() -> int:
         # 1. dienende Familie: kein Zug für sie, Grund in uebersprungen
         plan = strata_io.layout_plan([str(grund), str(gemischt)], MENUE,
                                      dienende=["qwen4-35b-a3b-ud-q8_k_xl"])
-        if any("ud-q8_k_xl" in z["nach"] for z in plan["zuege"]):
+        if any("qwen4-35b-a3b/ud-q8_k_xl" in z["nach"] for z in plan["zuege"]):
             fund("die dienende Familie wurde umgezogen")
         if not any(e["grund"] == "model is serving" for e in plan["uebersprungen"]):
             fund("die dienende Familie fehlt in uebersprungen")
@@ -122,6 +127,11 @@ def main() -> int:
         if hilfs.get("strata-inkling-2-mini/Inkling-2-Mini-SQ-10.strata") != \
                 "inkling-2-mini/Inkling-2-Mini-SQ-10.strata":
             fund(f"der Maker-Altordner wird nicht zusammengef\u00fchrt: {hilfs}")
+        if zuege.get("strata-inkling-2-mini/ud-q8_k_xl/Inkling-2-Mini-UD-Q8_K_XL.gguf") != \
+                "inkling-2-mini/ud-q8_k_xl/Inkling-2-Mini-UD-Q8_K_XL.gguf":
+            fund(f"der Zug aus dem Bauordner fehlt: {zuege}")
+        if any(v.endswith("/ud-q8_k_xl") for v in hilfs.values()):
+            fund(f"der Bauordner wird als Ganzes geschoben: {hilfs}")
         if any("Qwen-Image" in z for z in zuege):
             fund(f"das Bildmodell wird in einen Familienordner geschoben: {zuege}")
         if any("DMTP5" in z for z in zuege) or any("DMTP5" in h for h in hilfs):
@@ -145,6 +155,11 @@ def main() -> int:
             fund("das Tokenizer-Beiwerk fehlt im eigenen Familienordner")
         if not (grund / "inkling-2-mini" / "Inkling-2-Mini-SQ-10.strata").is_file():
             fund("die SQ-10-Datei zog nicht in den alten Familienordner")
+        if not (grund / "inkling-2-mini" / "ud-q8_k_xl" / "Inkling-2-Mini-UD-Q8_K_XL.gguf"
+                ).is_file():
+            fund("die UD-Q8-Datei zog nicht in den Familienordner")
+        if (grund / "inkling-2-mini" / "ud-q8_k_xl" / "ud-q8_k_xl").exists():
+            fund("der Bauordner wurde verschachtelt")
         if not (grund / "unsloth-qwen4-35b-a3b" / "mtp-rt-blk40" / "dense.bin").is_file():
             fund("der Beiwerk-Ordner mtp-rt-blk40 zog nicht mit")
         if not (grund / "unsloth-qwen4-35b-a3b" / "mmproj-BF16.gguf").is_file():
