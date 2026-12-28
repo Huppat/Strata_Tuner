@@ -1407,6 +1407,20 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
         if errors:
             protokol.append({"name": name, "erg": errors})
             continue
+        if name == "ui_vision_enabled":
+            # Die Bildlese-Schaltfläche: die Serve-Schicht prüft wörtlich
+            # `cfg.get("ui_vision_enabled") is False` (serve/muse_kind.py, serve/server_parts/
+            # http_api.py). Ein Weglassen des Schlüssels wäre wieder „an", deshalb steht hier
+            # ausdrücklich falsch in der Datei, wenn das Bildlesen aus ist, und der Schlüssel
+            # fällt, wenn es an ist.
+            if value is False:
+                data["ui_vision_enabled"] = False
+            else:
+                data.pop("ui_vision_enabled", None)
+            protokol.append({"name": name, "wert": value,
+                             "erg": language.t("apply.set"),
+                             "warnung": verdict.warning_text()})
+            continue
         if opt.class_name == "engine" and name in ("--draft", "drafting"):
             try:
                 drafted = strata_io.set_draft(data, value)
