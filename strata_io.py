@@ -5051,14 +5051,20 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
     # 3. Tokenizer-Ordner: nie verschoben, kopiert (Benutzer 29.12.2026: neben dem Pack
     #    liest Strata sie (`tokenizer_dir_of`); eine Kopie spart den erneuten Download und
     #    die andern Bauten derselben Familie verlieren ihren Ordner nicht. Jeder Bau-Ordner
-    #    mit einem .strata-Pack ohne eigenen Tokenizer bekommt den vollständigen Ordner.
+    #    mit einem .strata-Pack ohne eigenen Tokenizer bekommt den vollständigen Ordner —
+    #    die Quelle bleibt familieneigen: ein Nemochonk-Tokenizer wandert nie zu Inkling.
     kopien: list[dict[str, str]] = []
-    pack_ordner: set[Path] = {Path(str(z["nach"])).parent for z in zuege
-                              if str(z["nach"]).lower().endswith(".strata")
-                              and _echt_datei(Path(str(z["nach"])).name)}
-    for grund in set(familien_ordner.values()):
+    for familie, grund in sorted(familien_ordner.items()):
+        grund_pfad = Path(grund)
+        quellen = [grund_pfad / "tokenizer"] + [
+            Path(str(z["von"])).parent / "tokenizer" for z in zuege
+            if Path(str(z["nach"])).parent.parent == grund_pfad]
+        quelle_tok = next((k for k in quellen if k.is_dir() and any(k.iterdir())), None)
+        if quelle_tok is None:
+            continue
+        pack_ordner: set[Path] = set()
         try:
-            kinder = [k for k in sorted(Path(grund).iterdir()) if k.is_dir()]
+            kinder = [k for k in sorted(grund_pfad.iterdir()) if k.is_dir()]
         except OSError:
             kinder = []
         for kind in kinder:
@@ -5068,17 +5074,11 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                 continue
             if any(f.name.lower().endswith(".strata") and _echt_datei(f.name) for f in dateien):
                 pack_ordner.add(kind)
-    quelle_tok: Path | None = None
-    for grund in ([str(Path(str(z["von"])).parent) for z in zuege]
-                  + sorted(set(familien_ordner.values()))):
-        k = Path(grund) / "tokenizer"
-        try:
-            if k.is_dir() and any(k.iterdir()):
-                quelle_tok = k
-                break
-        except OSError:
-            continue
-    if quelle_tok is not None:
+        for z in zuege:      # the build folders this family's groups move into
+            nach = Path(str(z["nach"]))
+            if (nach.parent.parent == grund_pfad and str(nach).lower().endswith(".strata")
+                    and _echt_datei(nach.name)):
+                pack_ordner.add(nach.parent)
         for ordner in sorted(pack_ordner):
             ziel = ordner / "tokenizer"
             if ziel.exists() or quelle_tok == ziel:

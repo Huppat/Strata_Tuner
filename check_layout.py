@@ -173,6 +173,8 @@ def main() -> int:
                   for k in plan.get("kopien") or []}
         if kopien.get("nemochonk/tokenizer") != "nemochonk/ultra/tokenizer":
             fund(f"der Tokenizer-Ordner wird nicht kopiert: {kopien}")
+        if any("inkling" in v or "inkling" in n for v, n in kopien.items()):
+            fund(f"der Nemochonk-Tokenizer wandert zu einer andern Familie: {kopien}")
         if any(v.startswith("nemochonk/tokenizer") for v in hilfs.values()):
             fund(f"der Tokenizer-Ordner wird verschoben, nicht kopiert: {hilfs}")
 
