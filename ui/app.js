@@ -731,71 +731,73 @@ function zahlFeldBau(opt, meldung, start) {
   return { frame, feld };
 }
 
-function inputBuild(opt, current) {
-  // The value stays in its own input cell. The new Basket column reads it only when its
-  // checkbox is ticked, so the option list does not collect another button in every row.
-  const mitFeld = (feld, wertLesen, feldImDokument = feld) => {
-    feld.basketWert = wertLesen;
-    if (feldImDokument !== feld) feld.basketFeld = feldImDokument;
-    return feld;
-  };
+// Ein Baustück für alle Wertfelder: Optionsliste und Messplan bauen mit dieser Funktion
+// dasselbe Format — Zahlenfeld mit festem Pfeilstapel, auto-Häkchen, Stufen-Dropdown mit
+// Zahlenfeld, K/M-Kontextfeld, Werte-Dropdown, Textfeld. melden(wert) nimmt die Schalter
+// true/false, das Schlüsselwort „auto", die Zeichenkette des Feldes und undefined für
+// „ohne Angabe". Zurückkommt {container, feld, lesen}: der container gehört auf den
+// Bildschirm, feld ist das bedienbare Element, lesen holt den jetzigen Wert.
+function wertFeldBau(opt, start, melden, current) {
+  const vorgabe = start === undefined ? null : start;
   if (opt.typ === "bool") {
     const field = document.createElement("select");
     field.innerHTML = `<option value="">${t("ui.input.without_statement")}</option>` +
       `<option value="an">${t("ui.input.on")}</option>` +
       `<option value="aus">${t("ui.input.off")}</option>`;
-    const beforeValue = defaultValueValue(opt, current);
+    const beforeValue = vorgabe;
     const before = beforeValue === null || beforeValue === undefined || beforeValue === "" ? ""
       : (basketValue({ typ: "bool" }, beforeValue) ? "an" : "aus");
     field.value = before;
     field.dataset.name = opt.name;
     field.title = t("ui.input.before_busy_current") +
                  (before ? ": " + display(before) : t("ui.input.default_column"));
-    field.addEventListener("change", () => merke(opt, field.value === "an" ? true : field.value === "aus" ? false : undefined));
-    return mitFeld(field, () => field.value === "an" ? true : field.value === "aus" ? false : "");
+    field.addEventListener("change", () =>
+      melden(field.value === "an" ? true : field.value === "aus" ? false : undefined));
+    return { container: field, feld: field,
+             lesen: () => field.value === "an" ? true : field.value === "aus" ? false : "" };
   }
   if (opt.typ === "auto_int") {
     // Zahl oder Schlüsselwort: „auto" rechnet die größte passende Menge selbst. Das Häkchen
     // vor dem Feld macht das Feld dazu leer; beide zusammen ergeben immer einen Wert.
-    const isAuto = (wert) => String(wert ?? "").toLowerCase() === "auto";
-    const auto = isAuto(current);
+    const auto = String(vorgabe ?? "").toLowerCase() === "auto";
     const haekchen = document.createElement("input");
     haekchen.type = "checkbox";
     haekchen.title = "auto";
     haekchen.checked = auto;
-    const melden = (wert) => merke(opt, haekchen.checked ? "auto" : (wert === "" ? undefined : wert));
-    const { frame, feld } = zahlFeldBau(opt, melden, auto ? null : defaultValueValue(opt, current));
+    const meldenAuto = (wert) => melden(haekchen.checked ? "auto" : (wert === "" ? undefined : wert));
+    const { frame, feld } = zahlFeldBau(opt, meldenAuto, auto ? null : vorgabe);
     feld.disabled = auto;
     feld.title = t("ui.input.auto_number_title");
     haekchen.addEventListener("change", () => {
       feld.disabled = haekchen.checked;
-      melden(feld.value);
+      meldenAuto(feld.value);
     });
     const outer = document.createElement("span");
     outer.className = "auto-int";
     outer.append(haekchen, frame);
-    return mitFeld(outer, () => haekchen.checked ? "auto" : (feld.value === "" ? "" : feld.value), feld);
+    return { container: outer, feld,
+             lesen: () => haekchen.checked ? "auto" : (feld.value === "" ? "" : feld.value) };
   }
   if (opt.typ === "reasoning") {
     // Inkling hat benannte Stufen und zusätzlich einen Zahlenbereich. Wer eine Stufe wählt,
     // bekommt ihre Zahl ins Feld — das Feld trägt den Wert mit dem festen Pfeilstapel,
     // angewendet wird die Zahl, nicht der Name der Stufe.
     const frame = document.createElement("div");
+    frame.className = "reasoning-feld";
     const stufen = new Map(opt.stufen || []);
     const choice = document.createElement("select");
     choice.innerHTML = `<option value="">${t("ui.input.name_or_number")}</option>` +
       opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
-    const before = defaultValueValue(opt, current);
-    const startWert = before !== null && opt.werte.map(String).includes(String(before))
-      ? (stufen.has(String(before)) ? String(stufen.get(String(before))) : "")
-      : (before === null ? null : before);
+    const startWert = vorgabe !== null && opt.werte.map(String).includes(String(vorgabe))
+      ? (stufen.has(String(vorgabe)) ? String(stufen.get(String(vorgabe))) : "")
+      : (vorgabe === null ? null : vorgabe);
     const { frame: zahlFrame, feld: numberField } = zahlFeldBau(opt, (wert) => {
       // Eine eigene Zahl verlässt die Stufe: die Auswahl bleibt nur stehen, während sie passt.
       if (numberField.value !== "" && choice.value && stufen.has(choice.value)
           && numberField.value !== String(stufen.get(choice.value))) choice.value = "";
-      merke(opt, wert === "" ? undefined : wert);
+      melden(wert === "" ? undefined : wert);
     }, startWert);
-    if (before !== null && opt.werte.map(String).includes(String(before))) choice.value = String(before);
+    if (vorgabe !== null && opt.werte.map(String).includes(String(vorgabe))) choice.value = String(vorgabe);
     numberField.placeholder = t("ui.input.number_to", { von: "0,00", bis: "1,00" });
     choice.dataset.name = opt.name;
     numberField.dataset.name = opt.name;
@@ -803,14 +805,14 @@ function inputBuild(opt, current) {
     choice.addEventListener("change", () => {
       if (choice.value && stufen.has(choice.value)) {
         numberField.value = String(stufen.get(choice.value));
-        merke(opt, numberField.value);
+        melden(numberField.value);
       } else {
         numberField.value = "";
-        merke(opt, undefined);
+        melden(undefined);
       }
     });
     frame.append(choice, zahlFrame);
-    return mitFeld(frame, () => numberField.value);
+    return { container: frame, feld: numberField, lesen: () => numberField.value };
   }
   if (opt.typ === "int" && ["--max-context", "--ctx", "--context"].includes(opt.name)) {
     // Kontextmaße: 256K wird beim Bestätigen mit Enter zu 262144, 1M zu 1048576 — K und M sind
@@ -831,12 +833,11 @@ function inputBuild(opt, current) {
     };
     const umwandeln = () => {
       const zahl = deute(field.value);
-      if (zahl === null) { merke(opt, field.value === "" ? undefined : field.value); return; }
+      if (zahl === null) { melden(field.value === "" ? undefined : field.value); return; }
       field.value = String(zahl);
-      merke(opt, field.value);
+      melden(field.value);
     };
-    const before = defaultValueValue(opt, current);
-    if (before !== null) field.value = String(before);
+    if (vorgabe !== null) field.value = String(vorgabe);
     field.dataset.name = opt.name;
     field.placeholder = t("ui.input.raummass_placeholder");
     field.title = t("ui.input.raummass_title");
@@ -846,38 +847,41 @@ function inputBuild(opt, current) {
       ereignis.preventDefault();
       const richtung = ereignis.key === "ArrowUp" ? 1 : -1;
       const zahl = deute(field.value);
-      const grund = zahl !== null ? zahl : Number(String(defaultValueValue(opt, current) ?? opt.min ?? 0));
+      const grund = zahl !== null ? zahl : Number(String(vorgabe ?? opt.min ?? 0));
       let neu = (Number.isFinite(grund) ? grund : 0) + richtung * (ereignis.altKey ? 131072 : 1024);
       if (opt.min !== null && opt.min !== undefined && neu < Number(opt.min)) neu = Number(opt.min);
       if (opt.max !== null && opt.max !== undefined && neu > Number(opt.max)) neu = Number(opt.max);
       field.value = String(neu);
-      merke(opt, field.value);
+      melden(field.value);
     });
-    return mitFeld(field, () => field.value);
+    return { container: field, feld: field, lesen: () => field.value };
   }
   if (["int", "number"].includes(opt.typ)) {
-    const { frame, feld } = zahlFeldBau(opt, (wert) => merke(opt, wert),
-                                        defaultValueValue(opt, current));
+    const { frame, feld } = zahlFeldBau(opt, (wert) => melden(wert), vorgabe);
     feld.placeholder = t("ui.input.test_value");
-    const before = defaultValueValue(opt, current);
     feld.title = (rangeText(opt) || t("ui.input.after_statement")) +
                  t("ui.input.steps", { schritt: String(Number(stepSize(opt)) || 0.01) }) +
-                 (before === null || before === undefined || before === "" ? ""
+                 (vorgabe === null || vorgabe === "" ? ""
                      : (current === null || current === undefined || current === ""
-                        ? t("ui.input.before_busy_base_value", { wert: before })
+                        ? t("ui.input.before_busy_base_value", { wert: vorgabe })
                         : t("ui.input.before_busy_current")));
-    return mitFeld(frame, () => feld.value, feld);
+    return { container: frame, feld, lesen: () => feld.value };
   }
   const nummerisch = opt.typ === "int" || opt.typ === "number";
   if (opt.werte.length && !nummerisch) {
     const field = document.createElement("select");
     field.innerHTML = `<option value="">${t("ui.input.without_statement")}</option>` + opt.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
-    const before = defaultValueValue(opt, current) || "";
+    const before = vorgabe === null ? "" : String(vorgabe);
+    if (before && !opt.werte.map(String).includes(before)) {
+      const option = document.createElement("option");
+      option.value = before; option.textContent = before;
+      field.append(option);
+    }
     field.value = before;
     field.dataset.name = opt.name;
     field.title = t("ui.input.before_busy_current") + (before ? ": " + display(before) : t("ui.input.default_column"));
-    field.addEventListener("change", () => merke(opt, field.value || undefined));
-    return mitFeld(field, () => field.value);
+    field.addEventListener("change", () => melden(field.value || undefined));
+    return { container: field, feld: field, lesen: () => field.value };
   }
   const field = document.createElement("input");
   field.type = opt.typ === "number" ? "number" : opt.typ === "int" ? "number" : "text";
@@ -886,16 +890,15 @@ function inputBuild(opt, current) {
   const step = stepSize(opt);
   if (step) field.step = step;
   if (opt.typ === "number") field.setAttribute("inputmode", "decimal");
-  const before = defaultValueValue(opt, current);
-  if (before !== null) field.value = before;
+  if (vorgabe !== null) field.value = vorgabe;
   field.placeholder = t("ui.input.test_value");
   field.title = (rangeText(opt) || t("ui.input.after_statement")) +
                 (step && step !== "any" && step !== "1" ? t("ui.input.steps", { schritt: step }) : "") +
-                (before === null ? "" : (current === null || current === undefined || current === ""
-                    ? t("ui.input.before_busy_base_value", { wert: before })
+                (vorgabe === null ? "" : (current === null || current === undefined || current === ""
+                    ? t("ui.input.before_busy_base_value", { wert: vorgabe })
                     : t("ui.input.before_busy_current")));
   field.dataset.name = opt.name;
-  field.addEventListener("change", () => merke(opt, field.value === "" ? undefined : field.value));
+  field.addEventListener("change", () => melden(field.value === "" ? undefined : field.value));
   if (nummerisch && opt.werte.length) {
     // Die bekannten Werte bleiben als Auswahlhilfe da; das Zahlenfeld akzeptiert aber auch
     // jeden anderen ganzzahligen Wert innerhalb der Grenzen.
@@ -909,9 +912,21 @@ function inputBuild(opt, current) {
     field.setAttribute("list", listing.id);
     const fragment = document.createDocumentFragment();
     fragment.append(field, listing);
-    return mitFeld(fragment, () => field.value, field);
+    return { container: fragment, feld: field, lesen: () => field.value };
   }
-  return mitFeld(field, () => field.value);
+  return { container: field, feld: field, lesen: () => field.value };
+}
+
+// Die Felder der Spalte „Testwert" sind mit der aktuellen Einstellung vorbelegt: man sieht, was
+// gerade gilt, und in den Messplan kommt erst dann etwas, wenn der Wert tatsächlich geändert
+// wird. Die Werte bleiben in der eigenen Eingabezelle; die Korb-Spalte liest sie erst, wenn ihr
+// Häkchen gesetzt ist — die Optionsliste sammelt darum in jeder Reihe keinen eigenen Knopf.
+function inputBuild(opt, current) {
+  const { container, feld, lesen } = wertFeldBau(opt, defaultValueValue(opt, current),
+                                                 (wert) => merke(opt, wert), current);
+  container.basketWert = lesen;
+  if (feld !== container) container.basketFeld = feld;
+  return container;
 }
 
 // --------------------------------------------------------------------------- Sammelkorb
@@ -1474,74 +1489,39 @@ function planZeile(eintrag) {
 // Auswahloptionen als Dropdown mit den Kandidaten, Zahlen mit Pfeilen (Ganze Schritt 1,
 // Kommas nach Katalog-Schrittweite, sonst 0,1), Text mit Vorschlagsliste.
 function planWertFeld(katalog, wert, beimWechsel) {
-  const typ = katalog ? katalog.typ : "text";
-  if (typ === "auto_int") {
-    // Wie in der Liste: Häkchen = „auto", sonst das Feld mit dem festen Pfeilstapel.
-    const haekchen = document.createElement("input");
-    haekchen.type = "checkbox";
-    haekchen.title = "auto";
-    haekchen.checked = String(wert).toLowerCase() === "auto";
-    const { frame, feld } = zahlFeldBau(katalog,
-      (wert) => beimWechsel(haekchen.checked ? "auto" : (wert === "" ? "auto" : wert)),
-      haekchen.checked ? null : wert);
-    feld.disabled = haekchen.checked;
-    haekchen.addEventListener("change", () => {
-      feld.disabled = haekchen.checked;
-      beimWechsel(haekchen.checked ? "auto" : (feld.value === "" ? "auto" : feld.value));
-    });
-    const outer = document.createElement("span");
-    outer.className = "auto-int";
-    outer.append(haekchen, frame);
-    return outer;
-  }
-  if (typ === "bool") {
-    const feld = document.createElement("select");
-    const wahlen = [["an", t("ui.input.on")], ["aus", t("ui.input.off")]];
-    for (const [wert, text] of wahlen) {
-      const option = document.createElement("option");
-      option.value = wert; option.textContent = text;
-      feld.append(option);
-    }
-    feld.value = basketValue({ typ: "bool" }, wert) === false ? "aus" : "an";
+  if (!katalog) {
+    const feld = document.createElement("input");
+    feld.type = "text";
+    feld.value = wert;
     feld.addEventListener("change", () => beimWechsel(feld.value));
     return feld;
   }
-  if (["enum", "reasoning"].includes(typ) && katalog.werte && katalog.werte.length) {
-    const feld = document.createElement("select");
-    feld.innerHTML = katalog.werte.map((w) => `<option value="${w}">${w}</option>`).join("");
-    if (!katalog.werte.map(String).includes(String(wert))) {
-      const option = document.createElement("option");
-      option.value = wert; option.textContent = wert === "" ? "—" : wert;
-      feld.append(option);
-    }
-    feld.value = String(wert);
-    feld.addEventListener("change", () => beimWechsel(feld.value));
-    return feld;
-  }
-  if (["int", "number"].includes(typ)) {
-    // Ganzzahlen und Kommafelder wie in der Optionsliste: derselbe feste Pfeilstapel
-    // außerhalb des Feldes, Ganzzahlen schreiten in 1.
-    const { frame } = zahlFeldBau(katalog, beimWechsel, wert);
-    return frame;
-  }
-  const feld = document.createElement("input");
-  feld.type = "text";
-  feld.value = wert;
-  feld.addEventListener("change", () => beimWechsel(feld.value));
-  if (katalog.werte && katalog.werte.length) {
-    const listing = document.createElement("datalist");
-    listing.id = `plan-vorschlaege-${String(katalog.name).replace(/[^a-z0-9_-]/gi, "-")}-${Math.random().toString(36).slice(2, 7)}`;
-    for (const w of katalog.werte) {
-      const option = document.createElement("option");
-      option.value = w;
-      listing.append(option);
-    }
-    feld.setAttribute("list", listing.id);
-    const fragment = document.createDocumentFragment();
-    fragment.append(feld, listing);
-    return fragment;
-  }
-  return feld;
+  // Genau dieselben Felder wie in der Optionsliste links: gleiches Zahlenfeld mit
+  // Pfeilstapel, gleiches auto-Häkchen, gleiche Dropdowns. Der Messplan hält Werte als
+  // Text; ein leeres Feld meint „ohne Angabe", Schalter stehen als „an"/„aus".
+  const start = (wert === "" || wert === null || wert === undefined) ? null : wert;
+  const { container } = wertFeldBau(katalog, start,
+    (neu) => {
+      if (neu === undefined || neu === null)
+        // Wie bisher im Messplan: das auto-Feld ohne Zahl meint „auto", sonst „ohne Angabe".
+        beimWechsel(katalog.typ === "auto_int" ? "auto" : "");
+      else if (neu === true) beimWechsel("an");
+      else if (neu === false) beimWechsel("aus");
+      else beimWechsel(String(neu));
+    }, null);
+  return container;
+}
+
+// Die Steuerfelder des Messlaufs: derselbe Pfeilstapel wie alle anderen Zahlenfelder der
+// Seite, kein nativer Browser-Spinner. Die Knöpfe lesen das Feld weiterhin über seine Id.
+function planSteuerFeld(id, min, max) {
+  const alt = document.getElementById(id);
+  if (!alt) return;
+  const opt = { name: id, typ: "int", min, max, werte: [], stufen: [] };
+  const { frame, feld } = zahlFeldBau(opt, () => {}, Number(alt.value));
+  feld.id = id;
+  feld.title = alt.title;
+  alt.replaceWith(frame);
 }
 
 function vorschlagZeile(vorlage) {
@@ -1610,13 +1590,18 @@ async function benchZusammen() {
   const knopfe = [];
   for (const eintrag of state.measurePlan.values()) {
     if (eintrag.flaggen) {
-      for (const flag of eintrag.flaggen)
+      for (const flag of eintrag.flaggen) {
+        if (String(flag.wert ?? "").trim() === "") continue;  // „ohne Angabe": die Flagge bleibt, wie sie steht
         knopfe.push({ name: flag.name, klasse: flag.klasse, typ: "",
                       aktion: flag.aktion || "", werte: String(flag.wert) });
+      }
     } else if ((eintrag.werte || []).length) {
       // Mehrere Werte derselben Option: ein Bereich, jeder Wert ein Kandidat.
+      // Ein leeres Feld meint „ohne Angabe" und kommt nicht in den Lauf.
+      const dieWerte = eintrag.werte.map((w) => String(w).trim()).filter((w) => w !== "");
+      if (!dieWerte.length) continue;
       knopfe.push({ name: eintrag.name, klasse: eintrag.klasse, typ: eintrag.typ,
-                    aktion: eintrag.aktion || "", werte: eintrag.werte.join("; ") });
+                    aktion: eintrag.aktion || "", werte: dieWerte.join("; ") });
     }
   }
   if (!knopfe.length) { $("sweep").textContent = t("ui.sweep.first_value"); return; }
@@ -2541,6 +2526,8 @@ async function configCheck(manuell = false) {
 
 lexiconLoad().then(() => {
   pageTextsAdjust();
+  planSteuerFeld("rounds", 1, 9);
+  planSteuerFeld("bench-time", 10, 600);
   beginningLoad().then(() => {
     $("footer-links").textContent = t("ui.footer.helper",
                                       { terminal: hausKurz(state.beginning.terminal || ""),

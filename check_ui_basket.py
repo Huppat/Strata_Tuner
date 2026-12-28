@@ -288,6 +288,30 @@ assert(planIntPfeile.length === 2, "plan integer field has no arrow stack");
 klick(planIntPfeile[0]);
 assert(planIntFields[0].value === "769", "plan integer arrow did not step by 1");
 
+// The plan fields are the option-list fields: bool and enum come as a dropdown with the
+// leading „ohne Angabe" choice, and an empty choice means "leave this one alone".
+const planBool = run('planBoolWert = null; planWertFeld(state.options[1].opt, "an", ' +
+                     '(wert) => { planBoolWert = wert; })');
+assert(planBool.tagName === "SELECT", "plan bool field is not the list dropdown");
+assert(planBool.innerHTML.startsWith('<option value="">'), "plan bool dropdown lost ohne Angabe");
+planBool.value = "";
+planBool.listeners.change();
+assert(run('planBoolWert') === "", "plan bool ohne Angabe did not reach the plan as empty");
+planBool.value = "aus";
+planBool.listeners.change();
+assert(run('planBoolWert') === "aus", "plan bool dropdown lost the off value");
+const planEnum = run('planEnumWert = null; planWertFeld(state.options[4].opt, "one", ' +
+                     '(wert) => { planEnumWert = wert; })');
+assert(planEnum.tagName === "SELECT", "plan enum field is not the list dropdown");
+assert(planEnum.value === "one", "plan enum dropdown lost its value");
+const planAuto = run('planAutoWert = null; planWertFeld(state.options[5].opt, "auto", ' +
+                     '(wert) => { planAutoWert = wert; })');
+const autoHaekchen = findInputs(planAuto)[0];
+assert(autoHaekchen.checked === true, "plan auto field lost its auto checkbox");
+autoHaekchen.checked = false;
+autoHaekchen.listeners.change();
+assert(run('planAutoWert') === "auto", "plan auto field without a number did not stay auto");
+
 // Integer fields in the option list use the same stack and step by 1.
 const intInput = run('inputBuild(state.options[0].opt, 768)');
 const intField = findInputs(intInput)[0];
@@ -474,7 +498,27 @@ run('apply()').then(async () => {
 """
 
 
+def statischeRegeln() -> list[str]:
+    """Rules that keep the measurement plan and the option list on one and the same fields."""
+    findings: list[str] = []
+    css = (PROJEKT / "ui" / "style.css").read_text(encoding="utf-8")
+    app = (PROJEKT / "ui" / "app.js").read_text(encoding="utf-8")
+    if "grid-template-rows: 1fr 1fr" not in css.split(".zahl-pfeile", 1)[-1][:200]:
+        findings.append("der Pfeilstapel .zahl-pfeile ist kein fester Zweizeilen-Raster")
+    if '.plan-value input' in css or '.plan-value select' in css:
+        findings.append(".plan-value ueberschreibt ein Feld im Inneren eines .zahl-feld")
+    if 'planSteuerFeld("rounds"' not in app or 'planSteuerFeld("bench-time"' not in app:
+        findings.append("Runden und Zeit nutzen kein gemeinsames Pfeilstapelfeld")
+    plan = app.split("function planWertFeld", 1)[-1].split("function planSteuerFeld", 1)[0]
+    if "wertFeldBau(" not in plan:
+        findings.append("der Messplan baut eigene Felder statt der Felder der Optionsliste")
+    return findings
+
+
 def main() -> int:
+    funde = statischeRegeln()
+    for fund in funde:
+        print(f"  Fund: {fund}")
     node = shutil.which("node")
     if not node:
         print("  Basket-UI-Test ohne Node: uebersprungen")
@@ -489,6 +533,8 @@ def main() -> int:
         return 1
     if probe.returncode:
         print(f"  Basket-UI-Test fehlgeschlagen: {probe.stderr.strip()[:600]}")
+        return 1
+    if funde:
         return 1
     print("  Basket-UI: neue Basket-Spalte, Plan-Knopf, Werte, false/aus, Leerfelder, "
           "Entfernen und Sperren")

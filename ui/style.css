@@ -281,9 +281,12 @@ main.view {
    Zoomen der Seite deshalb nicht. */
 .zahl-feld { display: inline-flex; align-items: stretch; gap: 2px; width: 100%; min-width: 0; }
 .zahl-feld input { flex: 1 1 80px; min-width: 70px; }
-.zahl-pfeile { display: flex; flex-direction: column; gap: 1px; flex: 0 0 auto; }
+/* Der Pfeilstapel steht fest neben dem Feld: zwei Zeilen zu je halber Höhe, in jedem
+   Browser gleich — ein Flex-Stapel mit flex:1 wurde in Brave und Firefox nachträglich
+   umgebrochen (Benutzer, 28.12.2026: ▼ stand eine Reihe tiefer). */
+.zahl-pfeile { display: grid; grid-template-rows: 1fr 1fr; gap: 1px; flex: 0 0 auto; }
 .zahl-pfeil {
-  flex: 1; width: 16px; min-height: 0; padding: 0; line-height: 1; cursor: pointer;
+  width: 16px; min-height: 0; padding: 0; line-height: 1; cursor: pointer;
   font-size: 8px; border: 1px solid var(--edge); border-radius: 4px;
   background: var(--neutral-surface); color: var(--text);
 }
@@ -422,15 +425,19 @@ details.events-block > summary::marker, details.scoring-history > summary::marke
 .plan-value .values {
   color: var(--text-mild); font: 12px/1.4 var(--mono); white-space: normal; overflow-wrap: anywhere;
 }
-.plan-value input[type="text"],
-.plan-value input[type="number"],
-.plan-value select,
-.plan-value .auto-int { width: 100%; min-width: 0; }
+/* Die Felder der Messplan-Reihe sind direkte Kinder: das Innenfeld eines .zahl-feld (Textfeld
+   mit Pfeilstapel) bleibt von diesen Breitenregeln verschont — sonst bricht der Stapel aus
+   dem Feld heraus und verrutscht (Benutzer, 28.12.2026: ▼ steht eine Zeile tiefer). */
+.plan-value > input[type="text"],
+.plan-value > input[type="number"],
+.plan-value > select,
+.plan-value > .auto-int,
+.plan-value > .reasoning-feld { width: 100%; min-width: 0; }
+.plan-value .reasoning-feld select { width: 100%; min-width: 0; }
 .plan-value .auto-int {
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; align-items: center;
 }
 .plan-value .auto-int input[type="checkbox"] { width: 18px; height: 18px; }
-.plan-value .auto-int input[type="number"] { width: 100%; }
 .plan-value button { min-width: 0; white-space: nowrap; }
 .plan-value .plan-remove-value {
   width: var(--control-height); min-width: var(--control-height); height: var(--control-height);
@@ -667,7 +674,9 @@ button.tuner-chip.rot { background: #f8e8e6; color: #b42318; border-color: #b423
   .plan-value .plan-basket { grid-column: 1 / -1; width: 100%; white-space: normal; }
   .plan-value.package-value > input,
   .plan-value.package-value > select,
-  .plan-value.package-value > .auto-int { grid-column: 2; }
+  .plan-value.package-value > .auto-int,
+  .plan-value.package-value > .zahl-feld,
+  .plan-value.package-value > .reasoning-feld { grid-column: 2; }
 }
 
 @media (pointer: coarse) {
