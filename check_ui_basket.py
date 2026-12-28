@@ -71,6 +71,8 @@ const context = vm.createContext({
         urteil: { anwendbar: true } },
       { opt: { name: "pfad", klasse: "engine", typ: "path", werte: [], uebernehmbar: true },
         urteil: { anwendbar: true }, aktuell: "/alt/vertippt.bin" },
+      { opt: { name: "--gpus", klasse: "engine", typ: "int", werte: [], uebernehmbar: true },
+        urteil: { anwendbar: true }, aktuell: "2" },
     ],
     basket: new Map(), measurePlan: new Map(),
   },
@@ -370,6 +372,21 @@ run('state.basket.clear()');
 const leerPlan = run('planBasketButton("ctx", () => "", "engine")');
 leerPlan.click();
 assert(!run('state.basket.has("ctx")'), "an option that is not in the config gained a removal");
+
+// A start flag is never removed by an empty field: without it the engine does not start
+// (user report 28.12.2026: the empty field must not break the model).
+run('state.basket.clear()');
+const pflichtHaekchen = basketCheckbox("--gpus", "");
+pflichtHaekchen.checked = true;
+pflichtHaekchen.listeners.change();
+assert(!run('state.basket.has("--gpus")'), "an empty field removed a start flag");
+assert(elements.result.textContent === "ui.basket.remove_protected",
+       "the start flag did not name its own refusal");
+run('state.basket.clear()');
+const gpusHaekchen = basketCheckbox("--gpus", "1");
+gpusHaekchen.checked = true;
+gpusHaekchen.listeners.change();
+assert(basket("--gpus") && basket("--gpus").wert === "1", "a start flag lost its normal value");
 
 // The evaluation only fills the basket. The measured value stays in the measurement plan
 // that produced the result; no new measurement entry is created.

@@ -131,6 +131,15 @@ BOOLEAN = frozenset({
     "--no-fused-gr", "--no-token-graph", "--shared-late", "--keep-canonical", "--no-ple",
 })
 
+#: Schalter, die sagen, welches Modell auf welchen Karten läuft. Ein leeres Feld darf sie nicht
+#: entfernen: die Engine startet dann nicht mehr oder mit einer andern Speicheraufteilung.
+#: Gelesen am 28.12.2026 auf diesem Rechner: die Hilfsseite von strata-glimmer nennt --model
+#: ohne Klammer (Pflicht), die Pack-Config `iq3_s-324k-dflash2.json` schreibt --pack, --native
+#: und --ple-gguf in args, und die Karten-Aufteilung steht dort als --gpus.
+STARTPFLICHTIG = frozenset({"--model", "--pack", "--native", "--ple-gguf", "--gpus", "--gpu",
+                            "--serve", "--serve-stdio", "--info", "--version", "--selfcheck",
+                            "--export-tokenizer"})
+
 #: The only engine flags that ncx accepts for a .strata pack.  This is the pack side of
 #: strata_control/nemochonk_fit.PACK_ENGINE_FLAGS; the GGUF engine has a different, larger set.
 #: Keep the spellings here, because the tuner writes these flags itself and must not rely on an
@@ -854,7 +863,7 @@ def set_value(data: dict[str, Any], flag: str, value: Any) -> None:
     data["user_args"] = [t for g in grp for t in g]
 
 
-def remove_value(data: dict[str, Any], flag: str) -> None:
+def remove_value(data: dict[str, Any], flag: str) -> bool:
     """Einen Wert ganz aus der Config holen: aus user_args **und** aus args.
 
     Ein leeres Feld auf dem Bildschirm meint „diese Option soll weg". set_value alone trifft nur
@@ -863,13 +872,18 @@ def remove_value(data: dict[str, Any], flag: str) -> None:
     Löschen über das leere Feld tat nichts). Der Snapshot args_written bleibt absichtlich
     stehen: strata_control/user_args.py, capture liest ein Verschwinden aus args ausdrücklich
     als „der Mensch hat die Flag von Hand entfernt" — genau das ist gemeint.
+
+    False (und nichts geschrieben) bei den Start-Schaltern: sie sagen, welches Modell auf welchen
+    Karten läuft. Ein leeres Feld würde sie entfernen, und die Engine startet nicht mehr oder
+    mit einer andern Speicheraufteilung (Benutzer, 28.12.2026: „idiotensicher").
     """
+    if flag in STARTPFLICHTIG:
+        return False
     set_value(data, flag, None)
-    if flag == "--model":
-        return                       # das Modell ist keine einstellbare Option
     args = data.get("args")
     if isinstance(args, list):
         data["args"] = [token for g in groups(args) if g and g[0] != flag for token in g]
+    return True
 
 
 def set_draft(data: dict[str, Any], value: Any) -> bool:

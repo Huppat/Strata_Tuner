@@ -1446,19 +1446,21 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
             data["env"] = env
         elif opt.class_name == "engine" and name.startswith("--") and action != "environment":
             if value in (None, "") or value is False:
-                # Ein leeres Feld meint „diese Option soll weg": sie muss aus user_args und aus
-                # args fallen, sonst bleibt der von der Steuerung geschriebene Wert stehen.
-                strata_io.remove_value(data, name)
+                if not strata_io.remove_value(data, name):
+                    # Die Start-Schalter bleiben stehen: ohne sie fährt die Engine nicht.
+                    protokol.append({"name": name, "wert": value,
+                                     "erg": language.t("apply.remove_protected",
+                                                       values={"name": name})})
+                    continue
+                if name == "--mmproj" and str(data.get("family") or "") == "glimmer":
+                    # Die Serve-Schicht liest den Bildleser-Pfad zuerst im Config-Schlüssel nach:
+                    # strata_control/pictures.py:474 und serve/ds_pictures.py:103 nehmen
+                    # `cfg["glimmer_mmproj"]` und fallen erst danach auf das Argument zurück. Ohne
+                    # diesen Schlüssel bliebe der alte Pfad stehen, und beide Leser widersprächen sich.
+                    data.pop("glimmer_mmproj", None)
             else:
                 strata_io.set_value(data, name, value)
-            if name == "--mmproj" and str(data.get("family") or "") == "glimmer":
-                # Die Serve-Schicht liest den Bildleser-Pfad zuerst im Config-Schlüssel nach:
-                # strata_control/pictures.py:474 und serve/ds_pictures.py:103 nehmen
-                # `cfg["glimmer_mmproj"]` und fallen erst danach auf das Argument zurück. Ohne
-                # diesen Schlüssel bliebe der alte Pfad stehen, und beide Leser widersprächen sich.
-                if value in (None, "", False):
-                    data.pop("glimmer_mmproj", None)
-                else:
+                if name == "--mmproj" and str(data.get("family") or "") == "glimmer":
                     data["glimmer_mmproj"] = str(value)
         else:
             _set_keys(data, name, value)

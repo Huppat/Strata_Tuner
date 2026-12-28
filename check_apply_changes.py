@@ -235,6 +235,26 @@ def empty_field_removes_the_option() -> list[str]:
                             "sonst als Standard, nicht als Handentfernung")
         if "--expert-profile-save" in (neu.get("user_args") or []):
             findings.append("ohne Profil entstand ein Save-Flag")
+
+        # Die Start-Schalter bleiben stehen: ein leeres Feld dürfte sie entfernen, dann fährt die
+        # Engine nicht mehr (Benutzer, 28.12.2026: „idiotensicher").
+        for schutz in ("--model", "--pack", "--native", "--ple-gguf", "--gpus"):
+            if strata_io.remove_value(dict(grund), schutz):
+                findings.append(f"{schutz} ließ sich über ein leeres Feld entfernen")
+        # Auch über den Helfer: die Flag bleibt in args stehen und das Protokoll lehnt ab.
+        path = _copy(Path(ordner), "schutz.json")
+        grund = json.loads(path.read_text(encoding="utf-8"))
+        grund["args"] = list(grund.get("args") or []) + ["--gpus", "2"]
+        grund["args_written"] = list(grund.get("args_written") or []) + ["--gpus", "2"]
+        path.write_text(json.dumps(grund, ensure_ascii=False), encoding="utf-8")
+        antwort = tuner.apply(str(path), [{"name": "--gpus", "klasse": "engine", "wert": None}],
+                              new_start=False)
+        erg = antwort["protokoll"][0]
+        if "refused" not in str(erg.get("erg", "")):
+            findings.append(f"--gpus ohne Wert meldet nicht abgelehnt: {erg.get('erg')!r}")
+        neu = json.loads(path.read_text(encoding="utf-8"))
+        if "--gpus" not in (neu.get("args") or []):
+            findings.append("--gpus fiel trotz Sperre aus args")
     return findings
 
 

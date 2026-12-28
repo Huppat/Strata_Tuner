@@ -930,6 +930,25 @@ function basketValue(opt, value) {
   return value;
 }
 
+// Die Schalter, die sagen, welches Modell auf welchen Karten läuft: ein leeres Feld darf sie
+// nicht entfernen, sonst fährt die Engine nicht (dieselbe Liste in strata_io.py, STARTPFLICHTIG).
+const STARTPFLICHTIG = ["--model", "--pack", "--native", "--ple-gguf", "--gpus", "--gpu",
+                        "--serve", "--serve-stdio", "--info", "--version", "--selfcheck",
+                        "--export-tokenizer"];
+const startPflichtig = (name) => STARTPFLICHTIG.includes(name);
+
+function koerbchenAbsage(name, wert) {
+  // Warum ein leeres Feld nicht in den Korb kam: ein Start-Schalter bleibt stehen, alles andere
+  // ohne Wert ist keine Änderung.
+  const leer = wert === "" || wert === null || wert === undefined;
+  if (!leer) return;
+  const meldung = $("result");
+  if (!meldung) return;
+  meldung.classList.remove("hidden");
+  meldung.textContent = startPflichtig(name)
+    ? t("ui.basket.remove_protected") : t("ui.basket.empty_value");
+}
+
 function konfigWertVorhanden(name, klasse) {
   // Steht diese Option wirklich in der Config? Nur dann ist ein leeres Feld eine Änderung:
   // es meint „diese Option entfernen". Die Zeilen der Optionsliste tragen dafür `aktuell`.
@@ -954,7 +973,7 @@ function configBasketChange(name, value, fallback = {}) {
   // (strata_io.remove_value, tuner.py). null ist bei einem Schalter dagegen „aus“.
   const typ = hit ? hit.opt.typ : "text";
   if (value === undefined || value === "" || (value === null && typ !== "bool")) {
-    if (!konfigWertVorhanden(name, fallback.klasse)) return null;
+    if (startPflichtig(name) || !konfigWertVorhanden(name, fallback.klasse)) return null;
     return { name, wert: null, klasse, aktion, entfernen: true };
   }
   const opt = hit ? hit.opt : { typ: "text" };
@@ -996,9 +1015,12 @@ function planBasketButton(name, aktuellerWert, klasse) {
   knopf.textContent = t("ui.plan.over_take");
   knopf.title = t("ui.plan.over_take_title") +
     (klasse === "engine" ? " " + t("ui.plan.over_take_engine_restart") : "");
-  knopf.addEventListener("click", () => direktUebernehmen(name, aktuellerWert(), {
-    klasse: hit.opt.klasse, uebernehmbar: hit.opt.uebernehmbar, aktion: liveAction(hit.opt),
-  }));
+  knopf.addEventListener("click", () => {
+    const wert = aktuellerWert();
+    if (!direktUebernehmen(name, wert, {
+      klasse: hit.opt.klasse, uebernehmbar: hit.opt.uebernehmbar, aktion: liveAction(hit.opt),
+    })) koerbchenAbsage(name, wert);
+  });
   return knopf;
 }
 
@@ -1008,11 +1030,7 @@ function basketWertUebernehmen(hakchen, opt, wertLesen) {
   });
   if (!change) {
     hakchen.checked = false;
-    const meldung = $("result");
-    if (meldung) {
-      meldung.classList.remove("hidden");
-      meldung.textContent = t("ui.basket.empty_value");
-    }
+    koerbchenAbsage(opt.name, wertLesen());
   }
   basketHaekchenSynchronisieren();
   return change;
