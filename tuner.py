@@ -39,6 +39,7 @@ import auto_tune
 import options_extract
 import score
 import sweep
+import tabelle
 from usage import Environment, check
 
 WURZEL = Path(__file__).resolve().parent
@@ -1523,13 +1524,28 @@ def check_config(path: str) -> dict:
 def check_model(name: str) -> dict:
     """Der Prüfbericht zu einem installierten Modell: jede Startdatei, die es startet, einzeln.
     Dazu `reparat`: Familie und Baugröße, die der Downloadlauf der Repatur nachlädt — derselbe
-    Weg, den die Defektkarte unten geht. Ohne ihn zeigt der Bericht keinen Download-Knopf."""
+    Weg, den die Defektkarte unten geht. Ohne ihn zeigt der Bericht keinen Download-Knopf.
+    Und `tabelle`: der Soll-Ist-Vergleich der Datei-Tabelle (28.12.2026: was fehlt, was die
+    Platte hergibt, was die .done-Marker an Prüfummen melden)."""
     if not name:
         return {"fehler": language.t("helper.model_name_missing")}
     bericht = strata_io.model_start_check(name)
     reparat = reparat_info(name)
     if reparat:
         bericht["reparat"] = reparat
+        orte: list[str] = []
+        wurzeln = {str(Path(str(r))) for r in strata_io.such_ordner()}
+        for p in bericht.get("modell_dateien") or []:
+            vater = Path(str(p)).parent
+            orte.append(str(vater))
+            if str(vater) not in wurzeln:            # die Familienordner daneben mitlesen:
+                orte.append(str(vater.parent))       # dort stehen mmproj und Tokenizer
+        try:
+            bericht["tabelle"] = tabelle.abgleich(
+                tabelle.laden(str(reparat["familie"])), str(reparat["modell"]),
+                list(dict.fromkeys(orte)))
+        except Exception:                            # noqa: BLE001 - die Karte prüft weiter
+            pass
     return bericht
 
 

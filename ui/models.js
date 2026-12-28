@@ -281,6 +281,49 @@ function modelCheckShow(report) {
     field.append(line);
   }
 
+  // the Datei-Tabelle (28.12.2026): what the build must hold, what the disk holds,
+  // and where the .done marker's sum differs from the table
+  for (const fehlt of (report.tabelle || {}).fehlt || []) {
+    const line = document.createElement("div");
+    line.className = "check-lines";
+    const item = document.createElement("li");
+    item.className = "check-fehler";
+    item.textContent = t("helper.check.tabelle_fehlt");
+    const value = document.createElement("code");
+    value.textContent = fehlt.name;
+    item.append(value);
+    line.append(item);
+    field.append(line);
+  }
+  for (const sum of (report.tabelle || {}).pruefsummen || []) {
+    const line = document.createElement("div");
+    line.className = "check-lines";
+    const item = document.createElement("li");
+    item.className = "check-fehler";
+    item.textContent = t("helper.check.tabelle_sha");
+    const value = document.createElement("code");
+    value.textContent = sum.name;
+    item.append(value);
+    const note = document.createElement("span");
+    note.textContent = " " + t("helper.check.tabelle_sha_note");
+    item.append(note);
+    line.append(item);
+    field.append(line);
+  }
+  const angebote = (report.tabelle || {}).angebote || [];
+  if (angebote.length) {
+    const line = document.createElement("div");
+    line.className = "check-lines";
+    for (const angebot of angebote) {
+      const item = document.createElement("li");
+      item.textContent = angebot.tempo
+        ? t("helper.check.tabelle_tempo", { datei: angebot.name })
+        : t("helper.check.tabelle_angbot", { datei: angebot.name });
+      line.append(item);
+    }
+    field.append(line);
+  }
+
   if (!(report.prüfungen || []).length) {
     const note = document.createElement("p");
     note.className = "note";
