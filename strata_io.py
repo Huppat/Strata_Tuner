@@ -3905,32 +3905,38 @@ def pfad_index(ordner: list[Path], *, tiefe: int = 6,
 
     Der Index wird einmal pro Prüfung gebaut. Versteckte und Laufzeitordner bleiben draußen;
     Zeit- und Besuchslimits gelten je Suchwurzel, damit keine Wurzel die andere verdrängt.
+    Die Einträge entstehen mit reinen Pfadzeichenketten: 267.896 Einträge (Stand 28.12.2026 auf
+    diesem Rechner) dürfen nicht an Objekt- und Relativpfad-Rechnungen hängen.
     """
     eintraege: list[dict[str, Any]] = []
+    trenzeiger = os.sep.join
     for basis in ordner:
-        basis = Path(basis)
-        if not basis.is_dir():
+        grundpfad = str(basis).rstrip(os.sep) or os.sep
+        if not os.path.isdir(grundpfad):
             continue
         horizont = time.time() + zeitbudget
         gesichtet = 0
-        grund = len(basis.parts)
-        for wurzel, anteile, dateien in os.walk(basis):
+        tiefe_grund = grundpfad.count(os.sep)
+        laenge_grund = len(grundpfad) + 1
+        for wurzel, anteile, dateien in os.walk(grundpfad):
             if gesichtet >= höchstens or time.time() > horizont:
                 break
-            tiefe_hier = len(Path(wurzel).parts) - grund
+            tiefe_hier = wurzel.count(os.sep) - tiefe_grund
             anteile[:] = [name for name in anteile
                           if not name.startswith(".") and name.casefold() not in _GEHE_TIEFER]
             if tiefe_hier >= tiefe:
                 anteile[:] = []
             gesichtet += len(dateien) + len(anteile)
+            weg = wurzel[laenge_grund:]
+            anteile_rel = weg.split(os.sep) if weg else []
             for name in dateien:
-                p = Path(wurzel) / name
-                eintraege.append({"pfad": str(p), "relativ": p.relative_to(basis).parts,
+                eintraege.append({"pfad": trenzeiger((wurzel, name)),
+                                  "relativ": anteile_rel + [name],
                                   "ordner": False, "tiefe": tiefe_hier})
             if tiefe_hier < tiefe:
                 for name in anteile:
-                    p = Path(wurzel) / name
-                    eintraege.append({"pfad": str(p), "relativ": p.relative_to(basis).parts,
+                    eintraege.append({"pfad": trenzeiger((wurzel, name)),
+                                      "relativ": anteile_rel + [name],
                                       "ordner": True, "tiefe": tiefe_hier + 1})
             if gesichtet >= höchstens or time.time() > horizont:
                 break
@@ -3939,9 +3945,25 @@ def pfad_index(ordner: list[Path], *, tiefe: int = 6,
     return eintraege
 
 
+def pfad_name_index(index: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """Der Index nach Dateinamen: die Suche braucht nur die Einträge mit dem gleichen Namen.
+
+    Ohne diesen Schlüssel vergleicht `pfad_suchen` jeden Eintrag gegen jeden gesuchten Pfad —
+    auf diesem Rechner 267.896 Vergleiche pro Pfad. Der Namensschlüssel kostet einmal den
+    Durchlauf und macht jede Suche danach zu einem Wörterbuchzugriff.
+    """
+    nach_name: dict[str, list[dict[str, Any]]] = {}
+    for eintrag in index:
+        relativ = eintrag.get("relativ") or ()
+        name = str(relativ[-1] if relativ else eintrag["pfad"]).casefold()
+        nach_name.setdefault(name, []).append(eintrag)
+    return nach_name
+
+
 def pfad_suchen(pfad: str, ordner: list[Path], *,
                 index: list[dict[str, Any]] | None = None, tiefe: int = 6,
-                zeitbudget: float = 30.0, höchstens: int = 200000) -> list[dict[str, Any]]:
+                zeitbudget: float = 30.0, höchstens: int = 200000,
+                name_index: dict[str, list[dict[str, Any]]] | None = None) -> list[dict[str, Any]]:
     """Alle plausible Orte für einen alten Datei- oder Ordnerpfad.
 
     Der Dateiname muss stimmen. Zusätzlich zählt die gemeinsame relative Pfad-Endung, damit
@@ -3953,9 +3975,11 @@ def pfad_suchen(pfad: str, ordner: list[Path], *,
         return []
     if index is None:
         index = pfad_index(ordner, tiefe=tiefe, zeitbudget=zeitbudget, höchstens=höchstens)
+    if name_index is None:
+        name_index = pfad_name_index(index)
     treffer: list[dict[str, Any]] = []
     gesehen: set[str] = set()
-    for eintrag in index:
+    for eintrag in name_index.get(alt[-1], ()):
         relativ = [str(teil).casefold() for teil in eintrag.get("relativ") or ()]
         if not relativ or relativ[-1] != alt[-1] or str(eintrag["pfad"]) in gesehen:
             continue
@@ -3978,7 +4002,9 @@ def _suchfunde(pfad: str, memo: dict[str, Any], wurzeln: list[Path]) -> list[dic
     if schluessel not in memo:
         if "_pfad_index" not in memo:
             memo["_pfad_index"] = pfad_index(wurzeln)
-        memo[schluessel] = pfad_suchen(pfad, wurzeln, index=memo["_pfad_index"])
+            memo["_pfad_name"] = pfad_name_index(memo["_pfad_index"])
+        memo[schluessel] = pfad_suchen(pfad, wurzeln, index=memo["_pfad_index"],
+                                       name_index=memo["_pfad_name"])
     return memo[schluessel]
 
 
@@ -5258,9 +5284,12 @@ def layout_ausfuehren(plan: dict[str, Any]) -> dict[str, Any]:
         except OSError:
             pass
     geheilt = 0
+    # Ein Suchvorrat fur den ganzen Lauf: der Index uber die Modell-Laufwerke ist das Teure,
+    # und dieselben toten Pfade kehren in mehreren Startdateien wieder.
+    such_vorrat: dict[str, Any] = {}
     for name in plan.get("modelle") or []:
         try:
-            if pfad_wiederherstellung(name):
+            if pfad_wiederherstellung(name, suche=such_vorrat):
                 geheilt += int(pfad_anwenden(name).get("geaendert") or 0)
         except (OSError, ValueError):
             pass
