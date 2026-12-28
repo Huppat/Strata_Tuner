@@ -1637,6 +1637,14 @@ def flags_of_engine(path: str) -> frozenset[str]:
                                   preexec_fn=_core_sperren())
             text = f"{proc.stdout or ''}\n{proc.stderr or ''}"
             off_help = set(re.findall(r"^\s+(--[a-z0-9-]+)", text, re.MULTILINE))
+            # Die Form-Engines (glimmer, inkling2, nemochonk, ling32, hy4) nennen ihre Schalter in
+            # der Aufrufzeile, immer in Klammern: `[--mmproj PATH]`. Die Zeilenanfang-Regel alone
+            # ließe sie alle weg (28.12.2026: die Glimmer-Hilfsseite auf diesem Rechner, 18 Zeilen,
+            # keine einzige Beschreibung). Nur wenn die Hilfsseite aus der Aufrufzeile besteht,
+            # wird deshalb breit gelesen — die Qwen-Engine mit ihren Beschreibungszeilen bleibt
+            # bei der strengen Regel.
+            if "Usage:" in text and not re.search(r"^\s+--[a-z0-9-]+\s+\S", text, re.MULTILINE):
+                off_help |= set(re.findall(r"--[a-z][a-z0-9-]*", text))
         except (OSError, subprocess.SubprocessError):
             off_help = set()
     inventur = Path(__file__).resolve().parent / "data" / "inventur.json"

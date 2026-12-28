@@ -791,11 +791,17 @@ DSV41_OPTS: tuple[Opt, ...] = (
 
 # ------------------------------------------------- Muse-Glimmer (strata-glimmer, strata-muse)
 # Die Namen stehen wörtlich in strata_control/glimmer_fit.py (ENGINE_FLAGS) und in
-# serve/muse_kind.py. Die Engine ist auf diesem Rechner nicht installiert: die Werte sind aus der
-# Steuerung **gelesen**, nicht gemessen. muse_kind.py hält dagegen fest, dass Muse die Flash-Next-
-# Schalter der Serve-Schicht nicht nimmt (--vram-reserve-mib, --resident-budget-gib, --batch,
-# --expert-cache, die Expert-Profiltabelle) und ein unbekannter Schalter mit einer Zeile auf der
-# Engine-Ausgabe übergangen wird.
+# serve/muse_kind.py. Seit 28.12.2026 ist die Glimmer-Engine auf diesem Rechner installiert
+# (components/shapes/glimmer/engine/0.1.94-...): die Liste folgt ihrer eigenen Nutzung, die
+# `strata-glimmer --help` auf diesem Rechner schreibt, und ist damit gemessen, nicht gelesen.
+# muse_kind.py hält dagegen fest, dass Muse die Flash-Next-Schalter der Serve-Schicht nicht nimmt
+# (--vram-reserve-mib, --resident-budget-gib, --batch, --expert-cache, die Expert-Profiltabelle)
+# und ein unbekannter Schalter mit einer Zeile auf der Engine-Ausgabe übergangen wird.
+#
+# Zwei Reihen fielen dem Messlauf zum Opfer: `--chunk` und `--tier-hot` melden bei
+# `strata-glimmer --serve` die Zeile „ignoring unknown argument in --serve mode" — die Engine
+# nimmt sie nicht (28.12.2026, Engine 0.1.94). Der rechte Name für den Leschritt ist
+# `--prefill-chunk`, und die Schicht-Stufe heißt bei dieser Engine nicht --tier-hot.
 
 GLIMMER_OPTS: tuple[Opt, ...] = (
     Opt("--ctx", "context", "option.ctx.text",
@@ -810,24 +816,38 @@ GLIMMER_OPTS: tuple[Opt, ...] = (
         "int", "engine", min=1, max=8, answer="neutral", families=GLIMMER,
         result="option.parallel.engine.glimmer.result",
         origin="option.parallel.engine.glimmer.origin"),
-    Opt("--chunk", "context", "option.chunk.engine.ling32.text",
+    Opt("--prefill-chunk", "context", "option.prefill_chunk.engine.glimmer.text",
         "int", "engine", min=1, answer="placement", families=GLIMMER,
-        result="option.chunk.engine.glimmer.result",
-        origin="option.chunk.engine.glimmer.origin"),
-    Opt("--kv-swa", "context", "option.kv_swa.text",
-        "int", "engine", min=0, max=65536, answer="placement", families=GLIMMER,
-        result="option.kv_swa.result",
-        result_long="option.kv_swa.result_long",
-        origin="option.kv_swa.origin"),
-    Opt("--tier-hot", "vram", "option.tier_hot.text",
-        "int", "engine", min=0, max=52, answer="placement", families=GLIMMER,
-        result="option.tier_hot.result",
-        result_long="option.tier_hot.result_long",
-        origin="option.tier_hot.origin"),
+        result="option.prefill_chunk.engine.glimmer.result",
+        origin="option.prefill_chunk.engine.glimmer.origin"),
+    Opt("--kv", "context", "option.kv.engine.glimmer.text",
+        "enum", "engine", values=("auto", "fp16", "q8_0", "q5_0", "q4_0", "q4_1", "nvfp4"),
+        default="auto", answer="placement", families=GLIMMER,
+        result="option.kv.engine.glimmer.result",
+        result_long="option.kv.engine.glimmer.result_long",
+        origin="option.kv.engine.glimmer.origin"),
+    Opt("--kv-swa", "context", "option.kv_swa.engine.glimmer.text",
+        "enum", "engine", values=("auto", "fp16", "q8_0"), default="auto", answer="placement",
+        families=GLIMMER,
+        result="option.kv_swa.engine.glimmer.result",
+        result_long="option.kv_swa.engine.glimmer.result_long",
+        origin="option.kv_swa.engine.glimmer.origin"),
+    Opt("--kv-init", "context", "option.kv_init.engine.glimmer.text",
+        "int", "engine", min=1, answer="placement", families=GLIMMER,
+        result="option.kv_init.engine.glimmer.result",
+        origin="option.kv_init.engine.glimmer.origin"),
+    Opt("--elastic", "context", "option.elastic.engine.glimmer.text",
+        "enum", "engine", values=("0", "1"), answer="placement", families=GLIMMER,
+        result="option.elastic.engine.glimmer.result",
+        origin="option.elastic.engine.glimmer.origin"),
     Opt("--host-selector", "vram", "option.host_selector.text",
         "text", "engine", answer="placement", families=GLIMMER,
         result="option.host_selector.result",
         origin="option.host_selector.origin"),
+    Opt("--kv-spill-dir", "vram", "option.kv_spill_dir.engine.glimmer.text",
+        "path", "engine", answer="placement", families=GLIMMER,
+        result="option.kv_spill_dir.engine.glimmer.result",
+        origin="option.kv_spill_dir.engine.glimmer.origin"),
     Opt("--split-layer", "cards", "option.split_layer.engine.glimmer.text",
         "int", "engine", min=0, max=52, answer="placement", families=GLIMMER,
         needs=("two_cards",),
@@ -841,6 +861,14 @@ GLIMMER_OPTS: tuple[Opt, ...] = (
         "text", "engine", answer="placement", families=GLIMMER,
         result="option.cpu_ffn.engine.glimmer.result",
         origin="option.cpu_ffn.engine.glimmer.origin"),
+    Opt("--fast-exp2", "cpu", "option.fast_exp2.engine.glimmer.text",
+        "bool", "engine", answer="placement", families=GLIMMER,
+        result="option.fast_exp2.engine.glimmer.result",
+        origin="option.fast_exp2.engine.glimmer.origin"),
+    Opt("--no-tc16", "cpu", "option.no_tc16.engine.glimmer.text",
+        "bool", "engine", answer="placement", families=GLIMMER,
+        result="option.no_tc16.engine.glimmer.result",
+        origin="option.no_tc16.engine.glimmer.origin"),
     Opt("--suffix", "draft", "option.suffix.engine.glimmer.text",
         "bool", "engine", answer="placement", families=GLIMMER,
         result="option.suffix.engine.glimmer.result",
@@ -849,10 +877,31 @@ GLIMMER_OPTS: tuple[Opt, ...] = (
         "path", "engine", answer="placement", families=GLIMMER,
         result="option.draft.engine.glimmer.result",
         origin="option.draft.engine.glimmer.origin"),
+    Opt("--draft-k", "draft", "option.draft_k.engine.glimmer.text",
+        "enum", "engine", values=("4", "7", "8", "15"), answer="placement", families=GLIMMER,
+        needs=("draft_on",),
+        result="option.draft_k.engine.glimmer.result",
+        origin="option.draft_k.engine.glimmer.origin"),
     Opt("--vision-mode", "model", "option.vision_mode.text",
-        "enum", "engine", values=("cpu", "gpu"), answer="neutral", families=GLIMMER,
+        "enum", "engine", values=("auto", "cpu", "gpu"), default="auto", answer="neutral",
+        families=GLIMMER,
         result="option.vision_mode.result",
         origin="option.vision_mode.engine.glimmer.origin"),
+    Opt("--mmproj", "model", "option.mmproj.engine.glimmer.text",
+        "path", "engine", answer="neutral", families=GLIMMER,
+        result="option.mmproj.engine.glimmer.result",
+        result_long="option.mmproj.engine.glimmer.result_long",
+        origin="option.mmproj.engine.glimmer.origin"),
+    Opt("--mmproj-ram", "model", "option.mmproj_ram.engine.glimmer.text",
+        "enum", "engine", values=("0", "1"), default="0", answer="placement", families=GLIMMER,
+        result="option.mmproj_ram.engine.glimmer.result",
+        origin="option.mmproj_ram.engine.glimmer.origin"),
+    Opt("ui_vision_enabled", "model", "option.vision_enabled.engine.glimmer.text",
+        "bool", "server", default="option.vision_enabled.default", answer="neutral",
+        families=GLIMMER,
+        result="option.vision_enabled.engine.glimmer.result",
+        result_long="option.vision_enabled.engine.glimmer.result_long",
+        origin="option.vision_enabled.engine.glimmer.origin"),
 )
 
 # --------------------------------------------------- Ling 3.2 Air (strata-ling32)
