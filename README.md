@@ -71,4 +71,9 @@ newer Strata for this card and model and only switches over once the new build p
 test start — and the optional **LAN page**: `sh start.sh --lan` lets another machine in the
 network drive the tuner.
 
+**An applied value replaces the old one.** When you apply an option, the tuner writes the new
+value into the start file and drops the old one — the flag stands exactly once there. Fixed:
+before, the old value could stay in the start line next to the new one, and the check answered
+“the same flag stands twice with different values”.
+
 Nothing is applied without your click, and every run stays stored for later comparison.

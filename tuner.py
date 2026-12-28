@@ -1472,6 +1472,12 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
                          "erg": language.t("apply.removed" if entfernt else "apply.set"),
                          "warnung": verdict.warning_text()})
     _gelernte_save_anlegen(data)
+    # Der neue Wert steht in user_args: dieselbe Gruppe in args wäre ein zweiter Wert
+    # derselben Flag, und der Check meldet „the same flag stands twice with different
+    # values" (28.12.2026: --adapt-decay 0,75 in args, 0,85 in user_args). heal_dopplungen
+    # läßt die alte Gruppe in args fallen — user_args gewinnt beim Start ohnehin — und
+    # zieht den Snapshot mit nach, damit Control die Gruppe nicht als Handentfernung liest.
+    strata_io.heal_dopplungen(data)
     written_files = strata_io.write_config(data)
     result = {"pfad": written_files, "protokoll": protokol}
     if new_start:

@@ -258,6 +258,45 @@ def empty_field_removes_the_option() -> list[str]:
     return findings
 
 
+def setting_replaces_the_old_group() -> list[str]:
+    """Beim Setzen einer Flag darf ihr alter Wert nicht als zweiter Wert in args stehen bleiben.
+
+    Benutzer (28.12.2026): eine geänderte Option fiel in user_args, die alte Gruppe blieb in
+    args stehen — der Check meldete „engine rules: the same flag stands twice with different
+    values — --adapt-decay: 0.75 / 0.85". Nach dem Anwenden soll die Flag genau einmal mit dem
+    neuen Wert dastehen, und der Snapshot args_written soll die Gruppe verlieren: Control
+    deutete sie sonst als Handentfernung und verwürfe den neuen Wert (strata_control/user_args.py).
+    """
+    import strata_io
+    import tuner
+
+    findings: list[str] = []
+    with tempfile.TemporaryDirectory() as ordner:
+        path = _copy(Path(ordner), "doppel.json")
+        grund = json.loads(path.read_text(encoding="utf-8"))
+        # Die Flag steht mit altem Wert in args und im Snapshot, nicht in user_args.
+        for schluessel in ("args", "args_written"):
+            grund[schluessel] = list(grund.get(schluessel) or []) + ["--rope-scaling", "1.02"]
+        path.write_text(json.dumps(grund, ensure_ascii=False), encoding="utf-8")
+        antwort = tuner.apply(str(path), [{"name": "--rope-scaling", "klasse": "engine",
+                                                "wert": "linear"}], new_start=False)
+        erg = antwort["protokoll"][0]
+        if not str(erg.get("erg", "")).startswith("set"):
+            findings.append(f"--rope-scaling=linear abgelehnt: {erg.get('erg')!r}")
+        neu = json.loads(path.read_text(encoding="utf-8"))
+        doppelt = strata_io._flag_dopplungen(neu)
+        if doppelt:
+            findings.append(f"die Flag steht weiterhin doppelt: {doppelt}")
+        if "1.02" in (neu.get("args") or []):
+            findings.append("der alte Wert steht noch in args")
+        if strata_io.arguments(neu).get("--rope-scaling") != "linear":
+            findings.append(f"in der Datei steht: {strata_io.arguments(neu).get('--rope-scaling')!r}")
+        if "--rope-scaling" in (neu.get("args_written") or []):
+            findings.append("args_written behielt die Gruppe — Control würfe den neuen Wert "
+                            "beim nächsten Start weg")
+    return findings
+
+
 def main() -> int:
     _Import_prepare(sys.argv[1] if len(sys.argv) > 1 else None)
     findings = 0
@@ -265,7 +304,8 @@ def main() -> int:
                        ("Liste kennt Übernahme", options_list_knows_the_apply),
                        ("Textwert aus der Werteliste", text_value_from_the_list),
                        ("Save-Datei neben dem Profil", learned_save_file_next_to_profile),
-                       ("leeres Feld entfernt die Option", empty_field_removes_the_option)):
+                       ("leeres Feld entfernt die Option", empty_field_removes_the_option),
+                       ("Setzen ersetzt die alte args-Gruppe", setting_replaces_the_old_group)):
         try:
             fehl = probe()
         except (ImportError, AttributeError, AssertionError, KeyError, TypeError) as exc:

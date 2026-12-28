@@ -74,5 +74,10 @@ prüft, ob es ein neues Strata für diese Grafikkarte und dieses Modell gibt, un
 wenn der neue Build den Teststart bestanden hat — und die **LAN-Seite** (optional): Mit
 `sh start.sh --lan` steuert ein anderer Rechner im Netz den Tuner.
 
+**Ein übernommener Wert ersetzt den alten.** Wenn du eine Option übernimmst, schreibt der Tuner
+den neuen Wert in die Startdatei und läßt den alten fallen — die Flag steht dort genau einmal.
+Behoben: vorher konnte der alte Wert neben dem neuen in der Startzeile stehen bleiben, und der
+Check meldete „the same flag stands twice with different values".
+
 Übernommen wird nichts ohne deinen Klick, und jeder Lauf bleibt zum späteren Vergleichen
 gespeichert.
