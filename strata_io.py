@@ -5017,13 +5017,14 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                 continue
             ziel_familie = (familie
                             or str(_tabelle_hinweis(datei.name, menue).get("familie") or ""))
+            ziel_ordner, verweiser = _beeiwerk_ziel_ordner(str(datei), ziel_familie,
+                                                           familien_ordner, zuege)
             bau = _sidecar_bau_ordner(datei, pfad, menue, zuege)
             if bau is not None:
-                # DMTP5/Vision-Shard: neben seinen Pack, in den Bau-Ordner darunter
-                ziel_ordner, verweiser = str(bau), ""
-            else:
-                ziel_ordner, verweiser = _beeiwerk_ziel_ordner(str(datei), ziel_familie,
-                                                               familien_ordner, zuege)
+                # DMTP5/Vision-Shard: neben seinen Pack, in den Bau-Ordner darunter —
+                # aber der Verweiser bleibt: genau die Config muß auf den neuen Ort
+                # geheilt werden (29.12.2026: --vision zeigte auf den alten Pfad)
+                ziel_ordner = str(bau)
             if zusammen and bau is None:          # everything in the old folder goes up
                 ziel_ordner = plain
             if ziel_ordner is None:
