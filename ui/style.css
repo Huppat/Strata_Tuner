@@ -312,7 +312,10 @@ main.view {
 .column.side .note { margin-bottom: 12px; font-size: 13px; line-height: 1.5; }
 .column.side .action { gap: 8px; margin-top: 12px; }
 .column.side .plan-control { gap: 12px; }
-.column.side button {
+/* Der Pfeilstapel bleibt von den Knopf-Regeln der rechten Leiste verschont: mit
+   min-height und Padding wurde er breiter und höher als sein Feld (Benutzer,
+   28.12.2026: ▼ stand tiefer, der Stapel zu hoch — in Brave und Firefox erst recht). */
+.column.side button:not(.zahl-pfeil) {
   min-height: var(--control-height); padding: 8px 12px; font-size: 13px; line-height: 1.25;
   border-radius: var(--control-radius);
 }

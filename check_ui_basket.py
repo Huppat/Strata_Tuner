@@ -507,6 +507,8 @@ def statischeRegeln() -> list[str]:
         findings.append("der Pfeilstapel .zahl-pfeile ist kein fester Zweizeilen-Raster")
     if '.plan-value input' in css or '.plan-value select' in css:
         findings.append(".plan-value ueberschreibt ein Feld im Inneren eines .zahl-feld")
+    if ".column.side button {" in css:
+        findings.append("die Knopf-Regel der rechten Leiste zwingt auch dem Pfeilstapel Hoehe und Padding auf")
     if 'planSteuerFeld("rounds"' not in app or 'planSteuerFeld("bench-time"' not in app:
         findings.append("Runden und Zeit nutzen kein gemeinsames Pfeilstapelfeld")
     plan = app.split("function planWertFeld", 1)[-1].split("function planSteuerFeld", 1)[0]
