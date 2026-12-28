@@ -347,12 +347,14 @@ main.view {
   border-radius: 8px; padding: 6px 12px; font-size: 13.5px; text-decoration: none; }
 .tab input { flex: 0 1 260px; }
 /* Die drei Haken der Optionsliste stehen in einer eigenen Reihe ueber den Tabs; Group und
-   Suche folgen direkt in der Tab-Zeile, links buendig hinter dem Tab-Link. */
+   Suche folgen direkt in der Tab-Zeile, links buendig. Der Sprung auf die Ergebnisseite steht
+   rechts, gelb gerahmt wie die gelben Knöpfe. */
 .filter-row { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 10px 0 0; }
 .filter-row .switch-field { white-space: nowrap; }
-.tab-group { display: flex; align-items: center; gap: 6px; margin-left: 12px; }
+.tab-group { display: flex; align-items: center; gap: 6px; }
 .tab-group > span { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-mild); }
 .tab-group select { max-width: 220px; }
+.tab a.tab-jump { margin-left: auto; border-color: var(--warn-text); color: var(--warn-text); }
 .tab a.tab-current, .tab button.tab-current { background: var(--accent); color: var(--accent-text);
   border-color: var(--accent); }
 .link { color: var(--accent); font-size: 13.5px; text-decoration: underline; align-self: center; }
