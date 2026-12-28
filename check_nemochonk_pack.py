@@ -239,6 +239,8 @@ def pack_test() -> list[str]:
         stale = copy.deepcopy(original)
         stale.pop("nemochonk_dmtp5", None)
         stale["drafting"] = "auto"
+        stale.pop("mtp", None)       # drafting auto und mtp False zusammen gibt es nicht:
+                                     # set_draft hält beide immer gleich (29.12.2026)
         stale["args"] = ["--model", model, "--dmtp5", shard]
         stale["args_written"] = list(stale["args"])
         stale["user_args"] = []
@@ -265,9 +267,52 @@ def pack_test() -> list[str]:
     return findings
 
 
+def suche_test() -> list[str]:
+    """Die Shard-Suche (29.12.2026, Benutzer): im Pack-Ordner so tief wie Ordner da sind,
+    als Übergang die Familien-Ebene eine darüber — aber nicht in den Nachbar-Bau."""
+    funde: list[str] = []
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus) / "models"
+        for name in (f"{grund}/nemochonk/ultra", f"{grund}/nemochonk/compact",
+                     f"{grund}/nemochonk/ultra/vertieft"):
+            Path(name).mkdir(parents=True)
+        pack = f"{grund}/nemochonk/ultra/NemoChonk-Nano-95B-A7B-Ultra.strata"
+        Path(pack).touch()
+        cfg = {"model": pack, "args": ["--model", pack]}
+
+        def leer() -> None:
+            for alt in list(Path(grund / "nemochonk").glob("*.strata")) + \
+                    list(Path(grund / "nemochonk/ultra").glob("*.strata")) + \
+                    list(Path(grund / "nemochonk/ultra/vertieft").glob("*.strata")) + \
+                    list(Path(grund / "nemochonk/compact").glob("*.strata")):
+                alt.unlink()
+
+        # 1. Shard eine Ebene über dem Pack (noch nicht umgezogen): gefunden
+        shard = grund / "nemochonk" / strata_io.NEMO_DMTP5_NAME
+        shard.touch()
+        if strata_io.nemo_dmtp5_path(cfg) != str(shard):
+            funde.append("Shard auf der Familien-Ebene wird nicht gefunden")
+        # 2. exakter Name vor einem andern dmtp5-Namen
+        grund.joinpath("nemochonk/anderes-dmtp5.strata").touch()
+        if strata_io.nemo_dmtp5_path(cfg) != str(shard):
+            funde.append("der exakte Shard-Name gewinnt nicht")
+        # 3. nach dem Umzug: Shard neben dem Pack, und ein Tieferer Fund im Pack-Ordner
+        leer()
+        tief = grund / "nemochonk/ultra/vertieft/NemoChonk-Nano-95B-A7B-DMTP5.strata"
+        tief.touch()
+        if strata_io.nemo_dmtp5_path(cfg) != str(tief):
+            funde.append("der Shard im Unterordner des Packs wird nicht gefunden")
+        # 4. der Nachbar-Bau wird nicht gegriffen: nur eigene Ebene, nicht tiefer
+        leer()
+        (grund / "nemochonk/compact/NemoChonk-Nano-95B-A7B-DMTP5.strata").touch()
+        if strata_io.nemo_dmtp5_path(cfg):
+            funde.append("die Suche greift in den Bau-Ordner eines andern Baus")
+    return funde
+
+
 def main() -> int:
     try:
-        findings = pack_test()
+        findings = pack_test() + suche_test()
     except Exception as exc:  # noqa: BLE001 - ein Testbericht, kein stiller Abbruch
         print(f"Pack-Test nicht ausführbar: {type(exc).__name__}: {exc}")
         return 1

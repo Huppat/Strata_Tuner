@@ -594,6 +594,7 @@ function layoutRender() {
   }
   const zuege = plan.zuege || [], hilfs = plan.hilfsdateien || [];
   const dubletten = plan.dubletten || [], leer = plan.leere_ordner || [];
+  const kopien = plan.kopien || [];
   field.hidden = false;
   field.innerHTML = "";
   const head = document.createElement("div");
@@ -602,7 +603,7 @@ function layoutRender() {
   titel.textContent = t("ui.layout.title");
   head.append(titel);
   field.append(head);
-  if (!zuege.length && !hilfs.length && !dubletten.length && !leer.length) {
+  if (!zuege.length && !hilfs.length && !dubletten.length && !leer.length && !kopien.length) {
     // the user (28.12.2026): the card must say something — "scanned, all in order" too
     const note = document.createElement("p");
     note.className = "note";
@@ -612,7 +613,7 @@ function layoutRender() {
   }
   const note = document.createElement("p");
   note.className = "note";
-  note.textContent = t("ui.layout.text", { zahl: String(zuege.length + hilfs.length) });
+  note.textContent = t("ui.layout.text", { zahl: String(zuege.length + hilfs.length + kopien.length) });
   field.append(note);
   const liste = document.createElement("ul");
   liste.className = "check-lines";
@@ -634,6 +635,16 @@ function layoutRender() {
   if (hilfs.length > 8) {
     const item = document.createElement("li");
     item.textContent = t("ui.layout.more", { zahl: String(hilfs.length - 8) });
+    liste.append(item);
+  }
+  for (const kop of kopien.slice(0, 6)) {
+    const item = document.createElement("li");
+    item.textContent = `${t("ui.layout.copy")}: ${homePath(kop.von)} → ${homePath(kop.nach)}`;
+    liste.append(item);
+  }
+  if (kopien.length > 6) {
+    const item = document.createElement("li");
+    item.textContent = t("ui.layout.more", { zahl: String(kopien.length - 6) });
     liste.append(item);
   }
   for (const dub of dubletten.slice(0, 6)) {

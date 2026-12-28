@@ -742,8 +742,15 @@ def pack_engine_flags(data: dict[str, Any]) -> frozenset[str]:
     return METAL_PACK_ENGINE_FLAGS if is_nemochonk_metal(data) else PACK_ENGINE_FLAGS
 
 
+NEMO_DMTP5_NAME = "NemoChonk-Nano-95B-A7B-DMTP5.strata"
+
+
 def nemo_dmtp5_path(data: dict[str, Any]) -> str:
-    """Den DMTP5-Shard neben dem Pack; ein bereits gesetzter Schlüssel hat Vorrang."""
+    """Den DMTP5-Shard zum Pack: zuerst im Ordner des Packs, so tief wie Ordner da sind,
+    danach eine Ebene höher im Familienordner — die Umsortierung legt die Shard-Dateien
+    neben den Pack, wo Strata sie liest (`companion_of`); was noch nicht umgezogen ist,
+    findet sich als Übergang eine Ebene darüber. Ein bereits gesetzter Schlüssel hat
+    Vorrang; in jeder Ebene gilt der exakte Name zuerst, sonst jede `dmtp5`-Datei."""
     current = data.get("nemochonk_dmtp5")
     if current:
         return str(current)
@@ -755,13 +762,23 @@ def nemo_dmtp5_path(data: dict[str, Any]) -> str:
     model = _raw_model_path(data)
     if not model:
         return ""
-    folder = Path(model).parent
-    exact = folder / "NemoChonk-Nano-95B-A7B-DMTP5.strata"
-    if exact.is_file():
-        return str(exact)
-    for candidate in sorted(folder.glob("*.strata")):
-        if "dmtp5" in candidate.name.lower() and candidate.is_file():
-            return str(candidate)
+    ordner = Path(model).parent
+    stufen: list[tuple[Path, bool]] = [(ordner, True)]
+    if ordner.parent != ordner:
+        stufen.append((ordner.parent, False))   # Familien-Ebene nur direkt: sonst greift
+                                                # die Suche in den Ordner eines Nachbar-Baus
+    for grund, rekursion in stufen:
+        try:
+            dateien = sorted((grund.rglob("*.strata") if rekursion else grund.glob("*.strata")))
+        except OSError:
+            continue
+        dateien = [p for p in dateien if p.is_file() and str(p) != str(model)]
+        for genau in (True, False):
+            for candidate in dateien:
+                nied = candidate.name.lower()
+            # der exakte Name der Strata-Installation zuerst, danach jeder dmtp5-Namen
+                if (nied == NEMO_DMTP5_NAME.lower() if genau else "dmtp5" in nied):
+                    return str(candidate)
     return ""
 
 
@@ -4010,7 +4027,7 @@ def _pfad_stellen(data: dict[str, Any]) -> list[str]:
             if ("/" in text or "\\" in text) and not text.startswith("--") and text not in werte:
                 werte.append(text)
     for schüssel in ("tokenizer", "exe", "cwd", "model", "pack", "mtp", "qwen4_mtp",
-                     "draft_model"):
+                     "draft_model", "nemochonk_dmtp5", "nemochonk_vision"):
         text = data.get(schüssel)
         if isinstance(text, str) and ("/" in text or "\\" in text) and text not in werte:
             werte.append(text)
@@ -4061,7 +4078,7 @@ def _wege_ersetzen(data: dict[str, Any], tausche: dict[str, str]) -> list[str]:
                 listing[i] = neu
                 geändert.append(str(token))
     for schüssel in ("tokenizer", "exe", "cwd", "model", "pack", "mtp", "qwen4_mtp",
-                     "draft_model"):
+                     "draft_model", "nemochonk_dmtp5", "nemochonk_vision"):
         alt = data.get(schüssel)
         if not isinstance(alt, str):
             continue
@@ -4567,6 +4584,9 @@ def _scherb_stamm(name: str) -> str:
 def _echt_datei(name: str) -> bool:
     """Ist die Datei eine echte Modellgruppe (und kein mmproj/MTP-/PLE-/Expert-Profil-Beiwerk)?"""
     nied = str(name).lower()
+    if nied.endswith(".strata") and "vision" in nied:
+        return False    # Stratae eigene Leserin-Scheibe neben dem Pack (control models.py:
+                        # "this is a picture reader shard, not a model") — kein eigener Bau
     return not any(w in nied for w in ("mmproj", "mtp", "dflash", "dspark",
                                        "ple-gguf", "expert-profile", "tokenizer"))
 
@@ -4590,11 +4610,13 @@ def _ist_sicht(fonds: list[dict[str, Any]], menue: dict[str, Any]) -> bool:
 
 
 def _beeiwerk_ziel_ordner(aux_pfad: str, familie: str,
-                          familien_ordner: dict[str, str]) -> tuple[str | None, str]:
+                          familien_ordner: dict[str, str],
+                          zuege: list[dict[str, Any]] | None = None) -> tuple[str | None, str]:
     """Wohin ein Beiwerk (Datei oder Ordner) zieht: neben das Modell, das in einer Config auf
     es zeigt (28.12.2026: `mtp-rt-blk40` der ukisai Config), sonst der Familienordner. Kein
     Ziel, wenn beides fehlt. Dazu der Modellname der verweisenden Config (leer, wenn keine
-    verweist) — nach dem Umzug muß genau diese Config auf den neuen Ort geheilt werden."""
+    verweist) — nach dem Umzug muß genau diese Config auf den neuen Ort geheilt werden.
+    Zieht das Modell in diesem Plan um, gilt sein Zielordner — nicht der alte Ort."""
     try:
         configs = list(RUN_FOLDER.glob("*.json")) + list(INSTALL_FOLDER.glob("*.json"))
     except OSError:
@@ -4617,9 +4639,51 @@ def _beeiwerk_ziel_ordner(aux_pfad: str, familie: str,
         modell = str(data.get("model_name") or cfg.stem.removeprefix("strata-"))
         for weg in alle_wege:
             if weg.endswith((".gguf", ".strata")) and Path(weg).is_file() and weg != aux_pfad:
+                ziel = next((str(z["nach"]) for z in (zuege or [])
+                             if str(Path(str(z["nach"])).name).lower()
+                             == str(Path(weg).name).lower()
+                             and Path(str(z["von"])) == Path(weg)), "")
+                if ziel:      # the model moves in this plan: the sidecar follows its target
+                    return str(Path(ziel).parent), modell
                 return str(Path(weg).parent), modell
         break
     return familien_ordner.get(familie), ""
+
+
+def _sidecar_bau_ordner(datei: Path, grund: Path, menue: dict[str, Any],
+                        zuege: list[dict[str, Any]]) -> Path | None:
+    """Der Bau-Ordner, zu dem ein DMTP5- oder Vision-Shard gehört: der Ordner des Packs,
+    dessen Kern-Stamm (Name ohne Shard-Endung, ohne Bau-Namen aus dem Menü) mit dem des
+    Shards übereinstimmt (29.12.2026, Benutzer: die Shard-Dateien gehören neben den Pack,
+    dorthin, wo Strata sie mit `companion_of` liest). Nichts, wenn unter dem Ordner des
+    Shards kein passender Pack steht — auch nicht der Pack, der in diesem Plan aus dem
+    Shard-Ordner selbst fortzieht: dessen Ziel ist schon das richtige."""
+    nied = str(datei.name).lower()
+    if not nied.endswith(".strata") or not ("dmtp5" in nied or "vision" in nied):
+        return None
+    kern = re.sub(r"[-_.](dmtp5|vision)$", "", _stamm_datei(str(datei.name)).lower())
+    if not kern:
+        return None
+    kandidat: list[Path] = [Path(str(z["nach"])) for z in zuege
+                            if Path(str(z["von"])).parent == grund
+                            and str(z["nach"]).lower().endswith(".strata")]
+    try:
+        for kind in grund.iterdir():
+            if kind.is_dir():
+                kandidat += [p for p in kind.glob("*.strata") if p.is_file()]
+    except OSError:
+        return None
+    baute = [str(bau.get("size") or "") for spec in menue.values()
+             for bau in (spec.get("bauten") or []) if str(bau.get("size") or "")]
+    for pack in kandidat:
+        stamm = _stamm_datei(str(pack.name)).lower()
+        for b in sorted(baute, key=len, reverse=True):
+            if stamm.endswith("-" + b.lower()):
+                stamm = stamm[: -len(b) - 1]
+                break
+        if stamm and stamm == kern:
+            return pack.parent
+    return None
 
 
 def _dateien_gleich(a: Path, b: Path) -> bool:
@@ -4895,12 +4959,20 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
             "-" + str(familie).lower())
         # a family folder (plain name, or maker slug + family) that is not mixed and not
         # emptied by this plan holds its side files where they stand; an old mixed folder
-        # keeps being sorted through
+        # keeps being sorted through. One way does the folder still through: sidecars that
+        # belong to a build folder below (DMTP5/Vision shards, tokenizer) must down next
+        # to their pack — that is where Strata reads them (29.12.2026, user).
         if ort not in gemischt and ort not in quellen and not zusammen:
             maker_kuerzel = {_maker_slug(str(g)) for g in geber_fuer.values() if str(g)}
             if any(pfad.name.lower() == (f"{m}-{str(f).lower()}" if m else str(f).lower())
                    for m in maker_kuerzel | {""} for f in menue):
-                continue
+                try:
+                    unten = [kind for kind in pfad.iterdir() if kind.is_dir()]
+                except OSError:
+                    unten = []
+                if not any(any(f.is_file() and f.name.lower().endswith((".strata", ".gguf"))
+                               for f in kind.iterdir()) for kind in unten):
+                    continue
         try:
             dateien = sorted(pfad.iterdir())
         except OSError:
@@ -4931,16 +5003,28 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                     hilfs.append({"von": str(teil), "nach": fall})
                 continue
             nied = datei.name.lower()
-            if not zusammen and not (any(w in nied for w in muster)
-                                      or re.search(r"(^|[-_.\s])mtp([-_.\s]|\d|$)", nied)):
+            if datei.is_dir() and datei.name.lower() == "tokenizer":
+                continue        # tokenizer never move: they are copied beside the pack
+                                # below (user 29.12.2026: no re-download, no loss for the
+                                # other builds of the family)
+            seiten = (any(w in nied for w in muster)
+                      or re.search(r"(^|[-_.\s])mtp([-_.\s]|\d|$)", nied)
+                      or (nied.endswith(".strata")
+                          and ("dmtp5" in nied or "vision" in nied)))
+            if not zusammen and not seiten:
                 continue
             if str(datei) in laufende_pfade:         # the serving model keeps its places
                 continue
             ziel_familie = (familie
                             or str(_tabelle_hinweis(datei.name, menue).get("familie") or ""))
-            ziel_ordner, verweiser = _beeiwerk_ziel_ordner(str(datei), ziel_familie,
-                                                           familien_ordner)
-            if zusammen:                            # everything in the old folder goes up
+            bau = _sidecar_bau_ordner(datei, pfad, menue, zuege)
+            if bau is not None:
+                # DMTP5/Vision-Shard: neben seinen Pack, in den Bau-Ordner darunter
+                ziel_ordner, verweiser = str(bau), ""
+            else:
+                ziel_ordner, verweiser = _beeiwerk_ziel_ordner(str(datei), ziel_familie,
+                                                               familien_ordner, zuege)
+            if zusammen and bau is None:          # everything in the old folder goes up
                 ziel_ordner = plain
             if ziel_ordner is None:
                 if ziel_familie:             # only report when a family was actually named
@@ -4964,7 +5048,44 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                 continue
             hilfs.append({"von": str(datei), "nach": ziel_pfad})
 
-    # 3. Ordner, die nach dem Umzug leer sind: was nicht zieht und keine Markierung ist,
+    # 3. Tokenizer-Ordner: nie verschoben, kopiert (Benutzer 29.12.2026: neben dem Pack
+    #    liest Strata sie (`tokenizer_dir_of`); eine Kopie spart den erneuten Download und
+    #    die andern Bauten derselben Familie verlieren ihren Ordner nicht. Jeder Bau-Ordner
+    #    mit einem .strata-Pack ohne eigenen Tokenizer bekommt den vollständigen Ordner.
+    kopien: list[dict[str, str]] = []
+    pack_ordner: set[Path] = {Path(str(z["nach"])).parent for z in zuege
+                              if str(z["nach"]).lower().endswith(".strata")
+                              and _echt_datei(Path(str(z["nach"])).name)}
+    for grund in set(familien_ordner.values()):
+        try:
+            kinder = [k for k in sorted(Path(grund).iterdir()) if k.is_dir()]
+        except OSError:
+            kinder = []
+        for kind in kinder:
+            try:
+                dateien = [f for f in kind.iterdir() if f.is_file()]
+            except OSError:
+                continue
+            if any(f.name.lower().endswith(".strata") and _echt_datei(f.name) for f in dateien):
+                pack_ordner.add(kind)
+    quelle_tok: Path | None = None
+    for grund in ([str(Path(str(z["von"])).parent) for z in zuege]
+                  + sorted(set(familien_ordner.values()))):
+        k = Path(grund) / "tokenizer"
+        try:
+            if k.is_dir() and any(k.iterdir()):
+                quelle_tok = k
+                break
+        except OSError:
+            continue
+    if quelle_tok is not None:
+        for ordner in sorted(pack_ordner):
+            ziel = ordner / "tokenizer"
+            if ziel.exists() or quelle_tok == ziel:
+                continue
+            kopien.append({"von": str(quelle_tok), "nach": str(ziel)})
+
+    # 4. Ordner, die nach dem Umzug leer sind: was nicht zieht und keine Markierung ist,
     #     bleibt zurück; nur Ordner, deren ganzer Inhalt wandert oder fällt, werden getilgt.
     quellen_ordner = ({str(Path(z["von"]).parent) for z in zuege} |
                       {str(Path(str(d.get("pfad") or "")).parent) for d in dubletten} |
@@ -5006,7 +5127,7 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
         except OSError:
             pass
 
-    # 4. Ordner, die kein Modell und keine Datei mehr haben (auch schon vor dem Plan leer),
+    # 5. Ordner, die kein Modell und keine Datei mehr haben (auch schon vor dem Plan leer),
     #    fallen; nie der gewählte Wurzelordner selbst, nie ein Ziel, nie über zwei Ebenen —
     #    und nur, wenn der Name nach einem Modellordner aussieht (Familienname aus dem Menü).
     #    Leere Platzhalter wie `llama-kv-cache` oder `tmp` bleiben stehen.
@@ -5029,7 +5150,7 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
             except OSError:
                 pass
 
-    return {"zuege": zuege, "hilfsdateien": hilfs, "dubletten": dubletten,
+    return {"zuege": zuege, "hilfsdateien": hilfs, "kopien": kopien, "dubletten": dubletten,
             "ordner_neu": ordner_neu, "leere_ordner": leer, "uebersprungen": uebersprungen,
             "modelle": sorted(betroffen), "gesichtet": len(funde)}
 
@@ -5094,6 +5215,23 @@ def layout_ausfuehren(plan: dict[str, Any]) -> dict[str, Any]:
                 except OSError as exc:
                     protokoll.append(f"{quelle.name}: {exc}")
                     fehlgeschlagen += 1
+            for marke in (".done", ".prepared.json"):
+                alt = Path(str(quelle) + marke)          # the shard marker follows the shard
+                if alt.is_file():
+                    try:
+                        os.replace(alt, Path(str(ziel) + marke))
+                    except OSError:
+                        pass
+    kopiert = 0
+    for zug in plan.get("kopien") or []:                 # tokenizer: copied, not moved
+        quelle, ziel = Path(str(zug["von"])), Path(str(zug["nach"]))
+        if quelle.is_dir() and not ziel.exists():
+            try:
+                shutil.copytree(str(quelle), str(ziel))
+                kopiert += 1
+            except OSError as exc:
+                protokoll.append(f"{ziel.name}: {exc}")
+                fehlgeschlagen += 1
     ziel_von_vorher = {str(Path(str(z["von"]))): str(z["nach"]) for z in plan.get("zuege") or []}
     for dublette in plan.get("dubletten") or []:
         pfad = Path(str(dublette.get("pfad") or ""))
@@ -5125,5 +5263,5 @@ def layout_ausfuehren(plan: dict[str, Any]) -> dict[str, Any]:
                 geheilt += int(pfad_anwenden(name).get("geaendert") or 0)
         except (OSError, ValueError):
             pass
-    return {"ok": not fehlgeschlagen, "verschoben": verschoben, "geaenderte_pfade": geheilt,
-            "meldungen": protokoll}
+    return {"ok": not fehlgeschlagen, "verschoben": verschoben, "kopiert": kopiert,
+            "geaenderte_pfade": geheilt, "meldungen": protokoll}

@@ -26,6 +26,9 @@ def fund(text: str) -> None:
 
 MENUE = {"inkling-2-mini": {"title": "Inkling 2 Mini",
                             "bauten": [{"size": "UD-Q8_K_XL", "geber": "Unsloth"}]},
+         "nemochonk": {"title": "Mistral 5 Nano NemoChonk-Nano-95B-A7B",
+                       "bauten": [{"size": "Ultra", "geber": "Strata pack"},
+                                  {"size": "Compact", "geber": "Strata pack"}]},
          "qwen4-35b-a3b": {
     "title": "Qwen4 35B A3B",
     "bauten": [{"size": "UD-Q8_K_XL", "geber": "Unsloth"},
@@ -88,6 +91,19 @@ def main() -> int:
         (grund / "inkling-2-mini").mkdir()                 # the plain family folder wins
         (grund / "inkling-2-mini" / "tokenizer.json").write_bytes(b"x" * 1000)
         (grund / "Qwen-Image-2.1" / "text_encoder").mkdir()
+        # 29.12.2026 (user): the pack already stands in its build folder, the shards and
+        # the tokenizer one level above — Strata reads all of them only beside the pack
+        # (`companion_of`, `tokenizer_dir_of`): the shards must follow down, the tokenizer
+        # is copied (never moved), so nothing has to be downloaded again.
+        ncx = grund / "nemochonk"
+        (ncx / "ultra").mkdir(parents=True)
+        (ncx / "ultra" / "NemoChonk-Nano-95B-A7B-Ultra.strata").write_bytes(b"x" * 2_000_000)
+        (ncx / "NemoChonk-Nano-95B-A7B-DMTP5.strata").write_bytes(b"x" * 2_000_000)
+        (ncx / "NemoChonk-Nano-95B-A7B-DMTP5.strata.done").write_text("x")
+        (ncx / "NemoChonk-Nano-95B-A7B-Vision.strata").write_bytes(b"x" * 2_000_000)
+        (ncx / "tokenizer").mkdir()
+        (ncx / "tokenizer" / "tokenizer.json").write_bytes(b"x" * 1000)
+        (ncx / "tokenizer" / "tekken.json").write_bytes(b"x" * 1000)
 
         # 1. dienende Familie: kein Zug für sie, Grund in uebersprungen
         plan = strata_io.layout_plan([str(grund), str(gemischt)], MENUE,
@@ -142,8 +158,23 @@ def main() -> int:
             fund(f"der Bauordner wird als Ganzes geschoben: {hilfs}")
         if any("Qwen-Image" in z for z in zuege):
             fund(f"das Bildmodell wird in einen Familienordner geschoben: {zuege}")
-        if any("DMTP5" in z for z in zuege) or any("DMTP5" in h for h in hilfs):
+        if any("DMTP5" in z for z in zuege) or any(
+                "DMTP5" in h for h in hilfs if not h.startswith("nemochonk/")):
             fund(f"die DMTP5-Datei wird bewegt, obwohl sie kein Menübau ist: {zuege} {hilfs}")
+        # the nemochonk shards follow their pack down into the build folder, the tokenizer
+        # is copied there — never moved (29.12.2026, user: where Strata reads them)
+        if hilfs.get("nemochonk/NemoChonk-Nano-95B-A7B-DMTP5.strata") != \
+                "nemochonk/ultra/NemoChonk-Nano-95B-A7B-DMTP5.strata":
+            fund(f"der DMTP5-Shard zieht nicht neben den Pack: {hilfs}")
+        if hilfs.get("nemochonk/NemoChonk-Nano-95B-A7B-Vision.strata") != \
+                "nemochonk/ultra/NemoChonk-Nano-95B-A7B-Vision.strata":
+            fund(f"der Vision-Shard zieht nicht neben den Pack: {hilfs}")
+        kopien = {relativ(k["von"], grund): relativ(k["nach"], grund)
+                  for k in plan.get("kopien") or []}
+        if kopien.get("nemochonk/tokenizer") != "nemochonk/ultra/tokenizer":
+            fund(f"der Tokenizer-Ordner wird nicht kopiert: {kopien}")
+        if any(v.startswith("nemochonk/tokenizer") for v in hilfs.values()):
+            fund(f"der Tokenizer-Ordner wird verschoben, nicht kopiert: {hilfs}")
 
         # 3. Umzug ausfuehren: Dateien an den Zielorten, Kopie und Zweitordner weg
         bericht = strata_io.layout_ausfuehren(plan)
@@ -161,6 +192,22 @@ def main() -> int:
                  f"{list((grund / 'strata-inkling-2-mini').iterdir())}")
         if not (grund / "inkling-2-mini" / "tokenizer.json").is_file():
             fund("das Tokenizer-Beiwerk fehlt im eigenen Familienordner")
+        # nemochonk: shards and marker beside the pack, tokenizer copied there, original
+        # still standing (never moved), and the family folder itself keeps its place
+        if not (ncx / "ultra" / "NemoChonk-Nano-95B-A7B-DMTP5.strata").is_file():
+            fund("der DMTP5-Shard liegt nicht neben dem Pack")
+        if not (ncx / "ultra" / "NemoChonk-Nano-95B-A7B-DMTP5.strata.done").is_file():
+            fund("die .done-Marke folgt dem Shard nicht")
+        if not (ncx / "ultra" / "NemoChonk-Nano-95B-A7B-Vision.strata").is_file():
+            fund("der Vision-Shard liegt nicht neben dem Pack")
+        if not (ncx / "ultra" / "tokenizer" / "tokenizer.json").is_file():
+            fund("der kopierte Tokenizer-Ordner fehlt im Bauordner")
+        if not (ncx / "tokenizer" / "tokenizer.json").is_file():
+            fund("der ursprüngliche Tokenizer-Ordner ist verschwunden")
+        if (ncx / "NemoChonk-Nano-95B-A7B-DMTP5.strata").exists():
+            fund("der alte DMTP5-Shard steht noch auf der Familien-Ebene")
+        if (bericht.get("kopiert") or 0) < 1:
+            fund(f"kopiert: {bericht.get('kopiert')}")
         if not (grund / "inkling-2-mini" / "sq-10" / "Inkling-2-Mini-SQ-10.strata").is_file():
             fund("die SQ-10-Datei zog nicht in den alten Familienordner")
         if not (grund / "inkling-2-mini" / "ud-q4_k_m"
