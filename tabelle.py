@@ -77,6 +77,38 @@ def zeiger() -> dict[str, list[dict[str, str]]]:
     return index
 
 
+def familien() -> list[str]:
+    """Jeder Familienname, den die Tabelle führt (längster zuerst — die Suche im Modellnamen
+    soll die feinste passende Familie zuerst treffen)."""
+    out: list[str] = []
+    for pfad in sorted(GRUND.glob("*/*.json")):
+        daten = laden_frei(pfad)
+        name = str(daten.get("familie") or pfad.stem)
+        if name and name not in out:
+            out.append(name)
+    return sorted(out, key=lambda n: (-len(n), n))
+
+
+def soll_pruefummen(familie: str, dateiname: str) -> set[str]:
+    """Die sha256, die die Tabelle für genau diesen Dateinamen in dieser Familie verspricht —
+    aus der gemeinsamen Tabelle und aus allen Bauten. Leeres Bild, wenn die Tabelle den
+    Namen dort nicht mit Prüfumme führt."""
+    daten = laden(familie)
+    such = str(dateiname).rsplit("/", 1)[-1].rsplit("\\", 1)[-1].lower()
+    out: set[str] = set()
+    reihen = [daten.get("gemeinsam") or []]
+    for baue in (daten.get("hersteller") or {}).values():
+        for info in (baue or {}).values():
+            reihen.append(info.get("dateien") or [])
+    for reihe in reihen:
+        for satz in reihe:
+            name = str(satz.get("name") or "").rsplit("/", 1)[-1].rsplit("\\", 1)[-1].lower()
+            summe = str(satz.get("sha256") or "").lower()
+            if name == such and re.fullmatch(r"[0-9a-f]{64}", summe or ""):
+                out.add(summe)
+    return out
+
+
 def zuordnung(dateinamen: list[str]) -> dict[str, str]:
     """Was die Tabelle über die Dateinamen einer Modellgruppe weiß: familie, modell und
     geber — leer, wenn die Tabelle die Namen nicht kennt oder sie nicht eindeutig zu einer

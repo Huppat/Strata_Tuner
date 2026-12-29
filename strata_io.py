@@ -4021,6 +4021,66 @@ def _suchfund(pfad: str, memo: dict[str, Any], wurzeln: list[Path]) -> str:
     return str(_pfad_suchfelder(pfad, memo, wurzeln).get("gefunden") or "")
 
 
+def _tabelle_familie_zu_modell(modell_name: str) -> str:
+    """Die Tabellenfamilie zu einem Modellnamen: die längste Familie, die in ihm steckt
+    (`qwen4-35b-a3b-ukisai-gsq-rco-iq3_s` → `qwen4-35b-a3b`). Leeres Wort, wenn die Tabelle
+    keine Familie in dem Namen erkennt."""
+    text = str(modell_name or "").lower()
+    if not text:
+        return ""
+    for familie in tabelle.familien():
+        if familie.lower() in text:
+            return familie
+    return ""
+
+
+def _datei_pruefumme(pfad: str) -> str:
+    """Die sha256 einer Kandidatendatei: zuerst aus dem .done-Marker daneben (Strata schreibt
+    sie beim Download), sonst selbst gerechnet — aber nur bei Neben-Dateien bis 2 GiB,
+    große Scherben bleiben ungelesen (wie in tabelle.py)."""
+    marke = tabelle.marker_pruefumme(Path(str(pfad)))
+    if marke:
+        return marke.lower()
+    p = Path(str(pfad))
+    if not p.is_file() or p.stat().st_size > 2 * 1024 * 1024 * 1024:
+        return ""
+    anfang = hashlib.sha256()
+    try:
+        with p.open("rb") as quell:
+            for brocken in iter(lambda: quell.read(1024 * 1024), b""):
+                anfang.update(brocken)
+    except OSError:
+        return ""
+    return anfang.hexdigest()
+
+
+def _summen_auswahl(modell_name: str, alt: str, kandidaten: list[str]) -> str:
+    """Mehrere Suchkandidaten mit gleichem Pfad-Score, die die Datei-Tabelle entscheidet:
+    die Familie des Modells verspricht für diesen Dateinamen bestimmte sha256 — die Kandidatin,
+    deren Prüfumme (Marker oder eigene Rechnung) genau dazu passt, gewinnt. Ein einziger
+    Treffer entscheidet; mehrere Kandidaten mit derselben Prüfumme sind dasselbe Bild und
+    dürfen genommen werden (Qwen3.6 und Qwen4 teilen sich ihr mmproj); verschiedene
+    Prüfummen bleiben offen. (29.12.2026, Benutzer: für
+    solche Fälle sind die Modellkataloge mit den Checksummen gedacht — das mmproj von
+    Qwen3.6 und das von Qwen4 heißen beide `mmproj-BF16.gguf`.)"""
+    familie = _tabelle_familie_zu_modell(modell_name)
+    if not familie:
+        return ""
+    name = str(alt).rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+    soll = tabelle.soll_pruefummen(familie, name)
+    if not soll:
+        return ""
+    summen = {k: _datei_pruefumme(str(k)) for k in kandidaten}
+    treffer = [k for k in kandidaten if summen[k] in soll]
+    if len(treffer) == 1:
+        return str(treffer[0])
+    # mehrere Kandidaten, aber dieselbe Prüfumme (Qwen3.6 und Qwen4 teilen sich ihr
+    # mmproj-BF16 in der Tabelle): inhaltsgleich, die erste darf es sein
+    if len(treffer) > 1 and len({summen[k] for k in treffer}) == 1 and "" not in map(summen.get, treffer):
+        return str(treffer[0])
+    return ""
+
+
 def _dateien_eines_modells(name: str) -> list[Path]:
     """Die Dateien eines Modells, deren Pfade man berichtigen kann: die Lauf-Configs und die
     Installationsdatensätze, jede genau einmal."""
@@ -4083,6 +4143,10 @@ def pfad_wiederherstellung(name: str, *, suche: dict[str, Any] | None = None,
                 continue
             felder = _pfad_suchfelder(wert, memo, orten)
             neu = str(felder.get("gefunden") or "")
+            if not neu and felder.get("kandidaten"):
+                # Gleichnamige Kandidaten mit gleichem Pfad-Score (zwei mmproj-BF16.gguf):
+                # die Pruefumme der Tabelle entscheidet, nicht der Zufall.
+                neu = _summen_auswahl(name, wert, [str(k) for k in felder["kandidaten"]])
             if neu and neu != wert:
                 plan.append({"datei": str(p), "alt": wert, "neu": neu,
                              "art": "ordner" if Path(neu).is_dir() else "datei",

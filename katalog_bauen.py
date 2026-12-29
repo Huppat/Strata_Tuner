@@ -44,6 +44,20 @@ AUSNAHMEN = ("config.json", "generation_config.json", "tokenizer_config.json",
              "checksumsha256.txt")
 
 
+#: Repos, die das Menü je Familie nennt, aber nicht kennt (29.12.2026: UkisAI bringt
+#: Qwen4-35B-A3B als Swift-GSQ-RCO-Repo, doch die Menüliste nennt es nicht — ohne diese
+#: Zusatz-Repos bleiben seine Bauten in der Tabelle, und die Datei-Prüfung kann die
+#: Checksummen des Modells nicht mehr nachsehen).
+#: Repos, die das Menü je Familie nennt, aber nicht kennt (29.12.2026, Benutzer: UkisAI
+#: fehlt in der Q4-Tabelle — die Menüliste der Familie nennt diese Repos nicht; ohne sie
+#: bleiben ihre Bauten in der Tabelle, und die Datei-Prüfung kann die Checksummen des
+#: Modells nicht mehr nachsehen).
+EXTRA_REPOS = {"qwen4-35b-a3b": (
+    "https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+    "https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF",
+    "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF")}
+
+
 def slug(text: Any) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")
 
@@ -106,18 +120,37 @@ def done_vorrat() -> dict[str, str]:
     return merken
 
 
-def familie_bauen(spec: dict[str, Any], done: dict[str, str]) -> dict[str, Any]:
-    """Der Inhalt einer Familien-JSON: Hersteller → Bau → Dateien."""
+def _bau_wort(stamm: str, bau_lower: str) -> bool:
+    """Alle Wörter des Bau-Namens stehen im Dateistamm — in jeder Reihenfolge (UkisAI schreibt
+    `Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S`, AtomicChat `Qwen4-35B-A3B-Uncensored-AD-IQ3_S`, wo das
+    Menü `UkisAI-GSQ-RCO-IQ3_S` bzw. `AD-Uncensored-IQ3_S` sagt). Umgestellt werden kann nur,
+    wer jedes Bau-Wort als eigene Folge in seinem Stamm hat."""
+    return all(re.search(rf"(^|[^a-z0-9]){re.escape(wort)}([^a-z0-9]|$)", stamm)
+               for wort in bau_lower.split("-") if wort)
+
+
+def familie_bauen(spec: dict[str, Any], done: dict[str, str], familie: str = "") -> dict[str, Any]:
+    """Der Inhalt einer Familien-JSON: Hersteller → Bau → Dateien.
+
+    Die Bau-Namen im Menü sind nicht immer die Wörter in den Dateinamen (UkisAI führt
+    `UkisAI-GSQ-RCO-IQ3_S`, während sein Repo `Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S` schreibt):
+    gehört ein Repo erkennbar zu einem Hersteller aus dem Menü, wird deshalb nur gegen
+    dessen Bauten gematcht — sonst fielen die UkisAI-Scherben beim ISTA-Bau mit gleichem
+    Namenstext unter den Tisch."""
     bauten = {str(b.get("size") or ""): str(b.get("geber") or "")
               for b in (spec.get("bauten") or []) if b.get("size")}
     groessen = sorted((b for b in bauten if len(b) >= 4), key=len, reverse=True)
     ergebnis: dict[str, Any] = {"titel": str(spec.get("title") or ""), "hersteller": {},
                                 "gemeinsam": []}
-    for url in [str(u) for u in (spec.get("hf") or [])]:
+    urls = [str(u) for u in (spec.get("hf") or [])] + [str(u) for u in EXTRA_REPOS.get(familie, ())]
+    for url in urls:
         m = re.match(r"https://huggingface\.co/([^/]+)/([^/]+)(?:/resolve/([0-9a-f]{40}))?", url)
         if not m:
             continue
         repo, rev = f"{m.group(1)}/{m.group(2)}", m.group(3) or "main"
+        owner = slug(m.group(1))
+        eigen = [g for g in groessen if owner and owner in slug(bauten.get(g, ""))]
+        schluessel = {g: re.sub(rf"^({re.escape(owner)}[-_])+", "", g.lower()) for g in eigen}
         try:
             baum = hf_holen(repo, rev)
         except Exception as exc:  # noqa: BLE001
@@ -132,9 +165,12 @@ def familie_bauen(spec: dict[str, Any], done: dict[str, str]) -> dict[str, Any]:
                 continue
             stamm = re.sub(r"\.(gguf|safetensors|pack|strata|bin|json|model|txt)$",
                            "", nied.rsplit("/", 1)[-1])
-            groesse = next((g for g in groessen
-                            if re.search(rf"(^|[^a-z0-9]){re.escape(g.lower())}([^a-z0-9]|$)",
-                                         stamm)), "")
+            if eigen:
+                groesse = next((g for g in eigen if _bau_wort(stamm, schluessel[g])), "")
+                if not groesse and any(_bau_wort(stamm, g.lower()) for g in groessen):
+                    continue      # anderer Hersteller hat diesen Bau — hier nicht unser Bau
+            else:
+                groesse = next((g for g in groessen if _bau_wort(stamm, g.lower())), "")
             oid = str(((eintrag.get("lfs") or {}).get("oid")) or "")
             sha = done.get(nied) or oid
             satz = {"name": name, "art": art(name), "bytes": int(eintrag.get("size") or 0),
@@ -161,7 +197,7 @@ def main() -> int:
     for familie in sorted(menue):
         if wahl and familie not in wahl:
             continue
-        inhalt = familie_bauen(menue[familie], done)
+        inhalt = familie_bauen(menue[familie], done, familie)
         inhalt = {"familie": familie, **inhalt}
         pfad = GRUND / OBER.get(familie, slug(familie)) / f"{slug(familie)}.json"
         pfad.parent.mkdir(parents=True, exist_ok=True)

@@ -122,6 +122,34 @@
   },
   {
    "art": "haupt",
+   "bytes": 107287392,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "Qwen4-35B-A3B-Uncensored-LoRA.gguf",
+   "sha256": "d9f44af775ba702c6f4ca89febedff25b2823865fab25c85a33622df9ffc9042"
+  },
+  {
+   "art": "scherb",
+   "bytes": 38232744224,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "Qwen4-35B-A3B-Uncensored-Q8_0-00001-of-00002.gguf",
+   "sha256": "66e3792b6bfccd284bc29cf8d59f436e01962caef4c3bb77940f2a4e09c14e98"
+  },
+  {
+   "art": "scherb",
+   "bytes": 21760487616,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "Qwen4-35B-A3B-Uncensored-Q8_0-00002-of-00002.gguf",
+   "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+  },
+  {
+   "art": "haupt",
+   "bytes": 4006208,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "Qwen4-35B-A3B-Uncensored-Repair-LoRA.gguf",
+   "sha256": "3b7dcd443e382f838a2e39a8a20d499bee2adf2f1095d1e99e263975618fb1ae"
+  },
+  {
+   "art": "haupt",
    "bytes": 893190144,
    "hf": "strata-engine/Qwen4-35B-A3B-Strata",
    "name": "Qwen4-35B-A3B-Vision.strata",
@@ -129,10 +157,10 @@
   },
   {
    "art": "scherb",
-   "bytes": 10825818208,
+   "bytes": 11463876704,
    "hf": "unsloth/Qwen4-35B-A3B-GGUF",
    "name": "UD-IQ1_M/Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf",
-   "sha256": "0853d8fb30bf39283ae641ace1a882db3525618c7a3e08c0dd56c9d4655810fe"
+   "sha256": "f531de246bfa3f7d1a5b4a3c8e5782a6637ca29b50d2cdef93287eb86ca8e83e"
   },
   {
    "art": "scherb",
@@ -143,10 +171,10 @@
   },
   {
    "art": "scherb",
-   "bytes": 9752076384,
+   "bytes": 10373881952,
    "hf": "unsloth/Qwen4-35B-A3B-GGUF",
    "name": "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
-   "sha256": "4356054864a5999aabbf931e13198f0c05bc3e9a65f95ab625caa412a2ce25ee"
+   "sha256": "defe6c22cfd4134054eb8fdd157834f01c69e6c8855b124a170f429f1496c053"
   },
   {
    "art": "scherb",
@@ -185,10 +213,10 @@
   },
   {
    "art": "scherb",
-   "bytes": 12954108000,
+   "bytes": 12999819360,
    "hf": "unsloth/Qwen4-35B-A3B-GGUF",
    "name": "UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf",
-   "sha256": "790e2aa968be66f52fd0a0c0d34d41f7f4c1695e63bdb6e72212027076a2b155"
+   "sha256": "b8c795d710b3c5c52a2546948237c2816d2b968ac1555ff6e357e85b265fbbad"
   },
   {
    "art": "scherb",
@@ -199,10 +227,10 @@
   },
   {
    "art": "scherb",
-   "bytes": 11876524128,
+   "bytes": 12396617824,
    "hf": "unsloth/Qwen4-35B-A3B-GGUF",
    "name": "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
-   "sha256": "a3279790ac5ed52479275f9d7877f473f98261620541184d51a46d4414e2cc3b"
+   "sha256": "ec9685f94d5e0340e5a13c1064d6aaaf0b595fc7720ac4c2bc808fc5a5d5fa80"
   },
   {
    "art": "scherb",
@@ -213,10 +241,10 @@
   },
   {
    "art": "scherb",
-   "bytes": 18288935008,
+   "bytes": 18365120608,
    "hf": "unsloth/Qwen4-35B-A3B-GGUF",
    "name": "UD-IQ3_S/Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf",
-   "sha256": "f90fbe8b2910dab37fb5302320f68282c760370834011f3b914f07641f02380b"
+   "sha256": "2a4b83f05d1f335012f9dc1368c8ddfc7ab409d4a00361c6fe8931e075be80bf"
   },
   {
    "art": "scherb",
@@ -244,7 +272,7 @@
    "bytes": 16161538144,
    "hf": "unsloth/Qwen4-35B-A3B-GGUF",
    "name": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf",
-   "sha256": "f24fad17c2c44302e95b501338790ab60b71da283e91460c4222a420cf01d406"
+   "sha256": "ba1ed0ef5fb65487e798b3cda07960e525329a6de4f99370507962f0cf124e70"
   },
   {
    "art": "scherb",
@@ -258,7 +286,7 @@
    "bytes": 19360743520,
    "hf": "unsloth/Qwen4-35B-A3B-GGUF",
    "name": "UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf",
-   "sha256": "8f74f0d5a9dda914c5dc2046249002d529cdbb84155559514921779d68b61810"
+   "sha256": "00a6fed8ad4548162940ba7e112ab9150f416fd452da5b78394bfc043aa9b5be"
   },
   {
    "art": "scherb",
@@ -314,7 +342,7 @@
    "bytes": 29186981984,
    "hf": "unsloth/Qwen4-35B-A3B-GGUF",
    "name": "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
-   "sha256": "7a514ffeccea084e8e3713aac9b63f0df1d14c39b2aa806b845ae2645d4d550a"
+   "sha256": "803fa804febe849e9a649f688b158fd1aeaf2a47e4a2a73379987f08e8948745"
   },
   {
    "art": "scherb",
@@ -322,6 +350,531 @@
    "hf": "unsloth/Qwen4-35B-A3B-GGUF",
    "name": "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf",
    "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087952,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00001-of-00033.safetensors",
+   "sha256": "8c92922add67a7155277f19a690a2c55714d8076cacfee9d773be4a81c1d8980"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00002-of-00033.safetensors",
+   "sha256": "d2a8ff40a2b7c3b35748dea244a2ccd6e39a8cb7a9fffa27d5bf7e1afd40fefb"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00003-of-00033.safetensors",
+   "sha256": "cfd22a6460b68b546f030d45ec2b3aadb8533ec7bf892ec7465f5fb17eaebe71"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00004-of-00033.safetensors",
+   "sha256": "04315039a4bf4e8db8015ea58252997982064e70ff1c05de0f8b012d99e3b1be"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00005-of-00033.safetensors",
+   "sha256": "41d12065433d708ff932f6afab0023fdf7a11cb739ed48cafd683614f583a044"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00006-of-00033.safetensors",
+   "sha256": "d1ed925b6c04a25805199b398ddc6b36c13a65fe533a1d5760b98c3e6918fdce"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00007-of-00033.safetensors",
+   "sha256": "0bd48269eebf069e28e7ae44f1b63313e10a69c2bcfa1319d2240d3a2d892751"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087968,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00008-of-00033.safetensors",
+   "sha256": "c1db7c60efe11de5d13915f2fb76cbaff5377fc10ec1888aaf800c36cb893779"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087976,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00009-of-00033.safetensors",
+   "sha256": "e46d2f21ee3bacce976e531a09bc08b37609e9ed4c4929cf9b973592b9efe640"
+  },
+  {
+   "art": "draft",
+   "bytes": 3840087976,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00010-of-00033.safetensors",
+   "sha256": "5351b09ce9de1f430a3c50b90a1b6b6c17eef3b3299d8468ffc378b0908a5017"
+  },
+  {
+   "art": "draft",
+   "bytes": 3657863056,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00011-of-00033.safetensors",
+   "sha256": "fffcdb3f48d07ba205a2c268e33de09fdbe8e6f84134a84f61c2f24bba984e81"
+  },
+  {
+   "art": "draft",
+   "bytes": 3758097088,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00012-of-00033.safetensors",
+   "sha256": "eacf099bece3a2fa95c5b59fe0a417226e831dc29fe0ac3b818033da3bb68c3a"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00013-of-00033.safetensors",
+   "sha256": "61222d5b24ea596e61b0f4e4af02da3d941e9e1048f782886c64c201e3ef0b66"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00014-of-00033.safetensors",
+   "sha256": "d14c85832e4456144f8da5d5dbae44fcaddc56dfff405ea7a118e3409c27f34c"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00015-of-00033.safetensors",
+   "sha256": "164c049bd614c6f9f1568b3e824a9bdd36310884ecda8152166d730a85901b88"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00016-of-00033.safetensors",
+   "sha256": "716cc7c940385a7f02be1acd5789f36f6267485a538405c2fd3653839ab521d1"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221291720,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00017-of-00033.safetensors",
+   "sha256": "b7b2a3b3efb16bedac2fd517b3b56f73c7fdc42883815d3661503c13b2c00b5a"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00018-of-00033.safetensors",
+   "sha256": "881754e167d5629f551782b6a45be10ddbc1c4ad513120564bc4cfb104c3fb41"
+  },
+  {
+   "art": "draft",
+   "bytes": 3238003400,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00019-of-00033.safetensors",
+   "sha256": "c8880b46fb1c78cd121ff6257dbaa24e6abfbdf7f9f944e0e174ec38139b3c8c"
+  },
+  {
+   "art": "draft",
+   "bytes": 3223389032,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00020-of-00033.safetensors",
+   "sha256": "6b8a19ba735e777ee99955517b4ffe344e3ae5c7318512702475c751a73e68fc"
+  },
+  {
+   "art": "draft",
+   "bytes": 3225420512,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00021-of-00033.safetensors",
+   "sha256": "211f0a4206616763f345f9cc89eb1e08c83c752813c675c5924e3d9ed684e8f4"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00022-of-00033.safetensors",
+   "sha256": "e70e47a95c45f582eb7904945cd76036a05216775aba2b79df430e5c3d914de6"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221242576,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00023-of-00033.safetensors",
+   "sha256": "73f3d27cee26219764e35767159f7706a58e3d731f63e2bc4e0f87be4aa32bb7"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00024-of-00033.safetensors",
+   "sha256": "af7bbd56a27116226d010d9adeab072dba7115a1fbea37ece6cad4f85a33b25f"
+  },
+  {
+   "art": "draft",
+   "bytes": 3222274752,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00025-of-00033.safetensors",
+   "sha256": "5e589e571053c2bbac44f8667a0476721bd1e724bdeba2c94870aeace9726125"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221226048,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00026-of-00033.safetensors",
+   "sha256": "d4742f4a1ee723b8832c7c80881ac768abf0ae0a84b5578c16a4ee016fa814c7"
+  },
+  {
+   "art": "draft",
+   "bytes": 3292529656,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00027-of-00033.safetensors",
+   "sha256": "77d0726ebee7b4420f151dafed6aeb8ab86e0b779a27f4b6e17d85b02624fff0"
+  },
+  {
+   "art": "draft",
+   "bytes": 3223323344,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00028-of-00033.safetensors",
+   "sha256": "9ad17b2dd50718964345fbf0430d41b6ed5b691fbf76fd13b6cd78878301cbcd"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221291736,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00029-of-00033.safetensors",
+   "sha256": "06fc7d951be723ba32d6362756095ceddb91d1017ebedd53d5958fe031d000f4"
+  },
+  {
+   "art": "draft",
+   "bytes": 3221242576,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00030-of-00033.safetensors",
+   "sha256": "ee3ced1e305af422e7f301d719417abc5bd0d03a0258dc971fb8a4d3a2340fbe"
+  },
+  {
+   "art": "draft",
+   "bytes": 3990681344,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00031-of-00033.safetensors",
+   "sha256": "33332510f7c5c8f56ef1afbb94b12930b6801aad064878667e1f4a81c7141ef3"
+  },
+  {
+   "art": "draft",
+   "bytes": 3983571640,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00032-of-00033.safetensors",
+   "sha256": "cd11231f530aa0a707e2914d14384c0c4a87d66bae51a7d5ea51a67aa71a9ad2"
+  },
+  {
+   "art": "draft",
+   "bytes": 1775812056,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/model-00033-of-00033.safetensors",
+   "sha256": "6619712fc79302fd8126915007c8ed36bbee203c5d23a614cbca0d6d74b869ed"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 4827458,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/tiktoken.model",
+   "sha256": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315"
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 13305274,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/tokenizer-compat/tokenizer.json",
+   "sha256": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 471,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "bf16/video_preprocessor_config.json",
+   "sha256": ""
+  },
+  {
+   "art": "draft",
+   "bytes": 1920045106,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00001-of-00033.safetensors",
+   "sha256": "34066d636657f37aa3068f6ffd65c62ab2ef402d5f828f09938f64e80e068ea0"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00002-of-00033.safetensors",
+   "sha256": "554286e5ad778f9299e639aae172a408a2a0a4d86c41d950ca03f2143a52b113"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00003-of-00033.safetensors",
+   "sha256": "e0df871caa1bbe1d292d8f8898b3925952ffff4a92fc991ac6aa0894124f6ce2"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00004-of-00033.safetensors",
+   "sha256": "15ed797f7b3c9ea9cebea5375d5c7791ee42541cbd2ee5e77b968e9c77230f42"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00005-of-00033.safetensors",
+   "sha256": "0a55f72f90050d7cc3e9cc762a911f464f573b87d9ad35781e879c6804c49008"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00006-of-00033.safetensors",
+   "sha256": "ccb92bf2c12c420495f1a8249a968a391eabedf9b73e2132580b73781e7e0f8e"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00007-of-00033.safetensors",
+   "sha256": "a8a9e571bfb362f6c0a1eecb605d1113f0595add38e21a8e363902c21b67b273"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00008-of-00033.safetensors",
+   "sha256": "14978b5b2a4cc5ee4d218000471d9645be6ec6004da95522caa47eb02863c0f2"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044992,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00009-of-00033.safetensors",
+   "sha256": "6de635bd8708abe6164333bcf6fd307f7409eb799325b0d3b142273e9670b9e2"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920045000,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00010-of-00033.safetensors",
+   "sha256": "de210f175a1edd13f33cf375b638ef2bfcc64b72580f033ef5f003d7071fee3f"
+  },
+  {
+   "art": "draft",
+   "bytes": 1841234256,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00011-of-00033.safetensors",
+   "sha256": "060f21df12b5052a28eaa601cfd6477e1b2600d9861f6d879baf8d319ce42296"
+  },
+  {
+   "art": "draft",
+   "bytes": 1880002176,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00012-of-00033.safetensors",
+   "sha256": "bfa37034578ac3d9a97d3b1401a4b2a27bb213420e13d933ce3e0904eb5d2cb7"
+  },
+  {
+   "art": "draft",
+   "bytes": 1611429720,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00013-of-00033.safetensors",
+   "sha256": "11cfa0ba751329c210265efe0f983de34468b8c723b9043a2cbb9f6a2b1adb2d"
+  },
+  {
+   "art": "draft",
+   "bytes": 1611429720,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00014-of-00033.safetensors",
+   "sha256": "1d625f11b2f9a95604f16cd3637b1dc41d7ada4d2657f4553d6428023785b66b"
+  },
+  {
+   "art": "draft",
+   "bytes": 1611429720,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00015-of-00033.safetensors",
+   "sha256": "8f0938dfab01f6cdda003bc9db9fe7925d9c653d768e39fcdc475364a941d878"
+  },
+  {
+   "art": "draft",
+   "bytes": 1611431256,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00016-of-00033.safetensors",
+   "sha256": "651791535c592144b4e829fd93b4858a9b654173520411d0a124f20919dd9649"
+  },
+  {
+   "art": "draft",
+   "bytes": 1611498456,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00017-of-00033.safetensors",
+   "sha256": "c4a343dc9108f9c963a0b5df004dde3dd0dcb232baf3fe1b3633eab50c2e26b2"
+  },
+  {
+   "art": "draft",
+   "bytes": 1611432792,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00018-of-00033.safetensors",
+   "sha256": "7e7328bb56239c08497f9571eba3a795021fff0d43ff389cb08d55f0172caa46"
+  },
+  {
+   "art": "draft",
+   "bytes": 1628210224,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00019-of-00033.safetensors",
+   "sha256": "d7fccfb3eb794d2a6d6a0bbcfc9224c0a01f1cfbd32bf84619163c06a7f104e1"
+  },
+  {
+   "art": "draft",
+   "bytes": 1613595776,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00020-of-00033.safetensors",
+   "sha256": "60894ab17e204449e0ede024c945b775d8fdcaf0b78454134695c9794638ea96"
+  },
+  {
+   "art": "draft",
+   "bytes": 1615627272,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00021-of-00033.safetensors",
+   "sha256": "a2a2fef0a6caea2e58087b7a587cca9b5520c21bd2fab09cc17c80b07293e38a"
+  },
+  {
+   "art": "draft",
+   "bytes": 1611432792,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00022-of-00033.safetensors",
+   "sha256": "1daec2ba44ef1d368112f7677106cb32f91162d9e0f9361f9cbe28f8002f8947"
+  },
+  {
+   "art": "draft",
+   "bytes": 1611449312,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00023-of-00033.safetensors",
+   "sha256": "412fc0fa7c757b41bfb7d3adfaeedd980d0b136bdfeee5c6fc37b4eaabae94fa"
+  },
+  {
+   "art": "draft",
+   "bytes": 1611432792,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00024-of-00033.safetensors",
+   "sha256": "ce208f4501a75edf5d0f10d43734310750fc651469cb6a899595e00a3a9ba8b0"
+  },
+  {
+   "art": "draft",
+   "bytes": 1612481496,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00025-of-00033.safetensors",
+   "sha256": "887765d10c10dbb20223ea541409fe2a0d6bd1d5c2740b5f3943cc8c4f9dced9"
+  },
+  {
+   "art": "draft",
+   "bytes": 1611432792,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00026-of-00033.safetensors",
+   "sha256": "17b6d90da28593c4783367ac9aff718ef99550ea7d3a814c7af3435cb712f5ef"
+  },
+  {
+   "art": "draft",
+   "bytes": 1682736680,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00027-of-00033.safetensors",
+   "sha256": "ecb448a350e304535b79e12d81db3513d69f2bc49579c8d40b9fbe5a1078f9ff"
+  },
+  {
+   "art": "draft",
+   "bytes": 1613530096,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00028-of-00033.safetensors",
+   "sha256": "55aece508883fdcb3a1d23a321735a9ff5c7af166624cb070d9e4c83c8894705"
+  },
+  {
+   "art": "draft",
+   "bytes": 1611498480,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00029-of-00033.safetensors",
+   "sha256": "e685c22cbd5bd7fff0c8defb1829d7a50815669c52ea11cab935e8bc5e1c1a48"
+  },
+  {
+   "art": "draft",
+   "bytes": 1611449312,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00030-of-00033.safetensors",
+   "sha256": "c2d5388d377c891a21b21100e860538bb639db467b866e72fb5cbe227d94a5d5"
+  },
+  {
+   "art": "draft",
+   "bytes": 2380862008,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00031-of-00033.safetensors",
+   "sha256": "c0bdb3188aca7fe5715ea22c65dc43ed7b0cf34c80649db53a9edb0497449e22"
+  },
+  {
+   "art": "draft",
+   "bytes": 3983571640,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00032-of-00033.safetensors",
+   "sha256": "cd11231f530aa0a707e2914d14384c0c4a87d66bae51a7d5ea51a67aa71a9ad2"
+  },
+  {
+   "art": "draft",
+   "bytes": 1775812056,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/model-00033-of-00033.safetensors",
+   "sha256": "6619712fc79302fd8126915007c8ed36bbee203c5d23a614cbca0d6d74b869ed"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 4827458,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/tiktoken.model",
+   "sha256": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315"
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 13305274,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/tokenizer-compat/tokenizer.json",
+   "sha256": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 471,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "fp8/video_preprocessor_config.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 49027,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "metrics/v6-repair/ladder.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 4105,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "metrics/v6-repair/release-weights.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 5621,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "metrics/v6-repair/summary.json",
+   "sha256": ""
   },
   {
    "art": "mmproj",
@@ -350,6 +903,27 @@
    "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
    "name": "mmproj-Qwen4-35B-A3B-BF16.gguf",
    "sha256": "93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 902822048,
+   "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+   "name": "mmproj-Qwen4-35B-A3B-BF16.gguf",
+   "sha256": "93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 902822048,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "mmproj-Qwen4-35B-A3B-BF16.gguf",
+   "sha256": "50f12922161be273b5c369663863f9e6f9d64023eaabc367905154fa5a8a7ae1"
+  },
+  {
+   "art": "mmproj",
+   "bytes": 899283104,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "mmproj-Qwen4-35B-A3B-F16.gguf",
+   "sha256": "2cbab98319622627295d8bc182e79e504e5417c868633119fe1c0037561f1855"
   },
   {
    "art": "draft",
@@ -597,6 +1171,20 @@
    "sha256": ""
   },
   {
+   "art": "mtp",
+   "bytes": 486792760,
+   "hf": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF",
+   "name": "mtp_patch/IQ2_S-mtp-20261207.bin",
+   "sha256": "a12fbcadca74d49bcd6d5ff123ee3834205596c322c9928b8913a5bdce2ab8b0"
+  },
+  {
+   "art": "mtp",
+   "bytes": 486792760,
+   "hf": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF",
+   "name": "mtp_patch/IQ3_XXS-mtp-20261207.bin",
+   "sha256": "1d58a8c7921e29824de9710a214426dc5f447b620c935b6048b1346c59c0c01b"
+  },
+  {
    "art": "haupt",
    "bytes": 40960917696,
    "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
@@ -609,6 +1197,342 @@
    "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
    "name": "ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf",
    "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 2995,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/calibration.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 19274,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/hf_quant_config.json",
+   "sha256": ""
+  },
+  {
+   "art": "draft",
+   "bytes": 1920045108,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00001-of-00033.safetensors",
+   "sha256": "370f4737c7c2cbc74c9aaa304fdd7dee8efcb560f6ab07c5652b01d026b866fc"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00002-of-00033.safetensors",
+   "sha256": "554286e5ad778f9299e639aae172a408a2a0a4d86c41d950ca03f2143a52b113"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00003-of-00033.safetensors",
+   "sha256": "e0df871caa1bbe1d292d8f8898b3925952ffff4a92fc991ac6aa0894124f6ce2"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00004-of-00033.safetensors",
+   "sha256": "15ed797f7b3c9ea9cebea5375d5c7791ee42541cbd2ee5e77b968e9c77230f42"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00005-of-00033.safetensors",
+   "sha256": "0a55f72f90050d7cc3e9cc762a911f464f573b87d9ad35781e879c6804c49008"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00006-of-00033.safetensors",
+   "sha256": "ccb92bf2c12c420495f1a8249a968a391eabedf9b73e2132580b73781e7e0f8e"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00007-of-00033.safetensors",
+   "sha256": "a8a9e571bfb362f6c0a1eecb605d1113f0595add38e21a8e363902c21b67b273"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00008-of-00033.safetensors",
+   "sha256": "14978b5b2a4cc5ee4d218000471d9645be6ec6004da95522caa47eb02863c0f2"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920044992,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00009-of-00033.safetensors",
+   "sha256": "6de635bd8708abe6164333bcf6fd307f7409eb799325b0d3b142273e9670b9e2"
+  },
+  {
+   "art": "draft",
+   "bytes": 1920045000,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00010-of-00033.safetensors",
+   "sha256": "de210f175a1edd13f33cf375b638ef2bfcc64b72580f033ef5f003d7071fee3f"
+  },
+  {
+   "art": "draft",
+   "bytes": 1606355800,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00011-of-00033.safetensors",
+   "sha256": "789ba8ded88db5d3a7318c038d51deba501b864032103e8bbc30993eceb68e92"
+  },
+  {
+   "art": "draft",
+   "bytes": 1057925392,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00012-of-00033.safetensors",
+   "sha256": "d2fb9ce2d7f180a3c4dfdda20e5965e4ee22032c0a75abba5754bee8ca0f9fb5"
+  },
+  {
+   "art": "draft",
+   "bytes": 906791152,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00013-of-00033.safetensors",
+   "sha256": "230abc3f8999d1b966c1bf1a43bcc105da4b59ae369e674c067e4c6532685701"
+  },
+  {
+   "art": "draft",
+   "bytes": 906791152,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00014-of-00033.safetensors",
+   "sha256": "bf776849e6793c2711786694b8549011e6831a826c00cc8e96a59b4b4547e7e7"
+  },
+  {
+   "art": "draft",
+   "bytes": 906791152,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00015-of-00033.safetensors",
+   "sha256": "5c59432b2d455448ac7f7118db1ab36678b3d135a7476589b09d378a97418941"
+  },
+  {
+   "art": "draft",
+   "bytes": 906794224,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00016-of-00033.safetensors",
+   "sha256": "2086952cbd5bdf66c2f7638b9fe9622fe5830e6c7ec1c3e7a389cdbfd38f354f"
+  },
+  {
+   "art": "draft",
+   "bytes": 906862960,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00017-of-00033.safetensors",
+   "sha256": "8074fe913d74f1bbd6771b495cd337fd2ad0efa9d323266e29314866021c7fb4"
+  },
+  {
+   "art": "draft",
+   "bytes": 906797296,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00018-of-00033.safetensors",
+   "sha256": "4d09f7477d2e7243e029ba6b33e36fbcd4d95a21e4c18f3cc860bb5c6729991a"
+  },
+  {
+   "art": "draft",
+   "bytes": 923575488,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00019-of-00033.safetensors",
+   "sha256": "66a17e87fb66309305c62526750e11f698f005ad5edc6d85beb31522f1bda0a9"
+  },
+  {
+   "art": "draft",
+   "bytes": 908960432,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00020-of-00033.safetensors",
+   "sha256": "6ae91cb7c6bfacd821e7320599427eb825a8f6933510dd0b79a8c3e1e2956b33"
+  },
+  {
+   "art": "draft",
+   "bytes": 910992040,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00021-of-00033.safetensors",
+   "sha256": "760fac05570a11311a78a9cce9c9bd8428314b49f99a9be4da3a1481786fe61d"
+  },
+  {
+   "art": "draft",
+   "bytes": 906797296,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00022-of-00033.safetensors",
+   "sha256": "806492937e7672affa785b58bfa0e5690e3afb53a55e96ff4fbebf7f00113adc"
+  },
+  {
+   "art": "draft",
+   "bytes": 906813808,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00023-of-00033.safetensors",
+   "sha256": "33d2cf45f98820e6fdca5478f3bb4991b5a519781dcde8bce6dd556cce657be8"
+  },
+  {
+   "art": "draft",
+   "bytes": 906797296,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00024-of-00033.safetensors",
+   "sha256": "a0b6d5f433e3506f5494d6625e506c82bb4823c384433224171e4f9b45acabee"
+  },
+  {
+   "art": "draft",
+   "bytes": 907846080,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00025-of-00033.safetensors",
+   "sha256": "c548ca360ef0d1be4f0497c643b39373f8a8860a3f216a6ca406351fb7879d02"
+  },
+  {
+   "art": "draft",
+   "bytes": 906797296,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00026-of-00033.safetensors",
+   "sha256": "221885e8c0f42241dce42063c330dfde47b4c5ba357073c6556153e24412aacd"
+  },
+  {
+   "art": "draft",
+   "bytes": 978103400,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00027-of-00033.safetensors",
+   "sha256": "6432dde5532605c668f7e0357b74e7686d841688a3b3b0115d9f302b37126d41"
+  },
+  {
+   "art": "draft",
+   "bytes": 908894744,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00028-of-00033.safetensors",
+   "sha256": "1d162fd369ba518a56d18d98f62c7ffde901e9e5a8164570a4a0e780fba9d9bc"
+  },
+  {
+   "art": "draft",
+   "bytes": 906862984,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00029-of-00033.safetensors",
+   "sha256": "879e8b6ef92702da07a226dfeede18e7f72d1ee52af0a396c6c098b35daca80f"
+  },
+  {
+   "art": "draft",
+   "bytes": 906813808,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00030-of-00033.safetensors",
+   "sha256": "2fca968f1a0e4ad388705af96570016067d7fd6e5e8d645e14470ad397db2c37"
+  },
+  {
+   "art": "draft",
+   "bytes": 2833470744,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00031-of-00033.safetensors",
+   "sha256": "e8c8a4816d9781a8017333975d91709eaae1908a49bbf57ebf99705065f47ed4"
+  },
+  {
+   "art": "draft",
+   "bytes": 3983571640,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00032-of-00033.safetensors",
+   "sha256": "cd11231f530aa0a707e2914d14384c0c4a87d66bae51a7d5ea51a67aa71a9ad2"
+  },
+  {
+   "art": "draft",
+   "bytes": 1775812056,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/model-00033-of-00033.safetensors",
+   "sha256": "6619712fc79302fd8126915007c8ed36bbee203c5d23a614cbca0d6d74b869ed"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 4827458,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/tiktoken.model",
+   "sha256": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315"
+  },
+  {
+   "art": "tokenizer",
+   "bytes": 13305274,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/tokenizer-compat/tokenizer.json",
+   "sha256": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 471,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "nvfp4/video_preprocessor_config.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 9331,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "ple-shards/index.json",
+   "sha256": ""
+  },
+  {
+   "art": "haupt",
+   "bytes": 107287328,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "recompute-20261205/Qwen4-35B-A3B-Uncensored-LoRA.gguf",
+   "sha256": "5f0594646da34f53281394ffb7f0ee0275e02ce872e660e350ed38a7dce24199"
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 816,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "recompute-20261205/metrics/encheck-512.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 242,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "recompute-20261205/metrics/kl.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 293,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "recompute-20261205/metrics/mmlu.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 559,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "recompute-20261205/metrics/sweep-1.25-1.75.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 280,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "recompute-20261205/metrics/sweep-1.25-benign.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 537,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "recompute-20261205/metrics/uploaded.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 3702,
+   "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "name": "recompute-20261205/metrics/wstar.json",
+   "sha256": ""
+  },
+  {
+   "art": "beiwerk",
+   "bytes": 100785,
+   "hf": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF",
+   "name": "results/verification.json",
+   "sha256": ""
   },
   {
    "art": "beiwerk",
@@ -647,6 +1571,162 @@
   }
  ],
  "hersteller": {
+  "atomicchat-uncensored": {
+   "AD-Uncensored-IQ2_XS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 12709689632,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00001-of-00002.gguf",
+      "sha256": "ea8aebb0039f5473b6c36191a45b71465df6c14935201aea24a77a38cac508ba"
+     },
+     {
+      "art": "scherb",
+      "bytes": 11520258240,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00002-of-00002.gguf",
+      "sha256": "49b857ad091ade192fedea77effbb613853803ec78cfef2a021d0502106ad089"
+     }
+    ],
+    "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF"
+   },
+   "AD-Uncensored-IQ2_XXS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 11619170592,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-IQ2_XXS-00001-of-00002.gguf",
+      "sha256": "826c0e808837462bef133e96af5e3d32d36ad73d2b55aa73287af796e2ae1597"
+     },
+     {
+      "art": "scherb",
+      "bytes": 11520258240,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-IQ2_XXS-00002-of-00002.gguf",
+      "sha256": "49b857ad091ade192fedea77effbb613853803ec78cfef2a021d0502106ad089"
+     }
+    ],
+    "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF"
+   },
+   "AD-Uncensored-IQ3_S": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 19568091424,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00001-of-00002.gguf",
+      "sha256": "62aff77b4b3e26b23c6e1e50c3e9eb6f185585a4b9d5f2361789377de966d0dc"
+     },
+     {
+      "art": "scherb",
+      "bytes": 11520258240,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00002-of-00002.gguf",
+      "sha256": "49b857ad091ade192fedea77effbb613853803ec78cfef2a021d0502106ad089"
+     },
+     {
+      "art": "scherb",
+      "bytes": 19568091840,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "recompute-20261205/gguf/Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00001-of-00002.gguf",
+      "sha256": "51fd48a15e83f4632276df300c49aed695162d943f928a6b3858f5fb817fcc97"
+     },
+     {
+      "art": "scherb",
+      "bytes": 11520258240,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "recompute-20261205/gguf/Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00002-of-00002.gguf",
+      "sha256": "49b857ad091ade192fedea77effbb613853803ec78cfef2a021d0502106ad089"
+     }
+    ],
+    "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF"
+   },
+   "AD-Uncensored-IQ4_XS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 22629933344,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-IQ4_XS-00001-of-00002.gguf",
+      "sha256": "75b95aff33b71cbe5d90eb971aa3e98864f77eb46bb27321ff096f10f5f51135"
+     },
+     {
+      "art": "scherb",
+      "bytes": 12800286912,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-IQ4_XS-00002-of-00002.gguf",
+      "sha256": "e9fc67c0527a3c4f3e38f58da39378a276bd32f9b4583968964c75e45ac0b1f4"
+     }
+    ],
+    "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF"
+   },
+   "AD-Uncensored-Q4_K_M": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 24496398624,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-00001-of-00002.gguf",
+      "sha256": "0348b2cef11d8364a3c24da4ff85bcedda56e1d2bf32a8c6920f3045b107eb82"
+     },
+     {
+      "art": "scherb",
+      "bytes": 14080315584,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-00002-of-00002.gguf",
+      "sha256": "4efe6316660dd33f098820555c7f94b5c4d8c895421185b228314be08c8fd651"
+     },
+     {
+      "art": "haupt",
+      "bytes": 38576714432,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "recompute-20261205/gguf/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+      "sha256": "d690cfa5e90615c02eea9a72c58ab7fccbbf087a94f710f15adc2f05fbf97ed0"
+     }
+    ],
+    "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF"
+   },
+   "AD-Uncensored-Q5_K_M": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 28292243744,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002.gguf",
+      "sha256": "59f5ab174851114b90f556ecd40520cbaa04dd2053b5c89bf5bdc78f9cff57bc"
+     },
+     {
+      "art": "scherb",
+      "bytes": 15360344256,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00002-of-00002.gguf",
+      "sha256": "936673997e4764f046df6db5b59875c26b2b7cd0dfeb4e369458b02bb9c2f25e"
+     }
+    ],
+    "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF"
+   },
+   "AD-Uncensored-Q6_K": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 32381690144,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-Q6_K-00001-of-00002.gguf",
+      "sha256": "1567876b00be7705c993669d9df6244cf72d26de0f6803975e30d577c119768b"
+     },
+     {
+      "art": "scherb",
+      "bytes": 21760487616,
+      "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "name": "Qwen4-35B-A3B-Uncensored-AD-Q6_K-00002-of-00002.gguf",
+      "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+     }
+    ],
+    "hf": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF"
+   }
+  },
   "gsq-rco-ista-daslab": {
    "GSQ-RCO-IQ2_S": {
     "dateien": [
@@ -801,6 +1881,32 @@
     "hf": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
    }
   },
+  "sc117-abliterated": {
+   "GSQ-RCO-IQ2_S-abliterated": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 13386391840,
+      "hf": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-IQ2_S-abliterated-00001-of-00002.gguf",
+      "sha256": "e3a5937bda38d3fed42c6897b32abb40c56faf837e9403c5be98881319bd0c38"
+     }
+    ],
+    "hf": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF"
+   },
+   "GSQ-RCO-IQ3_XXS-abliterated": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 15537914144,
+      "hf": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF",
+      "name": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-abliterated-00001-of-00002.gguf",
+      "sha256": "8c10000e08a4c97def0fdddf0aeda3bb9c801c832eb256d56aee03c0b5e4b4f3"
+     }
+    ],
+    "hf": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF"
+   }
+  },
   "strata-pack": {
    "Balanced": {
     "dateien": [
@@ -853,15 +1959,121 @@
     "hf": "strata-engine/Qwen4-35B-A3B-Strata"
    }
   },
+  "ukisai-swift-fine-tune": {
+   "UkisAI-GSQ-RCO-IQ2_S": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 13386391776,
+      "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf",
+      "sha256": "ede972df797c4b04be5bda5da2061659e2cd2254f02fdad20a13bde3e605c351"
+     },
+     {
+      "art": "scherb",
+      "bytes": 40960917696,
+      "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00002-of-00002.gguf",
+      "sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 30314,
+      "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-IQ2_S.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF"
+   },
+   "UkisAI-GSQ-RCO-IQ3_S": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 16613949664,
+      "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "sha256": "b1e11fac9c155611f1815ef5e7c1e5fc375a7864184326e544e711fa6b310de3"
+     },
+     {
+      "art": "scherb",
+      "bytes": 40960917696,
+      "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+      "sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 30196,
+      "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-IQ3_S.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF"
+   },
+   "UkisAI-GSQ-RCO-IQ3_XXS": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 15537914080,
+      "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "sha256": "f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c"
+     },
+     {
+      "art": "scherb",
+      "bytes": 40960917696,
+      "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+      "sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 30231,
+      "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF"
+   },
+   "UkisAI-GSQ-RCO-Q2_K_XL": {
+    "dateien": [
+     {
+      "art": "scherb",
+      "bytes": 14462927072,
+      "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf",
+      "sha256": "37cf8b02c016857770d81d35972101ca27f08c6a6652ff1df576fdd6610c6ea4"
+     },
+     {
+      "art": "scherb",
+      "bytes": 40960917696,
+      "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00002-of-00002.gguf",
+      "sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+     },
+     {
+      "art": "beiwerk",
+      "bytes": 30278,
+      "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "name": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL.rco-allocation.txt",
+      "sha256": ""
+     }
+    ],
+    "hf": "ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF"
+   }
+  },
   "unsloth": {
    "UD-IQ3_XXS": {
     "dateien": [
      {
       "art": "scherb",
-      "bytes": 17214963808,
+      "bytes": 17301864544,
       "hf": "unsloth/Qwen4-35B-A3B-GGUF",
       "name": "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf",
-      "sha256": "baf836c679dd4613b4a91948a70e9aa7ca7ce4f5195083f9e46b60b6c0cd9f30"
+      "sha256": "0a55bfdb706aef740d138c4d1c4c0ac19ca4d715eaf5c37523bb0a028edc20e4"
      },
      {
       "art": "scherb",
@@ -915,10 +2127,10 @@
     "dateien": [
      {
       "art": "scherb",
-      "bytes": 24719106144,
+      "bytes": 25096552544,
       "hf": "unsloth/Qwen4-35B-A3B-GGUF",
       "name": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
-      "sha256": "df7f699db92f4950ec820c89925eb40d912ea6a4c3f0388610b37ffe8a9421e6"
+      "sha256": "a890a0e126b81d9718d67d35f848c6e92d63d25e34984d4d2d663cedb40fd9ce"
      },
      {
       "art": "scherb",
@@ -972,10 +2184,10 @@
     "dateien": [
      {
       "art": "scherb",
-      "bytes": 40530169952,
+      "bytes": 41651081312,
       "hf": "unsloth/Qwen4-35B-A3B-GGUF",
       "name": "UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
-      "sha256": "30782cc438e6bf541166a1794252426276413fcb038ad1acd742ebc543011ee8"
+      "sha256": "2a199b175fe27557ead317ce53982960ea8c9d507fa35cee965664155fe572de"
      },
      {
       "art": "scherb",
