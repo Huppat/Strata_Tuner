@@ -1346,6 +1346,7 @@ Engine 0.1.93, obwohl die Heilung das gekonnt hätte."""
         geändert = heal_paths(daten)
         geändert += heal_dopplungen(daten)
         geändert += heal_grenzen(daten)
+        geändert += heal_chunk_kontext(daten)
         if not geändert:
             return
         try:
@@ -1867,6 +1868,41 @@ def heal_grenzen(data: dict[str, Any]) -> list[str]:
     return meldungen
 
 
+def heal_chunk_kontext(data: dict[str, Any]) -> list[str]:
+    """`--max-context` muss ein Vielfaches von `--chunk` sein: `strata-q36` sonst „bad --chunk /
+    --max-context" sagt und der Start mit Exit-Code 2 abbricht (29.12.2026, Benutzer: die
+    Ornith-Config lief mit `--max-context 45012` und `--chunk 8192`). Ist es das nicht, wird
+    `--max-context` abwärts auf das nächste Vielfache des Chunks gesetzt — der kleinere Kontext
+    passt immer noch auf die Karte. Die Werte bleiben in allen Arg-Listen konsistent (wie bei
+    heal_grenzen), damit Control den Snapshot nicht als Handänderung liest."""
+    werte = arguments(data)
+    try:
+        schachtel = int(number_value(str(werte.get("--chunk") or "").split()[0]))
+        grenze = int(number_value(str(werte.get("--max-context") or "").split()[0]))
+    except (IndexError, TypeError, ValueError):
+        return []
+    if schachtel <= 0 or schachtel >= grenze or grenze % schachtel == 0:
+        return []
+    neu = str((grenze // schachtel) * schachtel)
+    geändert = False
+    for schluessel in ("args", "user_args", "args_written", "args_derived"):
+        liste = data.get(schluessel)
+        if not isinstance(liste, list):
+            continue
+        gruppen = groups(liste)
+        if not any(g and str(g[0]) == "--max-context" for g in gruppen):
+            continue
+        neu_flach = [str(t) for g in gruppen
+                     for t in (["--max-context", neu] if g and str(g[0]) == "--max-context" else g)]
+        if neu_flach != [str(t) for t in liste]:
+            data[schluessel] = neu_flach
+            geändert = True
+    if not geändert:
+        return []
+    return [f"--max-context: {grenze} ist kein Vielfaches von --chunk {schachtel} — auf {neu} "
+            f"gesetzt (strata-q36: bad --chunk / --max-context)"]
+
+
 #: Die Zeilen im Engine-Protokoll, die einen fehlgeschlagenen Start anzeigen.
 START_BRUCH: tuple[str, ...] = (
     "exited before it was ready", "the engine process ended", "out of memory",
@@ -2311,6 +2347,19 @@ def start_check(path: str, *, suche: dict[str, Any] | None = None,
             if mit and str(args.get(str(mit[0])) or "") == str(mit[1]):
                 continue
             punkt("regeln", "fehler", grenze["text"], grenze["quelle"])
+    # --max-context muss ein Vielfaches von --chunk sein: strata-q36 bricht sonst mit
+    # „bad --chunk / --max-context" ab (Exit-Code 2). Die Heilung (heal_chunk_kontext) richtet
+    # es; diese Prüfung meldet es, falls ein Wert doch einmal schief gesetzt wurde.
+    if "--chunk" in args and "--max-context" in args:
+        try:
+            schachtel = int(number_value(str(args["--chunk"]).split()[0]))
+            grenze = int(number_value(str(args["--max-context"]).split()[0]))
+        except (IndexError, TypeError, ValueError):
+            schachtel = grenze = 0
+        if schachtel > 0 and grenze > 0 and grenze % schachtel != 0:
+            punkt("regeln", "fehler", language.t("helper.check.chunk_kontext",
+                  values={"chunk": str(schachtel), "kontext": str(grenze)}),
+                  "strata-q36: bad --chunk / --max-context (engine 0.1.97)")
     for doppel in _flag_dopplungen(data):
         punkt("regeln", "warnung", language.t("helper.check.flag_twice"), doppel)
 
@@ -2871,7 +2920,8 @@ def new_start(profil: str | None = None, config: str | None = None, port: int | 
         # sonst wieder den gelöschten Ordner).
         try:
             daten = read_config(config)
-            geaendert = heal_paths(daten) + heal_dopplungen(daten) + heal_grenzen(daten)
+            geaendert = (heal_paths(daten) + heal_dopplungen(daten) + heal_grenzen(daten)
+                         + heal_chunk_kontext(daten))
             if geaendert:
                 write_config(daten)
                 if reporter:

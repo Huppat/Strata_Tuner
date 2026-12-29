@@ -47,7 +47,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.61"
+FASSUNG = "0.1.62"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -1599,6 +1599,7 @@ def apply(path: str, änderungen: list[dict], *, new_start: bool) -> dict:
     # läßt die alte Gruppe in args fallen — user_args gewinnt beim Start ohnehin — und
     # zieht den Snapshot mit nach, damit Control die Gruppe nicht als Handentfernung liest.
     strata_io.heal_dopplungen(data)
+    strata_io.heal_chunk_kontext(data)
     written_files = strata_io.write_config(data)
     result = {"pfad": written_files, "protokoll": protokol}
     if new_start:

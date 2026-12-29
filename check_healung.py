@@ -241,6 +241,31 @@ def heilungsregeln() -> int:
             if strata_io.heal_grenzen(daten) or daten["args"] != erlaubt:
                 fund(f"heal_grenzen: {erlaubt} wurde angerührt")
 
+        # 10. heal_chunk_kontext: --max-context muß ein Vielfaches von --chunk sein
+        # (strata-q36: bad --chunk / --max-context, 29.12.2026, Benutzer: Ornith 45012 + 8192).
+        # Der Kontext rückt abwärts auf das nächste Vielfache — in args, user_args und beiden
+        # Schnappschüssen.
+        daten = {"args": ["--max-context", "45012", "--chunk", "8192"],
+                 "user_args": ["--max-context", "45012"],
+                 "args_written": ["--max-context", "45012"]}
+        meld = strata_io.heal_chunk_kontext(daten)
+        if " ".join(daten["args"]) != "--max-context 40960 --chunk 8192":
+            fund(f"heal_chunk_kontext: args: {daten['args']}")
+        if daten["user_args"] != ["--max-context", "40960"] or \
+                daten["args_written"] != ["--max-context", "40960"]:
+            fund(f"heal_chunk_kontext: user_args/Schnappschuß: {daten['user_args']} "
+                 f"{daten['args_written']}")
+        if not meld:
+            fund("heal_chunk_kontext: Meldung fehlt")
+        # Erlaubt bleibt unangerührt: Vielfaches, Chunk 0, Chunk über dem Kontext, kein Chunk.
+        for unveraendert in (["--max-context", "45056", "--chunk", "4096"],   # Vielfaches
+                             ["--max-context", "45012", "--chunk", "0"],      # Chunk 0
+                             ["--max-context", "4096", "--chunk", "8192"],    # Chunk > Kontext
+                             ["--max-context", "45012"]):                     # kein Chunk
+            daten = {"args": list(unveraendert)}
+            if strata_io.heal_chunk_kontext(daten) or daten["args"] != unveraendert:
+                fund(f"heal_chunk_kontext: {unveraendert} wurde angerührt")
+
     print(f"Fehler: {FEHLER}")
     return FEHLER
 
