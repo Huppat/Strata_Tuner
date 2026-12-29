@@ -369,14 +369,24 @@ def main() -> int:
 
     # 8. (29.12.2026, Benutzer: verirrte Swift-Scherbe) Die UkisAI-Scherbe steht im
     # Bauordner des Standardbaus: die Tabelle nennt die Datei genau — sie darf nicht
-    # den Bauordner des Standardbaus bekommen, sie zieht in den eignen UkisAI-Ordner
+    # den Bauordner des Standardbaus bekommen, sie zieht in den eignen UkisAI-Ordner.
+    # Ihre .done-Markierung zieht mit, und das Beiwerk im Familienordner daneben
+    # (Expert-Profil, mmproj mit Markierung) bleibt stehen — es darf nicht in den
+    # UkisAI-Ordner gezogen werden, die Familienkarte nennt nur den letzten Bau
     with tempfile.TemporaryDirectory() as haus:
         grund = Path(haus) / "models"
-        standard = grund / "ista-daslab-qwen4-35b-a3b" / "gsq-rco-iq3_s"
+        familie_ordner = grund / "ista-daslab-qwen4-35b-a3b"
+        standard = familie_ordner / "gsq-rco-iq3_s"
         standard.mkdir(parents=True)
         for name in ("Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
                      "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf"):
             (standard / name).write_bytes(b"x" * 2_000_000)
+            (Path(str(standard / name) + ".done")).write_text(
+                "sha256 0000\n", encoding="utf-8")
+        (familie_ordner / "expert-profile-40x256.bin").write_bytes(b"x" * 2_000_000)
+        (familie_ordner / "mmproj-BF16.gguf").write_bytes(b"x" * 2_000_000)
+        (Path(str(familie_ordner / "mmproj-BF16.gguf") + ".done")).write_text(
+            "sha256 0000\n", encoding="utf-8")
         plan = strata_io.layout_plan([str(grund)], MENUE)
         zuege = {str(z["von"]): str(z["nach"]) for z in plan["zuege"]}
         swift = str(standard / "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf")
@@ -385,6 +395,15 @@ def main() -> int:
             fund(f"die Swift-Scherbe zieht nicht in den UkisAI-Ordner: {wenn!r}")
         if any("gsq-rco-iq3_s-swift" in str(z["nach"]) for z in plan["zuege"]):
             fund(f"die Swift-Scherbe bekommt einen Ordner des Standardbaus: {list(zuege.values())}")
+        marke = swift + ".done"
+        if "ukisai-gsq-rco-iq3_s/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf.done" \
+                not in zuege.get(marke, ""):
+            fund(f"die Markierung der Swift-Scherbe zieht nicht mit: {zuege.get(marke)!r}")
+        for ort in (str(familie_ordner / "expert-profile-40x256.bin"),
+                    str(familie_ordner / "mmproj-BF16.gguf"),
+                    str(familie_ordner / "mmproj-BF16.gguf.done")):
+            if ort in zuege or any(h["von"] == ort for h in plan["hilfsdateien"]):
+                fund(f"das Beiwerk im Familienordner wird gezogen: {ort}")
 
     print(f"Fehler: {FEHLER}")
     return FEHLER

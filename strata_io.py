@@ -4834,18 +4834,20 @@ def _beeiwerk_ziel_ordner(aux_pfad: str, familie: str,
             if weg.endswith((".gguf", ".strata")) and Path(weg).is_file() and weg != aux_pfad:
                 verweise.setdefault(modell, weg)
                 break
+    ordner = str(Path(aux_pfad).parent)
+    name = Path(ordner).name.lower()
+    if familie and name.endswith("-" + str(familie).lower()) \
+            and name != str(familie).lower():
+        # es steht schon in einem Hersteller-Familienordner seiner Familie: es bleibt
+        # stehen — sonst zöge ein Lauf es in den Ordner eines andern Herstellers und
+        # der nächste Lauf zurück (das eigentliche Pingpong; 29.12.2026, Benutzer: der
+        # Expert-Profil und die mmproj-Markierung zogen in den UkisAI-Ordner, weil die
+        # Familienkarte nur den letzten ziehenden Bau nennt). Ein schlichter
+        # Familienordner ohne Herstellerwort ist der alte Mischordner: er wird sortiert.
+        return ordner, []
     if not verweise:
         return familien_ordner.get(familie), []
     if len(verweise) > 1 or _tabelle_gemeinsam(familie, aux_pfad):
-        ordner = str(Path(aux_pfad).parent)
-        name = Path(ordner).name.lower()
-        if familie and name.endswith("-" + str(familie).lower()) \
-                and name != str(familie).lower():
-            # es steht schon in einem Hersteller-Familienordner seiner Familie: es bleibt
-            # stehen — sonst zöge ein Lauf es in den Ordner eines andern Herstellers und
-            # der nächste Lauf zurück (das eigentliche Pingpong). Ein schlichter
-            # Familienordner ohne Herstellerwort ist der alte Mischordner: er wird sortiert.
-            return ordner, []
         return familien_ordner.get(familie), sorted(verweise)
     modell, weg = next(iter(verweise.items()))
     ziel = next((str(z["nach"]) for z in (zuege or [])
@@ -5107,6 +5109,20 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                 gemerkt[schluessel] = str(quelle)
                 zuege.append({"von": str(quelle), "nach": str(zield),
                               "bytes": quelle.stat().st_size})
+                # die Markierungen der Datei ziehen mit (29.12.2026, Benutzer: nach dem
+                # Umzug darf keine Prüfsummen-Markierung allein zurückstehen — die
+                # geteilten Dateien lesen sie): steht am Ziel schon eine gleiche, geht
+                # die überflüssige mit
+                for ende in (".done", ".prepared.json", ".log"):
+                    marke = Path(str(quelle) + ende)
+                    if not marke.is_file():
+                        continue
+                    marke_ziel = Path(str(zield) + ende)
+                    if marke_ziel.is_file():
+                        dubletten.append({"pfad": str(marke), "behalten": str(marke_ziel)})
+                    else:
+                        zuege.append({"von": str(marke), "nach": str(marke_ziel),
+                                      "bytes": marke.stat().st_size})
         if len(zuege) > strich:                       # only a group that really moves
             ordner_neu.append(str(ziel))              # makes a new folder and a new config path
             familien_ordner.setdefault(familie, str(familie_ordner))
