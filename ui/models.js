@@ -345,6 +345,7 @@ function modelCheckShow(report) {
   if (!field) return;
   field.hidden = false;
   field.innerHTML = "";
+  checkCardModell = String(report.modell || "");
 
   const head = document.createElement("div");
   head.className = "cards-head";
@@ -632,6 +633,9 @@ function checkRest(soft, elements) {
 const engineInfo = {};
 let engineTimer = null;
 let lastCheck = "";
+// the model the check card (#modell-check) is showing right now — a persistent element that
+// render() never rebuilds, so a finished install/repair run re-checks this one (29.12.2026)
+let checkCardModell = "";
 
 // The result of the last check a user ran, kept for the session: the model rows show it as a
 // chip, so "check" never answers silently — the row itself reads „installed/OK“ or the finding.
@@ -1480,6 +1484,29 @@ function startFieldFill(field) {
   field.appendChild(button);
 }
 
+// When an install/repair run finishes, the check card and the row chip still hold the report
+// from before the run — the run just changed the model, so the stale "main file missing or
+// foreign" line would sit there looking unfinished (29.12.2026, user: the page never updates
+// after a repair/download). Re-check the model the card shows and light the chip anew.
+async function installFinishedRefresh() {
+  const field = document.getElementById("modell-check");
+  if (!field || field.hidden || !checkCardModell) return;
+  const name = checkCardModell;
+  delete lastBefund[name];
+  let report;
+  try {
+    report = await ask("/api/models/check", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ modellname: name }) });
+  } catch (errors) { return; }
+  modelCheckShow(report);
+  for (const old of document.querySelectorAll("[data-chip]")) {
+    if (old.dataset.chip !== name) continue;
+    const fresh = statusChip(name);
+    if (fresh) old.replaceWith(fresh);
+  }
+}
+
 function pollSet() {
   if (poller) return;
   poller = setInterval(async () => {
@@ -1488,6 +1515,7 @@ function pollSet() {
       clearInterval(poller);
       poller = null;
       await startFilesLoad();   // the run wrote new start files: show them
+      await installFinishedRefresh();   // the run healed the model: drop the stale check card
     }
   }, 2000);
 }
