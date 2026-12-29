@@ -284,8 +284,11 @@ TUNER_UPDATE: dict[str, Any] = {"laufend": False, "meldung": "", "protokoll": ""
                                 "neuer_stand": None, "commit_fern": "", "prüfung_laeuft": False}
 
 #: Eine zu lang laufender Helfer holt sich die GitHub-Auskunft für die Knopffarbe wieder,
-#: wenn eine Seit sie anfragt und die Auskunft älter ist als hier angegeben (Sekunden).
-TUNER_PRUEF_ALTER = 6 * 3600
+#: wenn eine Seite sie anfragt und die Auskunft älter ist als hier angegeben (Sekunden).
+#: 10 Minuten (29.12.2026, Benutzer: ein gerade erst hochgeladenes Update soll bald als
+#: roter Knopf zu sehen sein; die freie GitHub-Antwort reicht mit zwei Anfragen pro Stunde
+#: leicht, 6 Stunden waren zu träge).
+TUNER_PRUEF_ALTER = 10 * 60
 
 
 def tuner_commit_fern() -> str:
