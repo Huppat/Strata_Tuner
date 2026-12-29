@@ -4081,17 +4081,52 @@ def _summen_auswahl(modell_name: str, alt: str, kandidaten: list[str]) -> str:
         return ""
     name = str(alt).rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
     soll = tabelle.soll_pruefummen(familie, name)
-    if not soll:
+    if soll:
+        summen = {k: _datei_pruefumme(str(k)) for k in kandidaten}
+        treffer = [k for k in kandidaten if summen[k] in soll]
+        if len(treffer) == 1:
+            return str(treffer[0])
+        # mehrere Kandidaten, aber dieselbe Prüfumme (Qwen3.6 und Qwen4 teilen sich ihr
+        # mmproj-BF16 in der Tabelle): inhaltsgleich, die erste darf es sein
+        if len(treffer) > 1 and len({summen[k] for k in treffer}) == 1 and "" not in map(summen.get, treffer):
+            return str(treffer[0])
+    # ohne entschiedene Prüfumme entscheidet die Bau-Heimat: die Tabelle weiß, welcher
+    # Bau zu diesem Modell gehört — Kandidaten aus dem Ordner eines andern Baus fallen
+    # raus (29.12.2026, Benutzer: das Expert-Profil des Standardbaus gehört in den
+    # ista-daslab-Ordner, nicht in den ukisai-Ordner)
+    heimat_familie, maker = _tabelle_bau_heimat(modell_name)
+    if not maker:
         return ""
-    summen = {k: _datei_pruefumme(str(k)) for k in kandidaten}
-    treffer = [k for k in kandidaten if summen[k] in soll]
+    wort = (f"/{maker}-{heimat_familie.lower()}/" if maker != heimat_familie.lower()
+            else f"/{heimat_familie.lower()}/")
+    treffer = [str(k) for k in kandidaten if wort in str(k).lower()]
     if len(treffer) == 1:
-        return str(treffer[0])
-    # mehrere Kandidaten, aber dieselbe Prüfumme (Qwen3.6 und Qwen4 teilen sich ihr
-    # mmproj-BF16 in der Tabelle): inhaltsgleich, die erste darf es sein
-    if len(treffer) > 1 and len({summen[k] for k in treffer}) == 1 and "" not in map(summen.get, treffer):
-        return str(treffer[0])
+        return treffer[0]
     return ""
+
+
+def _tabelle_bau_heimat(modell_name: str) -> tuple[str, str]:
+    """Familie und Hersteller-Ordnerwort des Baus, den der Modellname nennt: die Tabelle
+    sucht den längsten Baunamen, der im Modellnamen steht, und ihr Hersteller gibt das
+    Ordnerwort (29.12.2026, Benutzer: an der Tabelle ist abzulesen, welcher Bau wo gehört).
+    Strata-eigne Packs bleiben ohne Herstellerwort — ihr Ordner ist der Familienname."""
+    familie = _tabelle_familie_zu_modell(modell_name)
+    if not familie:
+        return "", ""
+    daten = tabelle.laden(familie)
+    if not daten:
+        return familie, ""
+    text = re.sub(r"[^a-z0-9]+", "-", str(modell_name or "").lower()).strip("-")
+    kurz_gewaehlt, slug_gewaehlt = "", ""
+    for slug, bauten in (daten.get("hersteller") or {}).items():
+        for bau in (bauten or {}):
+            kurz = re.sub(r"[^a-z0-9]+", "-", str(bau).lower()).strip("-")
+            if len(kurz) >= 6 and re.search(rf"(^|-){re.escape(kurz)}(-|$)",
+                                            text) and len(kurz) > len(kurz_gewaehlt):
+                kurz_gewaehlt, slug_gewaehlt = kurz, str(slug)
+    if not kurz_gewaehlt:
+        return familie, ""
+    return familie, familie if "strata" in slug_gewaehlt else _maker_slug(slug_gewaehlt)
 
 
 def _dateien_eines_modells(name: str) -> list[Path]:
@@ -4200,6 +4235,58 @@ def _wege_ersetzen(data: dict[str, Any], tausche: dict[str, str]) -> list[str]:
     return list(dict.fromkeys(geändert))
 
 
+def _config_bau_ordner(data: dict[str, Any]) -> str:
+    """Der Bauordner einer Config: der Ordner der ersten vorhandenen Modelldatei
+    (.gguf) — dorthin gehört Beiwerk, das nur dieser Bau braucht (29.12.2026, Benutzer)."""
+    for wert in _pfad_werte(data):
+        if str(wert).lower().endswith(".gguf") and Path(str(wert)).is_file():
+            return str(Path(str(wert)).parent)
+    return ""
+
+
+def _tabelle_fuehrt_datei(modell_name: str, dateiname: str) -> bool:
+    """Führt die Tabelle den Namen als Modell- oder Gemeinschaftsdatei seiner Familie?
+    Solche Dateien bleiben nach der geteilten Regel an ihrem Ort (die Config folgt ihnen);
+    nur echtes Beiwerk zieht zum Bau (29.12.2026, Benutzer)."""
+    familie = _tabelle_familie_zu_modell(modell_name)
+    if not familie:
+        return False
+    daten = tabelle.laden(familie)
+    if not daten:
+        return False
+    nied = str(dateiname).lower()
+    for satz in (daten.get("gemeinsam") or []):
+        if nied == str(satz.get("name") or "").lower().rsplit("/", 1)[-1]:
+            return True
+    for bauten in (daten.get("hersteller") or {}).values():
+        for bau in (bauten or {}).values():
+            for satz in ((bau or {}).get("dateien") or []):
+                if nied == str(satz.get("name") or "").lower().rsplit("/", 1)[-1]:
+                    return True
+    return False
+
+
+def _seiten_leg(quelle: Path, bau_ordner: str) -> str:
+    """Beiwerk in den Bauordner legen: harter Link auf derselben Platte, sonst Kopie bis
+    1.2 GB (29.12.2026, Benutzer: „wenn Files bis 1,2 GB doppelt sein müssen, kopiere die
+    halt in den andern Ordner — oder leg eine Verknüpfung dahin an"). Größere Dateien
+    bleiben geteilt stehen; nichts wird überschrieben. Gibt den gelegten Ort zurück."""
+    try:
+        ziel = Path(bau_ordner) / quelle.name
+        if quelle == ziel or ziel.exists() or not quelle.is_file():
+            return ""
+        try:
+            os.link(str(quelle), str(ziel))
+            return str(ziel)
+        except OSError:
+            if quelle.stat().st_size > 1_200_000_000:
+                return ""
+            shutil.copy2(str(quelle), str(ziel))
+            return str(ziel)
+    except OSError:
+        return ""
+
+
 def pfad_anwenden(name: str, *, suche: dict[str, Any] | None = None) -> dict[str, Any]:
     """Schreibt die verschwundenen Pfade der Modeldateien auf die Orte, an denen die Dateien
     wirklich liegen — wie der Plan sie zeigt. Jede Datei behält ihre alte Fassung im
@@ -4216,6 +4303,18 @@ def pfad_anwenden(name: str, *, suche: dict[str, Any] | None = None) -> dict[str
         data = _load(p)
         if not data:
             continue
+        # Beiwerk, das nicht in der Tabelle steht, bekommt seine eigne Datei im Bauordner
+        # (Link oder Kopie bis 1.2 GB) — die Config zeigt nicht mehr auf eine geteilte
+        # Datei, die ein andrer Ordner mitbewirbt (29.12.2026, Benutzer)
+        heimat = _config_bau_ordner(data)
+        if heimat:
+            for eintrag in einträge:
+                if eintrag.get("art") != "datei" or _tabelle_fuehrt_datei(
+                        name, Path(str(eintrag["neu"])).name):
+                    continue
+                gelegt = _seiten_leg(Path(str(eintrag["neu"])), heimat)
+                if gelegt:
+                    eintrag["neu"] = gelegt
         tausche = {e["alt"]: e["neu"] for e in einträge}
         stellen = _wege_ersetzen(data, tausche)
         if not stellen:
