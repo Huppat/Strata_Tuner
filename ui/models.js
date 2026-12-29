@@ -414,10 +414,9 @@ function modelCheckShow(report) {
 // The check names what is gone; one button is the way out (29.12.2026, user: "can this all go
 // onto one button? — no matter whether only a path must change or the model is broken, just
 // with different hints"). The repair does what the report found: rewrite the paths first
-(fast,
-// nothing downloads), then the setup run for truly missing files (which may download a lot).
-// The ask text composes itself: the path sentence, the download sentence with the size from the
-// table, or both.
+// (fast, nothing downloads), then the setup run for truly missing files (which may download a
+// lot). The ask text composes itself: the path sentence, the download sentence with the size
+// from the table, or both.
 function checkActions(report) {
   const plan = report.pfad_plan || [];
   const missing = (report.fehlende_dateien || []).length;
