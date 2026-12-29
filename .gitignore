@@ -30,3 +30,7 @@ AGENT_HANDOVER.md
 # German and the internationalized version are obsolete). The German README stays on disk but
 # out of git; it is never committed or updated again.
 README.de.md
+
+# Lokales Start-Skript für Claude Code (llama.cpp → LiteLLM → Claude Code) — gehört nicht zum
+# Tuner und bleibt lokal. Exakter Name, damit start.sh (der Helfer-Start) nie mit fällt.
+start-claude-local-local.sh
