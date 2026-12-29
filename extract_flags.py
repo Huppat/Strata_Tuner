@@ -143,26 +143,16 @@ def switch_from_the_control(family: str) -> tuple[dict[str, dict], str]:
     return (entries, control.name) if entries else ({}, "")
 
 
-def keep_the_old_bestand(inventur: dict[str, dict]) -> None:
-    """Die frühere Inventur bleibt erhalten, wo die neue Quelle nichts weiß.
-
-    `extract_flags.py` schreibt die Datei jedes Mal ganz neu. Die Schalter, die einmal aus einem
-    Quelltext-Checkout oder einer installierten Engine stammen, sind danach nicht mehr zu
-    beschaffen: der Checkout liegt nicht mehr hier, und die Engine einer Form ist oft nicht
-    installiert. Ohne Zusammenführen wären sie mit einem einzigen Lauf verloren — bei den
-    Qwen-Schaltern wären das 90 von 194 gewesen (Stand 23.12.2026).
-    """
-    if not OUT.is_file():
-        return
-    try:
-        vorher = json.loads(OUT.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return
+def _mische_bestand(vorher: dict, inventur: dict[str, dict]) -> None:
+    """Die Einträge einer früheren Inventur in die neue mischen: was die neue Quelle nicht
+    kennt, bleibt erhalten; die neue Annahme-Auskunft (not_taken, accepted_by_source) schlägt."""
     for familie, eintraege in vorher.items():
         if familie == "engines" or not isinstance(eintraege, dict):
             continue
         neu = inventur.setdefault(familie, {})
         for flag, eintrag in eintraege.items():
+            if not isinstance(eintrag, dict):
+                continue
             if flag not in neu:
                 neu[flag] = eintrag
                 continue
@@ -173,6 +163,66 @@ def keep_the_old_bestand(inventur: dict[str, dict]) -> None:
                     continue
                 if not neu[flag].get(feld):
                     neu[flag][feld] = wert
+
+
+def _kennt_annahme(inventur: dict) -> bool:
+    """Nennt die Inventur Schalter, die als Annahmen aus Quelltext oder Paket bekannt sind?
+    Ohne solche Einträge ist sie dünn: sie kennt nur, was eine Engine im Hilfetext nennt."""
+    for familie, eintraege in inventur.items():
+        if familie == "engines" or not isinstance(eintraege, dict):
+            continue
+        for eintrag in eintraege.values():
+            if isinstance(eintrag, dict) and (eintrag.get("accepted_by_source")
+                                              or eintrag.get("not_taken")):
+                return True
+    return False
+
+
+def _mitgebrachte_bestand() -> dict | None:
+    """Die Inventur, die das Paket auf GitHub mitbringt; sonst nichts.
+
+    Ein Rechner ohne Quelltext-Checkout und ohne volle Inventur kennt sonst nur, was die
+    Engine-Hilfe nennt — und die 0.1.94 listet `--mtp` nicht, obwohl sie es annimmt. So eine
+    dünne Inventur meldete die Falschkarte „this engine version does not name --mtp"
+    (Benutzerbericht 29.12.2026; die meisten der etwa 60 Installationen haben diesen Stand).
+    Die GitHub-Datein zu schreiben verbietet sich — der Ausgleich läuft über das Programm
+    selbst: dieser Ladevorgang mischt die mitgebrachte Inventur unter den lokalen Lauf."""
+    try:
+        import urllib.request
+
+        import install
+        url = f"https://raw.githubusercontent.com/{install.REPOSITORY}/main/data/inventur.json"
+        anfrage = urllib.request.Request(url, headers={"User-Agent": "Strata-Tuner-Inventur"})
+        with urllib.request.urlopen(anfrage, timeout=20) as antwort:
+            daten = json.loads(antwort.read().decode("utf-8"))
+        return daten if isinstance(daten, dict) else None
+    except Exception:  # noqa: BLE001 - Netzwerkfehler: der lokale Lauf bleibt, wie er ist
+        return None
+
+
+def keep_the_old_bestand(inventur: dict[str, dict]) -> None:
+    """Die frühere Inventur bleibt erhalten, wo die neue Quelle nichts weiß.
+
+    `extract_flags.py` schreibt die Datei jedes Mal ganz neu. Die Schalter, die einmal aus einem
+    Quelltext-Checkout oder einer installierten Engine stammen, sind danach nicht mehr zu
+    beschaffen: der Checkout liegt nicht mehr hier, und die Engine einer Form ist oft nicht
+    installiert. Ohne Zusammenführen wären sie mit einem einzigen Lauf verloren — bei den
+    Qwen-Schaltern wären das 90 von 194 gewesen (Stand 23.12.2026).
+
+    Ist die eigene Inventur dünn (keine Annahme-Einträge), mischt der Ladevorgang die
+    mitgebrachte Inventur von GitHub unter — einmal, danach bleibt sie im eigenen Bestand.
+    """
+    if OUT.is_file():
+        try:
+            vorher = json.loads(OUT.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            vorher = None
+        if isinstance(vorher, dict):
+            _mische_bestand(vorher, inventur)
+    if not _kennt_annahme(inventur):
+        mitgebracht = _mitgebrachte_bestand()
+        if isinstance(mitgebracht, dict):
+            _mische_bestand(mitgebracht, inventur)
 
 
 def engine_binaries() -> list[tuple[Path, str]]:
