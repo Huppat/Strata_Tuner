@@ -200,6 +200,7 @@
  "helper.family_unknown": "{name}: this option or its family values are unknown",
  "helper.install_aborted": "the install stopped early: {exc}",
  "helper.install_done": "installed: {titel}",
+ "helper.install_gemeinsam_geholt": "{datei} is byte-identical at {ort} — {weg} brought it in, no download ({groesse})",
  "helper.install_failed": "the install stopped with code {zahl}",
  "helper.install_no_run": "no install run is going on right now",
  "helper.install_paused": "{titel} was paused — a restart is safe; Resume continues the download where it stopped",

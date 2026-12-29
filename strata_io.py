@@ -4356,6 +4356,79 @@ def pack_neubau(ordner: str, gguf_ordner: str, familie: str = "", modell: str = 
     return ruf.returncode, " · ".join(zeilen[-4:])
 
 
+def gemeinsame_dateien(familie: str, modell: str, ziel_ordner: str,
+                       such_ordner: list[str]) -> list[dict[str, Any]]:
+    """Dateien, die ein andrer Bau derselben Familie bytegleich hat, vor dem Setup-Lauf in den
+    Zielordner legen — geteilte Scherben, die ngram-Hälfte, mmproj-Vision-Dateien
+    (29.12.2026, Benutzer: wenn das zweite Shard schon da ist, nicht neu herunterladen,
+    rüberkopieren; bei Qwen-Modellen und mmproj-Dateien kommt das oft vor).
+    Die Tabelle entscheidet mit ihren Prüfummen: als Quelle gilt nur eine Datei, deren
+    .done-Marker dieselbe sha256 nennt. Gleiche Festplatte: Hardlink, sonst Kopie — die bei
+    freier Platte bleibt; ohne Platz und ohne Link wird nichts gelegt, dann lädt setup.
+    Gibt die gelegten Dateien zurück (Name, Ort, Grund, Bytes)."""
+    daten = tabelle.laden(familie)
+    zield = Path(str(ziel_ordner))
+    if not daten or not zield.is_dir():
+        return []
+    soll = list(tabelle.bau_dateien(daten, modell))
+    for satz in daten.get("gemeinsam") or []:
+        if str(satz.get("art") or "") in ("scherb", "haupt", "mmproj", "mtp"):
+            soll.append(satz)
+    gesucht: dict[str, dict[str, Any]] = {}
+    for satz in soll:
+        name = str(satz.get("name") or "").replace("\\", "/")
+        sha = str(satz.get("sha256") or "")
+        if not name or not sha or name.lower().endswith(".safetensors"):
+            continue
+        if (zield / name).is_file():
+            continue
+        gesucht[name.lower()] = {"name": name, "sha": sha, "bytes": int(satz.get("bytes") or 0)}
+    if not gesucht:
+        return []
+    funde: dict[str, Path] = {}                       # Prüfumme -> Fundort
+    for grund in such_ordner:
+        try:
+            for marke in Path(str(grund)).rglob("*.done"):
+                quelle = Path(str(marke)[:-len(".done")])
+                if not quelle.is_file() or quelle.parent == zield:
+                    continue
+                summe = tabelle.marker_pruefumme(quelle)
+                if summe:
+                    funde.setdefault(summe, quelle)
+        except OSError:
+            continue
+    gelegt: list[dict[str, Any]] = []
+    for satz in gesucht.values():
+        quelle = funde.get(satz["sha"])
+        if quelle is None:
+            continue
+        ziel = zield / satz["name"]
+        try:
+            ziel.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.link(quelle, ziel)
+                grund = "hard link"
+            except OSError:
+                if satz["bytes"] and shutil.disk_usage(zield).free < satz["bytes"]:
+                    continue
+                shutil.copyfile(quelle, ziel)
+                grund = "copy"
+        except OSError:
+            continue
+        marke = Path(str(ziel) + ".done")
+        quell_marke = Path(str(quelle) + ".done")
+        try:
+            if quell_marke.is_file():
+                shutil.copyfile(quell_marke, marke)
+            else:
+                marke.write_text(f"sha256 {satz['sha']}", encoding="utf-8")
+        except OSError:
+            pass
+        gelegt.append({"name": satz["name"], "von": str(quelle), "nach": str(ziel),
+                       "bytes": satz["bytes"], "weg": grund})
+    return gelegt
+
+
 def setup_ordner_einrichten(familie: str, modell: str, gguf_ordner: str,
                             timeout: int = 4 * 3600) -> tuple[int, str]:
     """Das volle Setup aus den Dateien des Ordners: prüft das Modell (Größe und SHA-256) und

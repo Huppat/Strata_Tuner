@@ -899,6 +899,19 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
             notiz = _tabelle_ordner_note(familie, modell, gguf_dir)
             if notiz:
                 notify(notiz)
+        # was ein andrer Bau derselben Familie bytegleich hat, steht schon da: vor dem
+        # Setup in den Zielordner legen — die Tabelle entscheidet mit den Prüfummen
+        # (29.12.2026, Benutzer: geteilte Shards und mmproj-Dateien nicht doppelt laden)
+        if models_dir:
+            such = list(dict.fromkeys(strata_io.modell_ordner_lesen()
+                                      + modell_ordner_auto(strata_io.models_installed())))
+            if gguf_dir and gguf_dir not in such:
+                such.insert(0, gguf_dir)
+            for satz in strata_io.gemeinsame_dateien(familie, modell, models_dir, such):
+                notify(language.t("helper.install.gemeinsam_geholt",
+                                  values={"datei": satz["name"], "ort": satz["von"],
+                                          "weg": satz["weg"],
+                                          "groesse": f"{satz['bytes'] / 1e9:.1f} GB"}))
         for versuch in (1, 2):
             befehl = _install_befehl(familie, modell,
                                      gguf_dir if versuch == 1 else "", models_dir)
