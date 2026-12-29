@@ -35,6 +35,7 @@ MENUE = {"inkling-2-mini": {"title": "Inkling 2 Mini",
     "bauten": [{"size": "UD-Q8_K_XL", "geber": "Unsloth"},
                {"size": "UD-Q6_K_XL", "geber": "Unsloth"},
                {"size": "UkisAI-GSQ-RCO-IQ3_S", "geber": "UkisAI (Swift fine-tune)"},
+               {"size": "GSQ-RCO-IQ3_S", "geber": "GSQ-RCO · ISTA-DASLab"},
                {"size": "UD-Q4_K_XL", "geber": "GSQ-RCO · ISTA-DASLab"}]},
     "ornith-122b": {"title": "Ornith 122B", "bauten": [{"size": "Q4_K_M", "geber": "Strata"}]}}
 
@@ -339,6 +340,32 @@ def main() -> int:
                      f"{plan['hilfsdateien']}")
         finally:
             strata_io.RUN_FOLDER, strata_io.INSTALL_FOLDER = alt_run, alt_inst
+
+    # 7. (29.12.2026, Benutzer: Unterordner in Unterordner) Mischordner mit Standardbau,
+    # seiner Ansicht und der Kopie der geteilten Hälfte: der Scherbenstamm ist nach dem
+    # Familienabschnitt schon der Bauname — er darf nie zum Ordner `gsq-rco-iq3_s-
+    # gsq-rco-iq3_s` verdoppelt werden
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus) / "models"
+        gemischt = grund / "qwen4-35b-a3b"
+        gemischt.mkdir(parents=True)
+        for name in ("Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+                     "GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+                     "trunk40-GSQ-RCO-IQ3_S.gguf",
+                     "Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf"):
+            (gemischt / name).write_bytes(b"x" * 2_000_000)
+        unsloth = grund / "unsloth-qwen4-35b-a3b" / "ud-q6_k_xl"
+        unsloth.mkdir(parents=True)
+        for zahl in ("00001", "00002"):
+            (unsloth / f"Qwen4-35B-A3B-UD-Q6_K_XL-{zahl}-of-00002.gguf"
+             ).write_bytes(b"x" * 2_000_000)
+        plan = strata_io.layout_plan([str(grund)], MENUE)
+        zuege = [str(z["nach"]) for z in plan["zuege"]]
+        if any("gsq-rco-iq3_s-gsq-rco-iq3_s" in z for z in zuege):
+            fund(f"der Bauordner wird verdoppelt: {zuege}")
+        if not any(z.endswith("gsq-rco-iq3_s/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf")
+                   for z in zuege):
+            fund(f"die Standardscherbe zieht nicht in den Bauordner: {zuege}")
 
     print(f"Fehler: {FEHLER}")
     return FEHLER

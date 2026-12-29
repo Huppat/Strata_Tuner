@@ -5058,7 +5058,12 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
         bau_ordner = modell.lower()
         if len(je_bau.get((familie, modell)) or ()) > 1:
             kurz = re.sub(rf"^{re.escape(familie.lower())}[-_.]", "", stamm)
-            bau_ordner = f"{modell.lower()}-{kurz}"
+            if kurz and kurz != modell.lower():
+                # nur ein anderer Stamm macht einen eignen Ordner noetig: der kurze
+                # Stamm ist nach dem Familienabschnitt oft schon der Baumename selbst —
+                # ihn anzuhaengen ergaende `gsq-rco-iq3_s-gsq-rco-iq3_s` (29.12.2026,
+                # Benutzer: Unterordner in Unterordner)
+                bau_ordner = f"{modell.lower()}-{kurz}"
         ziel = familie_ordner / bau_ordner
         strich = len(zuege)
         gemerkt: dict[str, str] = {}
