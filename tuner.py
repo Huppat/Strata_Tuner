@@ -16,7 +16,6 @@ import json
 import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -47,7 +46,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.65"
+FASSUNG = "0.1.66"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -876,23 +875,10 @@ def install_pause() -> dict:
         return {"fehler": language.t("helper.install_no_run")}
     INSTALL["pausiert"] = True
     proc = _INSTALL_PROC
-    try:
-        if proc and proc.poll() is None:
-            # der Starter ist eine eigene Prozessgruppe: auch sein Downloader-Kind (setup.py)
-            # soll beim Pause weg sein — sonst läuft der Download still weiter (27.12.2026)
-            try:
-                os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-            except (ProcessLookupError, PermissionError):
-                proc.terminate()
-            try:
-                proc.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    proc.kill()
-    except OSError as exc:
-        return {"fehler": language.t("helper.install_aborted", values={"exc": exc})}
+    if proc and proc.poll() is None:
+        # der Starter ist eine eigene Prozessgruppe: auch sein Downloader-Kind (setup.py)
+        # soll beim Pause weg sein — sonst läuft der Download still weiter (27.12.2026)
+        strata_io.prozess_anhalten(proc, 15)
     _install_daten_schreiben()   # der Pause steht jetzt auf der Platte — ein Update überlebt sie
     return {"ok": True, "pausiert": True}
 

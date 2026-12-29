@@ -3319,6 +3319,28 @@ def wait_for_empty_engine(timeout: float = 45.0, reporter=None) -> bool:
     return not engine_process()
 
 
+def prozess_anhalten(proc: "subprocess.Popen", timeout: int) -> None:
+    """Eine abgekoppelte Prozessgruppe sauber anhalten: erst SIGTERM (trifft auch ihre Kinder),
+    nach `timeout` Sekunden SIGKILL. Der Starter läuft mit `start_new_session` in einer eigenen
+    Gruppe — nur über die Gruppe ist auch sein Downloader-Kind zu erreichen (27.12.2026). Ist die
+    Gruppe schon weg, fällt der Helper auf das einzelne Kind zurück; ein bereits beendeter
+    Prozess wirft nicht. Dieselbe Regel für Pause und Engine-Stop (davor zweimal derselbe Code)."""
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+    except OSError:
+        try:
+            proc.terminate()
+        except OSError:
+            pass
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except OSError:
+            proc.kill()
+
+
 class Worker:
     """Startet den Strata-Arbeiter mit einer gegebenen Config selbst, damit ein Messlauf die
     laufende Konfiguration nicht anfassen muss, solange genug Speicher frei ist."""
@@ -3400,20 +3422,7 @@ class Worker:
     def stop(self) -> None:
         if self.process is None:
             return
-        try:
-            os.killpg(os.getpgid(self.process.pid), signal.SIGTERM)
-        except (OSError, ProcessLookupError):
-            try:
-                self.process.terminate()
-            except OSError:
-                pass
-        try:
-            self.process.wait(timeout=60)
-        except subprocess.TimeoutExpired:
-            try:
-                os.killpg(os.getpgid(self.process.pid), signal.SIGKILL)
-            except OSError:
-                self.process.kill()
+        prozess_anhalten(self.process, 60)
         self.process = None
 
 

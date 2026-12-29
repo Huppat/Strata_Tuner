@@ -11,6 +11,7 @@ Aufruf: python3 check_install_pause.py
 from __future__ import annotations
 
 import os
+import signal
 
 os.environ["STRATA_TUNER_PRUEFUNG"] = "1"
 
@@ -71,7 +72,7 @@ def main() -> int:
         fund("die Pause im Lauf meldet nicht ok")
     if not tuner.INSTALL["pausiert"]:
         fund("das Pause-Flag fehlt")
-    if killpgs != [(424242, tuner.signal.SIGTERM)]:
+    if killpgs != [(424242, signal.SIGTERM)]:
         fund(f"die Prozessgruppe wurde nicht angehalten: {killpgs}")
 
     # 3. Resume: derselbe Befehl mit den gemerkten Ordnern — und nur nach einer Pause.
