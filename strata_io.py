@@ -4641,6 +4641,119 @@ def pfad_pruefung(name: str) -> dict[str, Any]:
     return {"fehlend": fehlend, "packs": pack_ausstaende(name)}
 
 
+# ------------------------------------------------------------------ falsche Hauptdatei (0.1.60)
+
+#: Eine Config kann auf eine Hauptdatei zeigen, die zwar vorhanden, aber die falsche ist: der
+#: Repair der gewöhnlichen Pfadberichtigung sieht sie nicht, weil ihr Pfad existiert (er stellt
+#: nur tote Pfade um). Der Modellkatalog mit seinen Checksummen ist aber die Richtschnur für die
+#: Zuordnung — weichen Größe oder Prüfumme von der Soll-Liste des Baus ab, zeigt die Config auf
+#: eine Datei eines andern Modells (29.12.2026, Benutzer: die Ornith-Config zeigte auf die
+#: Qwen3.6-Datei, obwohl der Katalog Ornith Q6_K vorgibt). Diese Prüfstufe vergleicht die
+#: Hauptdatei gegen den Katalog und stellt sie um oder meldet die Lücke — nie ein Download.
+
+def _haupt_dateien(name: str, familie: str, modell: str) -> tuple[list[tuple[str, str]], list[dict]]:
+    """Die Hauptdateien (.gguf, die die Configs nennen) mit ihrer Config-Datei, und die
+    Soll-Hauptdateien des Baus aus der Tabelle. Leere Bilder, wenn die Tabelle den Bau nicht führt."""
+    soll = [satz for satz in tabelle.bau_dateien(tabelle.laden(familie), modell)
+            if str(satz.get("art") or "") == "haupt"]
+    if not soll:
+        return [], []
+    ist: list[tuple[str, str]] = []
+    for p in _dateien_eines_modells(name):
+        data = _load(p)
+        if not data:
+            continue
+        for wert in _pfad_stellen(data):
+            text = str(wert)
+            if text.lower().endswith(".gguf") and _echt_datei(Path(text).name):
+                ist.append((text, str(p)))
+    return list(dict.fromkeys(ist)), soll
+
+
+def _haupt_satz_passt(pfad: str, soll: list[dict]) -> bool:
+    """Paßt eine vorhandene Hauptdatei zu einem der Soll-Sätze: gleiche Größe, und wenn ein
+    Marker eine Prüfumme nennt, passende Prüfumme. Große Dateien werden nie gehasht — Größe und
+    Marker genügen (29.12.2026, Benutzer: die Katalog-Prüfummen entscheiden über die Zuordnung)."""
+    try:
+        groesse = Path(str(pfad)).stat().st_size
+    except OSError:
+        return False
+    marke = tabelle.marker_pruefumme(Path(str(pfad)))
+    for satz in soll:
+        soll_groesse = int(satz.get("bytes") or 0)
+        if soll_groesse and groesse != soll_groesse:
+            continue
+        soll_summe = str(satz.get("sha256") or "").lower()
+        if soll_summe and marke and marke != soll_summe:
+            continue
+        return True
+    return False
+
+
+def haupt_datei_abweichung(name: str, familie: str, modell: str) -> list[str]:
+    """Die Hauptdateien, auf die die Configs zeigen und die NICHT zur Soll-Liste des Baus passen
+    (andere Größe oder abweichende Marker-Prüfumme) — lesend, ohne Suche. Eine Datei, die auf ein
+    andres Modell zeigt, fällt hier auf, obwohl sie vorhanden ist."""
+    ist, soll = _haupt_dateien(name, familie, modell)
+    return [pfad for pfad, _ in ist if Path(pfad).exists() and not _haupt_satz_passt(pfad, soll)]
+
+
+def haupt_datei_umschreibung(name: str, familie: str, modell: str, *,
+                             orten: list[Path] | None = None) -> tuple[list[dict], list[dict]]:
+    """Eine vorhandene, aber falsche Hauptdatei: in den Modellordnern nach der echten Katalogdatei
+    suchen (Name + Größe + Prüfumme) und die Config auf sie umstellen; fehlt sie überall, als
+    Lücke melden. Gibt (Umschreibungen, Lücken) zurück — kein Download."""
+    ist, soll = _haupt_dateien(name, familie, modell)
+    falsch = [(pfad, datei) for pfad, datei in ist
+              if Path(pfad).exists() and not _haupt_satz_passt(pfad, soll)]
+    if not falsch:
+        return [], []
+    orten = pfad_such_wurzeln() if orten is None else orten
+    tausche: list[dict] = []
+    luecken: list[dict] = []
+    for pfad, datei in falsch:
+        neu = ""
+        for satz in soll:
+            gesuch = str(satz.get("name") or "").rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+            if not gesuch:
+                continue
+            for fund in datei_suchen(gesuch, orten):
+                if str(fund) == pfad or not _haupt_satz_passt(str(fund), [satz]):
+                    continue
+                neu = str(fund)
+                break
+            if neu:
+                break
+        if neu:
+            tausche.append({"datei": datei, "alt": pfad, "neu": neu})
+        else:
+            luecken.append({"pfad": pfad, "datei": datei,
+                            "soll": [str(s.get("name") or "") for s in soll],
+                            "hf": next((str(s.get("hf") or "") for s in soll if s.get("hf")), "")})
+    return tausche, luecken
+
+
+def haupt_datei_anwenden(tausche: list[dict]) -> int:
+    """Schreibt die Umschreibungen der falschen Hauptdatei in die Configs (jede Datei behält ihre
+    Vorher-Kopie im Sicherungsordner). Gibt die Zahl der geänderten Stellen zurück."""
+    gruppen: dict[str, dict[str, str]] = {}
+    for eintrag in tausche:
+        gruppen.setdefault(str(eintrag["datei"]), {})[str(eintrag["alt"])] = str(eintrag["neu"])
+    geaendert = 0
+    for datei, taus in gruppen.items():
+        p = Path(datei)
+        data = _load(p)
+        if not data:
+            continue
+        stellen = _wege_ersetzen(data, taus)
+        if not stellen:
+            continue
+        data["_pfad"] = str(p)
+        write_config(data)
+        geaendert += len(stellen)
+    return geaendert
+
+
 def ordner_dialog() -> str:
     """Open the desktop's folder-choose window; the start point is the last choice or the home
     folder. Returns the chosen path, or "" when the user clicked past it."""

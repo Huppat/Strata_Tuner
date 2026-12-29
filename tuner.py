@@ -47,7 +47,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.59"
+FASSUNG = "0.1.60"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -541,6 +541,26 @@ def _baut_name(spec: dict, bau: str) -> list[str]:
     return kandidaten
 
 
+def _familie_bau_fuer(name: str) -> tuple[str, str, str]:
+    """Familie, Bau-Größe und Weg eines installierten Modellnamens aus dem Menü: der längste
+    Menü-Kandidat, der dem Namen vorangestellt ist (dasselbe Muster wie `_baut_name`). Leere
+    Felder, wenn das Menü den Namen nicht führt — dann entscheidet keine Katalog-Prüfung."""
+    text = str(name or "")
+    best = ("", "", "", "")          # (kandidat, familie, baugroesse, weg)
+    for schluessel, spec in models_menu_cached().items():
+        name_p, tag = str(spec.get("name") or ""), str(spec.get("tag") or "")
+        for bau in spec.get("bauten") or []:
+            groesse = str(bau.get("size") or "")
+            kandidaten = ([f"{name_p}-{groesse.lower()}"] if name_p else []) + \
+                         ([f"{tag}{groesse.lower()}"] if tag else [])
+            for kandidat in kandidaten:
+                ruhe = text[len(kandidat):]
+                if (text.startswith(kandidat) and (not ruhe or ruhe[0] in "-_.")
+                        and len(kandidat) > len(best[0])):
+                    best = (kandidat, schluessel, groesse, str(bau.get("weg") or ""))
+    return best[1], best[2], best[3]
+
+
 def models_state() -> dict:
     """Alles für die Modellseite: Familien mit ihren Baugrößen und ihren Quellen, was installiert
     ist (dank `strata models inspect` auch: defekt oder noch brauchbar), der Einstands-Lauf und
@@ -610,6 +630,16 @@ def models_state() -> dict:
         if packs:
             gruende.append(language.t("helper.model_pack_foreign",
                                       values={"zahl": sum(len(w) for w in packs.values())}))
+        # Zeigt die Config auf eine vorhandene, aber falsche Hauptdatei (Größe/Prüfumme weicht vom
+        # Katalog ab), meldet das die Größenprüfung nicht — die Datei existiert ja. Der Katalog ist
+        # die Richtschnur: er führt sie als Defekt, damit der Reparatiren-Kopf die echte Datei holt.
+        if (zuordnung and str(zuordnung.get("weg") or "") in ("strata", "strata_name")
+                and strata_io.haupt_datei_abweichung(name, str(zuordnung["familie"]),
+                                                     str(zuordnung["modell"]))):
+            falsch = strata_io.haupt_datei_abweichung(name, str(zuordnung["familie"]),
+                                                      str(zuordnung["modell"]))
+            gruende.append(language.t("helper.model_haupt_datei_falsch",
+                                      values={"datei": Path(str(falsch[0])).name}))
         # die Inspektion hört, was die Größenprüfung nicht sieht: fehlende Engine, alte Teile.
         stand = _inspect_zustand(str(datensatz.get("id") or name)) if (
             datensatz.get("fehlend") or not zuordnung or
@@ -1827,6 +1857,17 @@ def _heilung_ohne_download(name: str) -> list[str]:
     for ordner, tau in umbau.items():
         meldungen.append(language.t("helper.repair.pack_pfade",
                                     values={"zahl": len(tau), "ordner": ordner}))
+    # Eine vorhandene, aber falsche Hauptdatei (Größe/Prüfumme weicht vom Katalog ab): der
+    # gewöhnliche tote-Pfad-Zweig stellt sie nicht um, weil ihr Pfad lebt. Der Katalog ist die
+    # Richtschnur — found er die echte Katalogdatei, stellt er die Config darauf um (29.12.2026,
+    # Benutzer: die Ornith-Config zeigte auf die Qwen3.6-Datei). Nie ein Download.
+    familie, modell, weg = _familie_bau_fuer(name)
+    if familie and modell and weg in ("strata", "strata_name"):
+        tausche, _ = strata_io.haupt_datei_umschreibung(name, familie, modell)
+        if tausche:
+            strata_io.haupt_datei_anwenden(tausche)
+            meldungen.append(language.t("helper.repair.haupt_datei_um",
+                                        values={"datei": Path(str(tausche[0]["neu"])).name}))
     return meldungen
 
 
@@ -1851,6 +1892,15 @@ def model_reparatur(name: str) -> dict:
         meldungen.append(language.t("helper.repair.pack_offen",
                                     values={"zahl": zahl}))
         status = status or 1
+    # Bleibt die Hauptdatei falsch (keine echte Katalogdatei auf dieser Platte gefunden): als
+    # Lücke melden, damit der Download die richtige Datei holt — nie stillschweigend stehen lassen.
+    familie, modell, weg = _familie_bau_fuer(name)
+    if familie and modell and weg in ("strata", "strata_name"):
+        falsch = strata_io.haupt_datei_abweichung(name, familie, modell)
+        if falsch:
+            meldungen.append(language.t("helper.repair.haupt_datei_fehlt",
+                                        values={"datei": Path(str(falsch[0])).name}))
+            status = status or 1
     models_refresh()
     return {"ok": not status, "status": status, "meldungen": meldungen}
 
@@ -1863,7 +1913,10 @@ def model_reparatur_all() -> dict:
     for datensatz in strata_io.models_installed():
         name = str(datensatz["modellname"])
         stand = strata_io.pfad_pruefung(name)
-        if not stand["fehlend"] and not stand["packs"]:
+        familie, modell, weg = _familie_bau_fuer(name)
+        falsch_haupt = bool(familie and modell and weg in ("strata", "strata_name")
+                            and strata_io.haupt_datei_abweichung(name, familie, modell))
+        if not stand["fehlend"] and not stand["packs"] and not falsch_haupt:
             continue
         bericht = model_reparatur(name)
         modelle.append({"modellname": name, "status": bericht.get("status"),

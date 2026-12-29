@@ -380,11 +380,71 @@ def laufwerk_und_metadaten() -> int:
     return 1 if FEHLER else 0
 
 
+def haupt_datei_zuordnung() -> None:
+    """Die Zuordnung der Hauptdatei: eine Config zeigt auf eine vorhandene, aber falsche Datei.
+    Der Katalog (Größe + Prüfumme) entscheidet — nicht der Dateiname. Echte Datei gefunden:
+    umschreiben; nirgends gefunden: Lücke melden (29.12.2026, Benutzer: die Ornith-Config zeigte
+    auf die Qwen3.6-Datei, der Katalog gab aber Ornith Q6_K vor). Nie ein Download."""
+    global FEHLER
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus)
+        config = grund / "strata-test.json"
+        falsch = grund / "models" / "wrong.gguf"
+        falsch.parent.mkdir(parents=True)
+        falsch.write_bytes(b"wrong")                 # Größe paßt nicht zur Soll-Liste
+        config.write_text(json.dumps({"args": ["--native", str(falsch)]}), encoding="utf-8")
+        soll = {"art": "haupt", "name": "right.gguf", "bytes": 9_999_999, "sha256": "a" * 64}
+        katalog = {"hersteller": {"strata-pack": {"T1": {"dateien": [soll]}}}}
+        grund_laden = strata_io.tabelle.laden
+        grund_dateien = strata_io._dateien_eines_modells
+        grund_wurzeln = strata_io.pfad_such_wurzeln
+        grund_backen = strata_io.BACKEN_FOLDER
+        try:
+            strata_io.tabelle.laden = lambda familie: katalog
+            strata_io._dateien_eines_modells = lambda name: [config]
+            strata_io.pfad_such_wurzeln = lambda: [grund]
+            strata_io.BACKEN_FOLDER = grund / "backen"
+
+            # 1. Die abweichende Datei fällt auf, obwohl sie vorhanden ist.
+            if strata_io.haupt_datei_abweichung("test", "fam", "T1") != [str(falsch)]:
+                fund(f"die falsche Hauptdatei fällt nicht auf: "
+                     f"{strata_io.haupt_datei_abweichung('test', 'fam', 'T1')}")
+
+            # 2. Ohne echte Datei im Ordner: nur Lücke, keine Umschreibung.
+            tausche, luecken = strata_io.haupt_datei_umschreibung("test", "fam", "T1")
+            if tausche:
+                fund(f"ohne echte Datei wird verstellt, obwohl sie fehlt: {tausche}")
+            if not luecken or luecken[0]["soll"] != ["right.gguf"]:
+                fund(f"die Lücke der fehlenden Katalogdatei fehlt: {luecken}")
+
+            # 3. Die echte Katalogdatei steht da (Name + Größe passend): umschreiben und anwenden.
+            echt = grund / "models" / "right.gguf"
+            echt.write_bytes(b"x" * 9_999_999)
+            tausche, luecken = strata_io.haupt_datei_umschreibung("test", "fam", "T1")
+            if not tausche or tausche[0]["neu"] != str(echt):
+                fund(f"die echte Katalogdatei wird nicht gefunden: {tausche}")
+            if luecken:
+                fund(f"bei gefundener Datei bleibt eine Lücke stehen: {luecken}")
+            if strata_io.haupt_datei_anwenden(tausche) != 1:
+                fund("die Umschreibung zählt nicht")
+            text = config.read_text(encoding="utf-8")
+            if str(echt) not in text or str(falsch) in text:
+                fund(f"die Config zeigt weiter auf die falsche Datei: {text}")
+            if strata_io.haupt_datei_abweichung("test", "fam", "T1"):
+                fund("nach der Umschreibung bleibt die Abweichung bestehen")
+        finally:
+            strata_io.tabelle.laden = grund_laden
+            strata_io._dateien_eines_modells = grund_dateien
+            strata_io.pfad_such_wurzeln = grund_wurzeln
+            strata_io.BACKEN_FOLDER = grund_backen
+    print(f"Fehler: {FEHLER}")
+
+
 def main() -> int:
     # Die Stuecke setzen globale Pfade auf Tempordner; das echte Haus bleibt danach erhalten.
     komponenten_vorher = strata_io.KOMPONENTEN
     terminal_vorher = strata_io.TERMINAL_ROOT
-    for lauf in (pfad_berichtigung, pack_heilung, laufwerk_und_metadaten):
+    for lauf in (pfad_berichtigung, pack_heilung, laufwerk_und_metadaten, haupt_datei_zuordnung):
         lauf()
     strata_io.KOMPONENTEN = komponenten_vorher
     strata_io.TERMINAL_ROOT = terminal_vorher
