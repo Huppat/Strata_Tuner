@@ -1883,6 +1883,16 @@ class Treatment(BaseHTTPRequestHandler):
     def log_message(self, form: str, *args) -> None:                  # kein Protokoll-Rauschen im Terminal
         return
 
+    def handle_error(self) -> None:
+        # Der Browser bricht ab, während der Helfer noch sendet (Neuladen, Tab-Wechsel,
+        # ersetzter Poll): socketserver würde zu jedem abgebrochenen Request das ganze
+        # Traceback ins Protokell schreiben (Log der Neuinstallation vom 29.12.2026,
+        # zwei BrokenPipeError). Die Antwort war schon unterwegs — kein Fehlerfall.
+        if isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError,
+                                          ConnectionAbortedError)):
+            return
+        super().handle_error()
+
     # ------------------------------------------------------------------ einfach
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
