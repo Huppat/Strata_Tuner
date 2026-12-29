@@ -411,10 +411,13 @@ function modelCheckShow(report) {
 
 // ------------------------------------------------------ what the check can do about it
 
-// The check names what is gone; these buttons are the way out. Path rewrite comes first: the
-// helper found the same file in Strata's own folder or the chosen model folders, so nothing has
-// to be downloaded. A download only offers itself when files are truly missing and the family
-// build is downloadable (`reparat`); it runs the same install the broken card runs.
+// The check names what is gone; one button is the way out (29.12.2026, user: "can this all go
+// onto one button? — no matter whether only a path must change or the model is broken, just
+// with different hints"). The repair does what the report found: rewrite the paths first
+(fast,
+// nothing downloads), then the setup run for truly missing files (which may download a lot).
+// The ask text composes itself: the path sentence, the download sentence with the size from the
+// table, or both.
 function checkActions(report) {
   const plan = report.pfad_plan || [];
   const missing = (report.fehlende_dateien || []).length;
@@ -445,41 +448,40 @@ function checkActions(report) {
       lines.append(item);
     }
     wrap.append(lines);
-    const button = document.createElement("button");
-    button.className = "primary gruen";
-    button.textContent = t("helper.check.pfad_fix", { zahl: String(plan.length) });
-    button.addEventListener("click", async () => {
-      if (!window.confirm(t("helper.check.pfad_fix_ask", { zahl: String(plan.length) }))) return;
-      button.disabled = true;
-      try {
-        await ask("/api/models/paths", { method: "POST",
-          body: JSON.stringify({ modellname: report.modell, bestaetigt: true }) });
-        notice(t("helper.check.pfad_fixed", { zahl: String(plan.length) }));
-        await redraw();
-        lastCheck = report.modell;
-        modelCheckShow(await ask("/api/models/check", {
-          method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ modellname: report.modell }) }));
-      } catch (errors) {
-        notice(errors.message);
-        button.disabled = false;
-      }
-    });
-    wrap.append(button);
   }
-  if ((missing || report.befund === "keine_startdatei") && report.reparat) {
+  if (reason && report.reparat) {
     const button = document.createElement("button");
     button.className = "primary";
-    button.textContent = t(missing ? "ui.defekt.repair" : "ui.model.setup");
+    button.textContent = (plan.length || missing) ? t("ui.defekt.repair")
+                                                  : t("ui.model.setup");
     button.addEventListener("click", async () => {
       // the table knows the sizes: say what the repair would download (29.12.2026, user:
       // you never know whether it pulls 10 or 90 GB the moment you are asked)
       const fehlBytes = ((report.tabelle || {}).fehlt || [])
         .reduce((sum, f) => sum + (f.bytes || 0), 0);
-      const sizeText = fehlBytes
-        ? "\n\n" + t("ui.defekt.ask_download", { download: gb(fehlBytes) }) : "";
-      if (!window.confirm(t("ui.defekt.ask", { name: report.modell }) + sizeText)) return;
-      await modelStart(report.reparat.familie, report.reparat.modell, report.modell);
+      const teile = [];
+      if (plan.length) teile.push(t("helper.check.ask_pfade", { zahl: String(plan.length) }));
+      if (fehlBytes) teile.push(t("helper.check.ask_dateien", { download: gb(fehlBytes) }));
+      else if (missing) teile.push(t("helper.check.ask_dateien_ohne", { zahl: String(missing) }));
+      if (!teile.length) teile.push(t("ui.defekt.ask", { name: report.modell }));
+      if (!window.confirm(teile.join("\n\n") + "\n\n" + t("ui.defekt.ask_start"))) return;
+      button.disabled = true;
+      if (plan.length) {
+        try {
+          await ask("/api/models/paths", { method: "POST",
+            body: JSON.stringify({ modellname: report.modell, bestaetigt: true }) });
+          notice(t("helper.check.pfad_fixed", { zahl: String(plan.length) }));
+        } catch (errors) { notice(errors.message); button.disabled = false; return; }
+      }
+      if (reason) {
+        await modelStart(report.reparat.familie, report.reparat.modell, report.modell);
+        return;   // the install run redraws
+      }
+      await redraw();
+      lastCheck = report.modell;
+      modelCheckShow(await ask("/api/models/check", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ modellname: report.modell }) }));
     });
     wrap.append(button);
   }
