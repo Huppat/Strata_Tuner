@@ -2296,16 +2296,22 @@ def start_check(path: str, *, suche: dict[str, Any] | None = None,
             if not wert:
                 continue
             grund = namen.get(feld, feld)
+            # Ein `component:`-Ziel (z. B. das Bildlese-Programm `component:strata-engine/strata-vision`)
+            # ist keine Pfadspur, sondern eine Engine-Referenz: erst auflösen, dann prüfen. Sonst
+            # steht ein vorhandenes strata-vision als „weg" da, obwohl Modell und mmproj längst da
+            # sind (2.1.2027, Benutzer: Vision-Modell ist da, der Start wird trotzdem blockiert).
+            ziel = _engine_path(wert) if wert.startswith("component:") else wert
             form_fehlt = form_eines_paketpfads(wert)
-            if form_fehlt and not Path(wert).exists():
+            if not ziel or (form_fehlt and not Path(wert).exists()):
                 # Diese Datei gehört zum Paket der Modellform, und dieses Paket ist hier nicht
                 # installiert — die Engine-Prüfung oben sagt das schon. Als eigener Fehler wäre
                 # es derselbe Grund zweimal, und im Modellordner ist es zu suchen ist falsch.
                 punkt("vision", "hinweis",
-                      language.t("helper.check.vision_shape_missing", values={"name": form_fehlt})
+                      language.t("helper.check.vision_shape_missing",
+                                 values={"name": form_fehlt or "engine"})
                       + " (strata_control/qwen4_move.py: the picture reader comes from the "
                         "engine package of this shape)", wert, form=form_fehlt)
-            elif not Path(wert).exists():
+            elif not Path(ziel).exists():
                 punkt("vision", "fehler", language.t("helper.check.path_gone",
                                                      values={"flag": grund}), wert,
                       **_pfad_suchfelder(wert, memo, orte))
