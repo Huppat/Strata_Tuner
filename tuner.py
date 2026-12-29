@@ -47,7 +47,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.57"
+FASSUNG = "0.1.58"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -1810,11 +1810,12 @@ def model_pfade(name: str, *, bestaetigt: bool) -> dict:
     return bericht
 
 
-def _heilung_ohne_download(name: str, *, detailliert: bool = False) -> list[str]:
+def _heilung_ohne_download(name: str) -> list[str]:
     """Was der Tuner ohne jeden Download selbst richten kann (29.12.2026, Benutzer: die Katze
-    beißt sich in den Schwanz — die Prüfung soll heilen, bevor sie meldet, und der Umzug die
-    Pack-Verweise mitnehmen): Pfade auf die wahren Orte stellen und die Pack-Verweise für
-    diesen Rechner neu bauen. Gibt die Meldungen über jede Heilung zurück."""
+    beißt sich in den Schwanz — die Prüfung soll heilen, bevor sie meldet; und: hier lädt nie
+    etwas aus dem Netz). Pfade der Configs auf die wahren Orte stellen, und die toten
+    Referenzen der Paket-Metadaten mit derselben Karte umschreiben — kein Strata-Lauf, kein
+    Setup, kein Download. Gibt die Meldungen über jede Heilung zurück."""
     meldungen: list[str] = []
     memo: dict[str, Any] = {}
     plan = strata_io.pfad_wiederherstellung(name, suche=memo)
@@ -1822,68 +1823,33 @@ def _heilung_ohne_download(name: str, *, detailliert: bool = False) -> list[str]
         angewandt = strata_io.pfad_anwenden(name, suche=memo)
         meldungen.append(language.t("helper.repair.pfade",
                                     values={"zahl": int(angewandt.get("geaendert") or 0)}))
-    packs = strata_io.pack_ausstaende(name)
-    if not packs:
-        return meldungen
-    gguf = strata_io._modell_ordner(name)
-    info = reparat_info(name)
-    luecken = bool(strata_io.pfad_pruefung(name)["fehlend"])
-    for ordner, fehlen in packs.items():
-        if luecken:
-            if detailliert:
-                meldungen.append(language.t("helper.repair.pack_luecke"))
-            continue
-        if not gguf:
-            if detailliert:
-                meldungen.append(language.t("helper.repair.pack_ohne_datei",
-                                            values={"ordner": ordner}))
-            continue
-        if not info:
-            if detailliert:
-                meldungen.append(language.t("helper.repair.pack_ohne_bau"))
-            continue
-        zahl, texte = strata_io.pack_neubau(ordner, gguf,
-                                            str(info["familie"]), str(info["modell"]))
-        if zahl != 0:
-            # diese Familie hat kein prepare-pack: der Setup-Lauf baut das Pack aus den
-            # Dateien auf der Platte — aber NUR, wenn die Tabelle für diesen Bau keine
-            # einzige Lücke nennt, denn genau die würde der Setup-Lauf aus dem Netz laden
-            # (29.12.2026, Benutzer: „da ist irgendwas am Runterladen, ohne mich zu
-            # fragen" — diese Helferin lädt nie; die Tabelle ist die Richtschnur)
-            luecke = True
-            try:
-                vergleich = tabelle.abgleich(tabelle.laden(str(info["familie"])),
-                                             str(info["modell"]),
-                                             [str(Path(str(gguf)).parent)])
-                luecke = bool((vergleich.get("fehlt") or []))
-            except Exception:                        # noqa: BLE001 - ohne Tabelle nie sicher
-                luecke = True
-            if not luecke:
-                zahl, texte = strata_io.setup_ordner_einrichten(str(info["familie"]),
-                                                                str(info["modell"]), gguf)
-        if zahl == 0:
-            meldungen.append(language.t("helper.repair.pack_neu",
-                                        values={"zahl": len(fehlen), "ordner": ordner}))
-        elif detailliert:
-            meldungen.append(language.t("helper.repair.pack_fehler",
-                                        values={"ordner": ordner, "text": texte}))
+    umbau = strata_io.pack_pfade_heilen(name)
+    for ordner, tau in umbau.items():
+        meldungen.append(language.t("helper.repair.pack_pfade",
+                                    values={"zahl": len(tau), "ordner": ordner}))
     return meldungen
 
 
 def model_reparatur(name: str) -> dict:
     """Der Reparatiren-Kopf eines Modells, ohne Download: Pin-Pfade, die dieser Rechner nicht
     kennt, werden auf die Orte umgeschrieben, an denen die Dateien wirklich liegen (jede Config
-    behält ihre Vorher-Kopie), und Pakete, deren Metadaten von einem anderen System stammen,
-    werden für dieses System neu gebaut. Echte Lücken — Dateien, die nirgends zu finden sind —
-    bleiben zurück und melden, dass der Download sie holt; gestartet wird danach nie."""
+    behält ihre Vorher-Kopie), und die toten Referenzen der Paket-Metadaten werden mit derselben
+    Karte umgeschrieben — kein Strata-Lauf, kein Setup, nie ein Download. Echte Lücken — Dateien,
+    die nirgends zu finden sind — bleiben zurück und melden, dass der Download sie holt;
+    gestartet wird danach nie."""
     if not name:
         return {"fehler": language.t("helper.model_name_missing")}
-    meldungen = _heilung_ohne_download(name, detailliert=True)
+    meldungen = _heilung_ohne_download(name)
     status = 0
     rest = strata_io.pfad_pruefung(name)
     if rest.get("fehlend"):
         meldungen.append(language.t("helper.repair.download_noetig",
                                     values={"zahl": len(rest["fehlend"])}))
+        status = status or 1
+    if rest.get("packs"):
+        zahl = sum(len(v) for v in rest["packs"].values())
+        meldungen.append(language.t("helper.repair.pack_offen",
+                                    values={"zahl": zahl}))
         status = status or 1
     models_refresh()
     return {"ok": not status, "status": status, "meldungen": meldungen}

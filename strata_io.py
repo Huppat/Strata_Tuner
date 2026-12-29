@@ -4150,14 +4150,24 @@ def _dateien_eines_modells(name: str) -> list[Path]:
     return dateien
 
 
+#: Flags whose value is a file the engine WRITES while serving — never a required input. The
+#: tuner must not count them as missing (29.12.2026, user: the running model was reported as
+#: "1 path missing" because the engine only writes the expert profile there while serving).
+SCHREIBT_FLAGS: tuple[str, ...] = ("--expert-profile-save",)
+
+
 def _pfad_stellen(data: dict[str, Any]) -> list[str]:
     """Jeder Pfad-Wert, den eine Config-Datei nennt: die Werte der Argument-Listen (args und
     user_args), das Tokenizer-Feld und die Felder des Bildprogramms — der Reihe nach, jedes
-    nur einmal."""
+    nur einmal. Werte von Schreib-Flags (SCHREIBT_FLAGS) bleiben draußen: die Engine legt sie
+    beim Dienen selbst an, sind also nie eine fehlende Eingabe."""
     werte: list[str] = []
     for schüssel in ("args", "user_args"):
-        for token in (data.get(schüssel) or []):
+        folgen = data.get(schüssel) or []
+        for lauf, token in enumerate(folgen):
             text = str(token)
+            if lauf and str(folgen[lauf - 1]) in SCHREIBT_FLAGS:
+                continue                        # Wert eines Schreib-Flags: die Engine schreibt ihn
             if ("/" in text or "\\" in text) and not text.startswith("--") and text not in werte:
                 werte.append(text)
     for schüssel in ("tokenizer", "exe", "cwd", "model", "pack", "mtp", "qwen4_mtp",
@@ -4423,6 +4433,73 @@ def pack_ausstaende(name: str) -> dict[str, list[str]]:
         if fehlt:
             stand[ordner] = fehlt
     return stand
+
+
+def pack_pfade_heilen(name: str) -> dict[str, dict[str, str]]:
+    """Die toten Referenzen der Paket-Metadaten auf die Orte umschreiben, an denen die Dateien
+    wirklich liegen — JSON lesen, den Pfad-String ersetzen, zurückschreiben, und nur wenn das
+    Ergebnis noch gültiges JSON ist. Kein Download, kein Strata-Lauf: der Pfad ist ein Zeiger,
+    und der Inhalts-Digest in .strata-prepared.json bleibt gültig (die Datei ist nur umgezogen).
+    Die neue Stelle kommt erst aus den eigenen Configs des Modells (billig, kein Plattensuch-
+    lauf); erst wenn keine Config die Datei nennt, sucht der Teure. Gibt {Paketordner: {alt:
+    neu}} zurück — nur Referenzen, deren Datei wirklich gefunden wurde; der Rest bleibt stehen
+    und wird als echte Lücke gemeldet (29.12.2026, Benutzer: diese Helferin lädt nie)."""
+    # Billige Quelle: die eigenen Configs des Modells nennen seine Dateien an ihren wahren Orten.
+    karte: dict[str, list[str]] = {}
+    for p in _dateien_eines_modells(name):
+        data = _load(p)
+        if not data:
+            continue
+        for wert in _pfad_werte(data):
+            if Path(str(wert)).is_file():
+                karte.setdefault(Path(str(wert)).name, []).append(str(wert))
+    bau_ordner = str(Path(_modell_ordner(name))) if _modell_ordner(name) else ""
+    umbau: dict[str, dict[str, str]] = {}
+    memo: dict[str, Any] = {}
+    orten = pfad_such_wurzeln()
+    for ordner, fehlen in pack_ausstaende(name).items():
+        basis = Path(str(ordner))
+        if not basis.is_dir():
+            continue
+        for alt in fehlen:
+            alt = str(alt)
+            kandidaten = karte.get(Path(alt).name) or []
+            neu = ""
+            if len(kandidaten) == 1:
+                neu = kandidaten[0]
+            elif len(kandidaten) > 1:
+                # gleicher Name in mehreren Ordnern: der Bauordner dieses Modells gewinnt
+                im_bau = [k for k in kandidaten if str(Path(k).parent) == bau_ordner]
+                if len(im_bau) == 1:
+                    neu = im_bau[0]
+            if not neu:
+                # keine Config nennt die Datei — die teure Plattensuche, nur dieser Fall
+                felder = _pfad_suchfelder(alt, memo, orten)
+                neu = str(felder.get("gefunden") or "")
+                if not neu and felder.get("kandidaten"):
+                    neu = _summen_auswahl(name, alt, [str(k) for k in felder["kandidaten"]])
+            if not neu or neu == alt or not Path(str(neu)).is_file():
+                continue                        # echte Lücke: stehen lassen, melden, nie laden
+            alt_q = json.dumps(alt)
+            neu_q = json.dumps(str(neu))
+            for json_datei in sorted(basis.glob("*.json")):
+                try:
+                    text = json_datei.read_text(encoding="utf-8")
+                except (OSError, ValueError):
+                    continue
+                if alt_q not in text:
+                    continue
+                neu_text = text.replace(alt_q, neu_q)
+                try:
+                    json.loads(neu_text)        # Fangnetz: kaputtes JSON nie zurückschreiben
+                except ValueError:
+                    continue
+                try:
+                    json_datei.write_text(neu_text, encoding="utf-8")
+                except OSError:
+                    continue
+            umbau.setdefault(str(ordner), {})[alt] = str(neu)
+    return umbau
 
 
 def _modell_ordner(name: str) -> str:

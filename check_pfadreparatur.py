@@ -156,7 +156,8 @@ def fehlende() -> None:
         daten = {
             "model_name": "qwen-test", "_datei": "test.json",
             "args": ["--native", str(da), "--pack", str(ordner),
-                     "--expert-cache", str(grund / "cache/exp.bin")],
+                     "--expert-cache", str(grund / "cache/exp.bin"),
+                     "--expert-profile-save", str(grund / "schreibt-neu.bin")],
             "user_args": ["--draft-model", str(fehlend)],
             "tokenizer": str(token),
             "vision": {"exe": str(grund / "engine/strata-vision"),
@@ -170,6 +171,14 @@ def fehlende() -> None:
             erwartet = {str(fehlend), str(ordner), str(token), str(bild)}
             if set(datensatz.get("fehlende_pfade") or []) != erwartet:
                 fund(f"Fehlende Pfade sind nicht vollständig: {datensatz}")
+            # Das Schreib-Ziel von --expert-profile-save schreibt die Engine beim Dienen selbst:
+            # es ist nie eine fehlende Eingabe (29.12.2026, Benutzer: ein laufendes Modell meldete
+            # „1 path missing", weil dort erst die Expert-Profile hinge schreibt).
+            schreibt = str(grund / "schreibt-neu.bin")
+            if schreibt in (datensatz.get("fehlende_pfade") or []):
+                fund(f"Das Schreib-Ziel der Engine zählt als fehlende Eingabe: {datensatz}")
+            if schreibt in (datensatz.get("alle_pfade") or []):
+                fund(f"Das Schreib-Ziel der Engine zählt als Modelldatei: {datensatz}")
             if str(da) not in (datensatz.get("alle_pfade") or []):
                 fund(f"Vorhandene Pfade fehlen in alle_pfade: {datensatz}")
             if any("engine" in p or "alte-arbeit" in p or "cache" in p
@@ -186,6 +195,44 @@ def pfad_berichtigung() -> int:
         print(f"check_pfadreparatur: {FEHLER} Fund(e)")
         return 1
     print("check_pfadreparatur in Ordnung: Suche, Plan und Umschreiben passen")
+    return 0
+def pack_heilung() -> int:
+    """Die toten Referenzen der Paket-Metadaten werden auf den wahren Ort der Datei umgeschrieben
+    — über die eigene Config des Modells (billig, kein Plattensuch-Lauf), und das JSON bleibt
+    gültig (29.12.2026)."""
+    with tempfile.TemporaryDirectory() as o:
+        w = Path(o)
+        pack_dir = w / "packs" / "p"
+        pack_dir.mkdir(parents=True)
+        dead = w / "alt" / "xx.gguf"                        # tote Referenz: nirgends zu finden
+        (pack_dir / "compat.json").write_text(json.dumps({"source": str(dead)}), encoding="utf-8")
+        bau = w / "bau"
+        bau.mkdir()
+        echt = bau / "xx.gguf"                              # gleicher Name, wahrer Ort
+        echt.write_text("x", encoding="utf-8")
+        cfg = w / "cfg.json"
+        cfg.write_text(json.dumps({"args": ["--pack", str(pack_dir), "--native", str(echt)]}),
+                       encoding="utf-8")
+        grund_dateien = strata_io._dateien_eines_modells
+        grund_wurzeln = strata_io.pfad_such_wurzeln
+        strata_io._dateien_eines_modells = lambda name: [cfg] if name == "p" else []
+        strata_io.pfad_such_wurzeln = lambda: [w]           # die Suche hätte hier nur nachschauen
+        try:
+            umbau = strata_io.pack_pfade_heilen("p")
+            if umbau.get(str(pack_dir), {}).get(str(dead)) != str(echt):
+                fund(f"pack_pfade_heilen setzt die Referenz falsch: {umbau}")
+            text = (pack_dir / "compat.json").read_text(encoding="utf-8")
+            if str(dead) in text or str(echt) not in text:
+                fund(f"das Pack-JSON wurde nicht auf den wahren Ort geschrieben: {text}")
+            try:
+                json.loads(text)
+            except ValueError:
+                fund("das umgeschriebene Pack-JSON ist kaputt")
+            if strata_io.pack_ausstaende("p"):
+                fund("nach der Heilung bleiben alte Pack-Referenzen stehen")
+        finally:
+            strata_io._dateien_eines_modells = grund_dateien
+            strata_io.pfad_such_wurzeln = grund_wurzeln
     return 0
 def laufwerk_und_metadaten() -> int:
     # 1. Die Mountpunkte: echte Geräte ja, Netze und Sondermüll nein, die Wurzel nie.
@@ -260,9 +307,10 @@ def laufwerk_und_metadaten() -> int:
             if not probe["packs"]:
                 fund("das fremde Paket bleibt in der Prüfung still")
 
-            # 5. Der Reparaturlauf: Pfade umschreiben, Paket neu bauen, Meldung stimmt.
-            #    Der prepare-Weg kennt die Familie nicht — der volle Setup-Lauf aus den
-            #    Dateien muss es richten.
+            # 5. Der Reparaturlauf ohne Download: tote Pack-Referenzen werden auf den wahren
+            #    Ort der Datei umgeschrieben. Ein Strata-Lauf (prepare oder setup) darf hier
+            #    nie starten — er würde Dateien aus dem Netz laden (29.12.2026, Benutzer:
+            #    „da ist irgendwas am Runterladen, ohne mich zu fragen").
             angwandt: dict = {}
 
             def pfad_anwenden(name, *, suche=None):
@@ -273,57 +321,58 @@ def laufwerk_und_metadaten() -> int:
             grund_neubau = strata_io.pack_neubau
             grund_setup = strata_io.setup_ordner_einrichten
             grund_ordner = strata_io._modell_ordner
+            grund_suchfelder = strata_io._pfad_suchfelder
+            grund_wurzeln = strata_io.pfad_such_wurzeln
+            grund_refresh = tuner.models_refresh
+            setup_lief: list = []
+            neubau_lief: list = []
             strata_io.pfad_anwenden = pfad_anwenden
             strata_io.pfad_wiederherstellung = lambda name, suche=None: [
                 {"datei": str(config), "alt": str(wurzel / "models" / "es-fehlt.gguf"),
                  "neu": str(heil / "da.gguf"), "art": "datei", "kandidaten": []}]
-            strata_io.pack_neubau = (lambda ordner, gguf, familie="", modell="",
-                                     timeout=14400: (2, "cannot prepare"))
-            strata_io.setup_ordner_einrichten = (lambda familie, modell, gguf,
-                                                 timeout=14400: (0, "fertig"))
+            # Startet ein Strata-Lauf doch, beißt der Prüfer zu — hier darf er nie laufen.
+            strata_io.pack_neubau = (lambda *a, **kw: neubau_lief.append(1) or (0, ""))
+            strata_io.setup_ordner_einrichten = (lambda *a, **kw: setup_lief.append(1) or (0, ""))
             strata_io._modell_ordner = lambda name: str(heil)
-            grund_refresh = tuner.models_refresh
-            grund_info = tuner.reparat_info
-            grund_abgleich = tuner.tabelle.abgleich
-            # die Tabelle nennt keine Lücke: der Setup-Aufbau des Packs ist sicher erlaubt
-            tuner.tabelle.abgleich = lambda daten, modell, ordner: {"fehlt": []}
+            # die Suche liefert einen kontrollierten Treffer: die echte Datei gleichen Namens
+            # steht im Unterordner.
+            strata_io.pfad_such_wurzeln = lambda: [wurzel]
+            strata_io._pfad_suchfelder = lambda pfad, memo, wurzeln: {
+                "gefunden": str(heil / "bau" / "es-fehlt.gguf"), "kandidaten": [], "eindeutig": True}
             tuner.models_refresh = lambda *a, **kw: None
-            tuner.reparat_info = lambda name: {"familie": "qwen", "modell": "IQ3_S"}
             try:
+                (heil / "bau").mkdir(exist_ok=True)
+                (heil / "bau" / "es-fehlt.gguf").write_text("echter-ort", encoding="utf-8")
                 bericht = tuner.model_reparatur("test")
                 if angwandt.get("name") != "test":
                     fund("die Pfadkorrektur läuft nicht")
-                if not any("rebuilt for this machine" in m for m in bericht["meldungen"]):
-                    fund(f"der Paketneubau fehlt in der Meldung: {bericht['meldungen']}")
-                # 5b. nennt die Tabelle aber eine Lücke, darf der Setup-Aufbau nie laufen —
-                # er würde die fehlenden Dateien aus dem Netz laden (29.12.2026, Benutzer)
-                tuner.tabelle.abgleich = lambda daten, modell, ordner: {
-                    "fehlt": [{"name": "es-fehlt.txt", "bytes": 5_000_000_000}]}
-                setup_lief = []
-                strata_io.setup_ordner_einrichten = (lambda familie, modell, gguf,
-                                                     timeout=14400: setup_lief.append(1) or (0, ""))
-                bericht5 = tuner.model_reparatur("test")
-                if setup_lief:
-                    fund("bei Tabellenlücken baut der Setup-Lauf das Pack — Download-Gefahr")
-                if not any("could not be rebuilt" in m for m in bericht5["meldungen"]):
-                    fund(f"der fehlende Paketneubau mit Lücke bleibt ungemeldet: "
-                         f"{bericht5['meldungen']}")
-                tuner.tabelle.abgleich = lambda daten, modell, ordner: {"fehlt": []}
-                # 6. Echte Lücke: kein Paketneubau, kein Download — der Knopf meldet ihn nur.
+                if setup_lief or neubau_lief:
+                    fund("der Reparaturlauf hat einen Strata-Lauf gestartet — Download-Gefahr")
+                if not any("now points to where the files really stand" in m
+                           for m in bericht["meldungen"]):
+                    fund(f"die Pack-Verweis-Heilung fehlt in der Meldung: {bericht['meldungen']}")
+                if str(heil / "bau" / "es-fehlt.gguf") not in (
+                        pack / "compat-bf16.json").read_text(encoding="utf-8"):
+                    fund("das Pack-JSON wurde nicht auf den wahren Ort umgeschrieben")
+                if strata_io.pack_ausstaende("test"):
+                    fund("nach der Heilung bleiben alte Pack-Referenzen stehen")
+                # 6. Echte Lücke: Config-Pin auf eine Datei, die nirgends steht — gemeldet,
+                #    nie heruntergeladen.
                 bericht2 = tuner.model_reparatur("test2")
+                if setup_lief or neubau_lief:
+                    fund("der Reparaturlauf einer echten Lücke startet einen Strata-Lauf — "
+                         "Download-Gefahr")
                 if not any("truly missing" in m for m in bericht2["meldungen"]):
                     fund(f"die echte Lücke bleibt ungemeldet: {bericht2['meldungen']}")
-                if any("pack rebuilt" in m for m in bericht2["meldungen"]):
-                    fund("bei fehlenden Dateien wird das Paket trotzdem neu gebaut")
             finally:
-                tuner.tabelle.abgleich = grund_abgleich
                 strata_io.pfad_anwenden = grund_anwenden
                 strata_io.pfad_wiederherstellung = grund_plan
                 strata_io.pack_neubau = grund_neubau
                 strata_io.setup_ordner_einrichten = grund_setup
                 strata_io._modell_ordner = grund_ordner
+                strata_io._pfad_suchfelder = grund_suchfelder
+                strata_io.pfad_such_wurzeln = grund_wurzeln
                 tuner.models_refresh = grund_refresh
-                tuner.reparat_info = grund_info
         finally:
             strata_io._dateien_eines_modells = grund
 
@@ -335,7 +384,7 @@ def main() -> int:
     # Die Stuecke setzen globale Pfade auf Tempordner; das echte Haus bleibt danach erhalten.
     komponenten_vorher = strata_io.KOMPONENTEN
     terminal_vorher = strata_io.TERMINAL_ROOT
-    for lauf in (pfad_berichtigung, laufwerk_und_metadaten):
+    for lauf in (pfad_berichtigung, pack_heilung, laufwerk_und_metadaten):
         lauf()
     strata_io.KOMPONENTEN = komponenten_vorher
     strata_io.TERMINAL_ROOT = terminal_vorher
