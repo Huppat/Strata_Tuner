@@ -872,6 +872,53 @@ def _tabelle_ordner_note(familie: str, modell: str, gguf_dir: str) -> str:
     return "\n".join(zeilen)
 
 
+def nach_install_pruefung(familie: str, modell: str, notify) -> None:
+    """Nach gelungener Installation die eigene Kontrolle (29.12.2026, Benutzer: erst
+    installieren, dann schauen, ob eine Config vorliegt — und ob sie die Mindest-
+    voraussetzungen der Engine hält; wenn nicht, wird sie gesetzt). Abgelehnte Zahlen
+    werden auf die bewährten Werte gestellt, Flag-Dopplungen gelöst und die Datei
+    zurückgeschrieben; jede Regelmeldung steht im Installationsprotokoll. Eine Config
+    fehlt: gemeldet, sie entsteht erst mit dem ersten Start."""
+    name = f"{str(familie)}-{str(modell).lower()}"
+    dateien: list[str] = []
+    try:
+        configs = list(strata_io.RUN_FOLDER.glob("*.json")) + \
+            list(strata_io.INSTALL_FOLDER.glob("strata-*.json"))
+    except OSError:
+        configs = []
+    for cfg in configs:
+        try:
+            daten = strata_io.read_config(cfg)
+        except (OSError, ValueError):
+            continue
+        model = str(daten.get("model_name") or "").lower()
+        if model == name or cfg.stem.removeprefix("strata-").lower() == name:
+            dateien.append(str(cfg))
+    if not dateien:
+        notify(language.t("helper.install_pruefung_ohne"))
+        return
+    for pfad in dateien:
+        try:
+            daten = strata_io.read_config(pfad)
+            meldungen = strata_io.heal_dopplungen(daten) + strata_io.heal_grenzen(daten)
+            if meldungen:
+                strata_io.write_config(daten)
+                for zeile in meldungen:
+                    notify(zeile)
+            stand = strata_io.start_check(pfad)
+            regeln = [f for f in stand.get("prüfung") or []
+                      if f.get("art") in ("regeln", "flags")
+                      and f.get("befund") in ("fehler", "warnung")]
+            for fund in regeln:
+                notify(language.t("helper.install_pruefung_fund",
+                                  values={"datei": Path(pfad).name,
+                                          "text": str(fund.get("text") or "")}))
+            if not meldungen and not regeln:
+                notify(language.t("helper.install_pruefung_ok", values={"datei": Path(pfad).name}))
+        except (OSError, ValueError):
+            continue
+
+
 def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: str = "") -> None:
     """Den Einstands-Lauf beim Terminal mitlesen: jede Zeile ins Protokoll, die Prozentzahl in
     den Fortschritt. Strata schreibt seinen Download-Fortschritt mit \r — im Textmodus werden
@@ -951,6 +998,10 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
             INSTALL["status"] = 0
             INSTALL["meldung"] = language.t("helper.install_done", values={"titel": INSTALL["titel"]})
             models_refresh()
+            try:
+                nach_install_pruefung(familie, modell, notify)
+            except Exception as exc:  # noqa: BLE001 - die Nachkontrolle soll die Installation aufhalten nicht
+                notify(language.t("helper.install_pruefung_fehler", values={"exc": exc}))
         else:
             INSTALL["status"] = status
             INSTALL["meldung"] = language.t("helper.install_failed", values={"zahl": status})

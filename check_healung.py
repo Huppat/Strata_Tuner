@@ -222,15 +222,16 @@ def heilungsregeln() -> int:
             fund("startskript: eine unveränderte Datei wurde neu geschrieben")
 
         # 9. heal_grenzen: --kv-resident zwischen 1 und 20479 steht unter der Engine-Grenze
-        # und muß auf 20480 rücken — in args, user_args und beiden Schnappschüssen.
+        # und muß auf das bewährte 32768 rücken (29.12.2026, Benutzer: KV-Cache hochsetzen) —
+        # in args, user_args und beiden Schnappschüssen.
         daten = {"args": ["--kv-resident", "4096", "--max-context", "131072"],
                  "user_args": ["--kv-resident", "16384"],
                  "args_written": ["--kv-resident", "4096"]}
         meld = strata_io.heal_grenzen(daten)
-        if " ".join(daten["args"]) != "--kv-resident 20480 --max-context 131072":
+        if " ".join(daten["args"]) != "--kv-resident 32768 --max-context 131072":
             fund(f"heal_grenzen: args: {daten['args']}")
-        if daten["user_args"] != ["--kv-resident", "20480"] or \
-                daten["args_written"] != ["--kv-resident", "20480"]:
+        if daten["user_args"] != ["--kv-resident", "32768"] or \
+                daten["args_written"] != ["--kv-resident", "32768"]:
             fund(f"heal_grenzen: user_args/Schnappschuß: {daten['user_args']} {daten['args_written']}")
         if not meld:
             fund("heal_grenzen: Meldung fehlt")

@@ -1804,7 +1804,7 @@ START_GRENZEN: tuple[dict[str, Any], ...] = (
     {
         "flag": "--kv-resident",
         "prüfung": lambda value: value > 0 and value < 20480,
-        "heilung": lambda value: 20480,
+        "heilung": lambda value: 32768,
         "text": "--kv-resident takes 0 or at least 20480 cells",
         "quelle": "--help of engine 0.1.94 and of the q4_lite builds 0.1.89 and 0.1.93 on the "
                   "mounted install (read 25.12.2026): '--kv-resident N ... (min 20480)'; this "
@@ -1824,7 +1824,9 @@ def heal_grenzen(data: dict[str, Any]) -> list[str]:
     """Zahlen, die die Engine an ihrer Stelle nicht annimmt, auf den erlaubten Wert stellen.
 
     Zu jeder Grenze in START_GRENZEN steht die `heilung`: Sie macht aus dem abgelehnten Wert
-    den kleinsten erlaubten, und die Prüfung ruft danach nicht mehr den Startabbruch hervor.
+    den bewährten — bei `--kv-resident` seit 29.12.2026 das 32768, mit dem alle andern Configs
+    dieses Rechners dienen (die Engine nimmt 0 oder ab 20480; der kleinste erlaubte Wert 20480
+    war zu knapp gemessen, Benutzer: „den KV-Cache für alle Qwen-Modelle hochsetzen“).
     Am 27.12.2026 schrieb der Q8-Lauf `--kv-resident 4096` (und die Steuerung vorher 16384),
     obwohl die Engine 0 oder ab 20480 nimmt — das Modell ließ sich nicht starten. Die Werte
     bleiben in allen vier Arg-Listen konsistent, damit Control den Snapshot nicht als vom

@@ -10,7 +10,15 @@
    },
    "environment": {},
    "familien": [
-    "flash-next"
+    "coder",
+    "flash-next",
+    "gyro",
+    "nvfp4",
+    "qwen",
+    "qwen36",
+    "qwen4-35b-a3b",
+    "swift",
+    "unsloth"
    ],
    "backends": [
     "cuda",
