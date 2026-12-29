@@ -284,6 +284,9 @@ def laufwerk_und_metadaten() -> int:
             strata_io._modell_ordner = lambda name: str(heil)
             grund_refresh = tuner.models_refresh
             grund_info = tuner.reparat_info
+            grund_abgleich = tuner.tabelle.abgleich
+            # die Tabelle nennt keine Lücke: der Setup-Aufbau des Packs ist sicher erlaubt
+            tuner.tabelle.abgleich = lambda daten, modell, ordner: {"fehlt": []}
             tuner.models_refresh = lambda *a, **kw: None
             tuner.reparat_info = lambda name: {"familie": "qwen", "modell": "IQ3_S"}
             try:
@@ -292,6 +295,20 @@ def laufwerk_und_metadaten() -> int:
                     fund("die Pfadkorrektur läuft nicht")
                 if not any("rebuilt for this machine" in m for m in bericht["meldungen"]):
                     fund(f"der Paketneubau fehlt in der Meldung: {bericht['meldungen']}")
+                # 5b. nennt die Tabelle aber eine Lücke, darf der Setup-Aufbau nie laufen —
+                # er würde die fehlenden Dateien aus dem Netz laden (29.12.2026, Benutzer)
+                tuner.tabelle.abgleich = lambda daten, modell, ordner: {
+                    "fehlt": [{"name": "es-fehlt.txt", "bytes": 5_000_000_000}]}
+                setup_lief = []
+                strata_io.setup_ordner_einrichten = (lambda familie, modell, gguf,
+                                                     timeout=14400: setup_lief.append(1) or (0, ""))
+                bericht5 = tuner.model_reparatur("test")
+                if setup_lief:
+                    fund("bei Tabellenlücken baut der Setup-Lauf das Pack — Download-Gefahr")
+                if not any("could not be rebuilt" in m for m in bericht5["meldungen"]):
+                    fund(f"der fehlende Paketneubau mit Lücke bleibt ungemeldet: "
+                         f"{bericht5['meldungen']}")
+                tuner.tabelle.abgleich = lambda daten, modell, ordner: {"fehlt": []}
                 # 6. Echte Lücke: kein Paketneubau, kein Download — der Knopf meldet ihn nur.
                 bericht2 = tuner.model_reparatur("test2")
                 if not any("truly missing" in m for m in bericht2["meldungen"]):
@@ -299,6 +316,7 @@ def laufwerk_und_metadaten() -> int:
                 if any("pack rebuilt" in m for m in bericht2["meldungen"]):
                     fund("bei fehlenden Dateien wird das Paket trotzdem neu gebaut")
             finally:
+                tuner.tabelle.abgleich = grund_abgleich
                 strata_io.pfad_anwenden = grund_anwenden
                 strata_io.pfad_wiederherstellung = grund_plan
                 strata_io.pack_neubau = grund_neubau

@@ -198,8 +198,8 @@ function pauseButtonRender(running, paused) {
 }
 
 async function modelStart(family, build, title) {
-  const confirmation = window.confirm(t("ui.install.ask_no_size", { titel: title }));
-  if (!confirmation) return;
+  // the caller asks first — with the size from the table or the menu, never this blind one
+  // (29.12.2026, user: pressing Repair said "its size is not in the menu" and asked twice)
   try {
     await ask("/api/models/install", { method: "POST",
       body: JSON.stringify({ familie: family, modell: build }) });
@@ -1124,7 +1124,9 @@ function defektCard(report) {
       repair.textContent = t("ui.defekt.repair");
       repair.disabled = running;
       repair.addEventListener("click", async () => {
-        if (!window.confirm(t("ui.defekt.ask", { name: entry.modellname }))) return;
+        const groessen = entry.fehl_bytes
+          ? "\n\n" + t("ui.defekt.ask_download", { download: gb(entry.fehl_bytes) }) : "";
+        if (!window.confirm(t("ui.defekt.ask", { name: entry.modellname }) + groessen)) return;
         await modelStart(entry.reparat.familie, entry.reparat.modell, entry.modellname);
       });
       buttons.appendChild(repair);

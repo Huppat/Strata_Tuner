@@ -47,7 +47,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.56"
+FASSUNG = "0.1.57"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -633,8 +633,22 @@ def models_state() -> dict:
             reparierbar = None
             if zuordnung and str(zuordnung.get("weg") or "") in ("strata", "strata_name"):
                 reparierbar = {"familie": zuordnung["familie"], "modell": zuordnung["modell"]}
+            fehl_bytes = 0
+            if reparierbar:
+                # die Rückfrage des Reparatiren-Kopfs nennt die Download-Größe (29.12.2026,
+                # Benutzer: „will der was runterladen und sagt mir nicht, wie groß")
+                try:
+                    orte = list(dict.fromkeys(str(Path(str(p)).parent)
+                                              for p in datensatz.get("pfade") or []))
+                    vergleich = tabelle.abgleich(tabelle.laden(str(reparierbar["familie"])),
+                                                 str(reparierbar["modell"]), orte)
+                    fehl_bytes = sum(int(f.get("bytes") or 0)
+                                     for f in vergleich.get("fehlt") or [])
+                except Exception:                    # noqa: BLE001 - ohne Größe trotzdem heilbar
+                    fehl_bytes = 0
             defekte.append({"modellname": name, "groessen": datensatz.get("gesamt_bytes"),
                             "gruende": gruende, "teile": teile, "reparat": reparierbar,
+                            "fehl_bytes": fehl_bytes,
                             "pfad_reparat": bool(packs) or bool(datensatz.get("fehlend"))})
     andere = []
     for datensatz in installiert:
@@ -1673,6 +1687,13 @@ def check_model(name: str) -> dict:
     Platte hergibt, was die .done-Marker an Prüfummen melden)."""
     if not name:
         return {"fehler": language.t("helper.model_name_missing")}
+    # die Prüfung heilt selbst, bevor sie meldet (29.12.2026, Benutzer: die Katze beißt sich
+    # in den Schwanz — jede Prüfung betet tote Pfade und fremde Pack-Verweise, die sie selbst
+    # richten kann; gemeldet wird danach nur noch, was echte Lücken sind)
+    try:
+        _heilung_ohne_download(name)
+    except Exception:                                # noqa: BLE001 - die Karte prüft weiter
+        pass
     bericht = strata_io.model_start_check(name)
     reparat = reparat_info(name)
     if reparat:
@@ -1759,6 +1780,15 @@ def model_layout(aktion: str) -> dict:
     menue = models_menu_cached()
     if aktion == "ausfuehren":
         bericht = strata_io.layout_ausfuehren(_LAYOUTPLAN)
+        # nach dem Umzug heilt der Lauf auch die Pack-Verweise (29.12.2026, Benutzer: die
+        # Modellseite meldete weiter „Pack zeigt auf fremde Pfade”, weil nur die Configs
+        # folgten, die Packs aber nicht gebaut wurden)
+        for name in list(_LAYOUTPLAN.get("modelle") or []):
+            try:
+                for meldung in _heilung_ohne_download(str(name)):
+                    bericht.setdefault("meldungen", []).append(meldung)
+            except Exception:                        # noqa: BLE001 - der Umzug bleibt gelten
+                pass
         models_refresh()
         return bericht
     _LAYOUTPLAN.clear()
@@ -1780,6 +1810,66 @@ def model_pfade(name: str, *, bestaetigt: bool) -> dict:
     return bericht
 
 
+def _heilung_ohne_download(name: str, *, detailliert: bool = False) -> list[str]:
+    """Was der Tuner ohne jeden Download selbst richten kann (29.12.2026, Benutzer: die Katze
+    beißt sich in den Schwanz — die Prüfung soll heilen, bevor sie meldet, und der Umzug die
+    Pack-Verweise mitnehmen): Pfade auf die wahren Orte stellen und die Pack-Verweise für
+    diesen Rechner neu bauen. Gibt die Meldungen über jede Heilung zurück."""
+    meldungen: list[str] = []
+    memo: dict[str, Any] = {}
+    plan = strata_io.pfad_wiederherstellung(name, suche=memo)
+    if plan:
+        angewandt = strata_io.pfad_anwenden(name, suche=memo)
+        meldungen.append(language.t("helper.repair.pfade",
+                                    values={"zahl": int(angewandt.get("geaendert") or 0)}))
+    packs = strata_io.pack_ausstaende(name)
+    if not packs:
+        return meldungen
+    gguf = strata_io._modell_ordner(name)
+    info = reparat_info(name)
+    luecken = bool(strata_io.pfad_pruefung(name)["fehlend"])
+    for ordner, fehlen in packs.items():
+        if luecken:
+            if detailliert:
+                meldungen.append(language.t("helper.repair.pack_luecke"))
+            continue
+        if not gguf:
+            if detailliert:
+                meldungen.append(language.t("helper.repair.pack_ohne_datei",
+                                            values={"ordner": ordner}))
+            continue
+        if not info:
+            if detailliert:
+                meldungen.append(language.t("helper.repair.pack_ohne_bau"))
+            continue
+        zahl, texte = strata_io.pack_neubau(ordner, gguf,
+                                            str(info["familie"]), str(info["modell"]))
+        if zahl != 0:
+            # diese Familie hat kein prepare-pack: der Setup-Lauf baut das Pack aus den
+            # Dateien auf der Platte — aber NUR, wenn die Tabelle für diesen Bau keine
+            # einzige Lücke nennt, denn genau die würde der Setup-Lauf aus dem Netz laden
+            # (29.12.2026, Benutzer: „da ist irgendwas am Runterladen, ohne mich zu
+            # fragen" — diese Helferin lädt nie; die Tabelle ist die Richtschnur)
+            luecke = True
+            try:
+                vergleich = tabelle.abgleich(tabelle.laden(str(info["familie"])),
+                                             str(info["modell"]),
+                                             [str(Path(str(gguf)).parent)])
+                luecke = bool((vergleich.get("fehlt") or []))
+            except Exception:                        # noqa: BLE001 - ohne Tabelle nie sicher
+                luecke = True
+            if not luecke:
+                zahl, texte = strata_io.setup_ordner_einrichten(str(info["familie"]),
+                                                                str(info["modell"]), gguf)
+        if zahl == 0:
+            meldungen.append(language.t("helper.repair.pack_neu",
+                                        values={"zahl": len(fehlen), "ordner": ordner}))
+        elif detailliert:
+            meldungen.append(language.t("helper.repair.pack_fehler",
+                                        values={"ordner": ordner, "text": texte}))
+    return meldungen
+
+
 def model_reparatur(name: str) -> dict:
     """Der Reparatiren-Kopf eines Modells, ohne Download: Pin-Pfade, die dieser Rechner nicht
     kennt, werden auf die Orte umgeschrieben, an denen die Dateien wirklich liegen (jede Config
@@ -1788,47 +1878,8 @@ def model_reparatur(name: str) -> dict:
     bleiben zurück und melden, dass der Download sie holt; gestartet wird danach nie."""
     if not name:
         return {"fehler": language.t("helper.model_name_missing")}
-    meldungen: list[str] = []
-    memo: dict[str, Any] = {}
-    plan = strata_io.pfad_wiederherstellung(name, suche=memo)
-    if plan:
-        angewandt = strata_io.pfad_anwenden(name, suche=memo)
-        meldungen.append(language.t("helper.repair.pfade",
-                                    values={"zahl": int(angewandt.get("geaendert") or 0)}))
+    meldungen = _heilung_ohne_download(name, detailliert=True)
     status = 0
-    packs = strata_io.pack_ausstaende(name)
-    if packs:
-        gguf = strata_io._modell_ordner(name)
-        info = reparat_info(name)
-        luecken = bool(strata_io.pfad_pruefung(name)["fehlend"])
-        for ordner, fehlen in packs.items():
-            if luecken:
-                meldungen.append(language.t("helper.repair.pack_luecke"))
-                status = 1
-                continue
-            if not gguf:
-                meldungen.append(language.t("helper.repair.pack_ohne_datei",
-                                            values={"ordner": ordner}))
-                status = 1
-                continue
-            if not info:
-                meldungen.append(language.t("helper.repair.pack_ohne_bau"))
-                status = 1
-                continue
-            zahl, texte = strata_io.pack_neubau(ordner, gguf,
-                                                str(info["familie"]), str(info["modell"]))
-            if zahl != 0:
-                # this family has no prepare-pack: the full setup from the files re-validates
-                # the model and rebuilds the pack — without a download while files are intact
-                zahl, texte = strata_io.setup_ordner_einrichten(str(info["familie"]),
-                                                                str(info["modell"]), gguf)
-            if zahl == 0:
-                meldungen.append(language.t("helper.repair.pack_neu",
-                                            values={"zahl": len(fehlen), "ordner": ordner}))
-            else:
-                status = status or zahl
-                meldungen.append(language.t("helper.repair.pack_fehler",
-                                            values={"ordner": ordner, "text": texte}))
     rest = strata_io.pfad_pruefung(name)
     if rest.get("fehlend"):
         meldungen.append(language.t("helper.repair.download_noetig",
