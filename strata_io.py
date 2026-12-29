@@ -4699,18 +4699,35 @@ def _ist_sicht(fonds: list[dict[str, Any]], menue: dict[str, Any]) -> bool:
                for f in fonds)
 
 
+def _tabelle_gemeinsam(familie: str, dateipfad: str) -> bool:
+    """Fuehrt die Tabelle den Dateinamen als gemeinsam ueber alle Bauten der Familie
+    (`gemeinsam`-Liste)? Dann gehoert das Beiwerk in den Familienordner — dorthin lädt es
+    auch Stratae eigener Download (29.12.2026, Benutzer: dasselbe Vision-File für mehrere
+    Modelle soll nicht hin und her moven)."""
+    such = str(dateipfad).rsplit("/", 1)[-1].rsplit("\\", 1)[-1].lower()
+    daten = tabelle.laden(familie) if familie else {}
+    return any(str(satz.get("name") or "").rsplit("/", 1)[-1].rsplit("\\", 1)[-1].lower() == such
+               for satz in (daten.get("gemeinsam") or []))
+
+
 def _beeiwerk_ziel_ordner(aux_pfad: str, familie: str,
                           familien_ordner: dict[str, str],
-                          zuege: list[dict[str, Any]] | None = None) -> tuple[str | None, str]:
+                          zuege: list[dict[str, Any]] | None = None) -> tuple[str | None, list[str]]:
     """Wohin ein Beiwerk (Datei oder Ordner) zieht: neben das Modell, das in einer Config auf
     es zeigt (28.12.2026: `mtp-rt-blk40` der ukisai Config), sonst der Familienordner. Kein
-    Ziel, wenn beides fehlt. Dazu der Modellname der verweisenden Config (leer, wenn keine
-    verweist) — nach dem Umzug muß genau diese Config auf den neuen Ort geheilt werden.
-    Zieht das Modell in diesem Plan um, gilt sein Zielordner — nicht der alte Ort."""
+    Ziel, wenn beides fehlt. Dazu die Modellnamen aller verweisenden Configs (leere Liste,
+    wenn keine verweist) — nach dem Umzug muß genau diese Config auf den neuen Ort geheilt
+    werden. Zieht das Modell in diesem Plan um, gilt sein Zielordner — nicht der alte Ort.
+
+    Ein Beiwerk, das sich mehrere Modelle teilen, bleibt im Familienordner (29.12.2026,
+    Benutzer): Stratae eigener Download legt das gemeinsame mmproj dorthin, und die Engine
+    liest es ohnehin am festgeschriebenen Pfad. Auch die Tabelle entscheidet: fuehrt sie den
+    Dateinamen in der `gemeinsam`-Liste der Familie, gehört er zu allen Bauten der Familie."""
     try:
         configs = list(RUN_FOLDER.glob("*.json")) + list(INSTALL_FOLDER.glob("*.json"))
     except OSError:
         configs = []
+    verweise: dict[str, str] = {}
     for cfg in configs:
         try:
             data = json.loads(cfg.read_text(encoding="utf-8"))
@@ -4729,15 +4746,29 @@ def _beeiwerk_ziel_ordner(aux_pfad: str, familie: str,
         modell = str(data.get("model_name") or cfg.stem.removeprefix("strata-"))
         for weg in alle_wege:
             if weg.endswith((".gguf", ".strata")) and Path(weg).is_file() and weg != aux_pfad:
-                ziel = next((str(z["nach"]) for z in (zuege or [])
-                             if str(Path(str(z["nach"])).name).lower()
-                             == str(Path(weg).name).lower()
-                             and Path(str(z["von"])) == Path(weg)), "")
-                if ziel:      # the model moves in this plan: the sidecar follows its target
-                    return str(Path(ziel).parent), modell
-                return str(Path(weg).parent), modell
-        break
-    return familien_ordner.get(familie), ""
+                verweise.setdefault(modell, weg)
+                break
+    if not verweise:
+        return familien_ordner.get(familie), []
+    if len(verweise) > 1 or _tabelle_gemeinsam(familie, aux_pfad):
+        ordner = str(Path(aux_pfad).parent)
+        name = Path(ordner).name.lower()
+        if familie and name.endswith("-" + str(familie).lower()) \
+                and name != str(familie).lower():
+            # es steht schon in einem Hersteller-Familienordner seiner Familie: es bleibt
+            # stehen — sonst zöge ein Lauf es in den Ordner eines andern Herstellers und
+            # der nächste Lauf zurück (das eigentliche Pingpong). Ein schlichter
+            # Familienordner ohne Herstellerwort ist der alte Mischordner: er wird sortiert.
+            return ordner, []
+        return familien_ordner.get(familie), sorted(verweise)
+    modell, weg = next(iter(verweise.items()))
+    ziel = next((str(z["nach"]) for z in (zuege or [])
+                 if str(Path(str(z["nach"])).name).lower()
+                 == str(Path(weg).name).lower()
+                 and Path(str(z["von"])) == Path(weg)), "")
+    if ziel:      # the model moves in this plan: the sidecar follows its target
+        return str(Path(ziel).parent), [modell]
+    return str(Path(weg).parent), [modell]
 
 
 def _sidecar_bau_ordner(datei: Path, grund: Path, menue: dict[str, Any],
@@ -5122,8 +5153,8 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                     uebersprungen.append({"ordner": ort, "grund": "no sorted family folder",
                                           "familie": ziel_familie})
                 continue
-            if verweiser:            # the config that shows at this sidecar must be healed
-                betroffen.add(verweiser)
+            if verweiser:            # every config that shows this sidecar must be healed
+                betroffen.update(verweiser)
             ziel_pfad = str(Path(ziel_ordner) / datei.name)
             if ziel_pfad == str(datei):              # already next to its model
                 continue

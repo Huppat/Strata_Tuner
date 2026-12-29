@@ -10,6 +10,7 @@ Auftakt: python3 check_layout.py
 """
 from __future__ import annotations
 
+import json
 import tempfile
 from pathlib import Path
 
@@ -240,6 +241,104 @@ def main() -> int:
         plan = strata_io.layout_plan([str(grund)], MENUE)
         if plan["zuege"]:
             fund(f"sortierter Ordner wird erneut umgezogen: {plan['zuege']}")
+
+    # 5. (29.12.2026, Benutzer: dasselbe Vision-File für mehrere Modelle) zwei Configs
+    # zeigen auf dasselbe mmproj im Mischordner: es zieht in den Familienordner — nie in
+    # einen Bau-Ordner — und beide verweisenden Configs werden geheilt.
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus) / "models"
+        gemischt = grund / "qwen4-35b-a3b"
+        gemischt.mkdir(parents=True)
+        for name in ("Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+                     "Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf",
+                     "Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf",
+                     "trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf",
+                     "mmproj-BF16.gguf"):
+            (gemischt / name).write_bytes(b"x" * 2_000_000)
+        launch = Path(haus) / "launch"
+        install = Path(haus) / "install"
+        launch.mkdir()
+        install.mkdir()
+        mm = str(gemischt / "mmproj-BF16.gguf")
+        (launch / "ukisai-gsq-rco-iq3_s-256k.json").write_text(json.dumps({
+            "model_name": "qwen4-35b-a3b-ukisai-gsq-rco-iq3_s",
+            "model": str(gemischt / "trunk40-UkisAI-GSQ-RCO-IQ3_S.gguf"),
+            "vision": {"exe": str(Path(haus) / "strata-vision"), "mmproj": mm}},
+            ensure_ascii=False), encoding="utf-8")
+        (install / "strata-qwen4-35b-a3b-ud-q8_k_xl.json").write_text(json.dumps({
+            "model_name": "qwen4-35b-a3b-ud-q8_k_xl",
+            "model": str(gemischt / "Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf"),
+            "vision": {"exe": str(Path(haus) / "strata-vision"), "mmproj": mm}},
+            ensure_ascii=False), encoding="utf-8")
+        alt_run, alt_inst = strata_io.RUN_FOLDER, strata_io.INSTALL_FOLDER
+        strata_io.RUN_FOLDER, strata_io.INSTALL_FOLDER = launch, install
+        try:
+            plan = strata_io.layout_plan([str(grund)], MENUE)
+            hilfs = {relativ(h["von"], grund): relativ(h["nach"], grund)
+                     for h in plan.get("hilfsdateien") or []}
+            if hilfs.get("qwen4-35b-a3b/mmproj-BF16.gguf") != \
+                    "unsloth-qwen4-35b-a3b/mmproj-BF16.gguf":
+                fund(f"das gemeinsame mmproj zieht nicht in den Familienordner: {hilfs}")
+            if any("mmproj" in str(z["nach"]) for z in plan["zuege"]):
+                fund("das mmproj wurde in einen Bau-Ordner gezogen")
+            modelle = set(plan.get("modelle") or [])
+            if not {"qwen4-35b-a3b-ukisai-gsq-rco-iq3_s",
+                    "qwen4-35b-a3b-ud-q8_k_xl"} <= modelle:
+                fund(f"nicht alle verweisenden Configs werden geheilt: {modelle}")
+            # 5a. die Tabelle entscheidet auch bei nur einem Verweiser: ihr gemeinsam-
+            # Eintrag hält das mmproj im Familienordner, der Bau-Ordner bleibt verschont
+            (install / "strata-qwen4-35b-a3b-ud-q8_k_xl.json").unlink()
+            plan = strata_io.layout_plan([str(grund)], MENUE)
+            hilfs = {relativ(h["von"], grund): relativ(h["nach"], grund)
+                     for h in plan.get("hilfsdateien") or []}
+            if hilfs.get("qwen4-35b-a3b/mmproj-BF16.gguf") != \
+                    "unsloth-qwen4-35b-a3b/mmproj-BF16.gguf":
+                fund(f"die Tabelle hält das mmproj nicht im Familienordner: {hilfs}")
+        finally:
+            strata_io.RUN_FOLDER, strata_io.INSTALL_FOLDER = alt_run, alt_inst
+
+    # 6. das geteilte mmproj steht schon in einem Familienordner: es bleibt stehen —
+    # egal in welchem Familienordner dieser Familie es steht (29.12.2026: das eigentliche
+    # Pingpong, sonst zöge es erst in den Ordner des andern Herstellers und zurück)
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus) / "models"
+        familie = grund / "ista-daslab-qwen4-35b-a3b"
+        (familie / "gsq-rco-iq3_s").mkdir(parents=True)
+        (familie / "gsq-rco-iq3_s" / "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf"
+         ).write_bytes(b"x" * 2_000_000)
+        (familie / "gsq-rco-iq3_s" / "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00002-of-00002.gguf"
+         ).write_bytes(b"x" * 2_000_000)
+        (familie / "mmproj-BF16.gguf").write_bytes(b"x" * 2_000_000)
+        (grund / "unsloth-qwen4-35b-a3b" / "ud-q8_k_xl").mkdir(parents=True)
+        for zahl in ("00001", "00002"):
+            (grund / "unsloth-qwen4-35b-a3b" / "ud-q8_k_xl"
+             / f"Qwen4-35B-A3B-UD-Q8_K_XL-{zahl}-of-00002.gguf").write_bytes(b"x" * 2_000_000)
+        launch = Path(haus) / "launch"
+        install = Path(haus) / "install"
+        launch.mkdir()
+        install.mkdir()
+        mm = str(familie / "mmproj-BF16.gguf")
+        (launch / "ukisai-gsq-rco-iq3_s-256k.json").write_text(json.dumps({
+            "model_name": "qwen4-35b-a3b-ukisai-gsq-rco-iq3_s",
+            "model": str(familie / "gsq-rco-iq3_s"
+                         / "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf"),
+            "vision": {"exe": str(Path(haus) / "strata-vision"), "mmproj": mm}},
+            ensure_ascii=False), encoding="utf-8")
+        (install / "strata-qwen4-35b-a3b-ud-q8_k_xl.json").write_text(json.dumps({
+            "model_name": "qwen4-35b-a3b-ud-q8_k_xl",
+            "model": str(grund / "unsloth-qwen4-35b-a3b" / "ud-q8_k_xl"
+                         / "Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf"),
+            "vision": {"exe": str(Path(haus) / "strata-vision"), "mmproj": mm}},
+            ensure_ascii=False), encoding="utf-8")
+        alt_run, alt_inst = strata_io.RUN_FOLDER, strata_io.INSTALL_FOLDER
+        strata_io.RUN_FOLDER, strata_io.INSTALL_FOLDER = launch, install
+        try:
+            plan = strata_io.layout_plan([str(grund)], MENUE)
+            if any("mmproj" in str(h["von"]) for h in plan.get("hilfsdateien") or []):
+                fund(f"das geteilte mmproj zieht aus dem Familienordner: "
+                     f"{plan['hilfsdateien']}")
+        finally:
+            strata_io.RUN_FOLDER, strata_io.INSTALL_FOLDER = alt_run, alt_inst
 
     print(f"Fehler: {FEHLER}")
     return FEHLER
