@@ -28,7 +28,7 @@
       "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
      },
      {
-      "art": "scherb",
+      "art": "beiwerk",
       "bytes": 39556,
       "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
       "name": "tensor-allocation/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.rco-allocation.txt",
@@ -54,7 +54,7 @@
       "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
      },
      {
-      "art": "scherb",
+      "art": "beiwerk",
       "bytes": 39368,
       "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
       "name": "tensor-allocation/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.rco-allocation.txt",
@@ -80,7 +80,7 @@
       "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
      },
      {
-      "art": "scherb",
+      "art": "beiwerk",
       "bytes": 39445,
       "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
       "name": "tensor-allocation/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.rco-allocation.txt",
@@ -106,7 +106,7 @@
       "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"
      },
      {
-      "art": "scherb",
+      "art": "beiwerk",
       "bytes": 39062,
       "hf": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
       "name": "tensor-allocation/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.rco-allocation.txt",
