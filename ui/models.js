@@ -326,7 +326,8 @@ function modelCheckShow(report) {
     item.className = "check-fehler";
     item.textContent = t("helper.check.tabelle_fehlt");
     const value = document.createElement("code");
-    value.textContent = fehlt.hf ? fehlt.name + " — " + fehlt.hf : fehlt.name;
+    value.textContent = (fehlt.hf ? fehlt.name + " — " + fehlt.hf : fehlt.name)
+                        + (fehlt.bytes ? " · " + gb(fehlt.bytes) : "");
     item.append(value);
     line.append(item);
     field.append(line);
@@ -356,6 +357,7 @@ function modelCheckShow(report) {
         ? t("helper.check.tabelle_tempo", { datei: angebot.name })
         : t("helper.check.tabelle_angbot", { datei: angebot.name });
       if (angebot.hf) item.textContent += " — " + angebot.hf;
+      if (angebot.bytes) item.textContent += " · " + gb(angebot.bytes);
       line.append(item);
     }
     field.append(line);
@@ -470,7 +472,13 @@ function checkActions(report) {
     button.className = "primary";
     button.textContent = t(missing ? "ui.defekt.repair" : "ui.model.setup");
     button.addEventListener("click", async () => {
-      if (!window.confirm(t("ui.defekt.ask", { name: report.modell }))) return;
+      // the table knows the sizes: say what the repair would download (29.12.2026, user:
+      // you never know whether it pulls 10 or 90 GB the moment you are asked)
+      const fehlBytes = ((report.tabelle || {}).fehlt || [])
+        .reduce((sum, f) => sum + (f.bytes || 0), 0);
+      const sizeText = fehlBytes
+        ? "\n\n" + t("ui.defekt.ask_download", { download: gb(fehlBytes) }) : "";
+      if (!window.confirm(t("ui.defekt.ask", { name: report.modell }) + sizeText)) return;
       await modelStart(report.reparat.familie, report.reparat.modell, report.modell);
     });
     wrap.append(button);

@@ -2585,6 +2585,17 @@ def update_evaluate(answer: str) -> dict[str, Any]:
     except ValueError as exc:
         return {"fehler": f"die Update-Auskunft ist kein JSON: {exc}", "komponenten": [],
                 "aktualisiert_notwendig": False, "modell_laeuft": False, "control": {}}
+    if data.get("ok") is False:                 # Strata meldet Fehler im JSON (Status 7: noch
+        err = data.get("error") or {}           # läuft einander) — der Grund gehört in die Karte
+        grund = str(err.get("message") or "")
+        if err.get("code") == 7 or "already running" in grund:
+            grund = language.t("helper.update_busy")
+        elif not grund:
+            grund = language.t("helper.update_no_reason")
+        return {"fehler": grund, "komponenten": [], "aktualisiert_notwendig": False,
+                "modell_laeuft": False, "control": {}, "feed": "",
+                "engine": {"status": "", "installiert": "", "angeboten": "", "plattform": "",
+                           "karte": "", "download_bytes": 0}}
     components = []
     for entry in data.get("shape_engines") or []:
         components.append({
