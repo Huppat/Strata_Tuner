@@ -31,7 +31,10 @@ REPOSITORY = "Huppat/Strata_Tuner"
 ARCHIVE_URL = f"https://github.com/{REPOSITORY}/archive/refs/heads/main.zip"
 APP_FOLDER = "strata-tuner"
 DESKTOP_NAME = "strata-tuner.desktop"
-EXCLUDED_FOLDERS = {".git", "__pycache__", "tmp", "data", "daten", "laeufe", "sessions"}
+EXCLUDED_FOLDERS = {".git", "__pycache__", "tmp", "daten", "laeufe", "sessions"}
+#: data/ is package data (inventur.json, optionen-*.json) and ships with the package:
+#: a machine without a source checkout can only keep the flag knowledge when the full
+#: inventory arrives with the update and `keep_the_old_bestand` merges onto it.
 #: Helfer-eigene Laufzeitdateien: Protokoll and the pid marker stay in the source tree and never
 #: move into a package — an update would otherwise overwrite the protocol of the running helper.
 EXCLUDED_FILES = {"strata-tuner.log", "strata-tuner.pid"}

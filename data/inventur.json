@@ -1,0 +1,7152 @@
+{
+ "dsv41": {
+  "--cpu-threads": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1217,
+    1217
+   ]
+  },
+  "--dspark": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "draft verified (--dspark-conf 0); DS4_ROUND_LOG=file gets a line a round (segment name, drafts, accepted, confidences).",
+   "source_lines": [
+    1226,
+    1227
+   ]
+  },
+  "--dspark-block": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1236,
+    1236
+   ]
+  },
+  "--dspark-conf": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "draft verified (--dspark-conf 0); DS4_ROUND_LOG=file gets a line a round (segment name, drafts, accepted, confidences).",
+   "source_lines": [
+    1231,
+    1231
+   ]
+  },
+  "--dspark-gguf": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+  },
+  "--dump-image": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "the vision tower alone: a picture's span rows (BF16 [rows][dim]) into --dump-image",
+   "source_lines": [
+    1246,
+    1246
+   ]
+  },
+  "--dump-logits": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "maya-ds4 --pack ... --ids ... --dump-logits out.f32                every position's logits (the oracle's check)",
+   "source_lines": [
+    1264,
+    1264
+   ]
+  },
+  "--encode-image": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1245,
+    1245
+   ]
+  },
+  "--engram": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+  },
+  "--eos": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py",
+   "source_lines": [
+    1224,
+    1224
+   ]
+  },
+  "--expert-profile": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "profile (--expert-profile FILE, counts a layer and expert) and DS4_TRACE collect the routing.  The profile is saved",
+   "source_lines": [
+    1218,
+    1218
+   ]
+  },
+  "--experts": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1232,
+    1233
+   ]
+  },
+  "--gpus": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py",
+   "source_lines": [
+    1212,
+    1213
+   ]
+  },
+  "--help": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1272
+   ]
+  },
+  "--ids": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "maya-ds4 --pack <model>/maya-ds4 --ids 0,128803,... --n 16          greedy tokens after the ids",
+   "source_lines": [
+    1261,
+    1261
+   ]
+  },
+  "--images": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "--images: a GENI file's pictures, for the prompt's spans",
+   "source_lines": [
+    1244,
+    1244
+   ]
+  },
+  "--layer-split": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "the server's (this engine balances its own split)",
+   "source_lines": [
+    1271,
+    1271
+   ]
+  },
+  "--max-context": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py",
+   "source_lines": [
+    1214,
+    1214
+   ]
+  },
+  "--mmap-experts": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1241,
+    1242
+   ]
+  },
+  "--mmproj": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+  },
+  "--model": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+  },
+  "--n": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "maya-ds4 --pack <model>/maya-ds4 --ids 0,128803,... --n 16          greedy tokens after the ids",
+   "source_lines": [
+    1262,
+    1262
+   ]
+  },
+  "--no-expert-cache": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1225
+   ]
+  },
+  "--pack": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "maya-ds4 --pack <model>/maya-ds4 --ids 0,128803,... --n 16          greedy tokens after the ids",
+   "source_lines": [
+    1211,
+    1211
+   ]
+  },
+  "--pack-info": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1270
+   ]
+  },
+  "--parallel": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+  },
+  "--prefill-chunk": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1238,
+    1238
+   ]
+  },
+  "--profile-run": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "--profile-run IDS.json: every segment is fed through the model from a fresh state (no logits); the engine's expert",
+   "source_lines": [
+    1267,
+    1267
+   ]
+  },
+  "--prompt-cache-spread": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "control 0.1.96: every shape-engine adapter strips it (serve/dsv41_kind.py:142, ling32_kind.py:252, hy4_kind.py:175, nemochonk_kind.py:472, inkling_kind.py:348, muse_kind.py:86) - a Flash-Next-era flag these engines reject"
+  },
+  "--reserve-mib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1215,
+    1215
+   ]
+  },
+  "--score": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "--score IDS.json --score-out RUN.tsv: every segment of a tools/quant_quality.py ids file (name + ids) is read through",
+   "source_lines": [
+    1265,
+    1265
+   ]
+  },
+  "--score-out": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "--score IDS.json --score-out RUN.tsv: every segment of a tools/quant_quality.py ids file (name + ids) is read through",
+   "source_lines": [
+    1266,
+    1266
+   ]
+  },
+  "--seed": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1253,
+    1253
+   ]
+  },
+  "--serve": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "maya-ds4 --pack ... --serve                                       Maya's engine protocol on stdin / stdout",
+   "source_lines": [
+    1269
+   ]
+  },
+  "--size": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1247,
+    1248
+   ]
+  },
+  "--spec-eval": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "--spec-eval IDS.json --n N: each segment is a prompt: fed from reset, then N greedy tokens decoded with the drafter, every",
+   "source_lines": [
+    1268,
+    1268
+   ]
+  },
+  "--ssd-cache": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1219,
+    1219
+   ]
+  },
+  "--ssd-policy": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1220,
+    1221
+   ]
+  },
+  "--temperature": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1252,
+    1252
+   ]
+  },
+  "--threads": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1239,
+    1239
+   ]
+  },
+  "--tp": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1237,
+    1237
+   ]
+  },
+  "--verbose": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1254
+   ]
+  },
+  "--version": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1257
+   ]
+  },
+  "--vision": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py",
+   "source_lines": [
+    1240,
+    1240
+   ]
+  },
+  "--vision-lazy": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+  },
+  "--vision-mode": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+  },
+  "--vision-resident": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+  },
+  "--vram-experts": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    1216,
+    1216
+   ]
+  },
+  "--window": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "every 10 segments.  --window sets the chunk (a chunked prompt path above 16).",
+   "source_lines": [
+    1263,
+    1263
+   ]
+  }
+ },
+ "engines": [
+  {
+   "build": "0.1.94-linux-x86_64-cuda-cuda13",
+   "family": "",
+   "help_flags": [
+    "--adapt-async",
+    "--adapt-min-gain",
+    "--aux-cpus",
+    "--batch",
+    "--batch-groups",
+    "--batch-mtp",
+    "--check-logits",
+    "--control-vector-layer-range",
+    "--control-vector-scaled",
+    "--conversation-cache-mib",
+    "--conversation-cache-min-free-mib",
+    "--conversation-cache-min-tokens",
+    "--conversation-cache-park-gain",
+    "--conversation-cache-rewind-keep",
+    "--conversation-cache-slots",
+    "--conversation-cache-swap-block-mib",
+    "--coupled-draft",
+    "--cpu-oracle-q8-0",
+    "--cvec-dir",
+    "--cvec-mode",
+    "--deterministic",
+    "--draft",
+    "--draft-cap",
+    "--draft-conf",
+    "--draft-fallback",
+    "--draft-tap",
+    "--dump-halves",
+    "--dump-layers",
+    "--dump-logits",
+    "--dump-mixed",
+    "--dump-residual",
+    "--dump-routing",
+    "--embd-gguf",
+    "--expert-cache",
+    "--expert-cache-cpu-order",
+    "--expert-cache-device1",
+    "--expert-cache-device2",
+    "--expert-cache-device3",
+    "--expert-cache-per-layer",
+    "--expert-cache-remote-placement",
+    "--expert-profile",
+    "--expert-profile-save",
+    "--gpu",
+    "--gpu-only-full",
+    "--gpu-stages",
+    "--gr-fp32-activations",
+    "--gr-native-mmvf",
+    "--graph-only",
+    "--greedy",
+    "--host-core",
+    "--keep-canonical",
+    "--kv",
+    "--kv-grow",
+    "--kv-resident",
+    "--logits-stride",
+    "--lookup-chain",
+    "--lookup-chain-min",
+    "--lookup-max-t",
+    "--lookup-sizes",
+    "--max-context",
+    "--max-new",
+    "--memory-limit-mib",
+    "--mmap-experts",
+    "--mtp-draft-vocab",
+    "--mtp-hnorm",
+    "--mtp-max-t",
+    "--mtp-q4",
+    "--native",
+    "--native-bf16",
+    "--native-bf16-extra",
+    "--native-dense-gguf",
+    "--native-flash-attn-short",
+    "--native-gdn",
+    "--native-head-gguf",
+    "--native-moe-combine",
+    "--native-ple-key",
+    "--native-ple-postops",
+    "--native-qsa",
+    "--native-qsa-indexer",
+    "--native-rope",
+    "--native-router",
+    "--no-capture",
+    "--no-coupled-draft",
+    "--no-fused-gr",
+    "--no-hit-poke",
+    "--no-host-worker",
+    "--no-ple",
+    "--no-ple-prefetch",
+    "--no-pool",
+    "--no-token-graph",
+    "--no-trim-stage-weights",
+    "--pack",
+    "--peer-adapt-swaps",
+    "--peer-device",
+    "--peer-prefill-rows",
+    "--peer-reserve-mib",
+    "--peer-slots",
+    "--pipeline-windows",
+    "--ple-delay-us",
+    "--ple-gguf",
+    "--ple-inflight",
+    "--ple-io",
+    "--ple-row-cache",
+    "--ple-sync-submit",
+    "--pool-affinity",
+    "--pool-cores",
+    "--pool-tasks",
+    "--pool-workers",
+    "--prefill",
+    "--prefill-head-alias",
+    "--prefill-pipe",
+    "--prefill-yield-tokens",
+    "--prompt-cache",
+    "--prompt-cache-every",
+    "--prompt-cache-spread",
+    "--prompt-cache-tail",
+    "--ram-keep-gib",
+    "--remote-expert-opt",
+    "--resident-cpu-experts",
+    "--resident-experts",
+    "--rope-freq-base",
+    "--rope-freq-scale",
+    "--rope-scale",
+    "--rope-scaling",
+    "--seed",
+    "--session-min-free-mib",
+    "--session-save-reclaim",
+    "--shared-expert-arena",
+    "--shared-late",
+    "--short-read",
+    "--spec",
+    "--spec-follow",
+    "--spec-long-ctx",
+    "--spec-min-p",
+    "--stage-timing",
+    "--stats",
+    "--stream-token",
+    "--suffix-draft",
+    "--sync-every-layer",
+    "--tail-role-token",
+    "--tokens",
+    "--tokens-file",
+    "--top-k",
+    "--trim-stage-weights",
+    "--turn-token",
+    "--vision",
+    "--vram-elastic",
+    "--vram-reserve-later-mib",
+    "--vram-reserve-mib",
+    "--window-hashes",
+    "--yarn-ext-factor",
+    "--yarn-orig-ctx"
+   ],
+   "help_lines": 314,
+   "help_returncode": 0,
+   "help_truncated": false,
+   "path": "~/.local/share/strata/components/engine/0.1.94-linux-x86_64-cuda-cuda13/strata"
+  },
+  {
+   "build": "0.1.93-linux-x86_64-cuda-cuda13",
+   "family": "",
+   "help_flags": [
+    "--adapt-async",
+    "--adapt-min-gain",
+    "--aux-cpus",
+    "--batch",
+    "--batch-groups",
+    "--batch-mtp",
+    "--check-logits",
+    "--control-vector-layer-range",
+    "--control-vector-scaled",
+    "--conversation-cache-mib",
+    "--conversation-cache-min-free-mib",
+    "--conversation-cache-min-tokens",
+    "--conversation-cache-park-gain",
+    "--conversation-cache-rewind-keep",
+    "--conversation-cache-slots",
+    "--conversation-cache-swap-block-mib",
+    "--coupled-draft",
+    "--cpu-oracle-q8-0",
+    "--cvec-dir",
+    "--cvec-mode",
+    "--deterministic",
+    "--draft",
+    "--draft-cap",
+    "--draft-conf",
+    "--draft-fallback",
+    "--draft-tap",
+    "--dump-halves",
+    "--dump-layers",
+    "--dump-logits",
+    "--dump-mixed",
+    "--dump-residual",
+    "--dump-routing",
+    "--embd-gguf",
+    "--expert-cache",
+    "--expert-cache-cpu-order",
+    "--expert-cache-device1",
+    "--expert-cache-device2",
+    "--expert-cache-device3",
+    "--expert-cache-per-layer",
+    "--expert-cache-remote-placement",
+    "--expert-profile",
+    "--expert-profile-save",
+    "--gpu",
+    "--gpu-only-full",
+    "--gpu-stages",
+    "--gr-fp32-activations",
+    "--gr-native-mmvf",
+    "--graph-only",
+    "--greedy",
+    "--host-core",
+    "--keep-canonical",
+    "--kv",
+    "--kv-grow",
+    "--kv-resident",
+    "--logits-stride",
+    "--lookup-chain",
+    "--lookup-chain-min",
+    "--lookup-max-t",
+    "--lookup-sizes",
+    "--max-context",
+    "--max-new",
+    "--memory-limit-mib",
+    "--mmap-experts",
+    "--mtp-draft-vocab",
+    "--mtp-hnorm",
+    "--mtp-max-t",
+    "--mtp-q4",
+    "--native",
+    "--native-bf16",
+    "--native-bf16-extra",
+    "--native-dense-gguf",
+    "--native-flash-attn-short",
+    "--native-gdn",
+    "--native-head-gguf",
+    "--native-moe-combine",
+    "--native-ple-key",
+    "--native-ple-postops",
+    "--native-qsa",
+    "--native-qsa-indexer",
+    "--native-rope",
+    "--native-router",
+    "--no-capture",
+    "--no-coupled-draft",
+    "--no-fused-gr",
+    "--no-hit-poke",
+    "--no-host-worker",
+    "--no-ple",
+    "--no-ple-prefetch",
+    "--no-pool",
+    "--no-token-graph",
+    "--no-trim-stage-weights",
+    "--pack",
+    "--peer-adapt-swaps",
+    "--peer-device",
+    "--peer-prefill-rows",
+    "--peer-reserve-mib",
+    "--peer-slots",
+    "--pipeline-windows",
+    "--ple-delay-us",
+    "--ple-gguf",
+    "--ple-inflight",
+    "--ple-io",
+    "--ple-row-cache",
+    "--ple-sync-submit",
+    "--pool-affinity",
+    "--pool-cores",
+    "--pool-tasks",
+    "--pool-workers",
+    "--prefill",
+    "--prefill-head-alias",
+    "--prefill-pipe",
+    "--prefill-yield-tokens",
+    "--prompt-cache",
+    "--prompt-cache-every",
+    "--prompt-cache-spread",
+    "--prompt-cache-tail",
+    "--ram-keep-gib",
+    "--remote-expert-opt",
+    "--resident-cpu-experts",
+    "--resident-experts",
+    "--rope-freq-base",
+    "--rope-freq-scale",
+    "--rope-scale",
+    "--rope-scaling",
+    "--seed",
+    "--session-min-free-mib",
+    "--session-save-reclaim",
+    "--shared-expert-arena",
+    "--shared-late",
+    "--short-read",
+    "--spec",
+    "--spec-follow",
+    "--spec-long-ctx",
+    "--spec-min-p",
+    "--stage-timing",
+    "--stats",
+    "--stream-token",
+    "--suffix-draft",
+    "--sync-every-layer",
+    "--tail-role-token",
+    "--tokens",
+    "--tokens-file",
+    "--top-k",
+    "--trim-stage-weights",
+    "--turn-token",
+    "--vision",
+    "--vram-elastic",
+    "--window-hashes",
+    "--yarn-ext-factor",
+    "--yarn-orig-ctx"
+   ],
+   "help_lines": 310,
+   "help_returncode": 0,
+   "help_truncated": false,
+   "path": "~/.local/share/strata/components/engine/0.1.93-linux-x86_64-cuda-cuda13/strata"
+  },
+  {
+   "build": "0.1.94-linux-x86_64-cuda-cuda13",
+   "family": "qwen4",
+   "help_flags": [
+    "--adapt-async",
+    "--adapt-min-gain",
+    "--aux-cpus",
+    "--batch",
+    "--batch-groups",
+    "--batch-mtp",
+    "--check-logits",
+    "--control-vector-layer-range",
+    "--control-vector-scaled",
+    "--conversation-cache-mib",
+    "--conversation-cache-min-free-mib",
+    "--conversation-cache-min-tokens",
+    "--conversation-cache-park-gain",
+    "--conversation-cache-rewind-keep",
+    "--conversation-cache-slots",
+    "--conversation-cache-swap-block-mib",
+    "--coupled-draft",
+    "--cpu-oracle-q8-0",
+    "--cvec-dir",
+    "--cvec-mode",
+    "--deterministic",
+    "--draft",
+    "--draft-cap",
+    "--draft-conf",
+    "--draft-fallback",
+    "--draft-tap",
+    "--dump-halves",
+    "--dump-layers",
+    "--dump-logits",
+    "--dump-mixed",
+    "--dump-residual",
+    "--dump-routing",
+    "--embd-gguf",
+    "--expert-cache",
+    "--expert-cache-cpu-order",
+    "--expert-cache-device1",
+    "--expert-cache-device2",
+    "--expert-cache-device3",
+    "--expert-cache-per-layer",
+    "--expert-cache-remote-placement",
+    "--expert-profile",
+    "--expert-profile-save",
+    "--gpu",
+    "--gpu-only-full",
+    "--gpu-stages",
+    "--gr-fp32-activations",
+    "--gr-native-mmvf",
+    "--graph-only",
+    "--greedy",
+    "--host-core",
+    "--keep-canonical",
+    "--kv",
+    "--kv-grow",
+    "--kv-resident",
+    "--logits-stride",
+    "--lookup-chain",
+    "--lookup-chain-min",
+    "--lookup-max-t",
+    "--lookup-sizes",
+    "--loop-adapter",
+    "--loop-cd-omega",
+    "--loop-cd-think-ids",
+    "--loop-cd-thinking",
+    "--loop-coda",
+    "--loop-passes",
+    "--max-context",
+    "--max-new",
+    "--memory-limit-mib",
+    "--mmap-experts",
+    "--mtp-draft-vocab",
+    "--mtp-hnorm",
+    "--mtp-max-t",
+    "--mtp-q4",
+    "--native",
+    "--native-bf16",
+    "--native-bf16-extra",
+    "--native-dense-gguf",
+    "--native-flash-attn-short",
+    "--native-gdn",
+    "--native-head-gguf",
+    "--native-moe-combine",
+    "--native-ple-key",
+    "--native-ple-postops",
+    "--native-qsa",
+    "--native-qsa-indexer",
+    "--native-rope",
+    "--native-router",
+    "--no-capture",
+    "--no-coupled-draft",
+    "--no-fused-gr",
+    "--no-hit-poke",
+    "--no-host-worker",
+    "--no-ple",
+    "--no-ple-prefetch",
+    "--no-pool",
+    "--no-token-graph",
+    "--no-trim-stage-weights",
+    "--pack",
+    "--peer-adapt-swaps",
+    "--peer-device",
+    "--peer-prefill-rows",
+    "--peer-reserve-mib",
+    "--peer-slots",
+    "--pipeline-windows",
+    "--ple-delay-us",
+    "--ple-gguf",
+    "--ple-inflight",
+    "--ple-io",
+    "--ple-row-cache",
+    "--ple-sync-submit",
+    "--pool-affinity",
+    "--pool-cores",
+    "--pool-tasks",
+    "--pool-workers",
+    "--prefill",
+    "--prefill-head-alias",
+    "--prefill-pipe",
+    "--prefill-yield-tokens",
+    "--prompt-cache",
+    "--prompt-cache-every",
+    "--prompt-cache-spread",
+    "--prompt-cache-tail",
+    "--ram-keep-gib",
+    "--remote-expert-opt",
+    "--resident-cpu-experts",
+    "--resident-experts",
+    "--rope-freq-base",
+    "--rope-freq-scale",
+    "--rope-scale",
+    "--rope-scaling",
+    "--seed",
+    "--session-min-free-mib",
+    "--session-save-reclaim",
+    "--shared-expert-arena",
+    "--shared-late",
+    "--short-read",
+    "--spec",
+    "--spec-follow",
+    "--spec-long-ctx",
+    "--spec-min-p",
+    "--stage-timing",
+    "--stats",
+    "--stream-token",
+    "--suffix-draft",
+    "--sync-every-layer",
+    "--tail-role-token",
+    "--tokens",
+    "--tokens-file",
+    "--top-k",
+    "--trim-stage-weights",
+    "--turn-token",
+    "--vision",
+    "--vram-elastic",
+    "--vram-reserve-later-mib",
+    "--vram-reserve-mib",
+    "--window-hashes",
+    "--yarn-ext-factor",
+    "--yarn-orig-ctx"
+   ],
+   "help_lines": 321,
+   "help_returncode": 0,
+   "help_truncated": false,
+   "path": "~/.local/share/strata/components/shapes/q4_lite/engine/0.1.94-linux-x86_64-cuda-cuda13/strata"
+  },
+  {
+   "build": "0.1.93-linux-x86_64-cuda-cuda13",
+   "family": "qwen4",
+   "help_flags": [
+    "--adapt-async",
+    "--adapt-min-gain",
+    "--aux-cpus",
+    "--batch",
+    "--batch-groups",
+    "--batch-mtp",
+    "--check-logits",
+    "--control-vector-layer-range",
+    "--control-vector-scaled",
+    "--conversation-cache-mib",
+    "--conversation-cache-min-free-mib",
+    "--conversation-cache-min-tokens",
+    "--conversation-cache-park-gain",
+    "--conversation-cache-rewind-keep",
+    "--conversation-cache-slots",
+    "--conversation-cache-swap-block-mib",
+    "--coupled-draft",
+    "--cpu-oracle-q8-0",
+    "--cvec-dir",
+    "--cvec-mode",
+    "--deterministic",
+    "--draft",
+    "--draft-cap",
+    "--draft-conf",
+    "--draft-fallback",
+    "--draft-tap",
+    "--dump-halves",
+    "--dump-layers",
+    "--dump-logits",
+    "--dump-mixed",
+    "--dump-residual",
+    "--dump-routing",
+    "--embd-gguf",
+    "--expert-cache",
+    "--expert-cache-cpu-order",
+    "--expert-cache-device1",
+    "--expert-cache-device2",
+    "--expert-cache-device3",
+    "--expert-cache-per-layer",
+    "--expert-cache-remote-placement",
+    "--expert-profile",
+    "--expert-profile-save",
+    "--gpu",
+    "--gpu-only-full",
+    "--gpu-stages",
+    "--gr-fp32-activations",
+    "--gr-native-mmvf",
+    "--graph-only",
+    "--greedy",
+    "--host-core",
+    "--keep-canonical",
+    "--kv",
+    "--kv-grow",
+    "--kv-resident",
+    "--logits-stride",
+    "--lookup-chain",
+    "--lookup-chain-min",
+    "--lookup-max-t",
+    "--lookup-sizes",
+    "--loop-adapter",
+    "--loop-cd-omega",
+    "--loop-cd-think-ids",
+    "--loop-cd-thinking",
+    "--loop-coda",
+    "--loop-passes",
+    "--max-context",
+    "--max-new",
+    "--memory-limit-mib",
+    "--mmap-experts",
+    "--mtp-draft-vocab",
+    "--mtp-hnorm",
+    "--mtp-max-t",
+    "--mtp-q4",
+    "--native",
+    "--native-bf16",
+    "--native-bf16-extra",
+    "--native-dense-gguf",
+    "--native-flash-attn-short",
+    "--native-gdn",
+    "--native-head-gguf",
+    "--native-moe-combine",
+    "--native-ple-key",
+    "--native-ple-postops",
+    "--native-qsa",
+    "--native-qsa-indexer",
+    "--native-rope",
+    "--native-router",
+    "--no-capture",
+    "--no-coupled-draft",
+    "--no-fused-gr",
+    "--no-hit-poke",
+    "--no-host-worker",
+    "--no-ple",
+    "--no-ple-prefetch",
+    "--no-pool",
+    "--no-token-graph",
+    "--no-trim-stage-weights",
+    "--pack",
+    "--peer-adapt-swaps",
+    "--peer-device",
+    "--peer-prefill-rows",
+    "--peer-reserve-mib",
+    "--peer-slots",
+    "--pipeline-windows",
+    "--ple-delay-us",
+    "--ple-gguf",
+    "--ple-inflight",
+    "--ple-io",
+    "--ple-row-cache",
+    "--ple-sync-submit",
+    "--pool-affinity",
+    "--pool-cores",
+    "--pool-tasks",
+    "--pool-workers",
+    "--prefill",
+    "--prefill-head-alias",
+    "--prefill-pipe",
+    "--prefill-yield-tokens",
+    "--prompt-cache",
+    "--prompt-cache-every",
+    "--prompt-cache-spread",
+    "--prompt-cache-tail",
+    "--ram-keep-gib",
+    "--remote-expert-opt",
+    "--resident-cpu-experts",
+    "--resident-experts",
+    "--rope-freq-base",
+    "--rope-freq-scale",
+    "--rope-scale",
+    "--rope-scaling",
+    "--seed",
+    "--session-min-free-mib",
+    "--session-save-reclaim",
+    "--shared-expert-arena",
+    "--shared-late",
+    "--short-read",
+    "--spec",
+    "--spec-follow",
+    "--spec-long-ctx",
+    "--spec-min-p",
+    "--stage-timing",
+    "--stats",
+    "--stream-token",
+    "--suffix-draft",
+    "--sync-every-layer",
+    "--tail-role-token",
+    "--tokens",
+    "--tokens-file",
+    "--top-k",
+    "--trim-stage-weights",
+    "--turn-token",
+    "--vision",
+    "--vram-elastic",
+    "--window-hashes",
+    "--yarn-ext-factor",
+    "--yarn-orig-ctx"
+   ],
+   "help_lines": 317,
+   "help_returncode": 0,
+   "help_truncated": false,
+   "path": "~/.local/share/strata/components/shapes/q4_lite/engine/0.1.93-linux-x86_64-cuda-cuda13/strata"
+  },
+  {
+   "build": "0.1.83-linux-x86_64-cuda-cuda13",
+   "family": "inkling2",
+   "help_flags": [
+    "--bench",
+    "--export-tokenizer",
+    "--fast-kernels",
+    "--info",
+    "--kld-eval",
+    "--kv",
+    "--kv-prealloc",
+    "--selfcheck",
+    "--serve",
+    "--turbo",
+    "--version"
+   ],
+   "help_lines": 13,
+   "help_returncode": 0,
+   "help_truncated": false,
+   "path": "~/.local/share/strata/components/shapes/inkling2/engine/0.1.83-linux-x86_64-cuda-cuda13/strata-inkling"
+  },
+  {
+   "build": "0.1.73-linux-x86_64-cuda-cuda13",
+   "family": "inkling2",
+   "help_flags": [
+    "--bench",
+    "--export-tokenizer",
+    "--fast-kernels",
+    "--info",
+    "--kld-eval",
+    "--kv",
+    "--kv-prealloc",
+    "--selfcheck",
+    "--serve",
+    "--turbo",
+    "--version"
+   ],
+   "help_lines": 13,
+   "help_returncode": 0,
+   "help_truncated": false,
+   "path": "~/.local/share/strata/components/shapes/inkling2/engine/0.1.73-linux-x86_64-cuda-cuda13/strata-inkling"
+  },
+  {
+   "build": "0.1.96-linux-x86_64-cuda-cuda13",
+   "family": "nemochonk",
+   "help_flags": [],
+   "help_lines": 2,
+   "help_returncode": 1,
+   "help_truncated": false,
+   "path": "~/.local/share/strata/components/shapes/nemochonk/engine/0.1.96-linux-x86_64-cuda-cuda13/strata-nemochonk"
+  },
+  {
+   "build": "0.1.94-linux-x86_64-cuda-cuda13",
+   "family": "nemochonk",
+   "help_flags": [],
+   "help_lines": 2,
+   "help_returncode": 1,
+   "help_truncated": false,
+   "path": "~/.local/share/strata/components/shapes/nemochonk/engine/0.1.94-linux-x86_64-cuda-cuda13/strata-nemochonk"
+  },
+  {
+   "build": "0.1.94-linux-x86_64-cuda-cuda13",
+   "family": "glimmer",
+   "help_flags": [],
+   "help_lines": 19,
+   "help_returncode": 0,
+   "help_truncated": false,
+   "path": "~/.local/share/strata/components/shapes/glimmer/engine/0.1.94-linux-x86_64-cuda-cuda13/strata-glimmer"
+  }
+ ],
+ "glimmer": {
+  "--batch": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "serve/muse_kind.py: takes none of the Flash-Next flags (0.1.96)"
+  },
+  "--bench-batch": {
+   "accepted_by_source": true,
+   "help": [
+    "[--bench-batch C]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "C"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--capacity": {
+   "accepted_by_source": true,
+   "help": [
+    "[--capacity|--ctx N]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--chunk": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "strata-glimmer 0.1.94 on this machine, 28.12.2026: \"ignoring unknown argument in --serve mode\"; serve/muse_kind.py names --chunk but the engine ignores it"
+  },
+  "--cpu-ffn": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--ctx": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--draft": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--draft-k": {
+   "accepted_by_source": true,
+   "help": [
+    "[--draft-k 4|7|8|15]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "4|7|8|15"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--elastic": {
+   "accepted_by_source": true,
+   "help": [
+    "[--elastic 0|1]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "0|1"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--fast-exp2": {
+   "accepted_by_source": true,
+   "help": [
+    "[--fast-exp2]"
+   ],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--gpus": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--host-selector": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--ids": {
+   "accepted_by_source": true,
+   "help": [
+    "[--ids CSV_OR_FILE]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "CSV_OR_FILE"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--jobs": {
+   "accepted_by_source": true,
+   "help": [
+    "[--jobs JOBS.jsonl --jobs-out DIR]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "JOBS.jsonl"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--kv": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--kv-init": {
+   "accepted_by_source": true,
+   "help": [
+    "[--kv-init N]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--kv-spill-dir": {
+   "accepted_by_source": true,
+   "help": [
+    "[--kv-spill-dir DIR]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "DIR"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--kv-swa": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--max-context": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/muse_kind.py"
+  },
+  "--max-tokens": {
+   "accepted_by_source": true,
+   "help": [
+    "[--max-tokens N]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--mmproj": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--mmproj-ram": {
+   "accepted_by_source": true,
+   "help": [
+    "[--mmproj-ram 0|1]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "0|1"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--model": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--native": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/muse_kind.py"
+  },
+  "--no-tc16": {
+   "accepted_by_source": true,
+   "help": [
+    "[--no-tc16]"
+   ],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--parallel": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--prefill-chunk": {
+   "accepted_by_source": true,
+   "help": [
+    "[--prefill-chunk N]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--prefill-fp8": {
+   "accepted_by_source": true,
+   "help": [
+    "[--prefill-fp8 auto|0|1]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "auto|0|1"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--profile": {
+   "accepted_by_source": true,
+   "help": [
+    "[--profile]"
+   ],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--profile-ops": {
+   "accepted_by_source": true,
+   "help": [
+    "[--profile-ops]"
+   ],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--prompt-cache-spread": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "strata-glimmer 0.1.94 on this machine, 28.12.2026: \"ignoring unknown argument in --serve mode\"; serve/muse_kind.py names --prompt-cache-spread but the engine ignores it"
+  },
+  "--resident-budget-gib": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "serve/muse_kind.py: takes none of the Flash-Next flags (0.1.96)"
+  },
+  "--serve": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--serve-stdio": {
+   "accepted_by_source": true,
+   "help": [
+    "[--serve-stdio]"
+   ],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--split-layer": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--suffix": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--temp": {
+   "accepted_by_source": true,
+   "help": [
+    "[--temp T]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "T"
+   ],
+   "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
+  },
+  "--tier-hot": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "strata-glimmer 0.1.94 on this machine, 28.12.2026: \"ignoring unknown argument in --serve mode\"; serve/muse_kind.py names --tier-hot but the engine ignores it"
+  },
+  "--vision-mode": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--vram-reserve-mib": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "serve/muse_kind.py: takes none of the Flash-Next flags (0.1.96)"
+  }
+ },
+ "hy4": {
+  "--batch": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "serve/hy4_kind.py: strata-hy4 does not have these flags (0.1.96)"
+  },
+  "--context": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--conversation-cache-mib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--conversation-cache-slots": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--dfly": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.92: strata_control/hy4_flash.py"
+  },
+  "--dfly-model": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--draft": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--draft-max": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--draft-model": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--draft-tokens": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--draft-window": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--drafting": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--engine-path": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--engram": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/hy4_kind.py"
+  },
+  "--expert-host": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--expert-vram": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--format": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--gpu": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--gpus": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/hy4_kind.py"
+  },
+  "--greedy": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--info": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_family.py"
+  },
+  "--kv": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_fit.py"
+  },
+  "--layer-split": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_fit.py"
+  },
+  "--max-context": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/hy4_kind.py"
+  },
+  "--model": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/hy4_kind.py"
+  },
+  "--model-path": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--mtp": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--native": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--no-resident-experts": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--pack": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--parallel": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--pool-workers": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "serve/hy4_kind.py: strata-hy4 does not have these flags (0.1.96)"
+  },
+  "--prefill-chunk": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--prompt-cache-spread": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "control 0.1.96: every shape-engine adapter strips it (serve/dsv41_kind.py:142, ling32_kind.py:252, hy4_kind.py:175, nemochonk_kind.py:472, inkling_kind.py:348, muse_kind.py:86) - a Flash-Next-era flag these engines reject"
+  },
+  "--query-gpu": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--ram-experts-gb": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_fit.py"
+  },
+  "--repeat-last": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--repeat-penalty": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--resident-budget-gib": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "serve/hy4_kind.py: strata-hy4 does not have these flags (0.1.96)"
+  },
+  "--resident-experts": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--seed": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--serve": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--session-reuse": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/hy4_kind.py"
+  },
+  "--set": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--split-engine": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--ssd-experts": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_fit.py"
+  },
+  "--temp": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--threads": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/hy4_kind.py"
+  },
+  "--top-k": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--top-p": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--tune": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--vision": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--vision-mode": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--vision-shard": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+  },
+  "--vram-reserve-mib": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "serve/hy4_kind.py: strata-hy4 does not have these flags (0.1.96)"
+  }
+ },
+ "inkling2": {
+  "--bench": {
+   "help": [
+    "PATH [--parallel 1..64] [--gpu N] [--gpus 1..4] [--layer-split auto|K1,K2,...] [--ep-split F] [--vram-experts-gb F] [--ram-experts-gb F] [--ssd-experts] [--vram-reserve-mib N] [--cpu-threads N] [--kv auto|fp16|fp8|k8v8|k8v4] [--kv-offload auto|on|off] [--prompt-len N] [--gen N]"
+   ]
+  },
+  "--context": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--conversation-cache-dir": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "strata-inkling 0.1.83 binary strings on this machine, 28.12.2026; control 0.1.96: serve/inkling_kind.py adds it only when the binary holds the option word"
+  },
+  "--conversation-cache-gb": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "strata-inkling 0.1.83 binary strings on this machine, 28.12.2026; control 0.1.96: serve/inkling_kind.py adds it only when the binary holds the option word"
+  },
+  "--cpu": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--cpu-threads": {
+   "accepted_by_source": true,
+   "help": [
+    "[--cpu-threads N]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026"
+  },
+  "--draft": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--draft-adapt": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "strata-inkling 0.1.83 binary strings on this machine, 28.12.2026; control 0.1.96: serve/inkling_kind.py adds it only when the binary holds the option word"
+  },
+  "--draft-beam": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "strata-inkling 0.1.83 binary strings on this machine, 28.12.2026; control 0.1.96: serve/inkling_kind.py adds it only when the binary holds the option word"
+  },
+  "--drafting": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/inkling_family.py"
+  },
+  "--dspark": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--ep-split": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--export-tokenizer": {
+   "help": [
+    "OUT_DIR"
+   ],
+   "metavars": [
+    "PATH"
+   ]
+  },
+  "--fast-kernels": {
+   "help": [
+    "GPU's opt-in fast kernel set, the faster mode (answers differ slightly; STRATA_INK_FAST_KERNELS=1). HIP Radeon AI PRO R9700: Q8 trunk, GQA4 attention, K-coalesced MoE, Q4 unembed screen, DFlash 2 fast path, candidate rows. The default keeps the 0.2.23 answers with 512-token prompt steps above 4 slots or when VRAM is short. Any other GPU: one line, nothing changes"
+   ],
+   "metavars": [
+    "this"
+   ]
+  },
+  "--gpu": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--gpus": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--info": {
+   "accepted_by_source": true,
+   "help": [
+    "[--vision VISION] [--dspark PATH]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "PATH"
+   ],
+   "source_doc": "control 0.1.96: strata_control/inkling_family.py"
+  },
+  "--kld-eval": {
+   "help": [
+    "--native PATH"
+   ],
+   "metavars": [
+    "REF.bin"
+   ]
+  },
+  "--kv": {
+   "accepted_by_source": true,
+   "help": [
+    "(the default): NVIDIA fp8 (half the bytes of fp16); AMD fp16, fp8 from 16 slots on a card of 36 GiB or less; Mac fp16; Intel fp16, fp8 from 16 slots. fp8 is --kv fp8 anywhere; k8v8 (int8 K and V, the bytes of fp8) and k8v4 (4-bit V) only when asked for (NVIDIA / CPU). An explicit --kv always wins. The start-up line [kv] says what was chosen and why."
+   ],
+   "help_default": null,
+   "metavars": [
+    "auto"
+   ],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--kv-offload": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--kv-prealloc": {
+   "help": [
+    "one slot) map the K/V of the whole context the card holds (at most --max-context) at start-up so nothing grows while a request runs; the start refuses, with a message, if the mapping fails (STRATA_INK_KV_PREALLOC=1). Without it the K/V grows through virtual memory with no copy, and the context is set to what the card holds once the drafter is loaded."
+   ],
+   "metavars": [
+    "(NVIDIA,"
+   ]
+  },
+  "--layer-split": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--max-context": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--model": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+  },
+  "--native": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+  },
+  "--parallel": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--plan": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+  },
+  "--pool-workers": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+  },
+  "--prompt-cache-spread": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "control 0.1.96: every shape-engine adapter strips it (serve/dsv41_kind.py:142, ling32_kind.py:252, hy4_kind.py:175, nemochonk_kind.py:472, inkling_kind.py:348, muse_kind.py:86) - a Flash-Next-era flag these engines reject"
+  },
+  "--ram-experts-gb": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--selfcheck": {
+   "help": [
+    "PATH] [--verify-hash] [--cpu] [--gpu N] [--gpus 1|2] [--kv auto|fp16|fp8|k8v8|k8v4]"
+   ],
+   "metavars": [
+    "[--native"
+   ]
+  },
+  "--serve": {
+   "help": [
+    "PATH [--vision VISION] [--vision-reader auto|gpu|cpu] [--vision-idle-s N] [--dspark PATH] [--max-context N] [--parallel 1..64] [--gpu N] [--gpus 1..4] [--layer-split auto|K1,K2,...] [--kv auto|fp16|fp8|k8v8|k8v4] [--kv-offload auto|on|off] [--kv-prealloc] [--draft auto|dspark|off]"
+   ]
+  },
+  "--slot-cache-mib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "strata-inkling 0.1.83 binary strings on this machine, 28.12.2026; control 0.1.96: serve/inkling_kind.py adds it only when the binary holds the option word"
+  },
+  "--ssd-experts": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--status": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+  },
+  "--tail-role-token": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+  },
+  "--threads": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "strata-inkling 0.1.83 binary strings on this machine, 28.12.2026; control 0.1.96: serve/inkling_kind.py adds it only when the binary holds the option word"
+  },
+  "--turbo": {
+   "accepted_by_source": true,
+   "help": [
+    "--turbo | --turbo-max   opt-in speed presets (answers differ slightly; CUDA, HIP, Intel Arc B-series; see docs/INKLING_TURBO.md)"
+   ],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026"
+  },
+  "--turbo-max": {
+   "accepted_by_source": true,
+   "help": [
+    "--turbo | --turbo-max   opt-in speed presets (answers differ slightly; CUDA, HIP, Intel Arc B-series)"
+   ],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026"
+  },
+  "--version": {
+   "help": [
+    ""
+   ]
+  },
+  "--vision": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--vision-idle-s": {
+   "accepted_by_source": true,
+   "help": [
+    "[--vision-idle-s N]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026"
+  },
+  "--vision-reader": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--vram-experts-gb": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026; control 0.1.96: strata_control/inkling_fit.py"
+  },
+  "--vram-reserve-mib": {
+   "accepted_by_source": true,
+   "help": [
+    "[--vram-reserve-mib N]"
+   ],
+   "help_default": null,
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "usage of strata-inkling 0.1.83 on this machine, 28.12.2026"
+  }
+ },
+ "ling32": {
+  "--batch": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "serve/ling32_kind.py: takes none of the Flash-Next flags (0.1.96)"
+  },
+  "--chunk": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--cpu-coexec": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--ctx": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+  },
+  "--export-tokenizer": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--graph": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--info": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--kv": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--map-experts": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--mla-kernel": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--model": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+  },
+  "--mtp": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--mtp-auto": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--native": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+  },
+  "--pool-workers": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+  },
+  "--probe-cap": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--prompt-cache-spread": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "control 0.1.96: every shape-engine adapter strips it (serve/dsv41_kind.py:142, ling32_kind.py:252, hy4_kind.py:175, nemochonk_kind.py:472, inkling_kind.py:348, muse_kind.py:86) - a Flash-Next-era flag these engines reject"
+  },
+  "--ram-budget-gib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--resident-budget-gib": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "serve/ling32_kind.py: takes none of the Flash-Next flags (0.1.96)"
+  },
+  "--serve": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+  },
+  "--skip-tau": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--spec": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--spec-adaptive": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--spec-block": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+  },
+  "--spec-k": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--tc": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--tc-moe": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--thinking": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--threads": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+  },
+  "--tier": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--tier-pool": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--turbo-ssd": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--version": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--vision": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--vision-device": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--vision-max-pixels": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+  },
+  "--vram-budget-gib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+  },
+  "--vram-reserve-mib": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "serve/ling32_kind.py: takes none of the Flash-Next flags (0.1.96)"
+  }
+ },
+ "nemochonk": {
+  "--batch": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "serve/nemochonk_kind.py: takes none of the Flash-Next flags (0.1.96)"
+  },
+  "--chunk": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--cpu-experts": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--cpu-threads": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--ctx": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--cuda-graph": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+  },
+  "--data-dir": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_family.py"
+  },
+  "--dmtp5": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--elastic": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--eos": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--expert-profile": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--family": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_family.py"
+  },
+  "--gpu-ids": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--gpus": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--info": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+  },
+  "--json": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--kv": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--kv-init": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--lookup": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--max-ckpts": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "vom Nutzer geliefertes Cache-Material: --max-ckpts 12"
+  },
+  "--metallib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--mmproj": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--model": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--mtp": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--mtp-adaptive": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+  },
+  "--mtp-depth": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--mtp-dir": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--mtp-gguf": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--mtp-sample": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+  },
+  "--native": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+  },
+  "--no-mpp": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--no-mps": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--no-pipe": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--overlap": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+  },
+  "--peer-auto": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--peer-device": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--peer-direct": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--plan": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--pool-workers": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+  },
+  "--port": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_family.py"
+  },
+  "--prefix-cache": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--promote": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--prompt-cache-spread": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "control 0.1.96: every shape-engine adapter strips it (serve/dsv41_kind.py:142, ling32_kind.py:252, hy4_kind.py:175, nemochonk_kind.py:472, inkling_kind.py:348, muse_kind.py:86) - a Flash-Next-era flag these engines reject"
+  },
+  "--ram-gib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--script-filter": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_family.py"
+  },
+  "--serve": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--spec-pack": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--tier": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--version": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_family.py"
+  },
+  "--vision": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--vision-mode": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--vram-experts-gb": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--vram-gib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--vram-gib1": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--vram-reserve-gb": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+  },
+  "--vram-reserve-mib": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "not_taken": true,
+   "source_doc": "serve/nemochonk_kind.py: takes none of the Flash-Next flags (0.1.96)"
+  }
+ },
+ "qwen": {
+  "--adapt-async": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve with the resident RAM mode or the arena (one GPU): the adaptive tier's swaps advance between verify windows instead of a window waiting for a whole round (the arena: copy-in only).  Not bit-exact run to run.  Without the flag, the expert arena on one CUDA GPU (no --batch) starts blocking and tries it for a while when the swaps hold the windows up, keeping it only if it is faster; 0 = the blocking tier always (also STRATA_ADAPT_ASYNC=0); 1 = always on."
+   ],
+   "metavars": [
+    "0|1"
+   ],
+   "source_default": "-1",
+   "source_doc": "/ --adapt-async 1 (--serve with the resident RAM mode; opt-in): the adaptive tier's rounds advance between verify",
+   "source_lines": [
+    3169,
+    3169
+   ]
+  },
+  "--adapt-decay": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_default": "0.7f",
+   "source_doc": "/< the usage counts are multiplied by this after each adaptation (--adapt-decay)",
+   "source_lines": [
+    3167,
+    3167
+   ]
+  },
+  "--adapt-every": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_default": "false",
+   "source_doc": "/< --adapt-every was on the command line (the per-card warm-up interval below does not override it)",
+   "source_lines": [
+    3166,
+    3166
+   ]
+  },
+  "--adapt-min-gain": {
+   "accepted_by_source": true,
+   "help": [
+    "the adaptive tier swaps an expert in only when its decayed routing count beats the one it replaces by more than F (default 1.5; higher = fewer, surer swaps)"
+   ],
+   "help_default": "1.5; higher = fewer, surer swaps",
+   "metavars": [
+    "F"
+   ],
+   "source_doc": "/ this (--adapt-min-gain; both the blocking and the asynchronous tier)",
+   "source_lines": [
+    3168,
+    3168
+   ]
+  },
+  "--adapt-swaps": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "(--adapt-swaps 0) the answer must match the restored one token for token; anything the",
+   "source_lines": [
+    3280,
+    3280
+   ]
+  },
+  "--aux-cpus": {
+   "accepted_by_source": true,
+   "help": [
+    "Where the threads that are neither pool workers nor the host thread run (the adaptive tier's job thread, the prefill helpers, the CUDA driver's threads, ...): off (the default: wherever they were created), auto (the SMT siblings of the host's core, then physical cores with no worker; never a CPU that shares a core with a worker; nothing is done when none is spare) or a CPU list such as 24,26 (Linux; the host's and the workers' CPUs are dropped from it).  Moves threads only, never a result.  STRATA_AUX_CPUS sets it too; a request's strata_tune aux_cpus=0|1 beats it."
+   ],
+   "help_default": "wherever they were created",
+   "metavars": [
+    "SET"
+   ],
+   "source_default": "-1",
+   "source_doc": "/ --aux-cpus off|auto|LIST (STRATA_AUX_CPUS): where the non-pool, non-host threads run (strata/platform/aux_cpus.hpp)",
+   "source_lines": [
+    3070,
+    3071
+   ]
+  },
+  "--batch": {
+   "accepted_by_source": true,
+   "help": [
+    "/ --slots N  --serve (opt-in): up to N requests decode together in batch slots (2..8 normally; --batch-mtp waves more through eight-row windows), each slot with its own session (VRAM like the main one); docs/BATCHING.md"
+   ],
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "/ The --batch slots in this many groups pipelined through the stages of a layer split (stage k",
+   "source_lines": [
+    3149,
+    3149
+   ]
+  },
+  "--batch-groups": {
+   "accepted_by_source": true,
+   "help": [
+    "--batch with a layer split: the slots in G groups pipelined through the GPUs"
+   ],
+   "metavars": [
+    "G"
+   ],
+   "source_default": "false",
+   "source_doc": "/< --batch-groups was given (a number or auto): no default then",
+   "source_lines": [
+    3152,
+    3153
+   ]
+  },
+  "--batch-mtp": {
+   "accepted_by_source": true,
+   "help": [
+    "(opt-in, needs --mtp and --spec): each slot also verifies one MTP proposal per window (STRATA_BATCH_MTP=1 does the same); works on one GPU and on a layer split (the slot drafters sit on the last stage's GPU; not with --batch-groups); needs VRAM per slot"
+   ],
+   "source_default": "false",
+   "source_doc": "/< --batch-mtp / STRATA_BATCH_MTP=1 (opt-in): one MTP proposal per batch slot",
+   "source_lines": [
+    3158
+   ]
+  },
+  "--check-logits": {
+   "accepted_by_source": true,
+   "help": [
+    "and check all logits in the stream-token path"
+   ],
+   "metavars": [
+    "copy"
+   ],
+   "source_lines": [
+    3025
+   ]
+  },
+  "--control-vector": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "/ `experimental-speed-projection` profile passes `--control-vector-scaled FILE:1.0 --control-vector-layer-range",
+   "source_lines": [
+    3242,
+    3242
+   ]
+  },
+  "--control-vector-layer-range": {
+   "accepted_by_source": true,
+   "help": [
+    "B  the layers it follows (inclusive; default 1 .. the last)"
+   ],
+   "metavars": [
+    "A"
+   ],
+   "source_doc": "/ `experimental-speed-projection` profile passes `--control-vector-scaled FILE:1.0 --control-vector-layer-range",
+   "source_lines": [
+    3258,
+    3259,
+    3260
+   ]
+  },
+  "--control-vector-scaled": {
+   "accepted_by_source": true,
+   "help": [
+    "a control vector GGUF on the residual stream (llama.cpp's format; --control-vector FILE = scale 1).  --serve: requests switch it (cvec=0|1)"
+   ],
+   "metavars": [
+    "FILE:SCALE[,...]"
+   ],
+   "source_doc": "/ `experimental-speed-projection` profile passes `--control-vector-scaled FILE:1.0 --control-vector-layer-range",
+   "source_lines": [
+    3243,
+    3245
+   ]
+  },
+  "--conversation-cache-mib": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: RAM budget for parked conversations (default: sized from the free RAM, up to 8192; 0 = off)"
+   ],
+   "help_default": "sized from the free RAM, up to 8192; 0 = off",
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "#3493: no --conversation-cache-mib given: size the cache for agent use from the RAM that is free now that the model is",
+   "source_lines": [
+    3181,
+    3195
+   ]
+  },
+  "--conversation-cache-min-free-mib": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: RAM floor (under MemAvailable, the cgroup limits and --memory-limit-mib) when parking, saving or restoring a session (default 2560)"
+   ],
+   "help_default": "2560",
+   "metavars": [
+    "N"
+   ],
+   "source_lines": [
+    3182,
+    3196
+   ]
+  },
+  "--conversation-cache-min-tokens": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: park only conversations of at least N tokens, so short side requests do not take the slots a long one needs (default 0 = park any)"
+   ],
+   "help_default": "0 = park any",
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "--conversation-cache-min-tokens: a short conversation is not worth one of the slots.  Parking is a",
+   "source_lines": [
+    3182,
+    3188,
+    3197
+   ]
+  },
+  "--conversation-cache-park-gain": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: park only after the conversation advanced N tokens past the copy it would supersede, so a turn that grew by a few hundred tokens does not write a whole snapshot that the next turn drops (default 0 = park every turn)"
+   ],
+   "help_default": "0 = park every turn",
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "--conversation-cache-park-gain N: a park now would supersede the entry parked_prefix_tokens() reports (the copy",
+   "source_lines": [
+    3183,
+    3189,
+    3198
+   ]
+  },
+  "--conversation-cache-rewind-keep": {
+   "help": [
+    "--serve: when a request resumes this conversation and at most N of its live tokens are past that point (the answer a client that strips reasoning did not send back), skip parking it (default 0 = park; the suffix is re-read only if that branch is revisited)"
+   ],
+   "help_default": "0 = park; the suffix is re-read only if that branch is revisited",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--conversation-cache-slots": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: at most N parked conversations (default 4)"
+   ],
+   "help_default": "4",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "4",
+   "source_lines": [
+    3181,
+    3188
+   ]
+  },
+  "--conversation-cache-swap-block-mib": {
+   "help": [
+    "--serve: host K/V exchange block, 0..256 MiB (default 0: off)"
+   ],
+   "help_default": "0: off",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--coupled-draft": {
+   "accepted_by_source": true,
+   "help": [
+    "coupled draft sampling for MTP drafter under sampling (STRATA_SPEC_COUPLED)"
+   ],
+   "metavars": [
+    "enable"
+   ],
+   "source_lines": [
+    3092
+   ]
+  },
+  "--cpu-oracle-q8-0": {
+   "accepted_by_source": true,
+   "help": [
+    "pinned CPU expert quantization and dot reduction"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_doc": "cost 27.0 vs 17.2 ms/token of pool time and G-C does not need it; `--cpu-oracle-q8-0` still selects it.",
+   "source_lines": [
+    3039
+   ]
+  },
+  "--cvec-dir": {
+   "accepted_by_source": true,
+   "help": [
+    "each layer's own direction (default) or layer L's everywhere (project)"
+   ],
+   "metavars": [
+    "per-layer|single:L"
+   ],
+   "source_default": "-1",
+   "source_doc": "/ 4 44 --cvec-mode project --cvec-dir per-layer`.  None by default; --serve switches a loaded one per request.",
+   "source_lines": [
+    3268,
+    3269
+   ]
+  },
+  "--cvec-mode": {
+   "accepted_by_source": true,
+   "help": [
+    "h += s v (default) or h -= s (h.v) v with v unit"
+   ],
+   "metavars": [
+    "add|project"
+   ],
+   "source_doc": "/ 4 44 --cvec-mode project --cvec-dir per-layer`.  None by default; --serve switches a loaded one per request.",
+   "source_lines": [
+    3262,
+    3263
+   ]
+  },
+  "--deterministic": {
+   "help": [
+    "STRATA_DETERMINISTIC=1; off by default) the same prompt and settings give the same answer on every run: every missed expert is computed on the GPU (--pcie-frac 1 when you give none) and the prompt does not use CPU experts (STRATA_PREFILL_CPU_SHARE=0). Decode about 3% slower with the model mostly cached"
+   ],
+   "metavars": [
+    "(or"
+   ]
+  },
+  "--draft": {
+   "accepted_by_source": true,
+   "help": [
+    "the draft source (default mtp); dflash2 needs --draft-model PACK (tools/dflash2_pack.py) and loads no MTP layer (--draft-fallback mtp keeps it as the fallback) (opt-in, Flash-Next, CUDA / HIP) (serve) both drafters stay current; a request picks one: draft=mtp|dflash2, else --draft-rule df2|mtp|learn; MTP requests use --draft-mtp-spec N (default 4) and --draft-mtp-min-p P"
+   ],
+   "help_default": "mtp",
+   "metavars": [
+    "mtp|dflash2",
+    "auto"
+   ],
+   "source_default": "mtp",
+   "source_doc": "/ --draft dflash2 --draft-model PACK (opt-in, CUDA / HIP): the DFlash2 block drafter for Qwen3.8-Flash-Next (tools/dflash2_pack.py) drafts instead",
+   "source_lines": [
+    3232,
+    3233
+   ]
+  },
+  "--draft-cap": {
+   "accepted_by_source": true,
+   "help": [
+    "the widest verify window with --draft dflash2 (default by card: 8 on Strix Halo / iGPU and on desktop Blackwell cc 12.0 with 15 GB or more, 6 on other Blackwell, --spec as given elsewhere)"
+   ],
+   "help_default": "by card: 8 on Strix Halo / iGPU and on desktop Blackwell cc 12.0 with 15 GB or more, 6 on other Blackwell, --spec as given elsewhere",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "0",
+   "source_doc": "/< --draft-cap N: the widest verify window with --draft dflash2 (0 = by card class, see where the drafter loads)",
+   "source_lines": [
+    3241,
+    3241
+   ]
+  },
+  "--draft-conf": {
+   "accepted_by_source": true,
+   "help": [
+    "with --draft dflash2: end the window where the product of the selector's probabilities falls below P (default 0.35 on q4_lite desktop Blackwell cc 12.0 (15 GB+) and Ampere cc 8.6, else 0 = --spec-min-p)"
+   ],
+   "help_default": "0.35 on q4_lite desktop Blackwell cc 12.0 (15 GB+",
+   "metavars": [
+    "P"
+   ],
+   "source_default": "0.0",
+   "source_doc": "/< --draft-conf P: with --draft dflash2 the window ends where the product of the selector's probabilities falls below P (replaces --spec-min-p)",
+   "source_lines": [
+    3240,
+    3240
+   ]
+  },
+  "--draft-fallback": {
+   "help": [
+    "with --draft dflash2 (default none): none = the MTP layer is not loaded at all, DFlash2 is the only drafter and a DFlash2 that cannot start is an error; mtp = load both, the MTP drafts if DFlash2 cannot start (--draft auto always loads both) (the MTP layer's ~0.9 GiB of VRAM goes to the expert cache; --mtp DIR is still needed for DIR/draft_vocab.bin)"
+   ],
+   "help_default": "none",
+   "metavars": [
+    "mtp|none"
+   ]
+  },
+  "--draft-model": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "/ --draft dflash2 --draft-model PACK (opt-in, CUDA / HIP): the DFlash2 block drafter for Qwen3.8-Flash-Next (tools/dflash2_pack.py) drafts instead",
+   "source_lines": [
+    3239,
+    3239
+   ]
+  },
+  "--draft-tap": {
+   "help": [
+    "which tensor of each target layer PACK reads (default auto: block-input for Qwen4 / cfg tap block-input packs, output for Flash-Next and other packs; passing --draft-tap output or block-input always overrides) (CUDA / HIP)"
+   ],
+   "help_default": "auto: block-input for Qwen4 / cfg tap block-input packs, output for Flash-Next and other packs; passing --draft-tap output or block-input always overrides",
+   "metavars": [
+    "output|block-input"
+   ]
+  },
+  "--dump-final-r": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3147,
+    3147
+   ]
+  },
+  "--dump-halves": {
+   "accepted_by_source": true,
+   "help": [
+    "write both halves' block_out and inject per layer: the half bisection"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_lines": [
+    3011,
+    3011
+   ]
+  },
+  "--dump-layers": {
+   "accepted_by_source": true,
+   "help": [
+    "write R after EVERY layer, per position: the C1 bisection ladder"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_lines": [
+    3010,
+    3010
+   ]
+  },
+  "--dump-logits": {
+   "accepted_by_source": true,
+   "help": [
+    "write one line of raw logits per position"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_doc": "runs the per-token loop --dump-logits reads; this is where prompt paths can be compared by output.",
+   "source_lines": [
+    3000,
+    3000
+   ]
+  },
+  "--dump-mixed": {
+   "accepted_by_source": true,
+   "help": [
+    "write the post-attention residual (n_embd, f32)"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_lines": [
+    3009,
+    3009
+   ]
+  },
+  "--dump-residual": {
+   "accepted_by_source": true,
+   "help": [
+    "write the final R (hc x n_embd, f32) for head bisection"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_lines": [
+    3008,
+    3008
+   ]
+  },
+  "--dump-routing": {
+   "accepted_by_source": true,
+   "help": [
+    "write the routed expert ids and weights per layer per position (P0.S8)"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_doc": "signal that matters; a one-shot --dump-routing run records true weights if a weighted ranking is wanted.",
+   "source_lines": [
+    3012,
+    3012
+   ]
+  },
+  "--embd-gguf": {
+   "accepted_by_source": true,
+   "help": [
+    "the token embedding from this GGUF instead of --native's (tools/embd_bf16_pack.py: BF16 as the checkpoint ships it; mapped host memory, no VRAM)"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_lines": [
+    3042,
+    3042
+   ]
+  },
+  "--eos-ids": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "/ Stop when the model emits an end-of-turn token (<|endoftext|> 248044, <|im_end|> 248046, or --eos-ids).",
+   "source_lines": [
+    3275,
+    3277
+   ]
+  },
+  "--expert-cache": {
+   "accepted_by_source": true,
+   "help": [
+    "R4: keep N expert blobs resident in VRAM and compute their rows on the GPU via `moe_hit_grouped_s2`.  DEFAULT 0.  Measured at 4096 slots with --expert-cache-per-layer: 54.4% hits, CPU pool drain 19.1 -> 10.3 ms/token, -2.7 ms/token end to end."
+   ],
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "/ Plan v0.3 P4: `--expert-cache auto` sizes the VRAM tier from what is free after the weights, the session",
+   "source_lines": [
+    3098,
+    3099
+   ]
+  },
+  "--expert-cache-cpu-order": {
+   "accepted_by_source": true,
+   "help": [
+    "GPU expert reduction matching CPU order"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3281
+   ]
+  },
+  "--expert-cache-device1": {
+   "accepted_by_source": true,
+   "help": [
+    "fill CUDA1 with N experts or as many as fit"
+   ],
+   "metavars": [
+    "N|auto"
+   ],
+   "source_lines": [
+    3102
+   ]
+  },
+  "--expert-cache-device2": {
+   "accepted_by_source": true,
+   "help": [
+    "fill CUDA2 with more experts"
+   ],
+   "metavars": [
+    "N|auto"
+   ],
+   "source_lines": [
+    3102
+   ]
+  },
+  "--expert-cache-device3": {
+   "accepted_by_source": true,
+   "help": [
+    "fill CUDA3 with more experts"
+   ],
+   "metavars": [
+    "N|auto"
+   ],
+   "source_lines": [
+    3102
+   ]
+  },
+  "--expert-cache-per-layer": {
+   "accepted_by_source": true,
+   "help": [
+    "give each layer its OWN slots instead of letting the first position take all of them.  The default policy fills in arrival order from one shared counter, so 256 slots went to ~26 layers of position 0 and measured **2.97%**.  Per-layer, the same routing gives 21.4% at 8 slots/layer and 70.4% at 64.  On a native pack, N is still the budget of N largest blobs; each layer's slots are that layer's own blob."
+   ],
+   "metavars": [
+    "R4.2g:"
+   ],
+   "source_doc": "--expert-cache-per-layer) decoded 21% slower with it: 84.6 vs 106.6 tok/s medians of 5 generations of 256",
+   "source_lines": [
+    3282
+   ]
+  },
+  "--expert-cache-remote-placement": {
+   "accepted_by_source": true,
+   "help": [
+    "distribute expert ranks or whole layers across CUDA1..3 (default: stripe)"
+   ],
+   "help_default": "stripe",
+   "metavars": [
+    "stripe|layer"
+   ],
+   "source_lines": [
+    3109,
+    3110
+   ]
+  },
+  "--expert-profile": {
+   "accepted_by_source": true,
+   "help": [
+    "R4.2e: pre-load the VRAM tier from a `profile.bin` (see tools/make_profile.py) instead of admitting on first use."
+   ],
+   "metavars": [
+    "P"
+   ],
+   "source_doc": "/ #477 (--serve, opt-in): where to save what the adaptive tier learned, as a profile `--expert-profile` reads",
+   "source_lines": [
+    3289,
+    3289
+   ]
+  },
+  "--expert-profile-save": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve, #477: save what the adaptive tier learned (the experts in VRAM, then the routing counted since the start) as a profile at P, on QUIT and every --expert-profile-save-every MIN minutes (default 10; 0 = on QUIT only) between requests; start from it with --expert-profile P"
+   ],
+   "help_default": "10; 0 = on QUIT only",
+   "metavars": [
+    "P"
+   ],
+   "source_doc": "#477: the whole ranking as loaded, the prior of --expert-profile-save's order (a layer split keeps only",
+   "source_lines": [
+    3290,
+    3290
+   ]
+  },
+  "--expert-profile-save-every": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "#477: every --expert-profile-save-every minutes, before the next request (at QUIT: after the loop)",
+   "source_lines": [
+    3291,
+    3292
+   ]
+  },
+  "--families": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "`strata --families`: the GGUF architectures this build runs (setup asks before it installs one)",
+   "source_lines": [
+    2878
+   ]
+  },
+  "--gpu": {
+   "accepted_by_source": true,
+   "help": [
+    "run on these GPUs, comma-separated nvidia-smi/PCI indices (default: every visible one); sets CUDA_VISIBLE_DEVICES/CUDA_DEVICE_ORDER inside the engine, so a caller never has to export environment variables"
+   ],
+   "help_default": "every visible one",
+   "metavars": [
+    "LIST"
+   ],
+   "source_doc": "--gpu LIST pins the visible GPUs (nvidia-smi/PCI order) from the command line instead of the caller's",
+   "source_lines": [
+    2914,
+    2964,
+    2964
+   ]
+  },
+  "--gpu-only-full": {
+   "accepted_by_source": true,
+   "help": [
+    "replay pre+post for all 48 layers plus the LM head, no pool. THE TRUE PER-TOKEN GPU FLOOR.  Quote this one, not --graph-only."
+   ],
+   "metavars": [
+    "MEASURE:"
+   ],
+   "source_doc": "**`--gpu-only-full` MEASURES THE 48 LAYER GRAPHS AND THE LM HEAD AND NOTHING ELSE.**  It never enters",
+   "source_lines": [
+    3049
+   ]
+  },
+  "--gpu-stages": {
+   "accepted_by_source": true,
+   "help": [
+    "capture the layer as three graphs (mixer / ffn+router / post) and time them from OUTSIDE the capture.  The per-stage table on the real graph that --stage-timing cannot give.  Prints and exits."
+   ],
+   "metavars": [
+    "R0.9:"
+   ],
+   "source_lines": [
+    3293
+   ]
+  },
+  "--gr-fp32-activations": {
+   "accepted_by_source": true,
+   "help": [
+    "CUDA-oracle GR activation precision"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3026
+   ]
+  },
+  "--gr-native-mmvf": {
+   "accepted_by_source": true,
+   "help": [
+    "pinned GR norm/projections; implies FP32 activations"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3027
+   ]
+  },
+  "--graph-only": {
+   "accepted_by_source": true,
+   "help": [
+    "replay the 48 `pre` graphs only.  OMITS the 48 `post` graphs and the LM head, so it is NOT the GPU floor (R0.3, Memory/ERRORS.md A4)"
+   ],
+   "metavars": [
+    "MEASURE:"
+   ],
+   "source_doc": "`--graph-only` above launches ONLY `gr.execs[l]`, the `pre` graphs.  It omits the 48 `post` graphs - the",
+   "source_lines": [
+    3048
+   ]
+  },
+  "--greedy": {
+   "accepted_by_source": true,
+   "help": [
+    "(the default)"
+   ],
+   "metavars": [
+    "argmax"
+   ],
+   "source_lines": [
+    2995
+   ]
+  },
+  "--help": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    2963
+   ]
+  },
+  "--host-core": {
+   "accepted_by_source": true,
+   "help": [
+    "The host thread's core: first (the default: the first physical core, as always) or last (the last physical core, the workers on the others).  Windows sends a GPU's interrupts to one logical processor, usually the first, and every copy that lands raises one: a spinning host there waits for them.  Moves threads only, never a result.  Not on hybrid CPUs.  sibling: the first core's other hardware thread (SMT), so the interrupts keep the first logical processor and the workers keep every core; hybrid CPUs too, first without SMT (STRATA_HOST_CORE sets it too)."
+   ],
+   "help_default": "the first physical core, as always",
+   "metavars": [
+    "WHERE"
+   ],
+   "source_doc": "/ --host-core first|last|sibling (STRATA_HOST_CORE): the host thread's core (see HostCore in pool.hpp)",
+   "source_lines": [
+    3061,
+    3062
+   ]
+  },
+  "--keep-canonical": {
+   "accepted_by_source": true,
+   "help": [
+    "also load canonical copies of natively served tensors (more VRAM)"
+   ],
+   "metavars": [
+    "A/B:"
+   ],
+   "source_doc": "to the expert cache with --native).  `--keep-canonical` loads both, as before.",
+   "source_lines": [
+    3320
+   ]
+  },
+  "--kv": {
+   "accepted_by_source": true,
+   "help": [
+    "KV storage (plan v0.3 P7): int8 codes + fp16 scale per 64 values, half the VRAM; default fp16 until gate G-C accepts int8 4-bit K/V after a Hadamard rotation (PR #21): half of int8's memory, slightly lower precision (see bench/results/2026-09-27-kv-q4) k8v4 hybrid: INT8 K (exact attention scores) + rotated Q4_0 V, 816 B/cell (vs int8's 1,056); streams with --kv-resident too"
+   ],
+   "metavars": [
+    "fp16|int8",
+    "q4_0"
+   ],
+   "source_doc": "/< the elastic K/V (--kv-grow, STRATA_KV_GROW=1; kvg_ensure)",
+   "source_lines": [
+    3020,
+    3020
+   ]
+  },
+  "--kv-grow": {
+   "accepted_by_source": true,
+   "help": [
+    "K/V takes VRAM only for the cells the requests reach and the expert cache holds the rest, giving slots back as the context grows (one GPU, with --expert-profile; STRATA_KV_GROW=1/0 also). Default: the whole --max-context allocated at start"
+   ],
+   "metavars": [
+    "the"
+   ],
+   "source_default": "false",
+   "source_doc": "/< the elastic K/V (--kv-grow, STRATA_KV_GROW=1; kvg_ensure)",
+   "source_lines": [
+    3022
+   ]
+  },
+  "--kv-resident": {
+   "accepted_by_source": true,
+   "help": [
+    "KV streaming: keep N cells of each QSA layer in VRAM (min 20480) and the whole K/V in pinned RAM; the freed VRAM goes to expert slots. 0 (default): all of it in VRAM. A context of N cells or fewer is not streamed"
+   ],
+   "metavars": [
+    "N"
+   ],
+   "source_lines": [
+    3021,
+    3021
+   ]
+  },
+  "--layer-split": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "/ With an explicit --layer-split, every GPU loads only its own layers' dense weights instead of the whole",
+   "source_lines": [
+    3173,
+    3173
+   ]
+  },
+  "--logits-stride": {
+   "accepted_by_source": true,
+   "help": [
+    "store every Nth row plus final input (default 1); N>1 requires --max-new 1"
+   ],
+   "help_default": "1",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "1",
+   "source_lines": [
+    3001,
+    3003
+   ]
+  },
+  "--lookup-chain": {
+   "accepted_by_source": true,
+   "help": [
+    "opt-in: after the MTP's drafts, add up to K prompt-lookup drafts that continue them (the window grows to at most 8; default 0 = off)"
+   ],
+   "metavars": [
+    "K"
+   ],
+   "source_default": "0, chain_drafts = 0, chain_ok = 0",
+   "source_doc": "/ --lookup-chain K (opt-in, 0 = off): prompt lookup CHAINED after the MTP's proposal.  The suffix drafter matches",
+   "source_lines": [
+    3214,
+    3214
+   ]
+  },
+  "--lookup-chain-min": {
+   "accepted_by_source": true,
+   "help": [
+    "the shortest context match --lookup-chain extends on (default 3)"
+   ],
+   "help_default": "3",
+   "metavars": [
+    "M"
+   ],
+   "source_default": "3",
+   "source_doc": "/< --lookup-chain-min M: the shortest match (in tokens, drafts included) it extends on",
+   "source_lines": [
+    3215,
+    3215
+   ]
+  },
+  "--lookup-max-t": {
+   "help": [
+    "prompt-lookup windows up to N (<= 16) tokens (default 12 on one GPU in the 8-row CUDA build, not Metal; 0 = off); copy-heavy edits gain, each extra window size costs a graph (~20-35 MiB of VRAM)"
+   ],
+   "help_default": "12 on one GPU in the 8-row CUDA build, not Metal; 0 = off",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--lookup-sizes": {
+   "help": [
+    "the lookup window sizes past the MTP's (default: MTP+1, MTP+2 and N)"
+   ],
+   "help_default": "MTP+1, MTP+2 and N",
+   "metavars": [
+    "A,B"
+   ]
+  },
+  "--max-context": {
+   "accepted_by_source": true,
+   "help": [
+    "KV/state capacity (default 4096)"
+   ],
+   "help_default": "4096",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "4096",
+   "source_doc": "---- THE ELASTIC K/V (--kv-grow; vmm.hpp).  Allocated for the whole --max-context up front, the K/V of a 262K",
+   "source_lines": [
+    2985,
+    2985
+   ]
+  },
+  "--max-new": {
+   "accepted_by_source": true,
+   "help": [
+    "tokens to generate (default 16)"
+   ],
+   "help_default": "16",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "16",
+   "source_doc": "An unknown flag is an ERROR and not a warning: a typo'd `--max-neww` that silently generated 16",
+   "source_lines": [
+    2984,
+    2984
+   ]
+  },
+  "--memory-limit-mib": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: the total RAM (MiB) this engine's container or cgroup may use, when the container cannot see its real limit (also STRATA_MEMORY_LIMIT_MIB; the flag wins; 0 = none). Parking and session save/restore keep their floor under it"
+   ],
+   "metavars": [
+    "N"
+   ],
+   "source_default": "2560",
+   "source_doc": "/ --memory-limit-mib N / STRATA_MEMORY_LIMIT_MIB: the total RAM this engine's container or cgroup may use, for a",
+   "source_lines": [
+    3184,
+    3200
+   ]
+  },
+  "--mmap-experts": {
+   "accepted_by_source": true,
+   "help": [
+    "opt OUT of the resident expert arena, back to MapViewOfFile. The A/B arm: the mmap's rate depends on the OS page cache holding 34 GB, and measured 71.97 vs 34.78 ms/token cold vs warm."
+   ],
+   "metavars": [
+    "R2.1:"
+   ],
+   "source_doc": "keep_routers: CUDA0 with --mmap-experts keeps every layer's router (ffn_gate_inp, ~2.5 MiB a layer) - the file",
+   "source_lines": [
+    3294
+   ]
+  },
+  "--model": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    2938
+   ]
+  },
+  "--mtp": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "/ The MTP's own window cap (0 = --spec): with --spec 6 --mtp-max-t 4 the long windows come from suffix matches.",
+   "source_lines": [
+    3163,
+    3163
+   ]
+  },
+  "--mtp-draft-vocab": {
+   "accepted_by_source": true,
+   "help": [
+    "opt-in: the draft head's token subset (default <mtp>/draft_vocab.bin)"
+   ],
+   "help_default": "<mtp>/draft_vocab.bin",
+   "metavars": [
+    "FILE"
+   ],
+   "source_default": "<mtp>/draft_vocab.bin",
+   "source_doc": "/ --mtp-draft-vocab FILE (opt-in): the draft head's token subset from FILE instead of <mtp>/draft_vocab.bin",
+   "source_lines": [
+    3231,
+    3231
+   ]
+  },
+  "--mtp-hnorm": {
+   "accepted_by_source": true,
+   "help": [
+    "the draft layer's hidden-input norm: one RMS over all four streams (default) or one per stream (llama.cpp's MTP graph)"
+   ],
+   "metavars": [
+    "pooled|stream"
+   ],
+   "source_doc": "/ --mtp-hnorm stream (opt-in): the draft layer's pre_fc_norm_hidden normalizes each hyper-connection stream on",
+   "source_lines": [
+    3216,
+    3217
+   ]
+  },
+  "--mtp-max-t": {
+   "accepted_by_source": true,
+   "help": [
+    "cap the MTP's windows at M tokens (0 = --spec; longer ones come from suffixes)"
+   ],
+   "metavars": [
+    "M"
+   ],
+   "source_doc": "/ The MTP's own window cap (0 = --spec): with --spec 6 --mtp-max-t 4 the long windows come from suffix matches.",
+   "source_lines": [
+    3213,
+    3213
+   ]
+  },
+  "--mtp-q4": {
+   "accepted_by_source": true,
+   "help": [
+    "opt-in: the draft layer's projections and/or draft head as 4-bit copies (head/all need the draft head's subset: --mtp-draft-vocab / rt/draft_vocab.bin)"
+   ],
+   "metavars": [
+    "all|proj|head"
+   ],
+   "source_doc": "/ --mtp-q4 (opt-in): the draft layer's projections and draft head from 4-bit copies (fewer bytes per draft step)",
+   "source_lines": [
+    3224,
+    3225
+   ]
+  },
+  "--mtp-window": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3164,
+    3164
+   ]
+  },
+  "--native": {
+   "accepted_by_source": true,
+   "help": [
+    "every full-context native path at once (plan v0.3 P1): stream-token, GR MMVF, BF16, head, dense + PLE key, MoE combine, GDN, router, QSA, indexer, RoPE, PLE postops, and the CPU q8_0 contract unless the expert cache is on. Individual --native-* flags stay for A/B."
+   ],
+   "metavars": [
+    "SHARD1"
+   ],
+   "source_doc": "/ Every shard of --native's model (strata::gguf_split_paths: the metadata shard first; a missing shard is an",
+   "source_lines": [
+    2938,
+    3040,
+    3040
+   ]
+  },
+  "--native-bf16": {
+   "accepted_by_source": true,
+   "help": [
+    "CUDA-oracle SSM/router/indexer BF16 projections"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3028
+   ]
+  },
+  "--native-bf16-extra": {
+   "accepted_by_source": true,
+   "help": [
+    "CUDA-oracle PLE/shared gate BF16 projections"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3029
+   ]
+  },
+  "--native-dense-gguf": {
+   "accepted_by_source": true,
+   "help": [
+    "native GDN/QSA/shared projections; repeat for each source model shard"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_lines": [
+    3043,
+    3043
+   ]
+  },
+  "--native-flash-attn-short": {
+   "accepted_by_source": true,
+   "help": [
+    "pinned vector attention; --max-context <=256"
+   ],
+   "metavars": [
+    "diagnostic"
+   ],
+   "source_lines": [
+    3033
+   ]
+  },
+  "--native-gdn": {
+   "accepted_by_source": true,
+   "help": [
+    "pinned CUDA GDN norms/gates/recurrence"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3032
+   ]
+  },
+  "--native-head-gguf": {
+   "accepted_by_source": true,
+   "help": [
+    "the output head on the native kernels (its GGUF type), from model shard 1; requires --stream-token"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_doc": "/ error) and of --native-head-gguf's (the same list unless that names another model).",
+   "source_lines": [
+    3041,
+    3041
+   ]
+  },
+  "--native-moe-combine": {
+   "accepted_by_source": true,
+   "help": [
+    "pinned CUDA routed/shared combination"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3031
+   ]
+  },
+  "--native-ple-key": {
+   "accepted_by_source": true,
+   "help": [
+    "native PLE key; requires --native-dense-gguf"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3030
+   ]
+  },
+  "--native-ple-postops": {
+   "accepted_by_source": true,
+   "help": [
+    "pinned PLE postprojection arithmetic"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3037
+   ]
+  },
+  "--native-qsa": {
+   "accepted_by_source": true,
+   "help": [
+    "pinned QSA normalization and output gate"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3035
+   ]
+  },
+  "--native-qsa-indexer": {
+   "accepted_by_source": true,
+   "help": [
+    "pinned indexer key cache and pooling"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3034
+   ]
+  },
+  "--native-rope": {
+   "accepted_by_source": true,
+   "help": [
+    "pinned text-only CUDA rotary arithmetic"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3036
+   ]
+  },
+  "--native-router": {
+   "accepted_by_source": true,
+   "help": [
+    "pinned CUDA 512-expert top-10 routing"
+   ],
+   "metavars": [
+    "experimental"
+   ],
+   "source_lines": [
+    3038
+   ]
+  },
+  "--no-capture": {
+   "accepted_by_source": true,
+   "help": [
+    "the layers directly instead of replaying graphs"
+   ],
+   "metavars": [
+    "run"
+   ],
+   "source_doc": "/ captured path (the expert pool only exists there), so it is refused with `--no-capture`.",
+   "source_lines": [
+    3044
+   ]
+  },
+  "--no-coupled-draft": {
+   "accepted_by_source": true,
+   "help": [
+    "coupled draft sampling (propose argmax drafts)"
+   ],
+   "metavars": [
+    "disable"
+   ],
+   "source_lines": [
+    3093
+   ]
+  },
+  "--no-fast-attn": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3323
+   ]
+  },
+  "--no-fast-select": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3326
+   ]
+  },
+  "--no-fused-gdn": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3325
+   ]
+  },
+  "--no-fused-gr": {
+   "accepted_by_source": true,
+   "help": [
+    "the six-kernel hyper-connection read and a separate write (native)"
+   ],
+   "metavars": [
+    "A/B:"
+   ],
+   "source_lines": [
+    3322
+   ]
+  },
+  "--no-hit-poke": {
+   "accepted_by_source": true,
+   "help": [
+    "A/B arm.  The hit path pokes the driver once right after its launch so the GPU starts while the CPU pool runs; without it the work waits for the next driver entry and does not overlap at all."
+   ],
+   "metavars": [
+    "R4.2d's"
+   ],
+   "source_doc": "/ A/B arm is `--no-hit-poke`.",
+   "source_lines": [
+    3288
+   ]
+  },
+  "--no-host-worker": {
+   "accepted_by_source": true,
+   "help": [
+    "the A/B arm.  By default the HOST THREAD joins the drain, so the pool is six threads on six cores instead of five plus an idle core; this flag restores the five-worker form for comparison on `pool phases`."
+   ],
+   "metavars": [
+    "R2.2:"
+   ],
+   "source_lines": [
+    3090
+   ]
+  },
+  "--no-kv-grow": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3023
+   ]
+  },
+  "--no-ple": {
+   "accepted_by_source": true,
+   "help": [
+    "diagnostic ablation of the PLE layer"
+   ],
+   "metavars": [
+    "explicit"
+   ],
+   "source_lines": [
+    3014
+   ]
+  },
+  "--no-ple-prefetch": {
+   "accepted_by_source": true,
+   "help": [
+    "A/B arm: read the PLE table's sixteen rows one at a time, instead of issuing them in one PrefetchVirtualMemory call."
+   ],
+   "metavars": [],
+   "source_lines": [
+    3091
+   ]
+  },
+  "--no-pool": {
+   "accepted_by_source": true,
+   "help": [
+    "the CPU expert pool (the GPU-only floor)"
+   ],
+   "metavars": [
+    "skip"
+   ],
+   "source_doc": "the doorbell that the pool consumes - so `--no-pool` is refused rather than silently producing an empty",
+   "source_lines": [
+    3045
+   ]
+  },
+  "--no-prefill-borrow": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_default": "false",
+   "source_doc": "/ the prompt (default); `--no-prefill-borrow` reserves the buffers' VRAM for the whole session instead.",
+   "source_lines": [
+    3143
+   ]
+  },
+  "--no-publish-kernel": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3324
+   ]
+  },
+  "--no-spec-split": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3274
+   ]
+  },
+  "--no-split-rows": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3142
+   ]
+  },
+  "--no-token-graph": {
+   "accepted_by_source": true,
+   "help": [
+    "two graphs per layer (the host launches each) instead of one per token"
+   ],
+   "metavars": [
+    "A/B:"
+   ],
+   "source_doc": "(the VRAM expert tier and the per-layer dumps do).  `--no-token-graph` keeps two graphs per layer.",
+   "source_lines": [
+    3321
+   ]
+  },
+  "--no-trim-stage-weights": {
+   "help": [
+    "layer split: every card keeps the dense weights of all the layers, as before.  By default each card keeps only those of the layers it runs and the VRAM this frees goes to its expert cache."
+   ],
+   "metavars": [
+    "a"
+   ]
+  },
+  "--pack": {
+   "accepted_by_source": true,
+   "help": [
+    "the pack directory (default pack/full)"
+   ],
+   "help_default": "pack/full",
+   "metavars": [
+    "DIR"
+   ],
+   "source_default": "pack/full",
+   "source_doc": "kernels).  This refusal is the canonical Q2_0 pack's, reached when the --pack folder has no",
+   "source_lines": [
+    2965,
+    2965
+   ]
+  },
+  "--pcie-frac": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_default": "false",
+   "source_doc": "/< single-GPU serve (CUDA + HIP/gfx1100), no --pcie-frac: the share is refined in the first decode windows (PcieAuto)",
+   "source_lines": [
+    3165,
+    3165
+   ]
+  },
+  "--pcie-mode": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "CUDA call (--pcie-mode dma, the Foresight swap space STRATA_FS_SLOTS, the helper caches), and where",
+   "source_lines": [
+    3176,
+    3176
+   ]
+  },
+  "--peer-adapt-swaps": {
+   "accepted_by_source": true,
+   "help": [
+    "peer cache swaps per adaptation step (default: --adapt-swaps)"
+   ],
+   "help_default": "--adapt-swaps",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "--adapt-swaps",
+   "source_lines": [
+    3286,
+    3286
+   ]
+  },
+  "--peer-device": {
+   "accepted_by_source": true,
+   "help": [
+    "a second GPU as an adaptive expert-cache tier (rows over P2P; it also computes its experts' prompt rows).  Not with --layer-split or --expert-cache-device1..3.  Default output unchanged without it."
+   ],
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "every stage - not the CPU share's, the stage helper's or a --peer-device peer's)",
+   "source_lines": [
+    3283,
+    3283
+   ]
+  },
+  "--peer-prefill-rows": {
+   "accepted_by_source": true,
+   "help": [
+    "prompt rows per layer the peer computes (default half of chunk x top-k; 0 = the prompt path stays on the primary)"
+   ],
+   "help_default": "half of chunk x top-k; 0 = the prompt path stays on the primary",
+   "metavars": [
+    "N"
+   ],
+   "source_lines": [
+    3287,
+    3287
+   ]
+  },
+  "--peer-reserve-mib": {
+   "accepted_by_source": true,
+   "help": [
+    "VRAM the peer tier leaves free on its card (default 600)"
+   ],
+   "help_default": "600",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "600",
+   "source_lines": [
+    3284,
+    3284
+   ]
+  },
+  "--peer-slots": {
+   "accepted_by_source": true,
+   "help": [
+    "expert slots on the peer (default: what fits)"
+   ],
+   "help_default": "what fits",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "what fits",
+   "source_lines": [
+    3285,
+    3285
+   ]
+  },
+  "--pipeline-windows": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve with a layer split on two GPUs (on by default for 2+ stages on AMD gfx12; STRATA_PIPELINE_AUTO=0 or N=0 turns it off): one conversation's verify windows with the GPUs overlapped - 1 = the prompt's short reads, 2 = decode as well (stage 0 runs the next window while stage 1 verifies this one); docs/MULTI_GPU.md"
+   ],
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "--pipeline-windows: every STRATA_PIPELINE_* test and tuning variable (THETA, FORCE_MISS, SWITCH, LOG, TRACE, DOOM_SKIP,",
+   "source_lines": [
+    3211,
+    3211
+   ]
+  },
+  "--ple-delay-us": {
+   "accepted_by_source": true,
+   "help": [
+    "fault injection: each row read completes no earlier than U us"
+   ],
+   "metavars": [
+    "U"
+   ],
+   "source_lines": [
+    3018,
+    3018
+   ]
+  },
+  "--ple-gguf": {
+   "accepted_by_source": true,
+   "help": [
+    "required PLE table (original second GGUF shard); with --native, the model's shard that holds per_layer_token_embd.weight when not given the n-gram/PLE shard.  WITHOUT IT LAYER 1's PLE IS SILENTLY SKIPPED, which changes every number downstream - pass it for any real run"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_doc": "--ple-gguf defaults to the shard that holds the PLE table, found by name: shard 2 of the ISTA files",
+   "source_lines": [
+    3013,
+    3013
+   ]
+  },
+  "--ple-inflight": {
+   "accepted_by_source": true,
+   "help": [
+    "outstanding SSD reads (default 256)"
+   ],
+   "help_default": "256",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "256",
+   "source_doc": "#605: --ple-io direct's random reads (up to --ple-inflight at once) are for SSDs; a rotational disk",
+   "source_lines": [
+    3017,
+    3017
+   ]
+  },
+  "--ple-io": {
+   "accepted_by_source": true,
+   "help": [
+    "n-gram table reads (plan v0.3 P2). direct (default): unbuffered SSD reads, the table never enters RAM or the file cache; mmap: A/B arm; ram: the whole table locked in RAM at start (VirtualLock on Windows, mlock elsewhere), so no SSD read sits on the prompt or token path anon: read the whole table sequentially into swappable anonymous memory at startup"
+   ],
+   "metavars": [
+    "direct|mmap|ram|anon"
+   ],
+   "source_default": "false",
+   "source_doc": "/< --ple-io was given: the engine only warns when direct measures slow",
+   "source_lines": [
+    3015,
+    3015
+   ]
+  },
+  "--ple-row-cache": {
+   "accepted_by_source": true,
+   "help": [
+    "bounded cache of fetched rows, 90 B each (default 1048576; 0 = off)"
+   ],
+   "help_default": "1048576; 0 = off",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "1048576; 0 = off",
+   "source_lines": [
+    3016,
+    3016
+   ]
+  },
+  "--ple-sync-submit": {
+   "accepted_by_source": true,
+   "help": [
+    "A/B arm: submit table reads on the token thread (default: an I/O thread)"
+   ],
+   "help_default": "an I/O thread",
+   "metavars": [
+    "A/B"
+   ],
+   "source_default": "an I/O thread",
+   "source_lines": [
+    3019
+   ]
+  },
+  "--pool-affinity": {
+   "accepted_by_source": true,
+   "help": [
+    "Worker CPU affinity: all (default: one worker per physical core, as always), auto (hybrid CPUs: P-cores first, then their SMT siblings, then E-cores) or p-cores (P-cores and their siblings only).  measure (opt-in, hybrid CPUs, native packs): all and p-cores are timed on the pack's own experts at start (about a second) and the faster one is taken"
+   ],
+   "help_default": "one worker per physical core, as always",
+   "metavars": [
+    "MODE"
+   ],
+   "source_doc": "/ --pool-affinity measure (opt-in, hybrid CPUs, native packs): `all` and `p-cores` are timed on this pack's",
+   "source_lines": [
+    3079,
+    3080
+   ]
+  },
+  "--pool-cores": {
+   "accepted_by_source": true,
+   "help": [
+    "Experimental, off by default: pin the CPU workers to exactly these logical processors (0,2,4,6 or 2-14:2; the numbers Task Manager and lscpu show).  The default is one worker per physical core, which the start-up line names.  Two entries on one core, or the host's own, are kept with a warning; processors the process may not use are left out.  The worker count is the list's length unless --pool-workers says otherwise.  Moves threads only, never a result. STRATA_POOL_CORES sets it too."
+   ],
+   "metavars": [
+    "LIST"
+   ],
+   "source_doc": "/ --pool-cores LIST (STRATA_POOL_CORES; experimental, off by default): the logical processors the pool's workers are pinned to",
+   "source_lines": [
+    3069,
+    3069
+   ]
+  },
+  "--pool-tasks": {
+   "accepted_by_source": true,
+   "help": [
+    "Batched CPU expert tasks per GU/Down phase (0..4096). Default 0 = 3 per participating thread; positive counts are capped by row count."
+   ],
+   "metavars": [
+    "N"
+   ],
+   "source_lines": [
+    3051,
+    3052
+   ]
+  },
+  "--pool-workers": {
+   "accepted_by_source": true,
+   "help": [
+    "R2.2: CPU expert pool worker count.  Default 0 = every physical core except the one the host loop spins on (with --pool-affinity auto or p-cores on a hybrid CPU: P-cores minus 1).  A sweep is how the pool's deviation from `cpu_s2` is attributed."
+   ],
+   "metavars": [
+    "N"
+   ],
+   "source_lines": [
+    3050,
+    3050
+   ]
+  },
+  "--prefill": {
+   "accepted_by_source": true,
+   "help": [
+    "batched prompt processing in chunks of CHUNK tokens (needs --native); auto = the largest chunk up to 8192 whose buffers the expert cache can lend; auto:16384 / auto:32768 (or STRATA_PREFILL_AUTO_MAX) allow bigger ones"
+   ],
+   "metavars": [
+    "CHUNK"
+   ],
+   "source_doc": "/ `--prefill auto`: the largest chunk (up to 8192) whose buffers the expert cache can lend.  A chunk of",
+   "source_lines": [
+    3114,
+    3115
+   ]
+  },
+  "--prefill-head-alias": {
+   "accepted_by_source": true,
+   "help": [
+    "unload the native output head while each fresh prompt is read, then release prompt buffers and reload it before decode"
+   ],
+   "source_doc": "--prefill-head-alias: the loan laid out at start (slot 1 on) is kept; a hybrid layout cannot relayout",
+   "source_lines": [
+    3210
+   ]
+  },
+  "--prefill-pipe": {
+   "accepted_by_source": true,
+   "help": [
+    "opt-in, a layer split: prompt chunks sized so the stages read at once - R is this PC's b/a in tokens (setup's --calibrate measures it); 1 only evens out the buffers' chunk count (STRATA_PREFILL_EQUAL's rule); 0 off (default; or STRATA_PREFILL_PIPE)"
+   ],
+   "metavars": [
+    "R"
+   ],
+   "source_default": "-1.0",
+   "source_doc": "/ --prefill-pipe (opt-in): a layer split's prompt chunks sized for its pipeline (Prefill::pipeline_chunk): 0 off,",
+   "source_lines": [
+    3141,
+    3141
+   ]
+  },
+  "--prefill-until": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3146,
+    3146
+   ]
+  },
+  "--prefill-yield-tokens": {
+   "help": [
+    "--serve --batch: a prompt read beside decoding slots goes in pieces of N tokens (on the prompt chunk grid) with ONE decode step for every slot between two (default: STRATA_PREFILL_YIELD_TOKENS, unset = off; 0 = off)"
+   ],
+   "help_default": "STRATA_PREFILL_YIELD_TOKENS, unset = off; 0 = off",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--prompt-cache": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: keep N conversation checkpoints between requests (default 6, ~118 MB of RAM each; 0 = read every prompt from the start)"
+   ],
+   "help_default": "6, ~118 MB of RAM each; 0 = read every prompt from the start",
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "/< --prompt-cache-spread: keep checkpoints spread back from the end, not the latest",
+   "source_lines": [
+    3180,
+    3180
+   ]
+  },
+  "--prompt-cache-every": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: also checkpoint every N fresh prompt tokens (default 16384, 0 = off)"
+   ],
+   "help_default": "16384, 0 = off",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "16384, 0 = off",
+   "source_doc": "(so no split there) nor every --prompt-cache-every tokens, and its session is neither continued nor",
+   "source_lines": [
+    3205,
+    3205
+   ]
+  },
+  "--prompt-cache-root": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "when that reaches --prompt-cache-root.  Absent = checkpointed as before.",
+   "source_lines": [
+    3206,
+    3206
+   ]
+  },
+  "--prompt-cache-spread": {
+   "accepted_by_source": true,
+   "help": [
+    "keep the checkpoints spread back from the conversation's end (dense near it, thinner further back) instead of the most recently used: a client that rewrites its history N tokens back reads about N again, not the whole conversation"
+   ],
+   "source_default": "false",
+   "source_doc": "/< --prompt-cache-spread: keep checkpoints spread back from the end, not the latest",
+   "source_lines": [
+    3204
+   ]
+  },
+  "--prompt-cache-tail": {
+   "accepted_by_source": true,
+   "help": [
+    "single GPU: one extra checkpoint near the prompt's end, at an existing chunk boundary (default off; requires --prompt-cache and --prompt-cache-every > 0)"
+   ],
+   "help_default": "off; requires --prompt-cache and --prompt-cache-every > 0",
+   "source_default": "-1",
+   "source_doc": "--prompt-cache-tail: the length of the one tail checkpoint alive (-1 = none)",
+   "source_lines": [
+    3203
+   ]
+  },
+  "--ram-keep-gib": {
+   "help": [
+    "RAM to leave free for your own work, in GiB (default 0; STRATA_RAM_KEEP_GIB is the same).  The expert arena is used only if W GiB stay available after it; otherwise the hottest experts are kept in a RAM copy that leaves max(W, 8 GiB on Windows / 4 GiB elsewhere) free and the rest are read from the files.  0 = the arena whenever it fits.  STRATA_RESIDENT_HEADROOM_GIB, when set, decides the headroom instead."
+   ],
+   "help_default": "0; STRATA_RAM_KEEP_GIB is the same",
+   "metavars": [
+    "W"
+   ]
+  },
+  "--remote-expert-opt": {
+   "accepted_by_source": true,
+   "help": [
+    "remote-expert decode optimizations (serve mode)"
+   ],
+   "metavars": [
+    "enable"
+   ],
+   "source_doc": "(a layer split with helper-GPU expert caches has not been run with slot drafters.  --remote-expert-opt alone does",
+   "source_lines": [
+    3108
+   ]
+  },
+  "--resident-budget-gib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "/ CS-T `--resident-budget-gib N`: the resident mode with a RAM budget - the N GiB of experts the GPU cache does",
+   "source_lines": [
+    3307,
+    3308
+   ]
+  },
+  "--resident-cpu-experts": {
+   "accepted_by_source": true,
+   "help": [
+    "mmap and a static profile, keep the experts the GPU cache does not hold resident in ordinary RAM (and the prompt path's lend region as far as RAM allows); adaptive swaps exchange them, so none is read from the file again."
+   ],
+   "metavars": [
+    "with"
+   ],
+   "source_default": "false",
+   "source_doc": "/ `--resident-experts` (the low-RAM PC's resident mode, chosen by setup): `--resident-cpu-experts` with the copy",
+   "source_lines": [
+    3296
+   ]
+  },
+  "--resident-experts": {
+   "accepted_by_source": true,
+   "help": [
+    "low-RAM PC's resident mode (setup): --mmap-experts --resident-cpu-experts with the copy page-locked when possible, 4 GiB headroom, plain mmap if it does not fit.  Same answers as --mmap-experts for the same placement."
+   ],
+   "metavars": [
+    "the"
+   ],
+   "source_doc": "/ `--resident-experts` (the low-RAM PC's resident mode, chosen by setup): `--resident-cpu-experts` with the copy",
+   "source_lines": [
+    3297
+   ]
+  },
+  "--rope-freq-base": {
+   "accepted_by_source": true,
+   "help": [
+    "the raw ggml knobs: the frequency base (0 = the model's 1e7) and"
+   ],
+   "metavars": [
+    "N"
+   ],
+   "source_default": "0",
+   "source_doc": "/< --rope-freq-base N: 0 = the model's (1e7)",
+   "source_lines": [
+    2988,
+    2988
+   ]
+  },
+  "--rope-freq-scale": {
+   "accepted_by_source": true,
+   "help": [
+    "the angle shrink (0 = 1/--rope-scale)"
+   ],
+   "metavars": [
+    "F"
+   ],
+   "source_default": "0",
+   "source_doc": "/< --rope-freq-scale F: the raw ggml knob; 0 = 1/--rope-scale",
+   "source_lines": [
+    2989,
+    2989
+   ]
+  },
+  "--rope-scale": {
+   "accepted_by_source": true,
+   "help": [
+    "the extension factor for linear/yarn (default: the model file's factor, else 1 = off)"
+   ],
+   "help_default": "the model file's factor, else 1 = off",
+   "metavars": [
+    "F"
+   ],
+   "source_default": "0",
+   "source_doc": "/< --rope-scale F: the extension factor; 0 = the flag is absent (the model file's, else 1 = off)",
+   "source_lines": [
+    2987,
+    2987
+   ]
+  },
+  "--rope-scaling": {
+   "accepted_by_source": true,
+   "help": [
+    "extend the context past the trained one: none, linear (position interpolation) or yarn - llama.cpp's types and names. Default: the model file's rope keys, else none. Fixed at startup: K in the cache is post-RoPE, so one run one scaling"
+   ],
+   "metavars": [
+    "T"
+   ],
+   "source_doc": "/< --rope-scaling none|linear|yarn (llama.cpp's names); empty = the flag is absent",
+   "source_lines": [
+    2986,
+    2986
+   ]
+  },
+  "--seed": {
+   "accepted_by_source": true,
+   "help": [
+    "enable sampling with this Philox seed"
+   ],
+   "metavars": [
+    "S"
+   ],
+   "source_lines": [
+    2996,
+    2996
+   ]
+  },
+  "--serve": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_default": "-1",
+   "source_doc": "/ #477 (--serve, opt-in): where to save what the adaptive tier learned, as a profile `--expert-profile` reads",
+   "source_lines": [
+    3177
+   ]
+  },
+  "--session-min-free-mib": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: disk space a SAVE must leave free (default 4096; 0 = no check)"
+   ],
+   "help_default": "4096; 0 = no check",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "4096; 0 = no check",
+   "source_lines": [
+    3184,
+    3199
+   ]
+  },
+  "--session-save-reclaim": {
+   "accepted_by_source": true,
+   "help": [
+    "reclaim unpinned host caches if SAVE needs RAM (opt-in)"
+   ],
+   "source_lines": [
+    3179
+   ]
+  },
+  "--shared-expert-arena": {
+   "accepted_by_source": true,
+   "help": [
+    "Linux: back the resident arena with one MAP_SHARED file. Put this file on /dev/shm, not ordinary SSD storage. A small header binds an existing backing file to the same pack."
+   ],
+   "metavars": [
+    "FILE"
+   ],
+   "source_lines": [
+    3295,
+    3295
+   ]
+  },
+  "--shared-late": {
+   "accepted_by_source": true,
+   "help": [
+    "shared expert after the CPU pool (default: overlapped with it)"
+   ],
+   "help_default": "overlapped with it",
+   "metavars": [
+    "A/B:"
+   ],
+   "source_default": "overlapped with it",
+   "source_lines": [
+    3319
+   ]
+  },
+  "--short-read": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: read at most N fresh text tokens through the decode windows instead of the batched prompt path (default 64, or 24 on Windows Strix Halo with a UD-Q4_K_XL set, where the batched path is quicker from 26 tokens; 0 = off)"
+   ],
+   "help_default": "64, or 24 on Windows Strix Halo with a UD-Q4_K_XL set, where the batched path is quicker from 26 tokens; 0 = off",
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "the verify windows after the batched part).  The retry reads that tail batched (--short-read 0 for one request):",
+   "source_lines": [
+    3209,
+    3209
+   ]
+  },
+  "--slots": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "the same as --batch",
+   "source_lines": [
+    3150,
+    3150
+   ]
+  },
+  "--spec": {
+   "accepted_by_source": true,
+   "help": [
+    "the MTP drafter's verify window: how many tokens it proposes per check (setup writes 4; --suffix-draft lets it grow by 2, up to 8, where a repeat is likely)"
+   ],
+   "metavars": [
+    "N"
+   ],
+   "source_default": "2",
+   "source_doc": "Metal: a window of 2 by default (measured best on the M5 Max; an explicit --spec wins)",
+   "source_lines": [
+    3148,
+    3148
+   ]
+  },
+  "--spec-corrupt": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3160,
+    3160
+   ]
+  },
+  "--spec-follow": {
+   "accepted_by_source": true,
+   "help": [
+    "PATH benchmarks: emit this continuation (token ids) instead of the argmax and accept the drafts that match it, so speculation settings compare on the same text (with --spec; not --serve)"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_doc": "--spec-follow: the run ends with the continuation",
+   "source_lines": [
+    3161,
+    3161
+   ]
+  },
+  "--spec-long-ctx": {
+   "help": [
+    "a request whose prompt has N tokens or more drafts one token per check whatever --spec says (a deeper window pays at a short context, costs at a long one); 0 = off"
+   ],
+   "metavars": [
+    "N"
+   ]
+  },
+  "--spec-min-p": {
+   "accepted_by_source": true,
+   "help": [
+    "how sure the draft layer must be to extend a verify window by another guess (setup writes 0.5; --calibrate measures it on this PC, see docs/DETAILS.md)"
+   ],
+   "metavars": [
+    "P"
+   ],
+   "source_default": "1",
+   "source_doc": "/< --draft-conf P: with --draft dflash2 the window ends where the product of the selector's probabilities falls below P (replaces --spec-min-p)",
+   "source_lines": [
+    3170,
+    3170
+   ]
+  },
+  "--spec-oracle": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "measures the cost of each verify width (with --spec-oracle drafts every row is accepted); the first round of a",
+   "source_lines": [
+    3159,
+    3159
+   ]
+  },
+  "--spec-split": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3172
+   ]
+  },
+  "--split-device": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "Layer split (multi-GPU): the later stages run layers [K_i, K_i+1) on their own GPUs (--split-device, default",
+   "source_lines": [
+    3174,
+    3174
+   ]
+  },
+  "--split-skip-if-fits": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_default": "!split_devs.empty() && !split_same",
+   "source_doc": "/ --split-skip-if-fits (opt-in; the server passes it for a config's \"split_skip_if_fits\"): with",
+   "source_lines": [
+    3175
+   ]
+  },
+  "--stage-timing": {
+   "accepted_by_source": true,
+   "help": [
+    "KERNEL-COUNT shares.  NOT a time profile: an uncaptured event interval includes host gaps, so run with --gpu-only-full first"
+   ],
+   "metavars": [
+    "per-stage"
+   ],
+   "source_lines": [
+    3047
+   ]
+  },
+  "--stats": {
+   "accepted_by_source": true,
+   "help": [
+    "the per-stage breakdown"
+   ],
+   "metavars": [
+    "print"
+   ],
+   "source_doc": "NaN scan or the sampler - and `--no-pool --stats` against that floor was being read as \"the per-layer",
+   "source_lines": [
+    3318
+   ]
+  },
+  "--stop-eos": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3171
+   ]
+  },
+  "--stream-token": {
+   "accepted_by_source": true,
+   "help": [
+    "token work on the session stream (experimental)"
+   ],
+   "metavars": [
+    "enqueue"
+   ],
+   "source_lines": [
+    3024
+   ]
+  },
+  "--suffix-draft": {
+   "accepted_by_source": true,
+   "help": [
+    "prompt lookup: draft from an earlier repeat of the last N+ tokens of context when it pays (default 3; 0 = MTP only)"
+   ],
+   "help_default": "3; 0 = MTP only",
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "edits +6-11%, ordinary text unchanged (bench/results/2026-09-27-spec). --suffix-draft 0 turns it off.",
+   "source_lines": [
+    3212,
+    3212
+   ]
+  },
+  "--sync-every-layer": {
+   "accepted_by_source": true,
+   "help": [
+    "synchronise after every layer"
+   ],
+   "metavars": [
+    "debug:"
+   ],
+   "source_lines": [
+    3046
+   ]
+  },
+  "--tail-role-token": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: a turn of this role right before the last turn is left out of the conversation checkpoint (a trailing effort turn; default -1 = off)"
+   ],
+   "metavars": [
+    "ID"
+   ],
+   "source_doc": "#458 (opt-in): a short turn of --tail-role-token's role right before the new assistant turn (the",
+   "source_lines": [
+    3208,
+    3208
+   ]
+  },
+  "--temperature": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    2999,
+    2999
+   ]
+  },
+  "--tokens": {
+   "accepted_by_source": true,
+   "help": [
+    "the prompt as comma-separated token IDS (required)"
+   ],
+   "metavars": [
+    "LIST"
+   ],
+   "source_doc": "`--tokens`.  That is not a placeholder: it is exactly what Gate C1 needs, because C1 compares logits against",
+   "source_lines": [
+    2966,
+    2969
+   ]
+  },
+  "--tokens-file": {
+   "accepted_by_source": true,
+   "help": [
+    "pretokenized prompt, commas or whitespace (alternative to --tokens)"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_lines": [
+    2972,
+    2974
+   ]
+  },
+  "--top-k": {
+   "accepted_by_source": true,
+   "help": [
+    "--top-p F --temperature F"
+   ],
+   "metavars": [
+    "N"
+   ],
+   "source_lines": [
+    2997,
+    2997
+   ]
+  },
+  "--top-p": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    2998,
+    2998
+   ]
+  },
+  "--trim-stage-weights": {
+   "accepted_by_source": true,
+   "help": [
+    "layer split (the default): each GPU loads only its own layers' dense weights"
+   ],
+   "metavars": [
+    "a"
+   ],
+   "source_doc": "--trim-stage-weights (PR #559) is the same switch as STRATA_STAGE_TRIM=1 (PR #639)",
+   "source_lines": [
+    3151
+   ]
+  },
+  "--turn-token": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: the token that opens a chat turn (default 248045, <|im_start|>)"
+   ],
+   "help_default": "248045, <|im_start|>",
+   "metavars": [
+    "ID"
+   ],
+   "source_default": "248045, <|im_start|>",
+   "source_lines": [
+    3207,
+    3207
+   ]
+  },
+  "--version": {
+   "accepted_by_source": false,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "launcher puts on PATH; make the folder part of this process's DLL search, so `strata.exe --version` run straight from the",
+   "source_lines": [
+    2873
+   ]
+  },
+  "--vision": {
+   "accepted_by_source": true,
+   "help": [
+    "takes images too (GENI requests; embeddings from strata-vision)"
+   ],
+   "source_doc": "/< --vision: the image-position table on its device",
+   "source_lines": [
+    3178
+   ]
+  },
+  "--vram-elastic": {
+   "accepted_by_source": true,
+   "help": [
+    "(#533, opt-in, NVIDIA): the expert cache in segments (--vram-segment-mib, default 512), so the command `VRAM <reserve_mib>` (the server's POST /v1/vram) can give VRAM back to other programs between requests and take it back later"
+   ],
+   "source_doc": "the batch slots carve their own K/V and --vram-elastic's cache is not one VMM range",
+   "source_lines": [
+    3144
+   ]
+  },
+  "--vram-reserve-later-mib": {
+   "accepted_by_source": true,
+   "help": [
+    "VRAM reserve (MiB) on later cards of a layer split (default: inherits --vram-reserve-mib when unset)"
+   ],
+   "help_default": "inherits --vram-reserve-mib when unset",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "the same as the first",
+   "source_doc": "/ `--vram-reserve-later-mib N`: the reserve on a layer split's later cards (default: the same as the first).",
+   "source_lines": [
+    3112,
+    3113
+   ]
+  },
+  "--vram-reserve-mib": {
+   "accepted_by_source": true,
+   "help": [
+    "VRAM (MiB) kept free for other programs, graphs, and the head (default 700; auto-adjusted on low-VRAM and WDDM cards)"
+   ],
+   "help_default": "700; auto-adjusted on low-VRAM and WDDM cards",
+   "metavars": [
+    "N"
+   ],
+   "source_default": "false",
+   "source_doc": "/< --vram-reserve-mib on the command line (#496: no smaller automatic reserve)",
+   "source_lines": [
+    3111,
+    3111
+   ]
+  },
+  "--vram-segment-mib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_lines": [
+    3145,
+    3145
+   ]
+  },
+  "--window-hashes": {
+   "accepted_by_source": true,
+   "help": [
+    "per verify window, a line with its index, position, size, a 64-bit hash of its final residual rows and its argmaxes: two builds that do the same arithmetic write the same file (use with --spec-follow, --adapt-every 0)"
+   ],
+   "metavars": [
+    "PATH"
+   ],
+   "source_lines": [
+    3162,
+    3162
+   ]
+  },
+  "--yarn-attn-factor": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_default": "1.0",
+   "source_doc": "/< --yarn-attn-factor F",
+   "source_lines": [
+    2992,
+    2992,
+    4344
+   ]
+  },
+  "--yarn-beta-fast": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_default": "32.0",
+   "source_doc": "/< --yarn-beta-fast F",
+   "source_lines": [
+    2993,
+    2993
+   ]
+  },
+  "--yarn-beta-slow": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_default": "1.0",
+   "source_doc": "/< --yarn-beta-slow F",
+   "source_lines": [
+    2994,
+    2994
+   ]
+  },
+  "--yarn-ext-factor": {
+   "accepted_by_source": true,
+   "help": [
+    "--yarn-attn-factor F --yarn-beta-fast F --yarn-beta-slow F YaRN's knobs; defaults: -1 (auto: 1 for yarn), 1, 32, 1"
+   ],
+   "metavars": [
+    "F"
+   ],
+   "source_default": "-1.0",
+   "source_doc": "/< --yarn-ext-factor F: <0 = auto (1 for yarn, 0 otherwise)",
+   "source_lines": [
+    2991,
+    2991
+   ]
+  },
+  "--yarn-orig-ctx": {
+   "accepted_by_source": true,
+   "help": [
+    "the trained context the correction targets (0 = the model file's original_context_length, else its context_length, else 262144)"
+   ],
+   "metavars": [
+    "N"
+   ],
+   "source_default": "0",
+   "source_doc": "/< --yarn-orig-ctx N: 0 = the model's, else 262144",
+   "source_lines": [
+    2990,
+    2990
+   ]
+  }
+ },
+ "qwen4": {
+  "--adapt-async": {
+   "help": [
+    "--serve with the resident RAM mode or the arena (one GPU): the adaptive tier's swaps advance between verify windows instead of a window waiting for a whole round (the arena: copy-in only).  Not bit-exact run to run.  Without the flag, the expert arena on one CUDA GPU (no --batch) starts blocking and tries it for a while when the swaps hold the windows up, keeping it only if it is faster; 0 = the blocking tier always (also STRATA_ADAPT_ASYNC=0); 1 = always on."
+   ],
+   "metavars": [
+    "0|1"
+   ]
+  },
+  "--adapt-min-gain": {
+   "help": [
+    "the adaptive tier swaps an expert in only when its decayed routing count beats the one it replaces by more than F (default 1.5; higher = fewer, surer swaps)"
+   ],
+   "help_default": "1.5; higher = fewer, surer swaps",
+   "metavars": [
+    "F"
+   ]
+  },
+  "--aux-cpus": {
+   "help": [
+    "Where the threads that are neither pool workers nor the host thread run (the adaptive tier's job thread, the prefill helpers, the CUDA driver's threads, ...): off (the default: wherever they were created), auto (the SMT siblings of the host's core, then physical cores with no worker; never a CPU that shares a core with a worker; nothing is done when none is spare) or a CPU list such as 24,26 (Linux; the host's and the workers' CPUs are dropped from it).  Moves threads only, never a result.  STRATA_AUX_CPUS sets it too; a request's strata_tune aux_cpus=0|1 beats it."
+   ],
+   "help_default": "wherever they were created",
+   "metavars": [
+    "SET"
+   ]
+  },
+  "--batch": {
+   "accepted_by_source": true,
+   "help": [
+    "/ --slots N  --serve (opt-in): up to N requests decode together in batch slots (2..8 normally; --batch-mtp waves more through eight-row windows), each slot with its own session (VRAM like the main one); docs/BATCHING.md"
+   ],
+   "help_default": null,
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--batch-groups": {
+   "help": [
+    "--batch with a layer split: the slots in G groups pipelined through the GPUs"
+   ],
+   "metavars": [
+    "G"
+   ]
+  },
+  "--batch-mtp": {
+   "accepted_by_source": true,
+   "help": [
+    "(opt-in, needs --mtp and --spec): each slot also verifies one MTP proposal per window (STRATA_BATCH_MTP=1 does the same); works on one GPU and on a layer split (the slot drafters sit on the last stage's GPU; not with --batch-groups); needs VRAM per slot"
+   ],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+  },
+  "--check-logits": {
+   "help": [
+    "and check all logits in the stream-token path"
+   ],
+   "metavars": [
+    "copy"
+   ]
+  },
+  "--compat-bf16": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--control-vector-layer-range": {
+   "help": [
+    "B  the layers it follows (inclusive; default 1 .. the last)"
+   ],
+   "metavars": [
+    "A"
+   ]
+  },
+  "--control-vector-scaled": {
+   "help": [
+    "a control vector GGUF on the residual stream (llama.cpp's format; --control-vector FILE = scale 1).  --serve: requests switch it (cvec=0|1)"
+   ],
+   "metavars": [
+    "FILE:SCALE[,...]"
+   ]
+  },
+  "--conversation-cache-mib": {
+   "help": [
+    "--serve: RAM budget for parked conversations (default: sized from the free RAM, up to 8192; 0 = off)"
+   ],
+   "help_default": "sized from the free RAM, up to 8192; 0 = off",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--conversation-cache-min-free-mib": {
+   "accepted_by_source": true,
+   "help": [
+    "--serve: RAM floor (under MemAvailable, the cgroup limits and --memory-limit-mib) when parking, saving or restoring a session (default 2560)"
+   ],
+   "help_default": "2560",
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--conversation-cache-min-tokens": {
+   "help": [
+    "--serve: park only conversations of at least N tokens, so short side requests do not take the slots a long one needs (default 0 = park any)"
+   ],
+   "help_default": "0 = park any",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--conversation-cache-park-gain": {
+   "help": [
+    "--serve: park only after the conversation advanced N tokens past the copy it would supersede, so a turn that grew by a few hundred tokens does not write a whole snapshot that the next turn drops (default 0 = park every turn)"
+   ],
+   "help_default": "0 = park every turn",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--conversation-cache-rewind-keep": {
+   "help": [
+    "--serve: when a request resumes this conversation and at most N of its live tokens are past that point (the answer a client that strips reasoning did not send back), skip parking it (default 0 = park; the suffix is re-read only if that branch is revisited)"
+   ],
+   "help_default": "0 = park; the suffix is re-read only if that branch is revisited",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--conversation-cache-slots": {
+   "help": [
+    "--serve: at most N parked conversations (default 4)"
+   ],
+   "help_default": "4",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--conversation-cache-swap-block-mib": {
+   "help": [
+    "--serve: host K/V exchange block, 0..256 MiB (default 0: off)"
+   ],
+   "help_default": "0: off",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--coupled-draft": {
+   "help": [
+    "coupled draft sampling for MTP drafter under sampling (STRATA_SPEC_COUPLED)"
+   ],
+   "metavars": [
+    "enable"
+   ]
+  },
+  "--cpu-oracle-q8-0": {
+   "help": [
+    "pinned CPU expert quantization and dot reduction"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--ctx": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--cuda": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--cvec-dir": {
+   "help": [
+    "each layer's own direction (default) or layer L's everywhere (project)"
+   ],
+   "metavars": [
+    "per-layer|single:L"
+   ]
+  },
+  "--cvec-mode": {
+   "help": [
+    "h += s v (default) or h -= s (h.v) v with v unit"
+   ],
+   "metavars": [
+    "add|project"
+   ]
+  },
+  "--data-dir": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--deterministic": {
+   "help": [
+    "STRATA_DETERMINISTIC=1; off by default) the same prompt and settings give the same answer on every run: every missed expert is computed on the GPU (--pcie-frac 1 when you give none) and the prompt does not use CPU experts (STRATA_PREFILL_CPU_SHARE=0). Decode about 3% slower with the model mostly cached"
+   ],
+   "metavars": [
+    "(or"
+   ]
+  },
+  "--device": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--draft": {
+   "accepted_by_source": true,
+   "help": [
+    "the draft source (default mtp); dflash2 needs --draft-model PACK (tools/dflash2_pack.py) and loads no MTP layer (--draft-fallback mtp keeps it as the fallback) (opt-in, Flash-Next, CUDA / HIP) (serve) both drafters stay current; a request picks one: draft=mtp|dflash2, else --draft-rule df2|mtp|learn; MTP requests use --draft-mtp-spec N (default 4) and --draft-mtp-min-p P"
+   ],
+   "help_default": "mtp",
+   "metavars": [
+    "mtp|dflash2",
+    "auto"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--draft-cap": {
+   "accepted_by_source": true,
+   "help": [
+    "the widest verify window with --draft dflash2 (default by card: 8 on Strix Halo / iGPU and on desktop Blackwell cc 12.0 with 15 GB or more, 6 on other Blackwell, --spec as given elsewhere)"
+   ],
+   "help_default": "by card: 8 on Strix Halo / iGPU and on desktop Blackwell cc 12.0 with 15 GB or more, 6 on other Blackwell, --spec as given elsewhere",
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--draft-conf": {
+   "accepted_by_source": true,
+   "help": [
+    "with --draft dflash2: end the window where the product of the selector's probabilities falls below P (default 0.35 on q4_lite desktop Blackwell cc 12.0 (15 GB+) and Ampere cc 8.6, else 0 = --spec-min-p)"
+   ],
+   "help_default": "0.35 on q4_lite desktop Blackwell cc 12.0 (15 GB+",
+   "metavars": [
+    "P"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--draft-fallback": {
+   "accepted_by_source": true,
+   "help": [
+    "with --draft dflash2 (default none): none = the MTP layer is not loaded at all, DFlash2 is the only drafter and a DFlash2 that cannot start is an error; mtp = load both, the MTP drafts if DFlash2 cannot start (--draft auto always loads both) (the MTP layer's ~0.9 GiB of VRAM goes to the expert cache; --mtp DIR is still needed for DIR/draft_vocab.bin)"
+   ],
+   "help_default": "none",
+   "metavars": [
+    "mtp|none"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--draft-model": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--draft-tap": {
+   "accepted_by_source": true,
+   "help": [
+    "which tensor of each target layer PACK reads (default auto: block-input for Qwen4 / cfg tap block-input packs, output for Flash-Next and other packs; passing --draft-tap output or block-input always overrides) (CUDA / HIP)"
+   ],
+   "help_default": "auto: block-input for Qwen4 / cfg tap block-input packs, output for Flash-Next and other packs; passing --draft-tap output or block-input always overrides",
+   "metavars": [
+    "output|block-input"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--dump-halves": {
+   "help": [
+    "write both halves' block_out and inject per layer: the half bisection"
+   ],
+   "metavars": [
+    "PATH"
+   ]
+  },
+  "--dump-layers": {
+   "help": [
+    "write R after EVERY layer, per position: the C1 bisection ladder"
+   ],
+   "metavars": [
+    "PATH"
+   ]
+  },
+  "--dump-logits": {
+   "help": [
+    "write one line of raw logits per position"
+   ],
+   "metavars": [
+    "PATH"
+   ]
+  },
+  "--dump-mixed": {
+   "help": [
+    "write the post-attention residual (n_embd, f32)"
+   ],
+   "metavars": [
+    "PATH"
+   ]
+  },
+  "--dump-residual": {
+   "help": [
+    "write the final R (hc x n_embd, f32) for head bisection"
+   ],
+   "metavars": [
+    "PATH"
+   ]
+  },
+  "--dump-routing": {
+   "help": [
+    "write the routed expert ids and weights per layer per position (P0.S8)"
+   ],
+   "metavars": [
+    "PATH"
+   ]
+  },
+  "--effort": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--embd-gguf": {
+   "help": [
+    "the token embedding from this GGUF instead of --native's (tools/embd_bf16_pack.py: BF16 as the checkpoint ships it; mapped host memory, no VRAM)"
+   ],
+   "metavars": [
+    "PATH"
+   ]
+  },
+  "--expert-cache": {
+   "accepted_by_source": true,
+   "help": [
+    "R4: keep N expert blobs resident in VRAM and compute their rows on the GPU via `moe_hit_grouped_s2`.  DEFAULT 0.  Measured at 4096 slots with --expert-cache-per-layer: 54.4% hits, CPU pool drain 19.1 -> 10.3 ms/token, -2.7 ms/token end to end."
+   ],
+   "help_default": null,
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--expert-cache-cpu-order": {
+   "help": [
+    "GPU expert reduction matching CPU order"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--expert-cache-device1": {
+   "help": [
+    "fill CUDA1 with N experts or as many as fit"
+   ],
+   "metavars": [
+    "N|auto"
+   ]
+  },
+  "--expert-cache-device2": {
+   "help": [
+    "fill CUDA2 with more experts"
+   ],
+   "metavars": [
+    "N|auto"
+   ]
+  },
+  "--expert-cache-device3": {
+   "help": [
+    "fill CUDA3 with more experts"
+   ],
+   "metavars": [
+    "N|auto"
+   ]
+  },
+  "--expert-cache-per-layer": {
+   "help": [
+    "give each layer its OWN slots instead of letting the first position take all of them.  The default policy fills in arrival order from one shared counter, so 256 slots went to ~26 layers of position 0 and measured **2.97%**.  Per-layer, the same routing gives 21.4% at 8 slots/layer and 70.4% at 64.  On a native pack, N is still the budget of N largest blobs; each layer's slots are that layer's own blob."
+   ],
+   "metavars": [
+    "R4.2g:"
+   ]
+  },
+  "--expert-cache-remote-placement": {
+   "help": [
+    "distribute expert ranks or whole layers across CUDA1..3 (default: stripe)"
+   ],
+   "help_default": "stripe",
+   "metavars": [
+    "stripe|layer"
+   ]
+  },
+  "--expert-profile": {
+   "accepted_by_source": true,
+   "help": [
+    "R4.2e: pre-load the VRAM tier from a `profile.bin` (see tools/make_profile.py) instead of admitting on first use."
+   ],
+   "help_default": null,
+   "metavars": [
+    "P"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--expert-profile-save": {
+   "help": [
+    "--serve, #477: save what the adaptive tier learned (the experts in VRAM, then the routing counted since the start) as a profile at P, on QUIT and every --expert-profile-save-every MIN minutes (default 10; 0 = on QUIT only) between requests; start from it with --expert-profile P"
+   ],
+   "help_default": "10; 0 = on QUIT only",
+   "metavars": [
+    "P"
+   ]
+  },
+  "--experts": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--features": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--gguf": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--gguf-dir": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--gguf-file": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--gpu": {
+   "accepted_by_source": true,
+   "help": [
+    "run on these GPUs, comma-separated nvidia-smi/PCI indices (default: every visible one); sets CUDA_VISIBLE_DEVICES/CUDA_DEVICE_ORDER inside the engine, so a caller never has to export environment variables"
+   ],
+   "help_default": "every visible one",
+   "metavars": [
+    "LIST"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--gpu-only-full": {
+   "help": [
+    "replay pre+post for all 48 layers plus the LM head, no pool. THE TRUE PER-TOKEN GPU FLOOR.  Quote this one, not --graph-only."
+   ],
+   "metavars": [
+    "MEASURE:"
+   ]
+  },
+  "--gpu-stages": {
+   "help": [
+    "capture the layer as three graphs (mixer / ffn+router / post) and time them from OUTSIDE the capture.  The per-stage table on the real graph that --stage-timing cannot give.  Prints and exits."
+   ],
+   "metavars": [
+    "R0.9:"
+   ]
+  },
+  "--gr-fp32-activations": {
+   "help": [
+    "CUDA-oracle GR activation precision"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--gr-native-mmvf": {
+   "help": [
+    "pinned GR norm/projections; implies FP32 activations"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--graph-only": {
+   "help": [
+    "replay the 48 `pre` graphs only.  OMITS the 48 `post` graphs and the LM head, so it is NOT the GPU floor (R0.3, Memory/ERRORS.md A4)"
+   ],
+   "metavars": [
+    "MEASURE:"
+   ]
+  },
+  "--greedy": {
+   "help": [
+    "(the default)"
+   ],
+   "metavars": [
+    "argmax"
+   ]
+  },
+  "--hf-dir": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--host-core": {
+   "help": [
+    "The host thread's core: first (the default: the first physical core, as always) or last (the last physical core, the workers on the others).  Windows sends a GPU's interrupts to one logical processor, usually the first, and every copy that lands raises one: a spinning host there waits for them.  Moves threads only, never a result.  Not on hybrid CPUs.  sibling: the first core's other hardware thread (SMT), so the interrupts keep the first logical processor and the workers keep every core; hybrid CPUs too, first without SMT (STRATA_HOST_CORE sets it too)."
+   ],
+   "help_default": "the first physical core, as always",
+   "metavars": [
+    "WHERE"
+   ]
+  },
+  "--info": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+  },
+  "--iq1s-as-iq1m": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--keep-canonical": {
+   "help": [
+    "also load canonical copies of natively served tensors (more VRAM)"
+   ],
+   "metavars": [
+    "A/B:"
+   ]
+  },
+  "--kv": {
+   "accepted_by_source": true,
+   "help": [
+    "KV storage (plan v0.3 P7): int8 codes + fp16 scale per 64 values, half the VRAM; default fp16 until gate G-C accepts int8 4-bit K/V after a Hadamard rotation (PR #21): half of int8's memory, slightly lower precision (see bench/results/2026-09-27-kv-q4) E4M3 K and V with one fp16 scale per 64 values (int8's bytes, CUDA-tested; prompt attention on fp16 tensor cores) k8v4 hybrid: INT8 K (exact attention scores) + rotated Q4_0 V, 816 B/cell (vs int8's 1,056); streams with --kv-resident too"
+   ],
+   "help_default": null,
+   "metavars": [
+    "fp16|int8",
+    "q4_0",
+    "fp8"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--kv-grow": {
+   "accepted_by_source": true,
+   "help": [
+    "K/V takes VRAM only for the cells the requests reach and the expert cache holds the rest, giving slots back as the context grows (one GPU, with --expert-profile; STRATA_KV_GROW=1/0 also). Default: the whole --max-context allocated at start"
+   ],
+   "help_default": null,
+   "metavars": [
+    "the"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--kv-resident": {
+   "accepted_by_source": true,
+   "help": [
+    "KV streaming: keep N cells of each QSA layer in VRAM (min 20480) and the whole K/V in pinned RAM; the freed VRAM goes to expert slots. 0 (default): all of it in VRAM. A context of N cells or fewer is not streamed"
+   ],
+   "help_default": null,
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--kv-style": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--logits-stride": {
+   "help": [
+    "store every Nth row plus final input (default 1); N>1 requires --max-new 1"
+   ],
+   "help_default": "1",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--lookup-chain": {
+   "help": [
+    "opt-in: after the MTP's drafts, add up to K prompt-lookup drafts that continue them (the window grows to at most 8; default 0 = off)"
+   ],
+   "metavars": [
+    "K"
+   ]
+  },
+  "--lookup-chain-min": {
+   "help": [
+    "the shortest context match --lookup-chain extends on (default 3)"
+   ],
+   "help_default": "3",
+   "metavars": [
+    "M"
+   ]
+  },
+  "--lookup-max-t": {
+   "accepted_by_source": true,
+   "help": [
+    "prompt-lookup windows up to N (<= 16) tokens (default 12 on one GPU in the 8-row CUDA build, not Metal; 0 = off); copy-heavy edits gain, each extra window size costs a graph (~20-35 MiB of VRAM)"
+   ],
+   "help_default": "12 on one GPU in the 8-row CUDA build, not Metal; 0 = off",
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+  },
+  "--lookup-sizes": {
+   "help": [
+    "the lookup window sizes past the MTP's (default: MTP+1, MTP+2 and N)"
+   ],
+   "help_default": "MTP+1, MTP+2 and N",
+   "metavars": [
+    "A,B"
+   ]
+  },
+  "--loop": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--loop-adapter": {
+   "accepted_by_source": true,
+   "help": [
+    "Looped Qwen3.8-Flash-Next recurrent adapter (.safetensors + optional sibling .json)"
+   ],
+   "help_default": null,
+   "metavars": [
+    "FILE"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--loop-cd-omega": {
+   "help": [
+    "optional ratio-preserving LoopCD-Hidden weight after final pass (default 0.0)"
+   ],
+   "help_default": "0.0",
+   "metavars": [
+    "F"
+   ]
+  },
+  "--loop-cd-think-ids": {
+   "help": [
+    "END  <think> and </think> token IDs (default 248068 248069; implies --loop-cd-thinking)"
+   ],
+   "help_default": "248068 248069; implies --loop-cd-thinking",
+   "metavars": [
+    "START"
+   ]
+  },
+  "--loop-cd-thinking": {
+   "help": [
+    "gate LoopCD-Hidden to active <think>...</think> spans only"
+   ],
+   "metavars": [
+    "opt-in:"
+   ]
+  },
+  "--loop-coda": {
+   "accepted_by_source": true,
+   "help": [
+    "Qwen4-35B-A3B-Loop.safetensors only: universal (Ultra / Balanced / GGUF, default) or compact (the Compact tier)"
+   ],
+   "help_default": null,
+   "metavars": [
+    "SET"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--loop-direct-t1": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--loop-file": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--loop-passes": {
+   "accepted_by_source": true,
+   "help": [
+    "recurrent core passes T when --loop-adapter is set (default 2; supports 2..8; 2..3 for the Qwen4 dual-coda file)"
+   ],
+   "help_default": "2; supports 2..8; 2..3 for the Qwen4 dual-coda file",
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--max-context": {
+   "accepted_by_source": true,
+   "help": [
+    "KV/state capacity (default 4096)"
+   ],
+   "help_default": "4096",
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--max-ctx": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--max-new": {
+   "help": [
+    "tokens to generate (default 16)"
+   ],
+   "help_default": "16",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--memory-limit-mib": {
+   "help": [
+    "--serve: the total RAM (MiB) this engine's container or cgroup may use, when the container cannot see its real limit (also STRATA_MEMORY_LIMIT_MIB; the flag wins; 0 = none). Parking and session save/restore keep their floor under it"
+   ],
+   "metavars": [
+    "N"
+   ]
+  },
+  "--mmap-experts": {
+   "accepted_by_source": true,
+   "help": [
+    "opt OUT of the resident expert arena, back to MapViewOfFile. The A/B arm: the mmap's rate depends on the OS page cache holding 34 GB, and measured 71.97 vs 34.78 ms/token cold vs warm."
+   ],
+   "help_default": null,
+   "metavars": [
+    "R2.1:"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--mmproj": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--mode": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+  },
+  "--model": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--model-path": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--mtp": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--mtp-draft-vocab": {
+   "accepted_by_source": true,
+   "help": [
+    "opt-in: the draft head's token subset (default <mtp>/draft_vocab.bin)"
+   ],
+   "help_default": "<mtp>/draft_vocab.bin",
+   "metavars": [
+    "FILE"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--mtp-hnorm": {
+   "accepted_by_source": true,
+   "help": [
+    "the draft layer's hidden-input norm: one RMS over all four streams (default) or one per stream (llama.cpp's MTP graph)"
+   ],
+   "help_default": null,
+   "metavars": [
+    "pooled|stream"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--mtp-max-t": {
+   "help": [
+    "cap the MTP's windows at M tokens (0 = --spec; longer ones come from suffixes)"
+   ],
+   "metavars": [
+    "M"
+   ]
+  },
+  "--mtp-q4": {
+   "accepted_by_source": true,
+   "help": [
+    "opt-in: the draft layer's projections and/or draft head as 4-bit copies (head/all need the draft head's subset: --mtp-draft-vocab / rt/draft_vocab.bin)"
+   ],
+   "help_default": null,
+   "metavars": [
+    "all|proj|head"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--mtp-sidecar": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--native": {
+   "accepted_by_source": true,
+   "help": [
+    "every full-context native path at once (plan v0.3 P1): stream-token, GR MMVF, BF16, head, dense + PLE key, MoE combine, GDN, router, QSA, indexer, RoPE, PLE postops, and the CPU q8_0 contract unless the expert cache is on. Individual --native-* flags stay for A/B."
+   ],
+   "help_default": null,
+   "metavars": [
+    "SHARD1"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--native-bf16": {
+   "help": [
+    "CUDA-oracle SSM/router/indexer BF16 projections"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--native-bf16-extra": {
+   "help": [
+    "CUDA-oracle PLE/shared gate BF16 projections"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--native-dense-gguf": {
+   "accepted_by_source": true,
+   "help": [
+    "native GDN/QSA/shared projections; repeat for each source model shard"
+   ],
+   "help_default": null,
+   "metavars": [
+    "PATH"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--native-flash-attn-short": {
+   "help": [
+    "pinned vector attention; --max-context <=256"
+   ],
+   "metavars": [
+    "diagnostic"
+   ]
+  },
+  "--native-gdn": {
+   "help": [
+    "pinned CUDA GDN norms/gates/recurrence"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--native-head-gguf": {
+   "help": [
+    "the output head on the native kernels (its GGUF type), from model shard 1; requires --stream-token"
+   ],
+   "metavars": [
+    "PATH"
+   ]
+  },
+  "--native-moe-combine": {
+   "help": [
+    "pinned CUDA routed/shared combination"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--native-ple-key": {
+   "help": [
+    "native PLE key; requires --native-dense-gguf"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--native-ple-postops": {
+   "help": [
+    "pinned PLE postprojection arithmetic"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--native-qsa": {
+   "help": [
+    "pinned QSA normalization and output gate"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--native-qsa-indexer": {
+   "help": [
+    "pinned indexer key cache and pooling"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--native-rope": {
+   "help": [
+    "pinned text-only CUDA rotary arithmetic"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--native-router": {
+   "help": [
+    "pinned CUDA 512-expert top-10 routing"
+   ],
+   "metavars": [
+    "experimental"
+   ]
+  },
+  "--no-capture": {
+   "help": [
+    "the layers directly instead of replaying graphs"
+   ],
+   "metavars": [
+    "run"
+   ]
+  },
+  "--no-coupled-draft": {
+   "help": [
+    "coupled draft sampling (propose argmax drafts)"
+   ],
+   "metavars": [
+    "disable"
+   ]
+  },
+  "--no-fused-gr": {
+   "help": [
+    "the six-kernel hyper-connection read and a separate write (native)"
+   ],
+   "metavars": [
+    "A/B:"
+   ]
+  },
+  "--no-hit-poke": {
+   "help": [
+    "A/B arm.  The hit path pokes the driver once right after its launch so the GPU starts while the CPU pool runs; without it the work waits for the next driver entry and does not overlap at all."
+   ],
+   "metavars": [
+    "R4.2d's"
+   ]
+  },
+  "--no-host-worker": {
+   "help": [
+    "the A/B arm.  By default the HOST THREAD joins the drain, so the pool is six threads on six cores instead of five plus an idle core; this flag restores the five-worker form for comparison on `pool phases`."
+   ],
+   "metavars": [
+    "R2.2:"
+   ]
+  },
+  "--no-ple": {
+   "help": [
+    "diagnostic ablation of the PLE layer"
+   ],
+   "metavars": [
+    "explicit"
+   ]
+  },
+  "--no-ple-prefetch": {
+   "help": [
+    "A/B arm: read the PLE table's sixteen rows one at a time, instead of issuing them in one PrefetchVirtualMemory call."
+   ],
+   "metavars": []
+  },
+  "--no-pool": {
+   "help": [
+    "the CPU expert pool (the GPU-only floor)"
+   ],
+   "metavars": [
+    "skip"
+   ]
+  },
+  "--no-token-graph": {
+   "help": [
+    "two graphs per layer (the host launches each) instead of one per token"
+   ],
+   "metavars": [
+    "A/B:"
+   ]
+  },
+  "--no-trim-stage-weights": {
+   "help": [
+    "layer split: every card keeps the dense weights of all the layers, as before.  By default each card keeps only those of the layers it runs and the VRAM this frees goes to its expert cache."
+   ],
+   "metavars": [
+    "a"
+   ]
+  },
+  "--out": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--pack": {
+   "accepted_by_source": true,
+   "help": [
+    "the pack directory (default pack/full)"
+   ],
+   "help_default": "pack/full",
+   "metavars": [
+    "DIR"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--parallel": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--peer-adapt-swaps": {
+   "help": [
+    "peer cache swaps per adaptation step (default: --adapt-swaps)"
+   ],
+   "help_default": "--adapt-swaps",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--peer-device": {
+   "help": [
+    "a second GPU as an adaptive expert-cache tier (rows over P2P; it also computes its experts' prompt rows).  Not with --layer-split or --expert-cache-device1..3.  Default output unchanged without it."
+   ],
+   "metavars": [
+    "N"
+   ]
+  },
+  "--peer-prefill-rows": {
+   "help": [
+    "prompt rows per layer the peer computes (default half of chunk x top-k; 0 = the prompt path stays on the primary)"
+   ],
+   "help_default": "half of chunk x top-k; 0 = the prompt path stays on the primary",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--peer-reserve-mib": {
+   "help": [
+    "VRAM the peer tier leaves free on its card (default 600)"
+   ],
+   "help_default": "600",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--peer-slots": {
+   "help": [
+    "expert slots on the peer (default: what fits)"
+   ],
+   "help_default": "what fits",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--pipeline-windows": {
+   "help": [
+    "--serve with a layer split on two GPUs (on by default for 2+ stages on AMD gfx12; STRATA_PIPELINE_AUTO=0 or N=0 turns it off): one conversation's verify windows with the GPUs overlapped - 1 = the prompt's short reads, 2 = decode as well (stage 0 runs the next window while stage 1 verifies this one); docs/MULTI_GPU.md"
+   ],
+   "metavars": [
+    "N"
+   ]
+  },
+  "--ple": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--ple-delay-us": {
+   "help": [
+    "fault injection: each row read completes no earlier than U us"
+   ],
+   "metavars": [
+    "U"
+   ]
+  },
+  "--ple-gguf": {
+   "accepted_by_source": true,
+   "help": [
+    "required PLE table (original second GGUF shard); with --native, the model's shard that holds per_layer_token_embd.weight when not given the n-gram/PLE shard.  WITHOUT IT LAYER 1's PLE IS SILENTLY SKIPPED, which changes every number downstream - pass it for any real run"
+   ],
+   "help_default": null,
+   "metavars": [
+    "PATH"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--ple-inflight": {
+   "help": [
+    "outstanding SSD reads (default 256)"
+   ],
+   "help_default": "256",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--ple-io": {
+   "accepted_by_source": true,
+   "help": [
+    "n-gram table reads (plan v0.3 P2). direct (default): unbuffered SSD reads, the table never enters RAM or the file cache; mmap: A/B arm; ram: the whole table locked in RAM at start (VirtualLock on Windows, mlock elsewhere), so no SSD read sits on the prompt or token path anon: read the whole table sequentially into swappable anonymous memory at startup"
+   ],
+   "help_default": null,
+   "metavars": [
+    "direct|mmap|ram|anon"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--ple-row-cache": {
+   "help": [
+    "bounded cache of fetched rows, 90 B each (default 1048576; 0 = off)"
+   ],
+   "help_default": "1048576; 0 = off",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--ple-sync-submit": {
+   "help": [
+    "A/B arm: submit table reads on the token thread (default: an I/O thread)"
+   ],
+   "help_default": "an I/O thread",
+   "metavars": [
+    "A/B"
+   ]
+  },
+  "--pool-affinity": {
+   "help": [
+    "Worker CPU affinity: all (default: one worker per physical core, as always), auto (hybrid CPUs: P-cores first, then their SMT siblings, then E-cores) or p-cores (P-cores and their siblings only).  measure (opt-in, hybrid CPUs, native packs): all and p-cores are timed on the pack's own experts at start (about a second) and the faster one is taken"
+   ],
+   "help_default": "one worker per physical core, as always",
+   "metavars": [
+    "MODE"
+   ]
+  },
+  "--pool-cores": {
+   "help": [
+    "Experimental, off by default: pin the CPU workers to exactly these logical processors (0,2,4,6 or 2-14:2; the numbers Task Manager and lscpu show).  The default is one worker per physical core, which the start-up line names.  Two entries on one core, or the host's own, are kept with a warning; processors the process may not use are left out.  The worker count is the list's length unless --pool-workers says otherwise.  Moves threads only, never a result. STRATA_POOL_CORES sets it too."
+   ],
+   "metavars": [
+    "LIST"
+   ]
+  },
+  "--pool-tasks": {
+   "help": [
+    "Batched CPU expert tasks per GU/Down phase (0..4096). Default 0 = 3 per participating thread; positive counts are capped by row count."
+   ],
+   "metavars": [
+    "N"
+   ]
+  },
+  "--pool-workers": {
+   "help": [
+    "R2.2: CPU expert pool worker count.  Default 0 = every physical core except the one the host loop spins on (with --pool-affinity auto or p-cores on a hybrid CPU: P-cores minus 1).  A sweep is how the pool's deviation from `cpu_s2` is attributed."
+   ],
+   "metavars": [
+    "N"
+   ]
+  },
+  "--prefill": {
+   "accepted_by_source": true,
+   "help": [
+    "batched prompt processing in chunks of CHUNK tokens (needs --native); auto = the largest chunk up to 8192 whose buffers the expert cache can lend; auto:16384 / auto:32768 (or STRATA_PREFILL_AUTO_MAX) allow bigger ones"
+   ],
+   "help_default": null,
+   "metavars": [
+    "CHUNK"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--prefill-head-alias": {
+   "help": [
+    "unload the native output head while each fresh prompt is read, then release prompt buffers and reload it before decode"
+   ]
+  },
+  "--prefill-pipe": {
+   "help": [
+    "opt-in, a layer split: prompt chunks sized so the stages read at once - R is this PC's b/a in tokens (setup's --calibrate measures it); 1 only evens out the buffers' chunk count (STRATA_PREFILL_EQUAL's rule); 0 off (default; or STRATA_PREFILL_PIPE)"
+   ],
+   "metavars": [
+    "R"
+   ]
+  },
+  "--prefill-yield-tokens": {
+   "help": [
+    "--serve --batch: a prompt read beside decoding slots goes in pieces of N tokens (on the prompt chunk grid) with ONE decode step for every slot between two (default: STRATA_PREFILL_YIELD_TOKENS, unset = off; 0 = off)"
+   ],
+   "help_default": "STRATA_PREFILL_YIELD_TOKENS, unset = off; 0 = off",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--probe-cap": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--prompt-cache": {
+   "help": [
+    "--serve: keep N conversation checkpoints between requests (default 6, ~118 MB of RAM each; 0 = read every prompt from the start)"
+   ],
+   "help_default": "6, ~118 MB of RAM each; 0 = read every prompt from the start",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--prompt-cache-every": {
+   "help": [
+    "--serve: also checkpoint every N fresh prompt tokens (default 16384, 0 = off)"
+   ],
+   "help_default": "16384, 0 = off",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--prompt-cache-spread": {
+   "help": [
+    "keep the checkpoints spread back from the conversation's end (dense near it, thinner further back) instead of the most recently used: a client that rewrites its history N tokens back reads about N again, not the whole conversation"
+   ]
+  },
+  "--prompt-cache-tail": {
+   "help": [
+    "single GPU: one extra checkpoint near the prompt's end, at an existing chunk boundary (default off; requires --prompt-cache and --prompt-cache-every > 0)"
+   ],
+   "help_default": "off; requires --prompt-cache and --prompt-cache-every > 0"
+  },
+  "--q4s": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--ram-budget-mib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--ram-experts-gb": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--ram-keep-gib": {
+   "accepted_by_source": true,
+   "help": [
+    "RAM to leave free for your own work, in GiB (default 0; STRATA_RAM_KEEP_GIB is the same).  The expert arena is used only if W GiB stay available after it; otherwise the hottest experts are kept in a RAM copy that leaves max(W, 8 GiB on Windows / 4 GiB elsewhere) free and the rest are read from the files.  0 = the arena whenever it fits.  STRATA_RESIDENT_HEADROOM_GIB, when set, decides the headroom instead."
+   ],
+   "help_default": "0; STRATA_RAM_KEEP_GIB is the same",
+   "metavars": [
+    "W"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--ram-reserve-mib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--remote-expert-opt": {
+   "help": [
+    "remote-expert decode optimizations (serve mode)"
+   ],
+   "metavars": [
+    "enable"
+   ]
+  },
+  "--resident-budget-gib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--resident-cpu-experts": {
+   "help": [
+    "mmap and a static profile, keep the experts the GPU cache does not hold resident in ordinary RAM (and the prompt path's lend region as far as RAM allows); adaptive swaps exchange them, so none is read from the file again."
+   ],
+   "metavars": [
+    "with"
+   ]
+  },
+  "--resident-experts": {
+   "accepted_by_source": true,
+   "help": [
+    "low-RAM PC's resident mode (setup): --mmap-experts --resident-cpu-experts with the copy page-locked when possible, 4 GiB headroom, plain mmap if it does not fit.  Same answers as --mmap-experts for the same placement."
+   ],
+   "help_default": null,
+   "metavars": [
+    "the"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--rope-freq-base": {
+   "help": [
+    "the raw ggml knobs: the frequency base (0 = the model's 1e7) and"
+   ],
+   "metavars": [
+    "N"
+   ]
+  },
+  "--rope-freq-scale": {
+   "help": [
+    "the angle shrink (0 = 1/--rope-scale)"
+   ],
+   "metavars": [
+    "F"
+   ]
+  },
+  "--rope-scale": {
+   "help": [
+    "the extension factor for linear/yarn (default: the model file's factor, else 1 = off)"
+   ],
+   "help_default": "the model file's factor, else 1 = off",
+   "metavars": [
+    "F"
+   ]
+  },
+  "--rope-scaling": {
+   "help": [
+    "extend the context past the trained one: none, linear (position interpolation) or yarn - llama.cpp's types and names. Default: the model file's rope keys, else none. Fixed at startup: K in the cache is post-RoPE, so one run one scaling"
+   ],
+   "metavars": [
+    "T"
+   ]
+  },
+  "--safetensors": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--seed": {
+   "help": [
+    "enable sampling with this Philox seed"
+   ],
+   "metavars": [
+    "S"
+   ]
+  },
+  "--serve": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--session-min-free-mib": {
+   "help": [
+    "--serve: disk space a SAVE must leave free (default 4096; 0 = no check)"
+   ],
+   "help_default": "4096; 0 = no check",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--session-save-reclaim": {
+   "help": [
+    "reclaim unpinned host caches if SAVE needs RAM (opt-in)"
+   ]
+  },
+  "--set": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+  },
+  "--shared-expert-arena": {
+   "help": [
+    "Linux: back the resident arena with one MAP_SHARED file. Put this file on /dev/shm, not ordinary SSD storage. A small header binds an existing backing file to the same pack."
+   ],
+   "metavars": [
+    "FILE"
+   ]
+  },
+  "--shared-late": {
+   "help": [
+    "shared expert after the CPU pool (default: overlapped with it)"
+   ],
+   "help_default": "overlapped with it",
+   "metavars": [
+    "A/B:"
+   ]
+  },
+  "--short-read": {
+   "help": [
+    "--serve: read at most N fresh text tokens through the decode windows instead of the batched prompt path (default 64, or 24 on Windows Strix Halo with a UD-Q4_K_XL set, where the batched path is quicker from 26 tokens; 0 = off)"
+   ],
+   "help_default": "64, or 24 on Windows Strix Halo with a UD-Q4_K_XL set, where the batched path is quicker from 26 tokens; 0 = off",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--slots": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--spec": {
+   "accepted_by_source": true,
+   "help": [
+    "the MTP drafter's verify window: how many tokens it proposes per check (setup writes 4; --suffix-draft lets it grow by 2, up to 8, where a repeat is likely)"
+   ],
+   "help_default": null,
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--spec-follow": {
+   "help": [
+    "PATH benchmarks: emit this continuation (token ids) instead of the argmax and accept the drafts that match it, so speculation settings compare on the same text (with --spec; not --serve)"
+   ],
+   "metavars": [
+    "PATH"
+   ]
+  },
+  "--spec-long-ctx": {
+   "accepted_by_source": true,
+   "help": [
+    "a request whose prompt has N tokens or more drafts one token per check whatever --spec says (a deeper window pays at a short context, costs at a long one); 0 = off"
+   ],
+   "help_default": null,
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--spec-min-p": {
+   "accepted_by_source": true,
+   "help": [
+    "how sure the draft layer must be to extend a verify window by another guess (setup writes 0.5; --calibrate measures it on this PC, see docs/DETAILS.md)"
+   ],
+   "help_default": null,
+   "metavars": [
+    "P"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--ssd-experts": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--stage-timing": {
+   "help": [
+    "KERNEL-COUNT shares.  NOT a time profile: an uncaptured event interval includes host gaps, so run with --gpu-only-full first"
+   ],
+   "metavars": [
+    "per-stage"
+   ]
+  },
+  "--stats": {
+   "help": [
+    "the per-stage breakdown"
+   ],
+   "metavars": [
+    "print"
+   ]
+  },
+  "--strata": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--stream-token": {
+   "help": [
+    "token work on the session stream (experimental)"
+   ],
+   "metavars": [
+    "enqueue"
+   ]
+  },
+  "--suffix-draft": {
+   "help": [
+    "prompt lookup: draft from an earlier repeat of the last N+ tokens of context when it pays (default 3; 0 = MTP only)"
+   ],
+   "help_default": "3; 0 = MTP only",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--sync-every-layer": {
+   "help": [
+    "synchronise after every layer"
+   ],
+   "metavars": [
+    "debug:"
+   ]
+  },
+  "--tail-role-token": {
+   "help": [
+    "--serve: a turn of this role right before the last turn is left out of the conversation checkpoint (a trailing effort turn; default -1 = off)"
+   ],
+   "metavars": [
+    "ID"
+   ]
+  },
+  "--thinking": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--tokens": {
+   "help": [
+    "the prompt as comma-separated token IDS (required)"
+   ],
+   "metavars": [
+    "LIST"
+   ]
+  },
+  "--tokens-file": {
+   "help": [
+    "pretokenized prompt, commas or whitespace (alternative to --tokens)"
+   ],
+   "metavars": [
+    "PATH"
+   ]
+  },
+  "--top-k": {
+   "help": [
+    "--top-p F --temperature F"
+   ],
+   "metavars": [
+    "N"
+   ]
+  },
+  "--trim-stage-weights": {
+   "help": [
+    "layer split (the default): each GPU loads only its own layers' dense weights"
+   ],
+   "metavars": [
+    "a"
+   ]
+  },
+  "--turn-token": {
+   "help": [
+    "--serve: the token that opens a chat turn (default 248045, <|im_start|>)"
+   ],
+   "help_default": "248045, <|im_start|>",
+   "metavars": [
+    "ID"
+   ]
+  },
+  "--version": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--vision": {
+   "accepted_by_source": true,
+   "help": [
+    "takes images too (GENI requests; embeddings from strata-vision)"
+   ],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--vision-device": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+  },
+  "--vision-max-pixels": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+  },
+  "--vision-mode": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--vision-reserve-mib": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+  },
+  "--vram-elastic": {
+   "help": [
+    "(#533, opt-in, NVIDIA): the expert cache in segments (--vram-segment-mib, default 512), so the command `VRAM <reserve_mib>` (the server's POST /v1/vram) can give VRAM back to other programs between requests and take it back later"
+   ]
+  },
+  "--vram-reserve": {
+   "accepted_by_source": true,
+   "help": [],
+   "help_default": null,
+   "metavars": [],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--vram-reserve-later-mib": {
+   "help": [
+    "VRAM reserve (MiB) on later cards of a layer split (default: inherits --vram-reserve-mib when unset)"
+   ],
+   "help_default": "inherits --vram-reserve-mib when unset",
+   "metavars": [
+    "N"
+   ]
+  },
+  "--vram-reserve-mib": {
+   "accepted_by_source": true,
+   "help": [
+    "VRAM (MiB) kept free for other programs, graphs, and the head (default 700; auto-adjusted on low-VRAM and WDDM cards)"
+   ],
+   "help_default": "700; auto-adjusted on low-VRAM and WDDM cards",
+   "metavars": [
+    "N"
+   ],
+   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+  },
+  "--window-hashes": {
+   "help": [
+    "per verify window, a line with its index, position, size, a 64-bit hash of its final residual rows and its argmaxes: two builds that do the same arithmetic write the same file (use with --spec-follow, --adapt-every 0)"
+   ],
+   "metavars": [
+    "PATH"
+   ]
+  },
+  "--yarn-ext-factor": {
+   "help": [
+    "--yarn-attn-factor F --yarn-beta-fast F --yarn-beta-slow F YaRN's knobs; defaults: -1 (auto: 1 for yarn), 1, 32, 1"
+   ],
+   "metavars": [
+    "F"
+   ]
+  },
+  "--yarn-orig-ctx": {
+   "help": [
+    "the trained context the correction targets (0 = the model file's original_context_length, else its context_length, else 262144)"
+   ],
+   "metavars": [
+    "N"
+   ]
+  }
+ }
+}

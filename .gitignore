@@ -2,7 +2,13 @@
 # und aus den eigenen Läufen neu dazu.
 laeufe/
 daten/
-data/
+# data/ bleibt als Ganzes ignoriert, aber die Paket-Daten gehen mit: die Inventur ist
+# das gesammelte Schalter-Wissen (ohne sie meldet ein Rechner ohne Quelltext-Checkout
+# unbekannte Flags, obwohl die Engine sie annimmt — 29.12.2026, --mtp auf dem zweiten
+# Rechner), und die optionen-*.json sind die Messannahmen für auto_tune.
+data/*
+!data/inventur.json
+!data/optionen-*.json
 __pycache__/
 
 # Der Merker der Oberfläche (current.json, eingabe.json, facts.json).

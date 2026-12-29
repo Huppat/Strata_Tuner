@@ -16,8 +16,12 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import tempfile
 from pathlib import Path
+
+#: The real Popen before the pieces below replace it (section 5 fakes it on the module).
+echt_popen = subprocess.Popen
 
 import tuner
 
@@ -94,6 +98,11 @@ def main() -> int:
         quell.mkdir()
         (quell / "tuner.py").write_text("neu", encoding="utf-8")
         (quell / "start.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+        # Die Paket-Inventur (29.12.2026: --mtp-Falschkarte auf dem zweiten Rechner):
+        # ohne data/inventur.json im Paket und ohne data/ in den Ausnahmen kennt ein
+        # Rechner ohne Quelltext-Checkout bald keine Quelltext-Flags mehr.
+        (quell / "data").mkdir()
+        (quell / "data" / "inventur.json").write_text('{"qwen": {"--mtp": {}}}', encoding="utf-8")
         return quell
 
     tuner.install.extract_archive = auspacken
@@ -104,6 +113,8 @@ def main() -> int:
         fund("der Lauf meldet keinen Erfolg: %r" % tuner.TUNER_UPDATE["meldung"])
     if (wurzel / "tuner.py").read_text(encoding="utf-8") != "neu":
         fund("das Paket wurde nicht in den eigenen Ordner gebaut")
+    if not (wurzel / "data" / "inventur.json").is_file():
+        fund("die Paket-Inventur wurde nicht mitgebaut (data/ in install.EXCLUDED_FOLDERS?)")
     if not (wurzel / "start.sh").stat().st_mode & 0o111:
         fund("das Starter-Skript behielt kein Ausführungsrecht")
     stand = json.loads((wurzel / "daten" / "selbstupdate.json").read_text(encoding="utf-8"))
@@ -136,6 +147,15 @@ def main() -> int:
     tuner.tuner_update_pruefen()
     if tuner.TUNER_UPDATE["neuer_stand"] is not None:
         fund("ohne GitHub-Antwort bleibt die Farbe nicht neutral: %r" % tuner.TUNER_UPDATE["neuer_stand"])
+
+    # 8. Die Paket-Inventur muß im Git-Ordner stehen: das GitHub-Paket wird aus dem
+    #    Git-Stand gebaut, und ohne data/inventur.json (und ohne die Ausnahmeneintragung
+    #    in .gitignore) wäre sie auf jeder frischen Installation dun (29.12.2026).
+    probe = echt_popen(["git", "-C", str(Path(__file__).resolve().parent), "ls-files",
+                        "--error-unmatch", "--", "data/inventur.json"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if probe.wait() != 0:
+        fund("data/inventur.json ist nicht im Git-Ordner — das GitHub-Paket hätte sie nicht")
 
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0
