@@ -1237,8 +1237,12 @@ function defektCard(report) {
 }
 
 function foundCard(report) {
-  // model files that stand in the user's chosen folders but have no install record yet
-  const foundList = (report.funde || []).filter((f) => !f.installiert);
+  // model files that stand in the user's chosen folders but have no install record yet.
+  // Only catalog models count: a file the catalog doesn't lead (family empty) is a foreign
+  // file that only happens to sit in the same folder — ComfyUI models like Qwen-Image/flux —
+  // and is not a Strata build, so it stays out of the list entirely (30.12.2026, user:
+  // ignore everything that is not in the catalog).
+  const foundList = (report.funde || []).filter((f) => !f.installiert && f.familie);
   if (!foundList.length) return null;
   const card = document.createElement("section");
   card.className = "card model-family";
@@ -1259,7 +1263,7 @@ function foundCard(report) {
     row.appendChild(name);
     const badge = document.createElement("span");
     badge.className = "model-badge gefunden";
-    badge.textContent = t(entry.familie ? "ui.model.found_badge" : "ui.model.found_unknown_badge");
+    badge.textContent = t("ui.model.found_badge");
     badge.title = (report.modell_ordner || []).join(" · ");
     row.appendChild(badge);
     const description = document.createElement("span");
@@ -1275,22 +1279,15 @@ function foundCard(report) {
     row.appendChild(sizes);
     const actions = document.createElement("span");
     actions.className = "model-aktionen";
-    if (entry.familie) {
-      const setup = document.createElement("button");
-      setup.className = "primary gruen";
-      setup.textContent = t("ui.model.setup");
-      setup.title = entry.ordner;
-      setup.disabled = running;
-      setup.addEventListener("click", async () => {
-        await modelSetup(entry.ordner, entry.familie, entry.modell, entry.stamm);
-      });
-      actions.appendChild(setup);
-    } else {
-      const hint = document.createElement("span");
-      hint.className = "model-sizes";
-      hint.textContent = t("ui.model.found_unknown");
-      actions.appendChild(hint);
-    }
+    const setup = document.createElement("button");
+    setup.className = "primary gruen";
+    setup.textContent = t("ui.model.setup");
+    setup.title = entry.ordner;
+    setup.disabled = running;
+    setup.addEventListener("click", async () => {
+      await modelSetup(entry.ordner, entry.familie, entry.modell, entry.stamm);
+    });
+    actions.appendChild(setup);
     row.appendChild(actions);
     card.appendChild(row);
   }
