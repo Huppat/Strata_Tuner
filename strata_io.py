@@ -4698,6 +4698,23 @@ def haupt_datei_abweichung(name: str, familie: str, modell: str) -> list[str]:
     return [pfad for pfad, _ in ist if Path(pfad).exists() and not _haupt_satz_passt(pfad, soll)]
 
 
+def haupt_datei_abweichung_detail(name: str, familie: str, modell: str) -> list[dict]:
+    """Wie `haupt_datei_abweichung`, aber mit Config-Datei und Soll-Angaben für die Anzeige:
+    welche Config auf welche fremde Datei zeigt und welche Katalogdatei stattdessen erwartet
+    würde. Lesend, ohne Suche und ohne Hash — große Dateien werden nie gehasht."""
+    ist, soll = _haupt_dateien(name, familie, modell)
+    out: list[dict] = []
+    for pfad, datei in ist:
+        if not Path(pfad).exists() or _haupt_satz_passt(pfad, soll):
+            continue
+        out.append({"pfad": pfad, "datei": datei,
+                    "soll": [str(s.get("name") or "").rsplit("/", 1)[-1] for s in soll],
+                    "hf": next((str(s.get("hf") or "") for s in soll if s.get("hf")), ""),
+                    "bytes": sum(int(s.get("bytes") or 0) for s in soll)})
+    return out
+
+
+
 def haupt_datei_umschreibung(name: str, familie: str, modell: str, *,
                              orten: list[Path] | None = None) -> tuple[list[dict], list[dict]]:
     """Eine vorhandene, aber falsche Hauptdatei: in den Modellordnern nach der echten Katalogdatei

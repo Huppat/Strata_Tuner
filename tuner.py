@@ -47,7 +47,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.60"
+FASSUNG = "0.1.61"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -1709,6 +1709,16 @@ def check_config(path: str) -> dict:
     return bericht
 
 
+def haupt_datei_meldung(name: str) -> list[dict]:
+    """Wrong main file of an installed model: which config points to which foreign file, and
+    which catalog file the build expects instead. Empty when the menu or the catalog does not
+    know the build, or when everything matches. Read-only: no search, no download."""
+    familie, modell, weg = _familie_bau_fuer(name)
+    if not familie or not modell or weg not in ("strata", "strata_name"):
+        return []
+    return strata_io.haupt_datei_abweichung_detail(name, familie, modell)
+
+
 def check_model(name: str) -> dict:
     """Der Prüfbericht zu einem installierten Modell: jede Startdatei, die es startet, einzeln.
     Dazu `reparat`: Familie und Baugröße, die der Downloadlauf der Repatur nachlädt — derselbe
@@ -1741,6 +1751,15 @@ def check_model(name: str) -> dict:
                 list(dict.fromkeys(orte)))
         except Exception:                            # noqa: BLE001 - die Karte prüft weiter
             pass
+    # A config that points to an existing but foreign main file is not a dead path: the path
+    # checks stay silent about it, so the catalog decides and the card says so.
+    abweichung = haupt_datei_meldung(name)
+    if abweichung:
+        bericht["haupt_datei"] = abweichung
+    fehlt_haupt = any(str(f.get("art") or "") == "haupt"
+                      for f in (bericht.get("tabelle") or {}).get("fehlt") or [])
+    if abweichung or fehlt_haupt:
+        bericht["befund"] = "datei_fehlt"
     return bericht
 
 

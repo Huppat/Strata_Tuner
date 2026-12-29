@@ -371,6 +371,23 @@ function modelCheckShow(report) {
     field.append(line);
   }
 
+  // a config that points to an existing but foreign main file: the path checks stay silent
+  // about it, so the card names it itself (29.12.2026, user: the Ornith config showed the
+  // Qwen file for weeks and nobody said so)
+  for (const falsch of (report.haupt_datei || [])) {
+    const line = document.createElement("div");
+    line.className = "check-lines";
+    const item = document.createElement("li");
+    item.className = "check-fehler";
+    item.textContent = t("helper.check.haupt_datei_falsch", {
+      datei: String(falsch.pfad || "").split(/[\\/]/).pop(),
+      soll: (falsch.soll || []).join(", "),
+    });
+    if (falsch.bytes) item.textContent += " · " + gb(falsch.bytes);
+    line.append(item);
+    field.append(line);
+  }
+
   // the Datei-Tabelle (28.12.2026): what the build must hold, what the disk holds,
   // and where the .done marker's sum differs from the table
   for (const fehlt of (report.tabelle || {}).fehlt || []) {
@@ -474,7 +491,13 @@ function modelCheckShow(report) {
 function checkActions(report) {
   const plan = report.pfad_plan || [];
   const missing = (report.fehlende_dateien || []).length;
-  const reason = missing || report.befund === "keine_startdatei";
+  // A file the table says must be there, and a config that points to a foreign main file,
+  // are repair reasons too: the path checks cannot see either (29.12.2026, Ornith).
+  const fehlt = (report.tabelle || {}).fehlt || [];
+  const falsch = report.haupt_datei || [];
+  const hatDateien = missing > 0 || fehlt.length > 0 || falsch.length > 0;
+  const reason = hatDateien || report.befund === "keine_startdatei"
+                 || report.befund === "datei_fehlt";
   if (!plan.length && !(reason && report.reparat)) return null;
   const wrap = document.createElement("div");
   wrap.className = "check-aktionen";
@@ -505,13 +528,16 @@ function checkActions(report) {
   if (reason && report.reparat) {
     const button = document.createElement("button");
     button.className = "primary";
-    button.textContent = (plan.length || missing) ? t("ui.defekt.repair")
-                                                  : t("ui.model.setup");
+    button.textContent = (plan.length || hatDateien) ? t("ui.defekt.repair")
+                                                     : t("ui.model.setup");
     button.addEventListener("click", async () => {
       // the table knows the sizes: say what the repair would download (29.12.2026, user:
       // you never know whether it pulls 10 or 90 GB the moment you are asked)
+      // the table knows the sizes; when it does not list the file, the wrong-main-file
+      // report carries the expected size instead — never both, or the ask would double it
       const fehlBytes = ((report.tabelle || {}).fehlt || [])
-        .reduce((sum, f) => sum + (f.bytes || 0), 0);
+        .reduce((sum, f) => sum + (f.bytes || 0), 0)
+        || falsch.reduce((sum, f) => sum + (f.bytes || 0), 0);
       const teile = [];
       if (plan.length) teile.push(t("helper.check.ask_pfade", { zahl: String(plan.length) }));
       if (fehlBytes) teile.push(t("helper.check.ask_dateien", { download: gb(fehlBytes) }));
@@ -1154,25 +1180,11 @@ function defektCard(report) {
     row.appendChild(reason);
     const buttons = document.createElement("span");
     buttons.className = "model-aktionen";
-    if (entry.pfad_reparat) {
-      const repair = document.createElement("button");
-      repair.className = "primary";
-      repair.textContent = t("ui.defekt.repair");
-      repair.disabled = running;
-      repair.addEventListener("click", async () => {
-        if (!window.confirm(t("ui.defekt.ask_pfad", { name: entry.modellname }))) return;
-        repair.disabled = true;
-        try {
-          const answer = await ask("/api/models/repair", { method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ modellname: entry.modellname }) });
-          notice((answer.meldungen || []).join(" "));
-        } catch (errors) { notice(errors.message); repair.disabled = false; }
-        START_FILES = null;
-        await redraw();
-      });
-      buttons.appendChild(repair);
-    } else if (entry.reparat) {
+    const kannHeilen = Boolean(entry.pfad_reparat);
+    const kannInstallieren = Boolean(entry.reparat);
+    if (kannHeilen || kannInstallieren) {
+      // one button, both functions: heal the configs first (nothing downloads), then the
+      // setup run for the files that are really gone (29.12.2026, user: one button, not two)
       const repair = document.createElement("button");
       repair.className = "primary";
       repair.textContent = t("ui.defekt.repair");
@@ -1180,8 +1192,24 @@ function defektCard(report) {
       repair.addEventListener("click", async () => {
         const groessen = entry.fehl_bytes
           ? "\n\n" + t("ui.defekt.ask_download", { download: gb(entry.fehl_bytes) }) : "";
-        if (!window.confirm(t("ui.defekt.ask", { name: entry.modellname }) + groessen)) return;
-        await modelStart(entry.reparat.familie, entry.reparat.modell, entry.modellname);
+        const frage = kannHeilen && !kannInstallieren
+          ? t("ui.defekt.ask_pfad", { name: entry.modellname })
+          : t("ui.defekt.ask", { name: entry.modellname }) + groessen;
+        if (!window.confirm(frage)) return;
+        repair.disabled = true;
+        try {
+          if (kannHeilen) {
+            const answer = await ask("/api/models/repair", { method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ modellname: entry.modellname }) });
+            notice((answer.meldungen || []).join(" "));
+          }
+          if (kannInstallieren) {
+            await modelStart(entry.reparat.familie, entry.reparat.modell, entry.modellname);
+          }
+        } catch (errors) { notice(errors.message); repair.disabled = false; }
+        START_FILES = null;
+        await redraw();
       });
       buttons.appendChild(repair);
     } else {
