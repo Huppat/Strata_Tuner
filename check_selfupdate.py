@@ -157,23 +157,6 @@ def main() -> int:
     if probe.wait() != 0:
         fund("data/inventur.json ist nicht im Git-Ordner — das GitHub-Paket hätte sie nicht")
 
-    # 9. Der Desktop-Starter startet den Helfer im Terminalfenster (29.12.2026): KDE steckt
-    #    Icon-Anwendungen in eine Dienste-Hülle, und die macht beim Helfer-Neustart die
-    #    Modell-Engine mit kaputt. Der Starter muss deshalb `konsole --hold` nennen.
-    icon_ordner = wurzel / "starter"
-    icon_ordner.mkdir()
-    (icon_ordner / "start.sh").write_text("#!/bin/sh\n", encoding="utf-8")
-    (icon_ordner / "icon.png").write_text("png", encoding="utf-8")
-    echt_ordner = tuner.install.desktop_folder
-    tuner.install.desktop_folder = lambda: icon_ordner
-    try:
-        tuner.install.install_desktop(icon_ordner)
-    finally:
-        tuner.install.desktop_folder = echt_ordner
-    starter = (icon_ordner / tuner.install.DESKTOP_NAME).read_text(encoding="utf-8")
-    if "konsole" not in starter or "--hold" not in starter:
-        fund(f"der Desktop-Starter startet nicht im Terminalfenster: {starter!r}")
-
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0
 

@@ -157,20 +157,13 @@ def install_desktop(target: Path) -> None:
     # Der Starter ruft das Skript mit `sh` auf — dann ist es egal, ob die Datei ihr
     # Ausführungsrecht behält: ein Übersiedeln ohne Rechte (Kopieren, Rüberschieben) machte
     # das Icon sonst wieder kaputt (Benutzerweg, 26.12.2026: „Das Programm … hat keine
-    # Ausführungsrechte“).
-    # Der Starter öffnet ein Terminalfenster (konsole) und startet den Helfer darin:
-    # KDE (Plasma) steckt jede per Icon gestartete Anwendung in eine eigene Dienste-Hülle
-    # (`app-strata-tuner@…`). Ohne Terminalfenster steckt der Helfer samt Modell-Engine in
-    # dieser Hülle; beim Helfer-Neustart macht die Hülle alles in ihrer Gruppe kaputt —
-    # auch die Engine (Benutzerbericht 29.12.2026: der Update-Knopf entlud das Modell).
-    # Mit dem Terminalfenster gehört der Helfer wieder dem Fenster, die Engine hängt nicht
-    # an seiner Gruppe, und Neustarts überstehen sie. `--hold` hält das Fenster offen,
-    # wenn das Starter-Skript nach dem Hochfahren endet.
+    # Ausführungsrechte“). Kein Terminalfenster: der Starter öffnet den Helfer ohne eigenes
+    # Fenster — so will der Benutzer es (29.12.2026, nach dem Zwischenstand am Icon).
     content = f"""[Desktop Entry]
 Type=Application
 Name=Strata Tuner
 Comment=Strata-Optionen, Auto-Tuning und Messungen
-Exec=konsole --title Strata-Tuner --hold -e sh {desktop_path(start)}
+Exec=sh {desktop_path(start)}
 Icon={icon}
 Terminal=false
 Categories=Development;Utility;
