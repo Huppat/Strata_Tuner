@@ -209,6 +209,13 @@ def abgleich(daten: dict[str, Any], modell: str, ordner: list[str]) -> dict[str,
                     vorhanden.setdefault(pfad.name.lower(), pfad)
         except OSError:
             continue
+    # Stratae eigene geschnittene Ansicht (`trunk40-<Bau>.gguf`, control models
+    # `_is_prepared_view`): sie steht anstelle der Scherben — das Modell startet aus ihr,
+    # und wer die Ansicht schneidet, darf die Scherben wegräumen (29.12.2026, Benutzer:
+    # das UkisAI-Modell läuft auf trunk40, die Scherben sind von der Platte weg, und die
+    # Tabelle verlangte trotzdem 57 GB zurück).
+    ansicht = ("trunk40.gguf" in vorhanden
+               or f"trunk40-{str(modell).lower()}.gguf" in vorhanden)
     fehlt: list[dict[str, Any]] = []
     angebote: list[dict[str, Any]] = []
     pruefsummen: list[dict[str, Any]] = []
@@ -219,6 +226,8 @@ def abgleich(daten: dict[str, Any], modell: str, ordner: list[str]) -> dict[str,
         art = str(satz.get("art") or "")
         ort = vorhanden.get(name.lower())
         if ort is None:
+            if ansicht and art in PLICHT:
+                continue
             satz_str = {"name": name, "art": art, "bytes": int(satz.get("bytes") or 0),
                         "hf": str(satz.get("hf") or ""), "tempo": art in TEMPO}
             (fehlt if art in PLICHT else angebote).append(satz_str)

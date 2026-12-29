@@ -58,6 +58,23 @@ def main() -> int:
         if leer:
             fund(f"Baue ohne Tabellenbild: {leer}")
 
+    # die geschnittene Ansicht: steht `trunk40-<Bau>.gguf` im Ordner, sind die Scherben
+    # ersetzt — die Tabelle fordert kein Gigabyte mehr nach (29.12.2026, UkisAI-Fund)
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus)
+        (grund / "trunk40-UD-Q8_K_XL.gguf").write_bytes(b"x")
+        bericht = tabelle.abgleich(DATEN, "UD-Q8_K_XL", [str(grund)])
+        if bericht["fehlt"]:
+            fund(f"Ansicht ohne Scherben-Forderung: {bericht['fehlt']}")
+        if [s["name"] for s in bericht["angebote"]] != ["mmproj.gguf", "mtp-x.gguf"]:
+            fund(f"Ansicht ohne Beiwerk-Angebote: {bericht['angebote']}")
+        # ohne Ansicht bleiben die Scherben Pflicht
+    with tempfile.TemporaryDirectory() as haus2:
+        grund2 = Path(haus2)
+        bericht = tabelle.abgleich(DATEN, "UD-Q8_K_XL", [str(grund2)])
+        if sorted(s["name"] for s in bericht["fehlt"]) != ["a.gguf", "b.gguf"]:
+            fund(f"ohne Ansicht: {bericht['fehlt']}")
+
     # der Ordner-Vorcheck für setup aus eigener Hand: Größe und Marker zählen
     with tempfile.TemporaryDirectory() as haus:
         grund = Path(haus)
