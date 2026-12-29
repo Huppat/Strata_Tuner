@@ -6347,6 +6347,17 @@
    "accepted_by_source": true,
    "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
   },
+  "--slot-cache-mib": {
+   "help": [
+    "[--slot-cache-mib N]"
+   ],
+   "metavars": [
+    "N"
+   ],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "usage of strata-glimmer 0.1.97 on this machine, 29.12.2026"
+  },
   "--split-layer": {
    "help": [],
    "metavars": [],
@@ -6360,6 +6371,17 @@
    "help_default": null,
    "accepted_by_source": true,
    "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+  },
+  "--tp": {
+   "help": [
+    "[--tp auto|0|1]"
+   ],
+   "metavars": [
+    "auto|0|1"
+   ],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "usage of strata-glimmer 0.1.97 on this machine, 29.12.2026"
   },
   "--vision-mode": {
    "help": [],

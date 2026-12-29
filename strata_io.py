@@ -4968,9 +4968,11 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
     for fund in funde:
         familie, modell = str(fund["familie"] or ""), str(fund["modell"] or "")
         tipp = fund.get("tabelle") or {}
-        if tipp.get("familie") and tipp.get("familie") != familie:
-            # the table names this exact file: it decides over the menu's name guess
-            # (28.12.2026, Happ 4) — a bare `model-00001-of-00003.gguf` finds its family
+        if tipp.get("familie") and (tipp.get("familie") != familie or tipp.get("modell")):
+            # the table names this exact file: family AND build decide over the name guess
+            # (28.12.2026, Happ 4 — a bare `model-00001-of-00003.gguf` finds its family;
+            # 29.12.2026, user: the build too — the `Swift-…` shard of the UkisAI build
+            # stood in the standard build's folder and got that build's folder name)
             familie, modell = str(tipp["familie"]), str(tipp.get("modell") or modell)
         name = next((n for n in (fund["dateien"] or []) if _echt_datei(n)), "")
         stamm = _scherb_stamm(name) if name else ""

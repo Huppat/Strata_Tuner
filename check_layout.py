@@ -367,6 +367,25 @@ def main() -> int:
                    for z in zuege):
             fund(f"die Standardscherbe zieht nicht in den Bauordner: {zuege}")
 
+    # 8. (29.12.2026, Benutzer: verirrte Swift-Scherbe) Die UkisAI-Scherbe steht im
+    # Bauordner des Standardbaus: die Tabelle nennt die Datei genau — sie darf nicht
+    # den Bauordner des Standardbaus bekommen, sie zieht in den eignen UkisAI-Ordner
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus) / "models"
+        standard = grund / "ista-daslab-qwen4-35b-a3b" / "gsq-rco-iq3_s"
+        standard.mkdir(parents=True)
+        for name in ("Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+                     "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf"):
+            (standard / name).write_bytes(b"x" * 2_000_000)
+        plan = strata_io.layout_plan([str(grund)], MENUE)
+        zuege = {str(z["von"]): str(z["nach"]) for z in plan["zuege"]}
+        swift = str(standard / "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf")
+        wenn = zuege.get(swift, "")
+        if "ukisai-qwen4-35b-a3b/ukisai-gsq-rco-iq3_s/" not in wenn:
+            fund(f"die Swift-Scherbe zieht nicht in den UkisAI-Ordner: {wenn!r}")
+        if any("gsq-rco-iq3_s-swift" in str(z["nach"]) for z in plan["zuege"]):
+            fund(f"die Swift-Scherbe bekommt einen Ordner des Standardbaus: {list(zuege.values())}")
+
     print(f"Fehler: {FEHLER}")
     return FEHLER
 
