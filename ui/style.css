@@ -602,6 +602,7 @@ span.option-source { font-style: italic; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .dl-chip.laeuft { border-color: var(--warn-text); color: var(--warn-text); background: var(--warn-surface); }
 .dl-chip.fertig { border-color: var(--ok); color: var(--ok); background: var(--ok-surface); }
+.dl-chip.warn { border-color: var(--warn-text); color: var(--warn-text); background: var(--warn-surface); }
 .dl-chip.fehlgeschlagen { border-color: #b42318; color: #b42318; }
 
 /* Every size of a family in one row: a fixed grid so badges, texts and buttons always line up. */
@@ -681,6 +682,13 @@ button.tuner-chip.rot { background: #f8e8e6; color: #b42318; border-color: #b423
 /* The progress line of the install run: one bar under the headline of the card. */
 .install-bar { height: 8px; border-radius: 5px; background: var(--surface-raised, var(--edge)); overflow: hidden; margin: 6px 0; }
 .install-bar-fuellung { height: 100%; width: 0; background: var(--ok); transition: width .4s; }
+
+/* The answer of an install run: what is happening, and — when it is over — the clear result
+   with the next step, coloured so it cannot be missed (29.12.2026, user). */
+.install-outcome { margin: 0 0 10px; font-size: 13.5px; font-weight: 600; color: var(--text-mild); }
+.install-outcome.ok { color: var(--ok); }
+.install-outcome.warn { color: var(--warn-text); }
+.install-outcome.fail { color: var(--up); }
 
 /* The evaluation card: one line per measured option — chip, name, number, checkbox. */
 .score-line { display: flex; align-items: center; gap: 8px; padding: 4px 0;

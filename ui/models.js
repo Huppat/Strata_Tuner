@@ -80,12 +80,28 @@ function number(value) {
 
 let poller = null;
 let lastReport = null;
+// The run log stays collapsed until the user opens it (29.12.2026, user: not the whole time
+// standing there while I sit not knowing what happens). A fresh run starts collapsed again.
+let logZeigt = false;
+let logStart = 0;
+
+// The model the last install run was for, as an installed model name — the same derivation
+// nach_install_pruefung uses (familie + "-" + modell lowercased).
+function install_name(job) {
+  return String(job.familie || "") + "-" + String(job.modell || "").toLowerCase();
+}
+
+// The defect entry of the model an install run produced, or null when it is whole afterwards.
+function install_defekt(report, job) {
+  const name = install_name(job);
+  return (report.defekt || []).find((e) => String(e.modellname) === name) || null;
+}
 
 function downloadChipRender(report) {
   const chip = $("dl-chip");
   if (!chip) return;
   const job = report.install || {};
-  chip.classList.remove("laeuft", "fertig", "fehlgeschlagen", "hidden");
+  chip.classList.remove("laeuft", "fertig", "fehlgeschlagen", "hidden", "warn");
   if (job.laufend) {
     chip.classList.add("laeuft");
     const prozent = job.fortschritt && job.fortschritt.prozent;
@@ -93,8 +109,16 @@ function downloadChipRender(report) {
                        prozent: prozent === 0 || prozent ? " " + prozent + "%" : "" });
     chip.title = (job.fortschritt && job.fortschritt.zeile) || "";
   } else if (job.status === 0 && job.fertig_am) {
-    chip.classList.add("fertig");
-    chip.textContent = t("ui.dl.done", { titel: job.titel });
+    // "installed" only when the model is really whole afterwards: a run that left files
+    // missing reads "incomplete", not "done" — the chip must not contradict the broken list
+    // below (user, 29.12.2026)
+    if (install_defekt(report, job)) {
+      chip.classList.add("warn");
+      chip.textContent = t("ui.dl.incomplete", { titel: job.titel });
+    } else {
+      chip.classList.add("fertig");
+      chip.textContent = t("ui.dl.done", { titel: job.titel });
+    }
     chip.title = "";
   } else if (job.status !== null && job.status !== undefined && job.status !== 0) {
     chip.classList.add("fehlgeschlagen");
@@ -112,11 +136,17 @@ function installCardRender(report) {
   const message = $("install-meldung");
   const log = $("install-log");
   const running = Boolean(job.laufend);
+  const paused = Boolean(job.pausiert);
   const seen = running || job.fertig_am || job.status;
   card.classList.toggle("hidden", !seen);
   if (!seen) return;
   const percent = job.fortschritt && job.fortschritt.prozent;
-  let line = "";
+
+  // The answer line. It settles into "ready / incomplete / failed" only when the run is over —
+  // while it runs it says what it is doing, and "installed" never shows before the run is
+  // truly done (user, 29.12.2026: no more sitting not knowing what happens or what is next).
+  let zeile = "";
+  let zustand = "";                       // "lauf" | "ok" | "warn" | "fail"
   if (running) {
     // the download figure stays on screen: what we have, what it takes, and the time left —
     // the seconds base is the run's own start time, so the line survives page redraws.
@@ -130,20 +160,44 @@ function installCardRender(report) {
         extra += " · " + t("ui.install.left", { zeit: minutes });
       }
     }
-    line = t("ui.install.running", { titel: job.titel }) + extra;
+    zeile = t("ui.install.running", { titel: job.titel }) + extra;
+    zustand = "lauf";
+  } else if (paused) {
+    zeile = job.meldung || t("ui.install.paused_note");
+    zustand = "warn";
+  } else if (job.status === 0) {
+    const defekt = install_defekt(report, job);
+    if (defekt) {
+      const gründe = (defekt.gruende || []).concat(defekt.teile || []).join(" · ");
+      zeile = t("ui.install.outcome.incomplete",
+                { titel: job.titel, gruende: gründe || t("ui.defekt.no_repair") });
+      zustand = "warn";
+    } else {
+      zeile = t("ui.install.outcome.ready", { titel: job.titel });
+      zustand = "ok";
+    }
+  } else if (job.status !== null && job.status !== undefined) {
+    zeile = t("ui.install.outcome.failed", { titel: job.titel, meldung: job.meldung || "" });
+    zustand = "fail";
   } else if (job.meldung) {
-    line = job.meldung;
+    zeile = job.meldung;
   }
-  message.textContent = line;
-  message.classList.toggle("warning", Boolean(!running && job.status));
+  message.textContent = zeile;
+  message.className = "install-outcome" + (zustand ? " " + zustand : "");
+
   const bar = $("install-bar");
   if (bar) {
     bar.style.width = running && (percent || 0) >= 0 ? (percent || 0) + "%" : "0%";
   }
+  // the log stays collapsed until the user opens it; a fresh run starts collapsed again
+  if (job.beginn_am && job.beginn_am !== logStart) { logStart = job.beginn_am; logZeigt = false; }
   log.textContent = report.protokoll || "";
-  $("install-abort").classList.toggle("hidden", !report.protokoll);
+  log.classList.toggle("hidden", !logZeigt);
+  const logKnopf = $("install-abort");
+  logKnopf.classList.toggle("hidden", !report.protokoll);
+  logKnopf.textContent = t(logZeigt ? "ui.install.hide_log" : "ui.install.log_show");
   downloadFrageRender(job, report.protokoll || "");
-  pauseButtonRender(Boolean(running), Boolean(job.pausiert));
+  pauseButtonRender(running, paused);
 }
 
 // A setup that stopped on missing files asks right away: the yellow popup names the
@@ -1411,8 +1465,11 @@ function pollSet() {
 }
 
 $("install-abort").addEventListener("click", () => {
-  $("install-log").textContent = "";
-  $("install-card").classList.add("hidden");
+  // collapse the log, do not delete it — the user opens it when they want the detail
+  // (29.12.2026, user: shrink it, do not leave it standing there)
+  logZeigt = !logZeigt;
+  $("install-log").classList.toggle("hidden", !logZeigt);
+  $("install-abort").textContent = t(logZeigt ? "ui.install.hide_log" : "ui.install.log_show");
 });
 
 $("refresh").addEventListener("click", async () => {
