@@ -47,7 +47,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.64"
+FASSUNG = "0.1.65"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -402,6 +402,13 @@ def tuner_update_run(fern: str) -> None:
         TUNER_UPDATE["commit_fern"] = fern
         TUNER_UPDATE["neuer_stand"] = False    # der neue Helfer bringt denselben Stand
         TUNER_UPDATE["status"] = 0
+        # Ein laufender Download würde den Helfer-Neustart als Verwaister überleben und ohne
+        # Tracker weiterladen; der Resume-Knopf würde ihn dann doppelt starten. Deshalb vorher
+        # anhalten (killt den Prozess sauber) und den Pause-Merkzettel schreiben — die Models-
+        # Seite zeigt ihn nach dem Neustart mit Resume (29.12.2026, Benutzer).
+        if INSTALL.get("laufend"):
+            install_pause()
+            notiz(language.t("helper.update_paused_install"))
         notiz(language.t("helper.tuner_update_restart"))
         tuner_neustart()
     except Exception as exc:  # noqa: BLE001 - der Grund gehört auf die Seite
@@ -435,6 +442,13 @@ INSTALL: dict[str, Any] = {"laufend": False, "familie": "", "modell": "", "titel
 #: Der laufende Einstands-Prozess — der Pause-Knopf hält ihn an, der Resume-Knopf startet
 #: denselben Befehl neu (Strata setzt den Download dann bei den halbfertigen Dateien fort).
 _INSTALL_PROC: "subprocess.Popen | None" = None
+
+#: Der Merkzettel eines angehaltenen Downloads (29.12.2026, Benutzer: nach einem Update war von
+#: einem pausierten Download nichts mehr zu sehen — der Helfer-Neustart wirft den Speicherzustand
+#: weg). Er liegt in `daten/`, das jedes Selbstupdate unangetastet lässt (install.py
+#: EXCLUDED_FOLDERS). Liegt die Datei, zeigt die Models-Seite den Lauf mit Resume-Knopf; liegt
+#: sie nicht, ist nichts aktiv.
+INSTALL_DATEN = WURZEL / "daten" / "install.json"
 
 #: Das Menü der Control-Fassung zu lesen braucht Sekunden — der Stand bleibt deshalb stehen und
 #: wird nach jedem Einstand, jeder Löschung und auf den Knopf „Liste auffrischen" neu geholt.
@@ -836,6 +850,7 @@ def install_start(familie: str, modell: str, gguf_dir: str = "", *,
     if INSTALL["laufend"]:
         return {"fehler": language.t("helper.install_running_already",
                                      values={"titel": INSTALL["titel"]})}
+    _install_daten_loeschen()   # ein frischer Lauf beginnt: der alte Pause-Merkzettel ist hinfällig
     INSTALL.update({"laufend": True, "familie": familie, "modell": modell,
                     "titel": f"{spec.get('title') or familie} · {modell}",
                     "protokoll": "", "meldung": "", "status": None, "fortschritt": None,
@@ -878,6 +893,7 @@ def install_pause() -> dict:
                     proc.kill()
     except OSError as exc:
         return {"fehler": language.t("helper.install_aborted", values={"exc": exc})}
+    _install_daten_schreiben()   # der Pause steht jetzt auf der Platte — ein Update überlebt sie
     return {"ok": True, "pausiert": True}
 
 
@@ -891,6 +907,52 @@ def install_resume() -> dict:
         return {"fehler": language.t("helper.install_no_run")}
     return install_start(str(INSTALL.get("familie") or ""), str(INSTALL.get("modell") or ""),
                          str(INSTALL.get("gguf_dir") or ""))
+
+
+def _install_daten_schreiben() -> None:
+    """Den angehaltenen Lauf als Datei merken, damit der Resume-Knopf auch nach einem
+    Helfer-Neustart (Update) weitermacht. Nur die Felder, die Resume braucht; die Meldung setzt
+    der Lesevorgang. Scheitern beim Schreiben ist egal — ohne Datei gilt schlicht „nichts aktiv"."""
+    try:
+        INSTALL_DATEN.parent.mkdir(parents=True, exist_ok=True)
+        INSTALL_DATEN.write_text(json.dumps({
+            "familie": INSTALL.get("familie") or "", "modell": INSTALL.get("modell") or "",
+            "titel": INSTALL.get("titel") or "", "gguf_dir": INSTALL.get("gguf_dir") or "",
+            "models_dir": INSTALL.get("models_dir") or "", "zeit": time.time()},
+            ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _install_daten_loeschen() -> None:
+    """Den Merkzettel entfernen: der Lauf ist fertig, fehlgeschlagen, neu gestartet oder per
+    Resume weitergegangen — eine fehlende Datei heißt auf der Seite „nichts aktiv"."""
+    try:
+        INSTALL_DATEN.unlink()
+    except OSError:
+        pass
+
+
+def _install_daten_wiederherstellen() -> None:
+    """Beim Helfer-Start: liegt die Datei, den angehaltenen Lauf in `INSTALL` zurückholen, damit
+    die Models-Seite ihn mit Resume-Knopf zeigt. Liegt sie nicht (oder taugt sie nichts), bleibt
+    `INSTALL` leer — die Seite sagt dann, es sei nichts aktiv."""
+    try:
+        stand = json.loads(INSTALL_DATEN.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    familie, modell = str(stand.get("familie") or ""), str(stand.get("modell") or "")
+    if not familie or not modell:
+        _install_daten_loeschen()
+        return
+    titel = str(stand.get("titel") or f"{familie} · {modell}")
+    zeit = float(stand.get("zeit") or 0.0)
+    INSTALL.update({"laufend": False, "familie": familie, "modell": modell, "titel": titel,
+                    "protokoll": "", "meldung": language.t("helper.install_paused",
+                                                           values={"titel": titel}),
+                    "status": None, "fortschritt": None, "fertig_am": zeit, "beginn_am": zeit,
+                    "pausiert": True, "gguf_dir": str(stand.get("gguf_dir") or ""),
+                    "models_dir": str(stand.get("models_dir") or "")})
 
 
 #: Was setup sagt, wenn eine gefundene Datei nicht die veröffentlichte ist (Größen- oder
@@ -1077,6 +1139,8 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
         _INSTALL_PROC = None
         INSTALL["laufend"] = False
         INSTALL["fertig_am"] = time.time()
+        if not INSTALL.get("pausiert"):
+            _install_daten_loeschen()   # fertig oder fehlgeschlagen: kein ausstehender Download mehr
 
 
 def models_delete(name: str, bestaetigt: bool) -> dict:
@@ -2682,6 +2746,10 @@ def hauptlauf() -> int:
         # klickt — die Heilung darf nicht am Update-Lauf hängen (24.12.2026).
         for nachricht in strata_io.update_fix_configs():
             print(f"Startdateien: {nachricht}")
+        # Ein angehaltener Download (Pause oder Update-Unterbrechung) steht in `daten/install.json`:
+        # beim Start zurückholen, damit die Models-Seite ihn gleich mit Resume-Knopf zeigt — nach
+        # einem Update sonst verloren (29.12.2026, Benutzer).
+        _install_daten_wiederherstellen()
         # Das Start-Icon heilt sich selbst: ein übergeschiebener Ordner verliert gern die
         # Ausführungsrechte, und ein altes Icon zeigte schon mal auf einen anderen Ordner.
         # Der Helfer schreibt beim Start denselben Starter, den der Installer schreibt —
