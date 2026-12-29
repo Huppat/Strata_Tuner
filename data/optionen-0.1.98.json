@@ -1,0 +1,520 @@
+{
+  "fassung": "0.1.98",
+  "bedingungen": [],
+  "optionen": [
+    {
+      "id": "kv_resident_64k",
+      "etikett": "Keep more of the conversation in graphics memory",
+      "flags": {
+        "--kv-resident": 65536
+      },
+      "environment": {},
+      "familien": [
+        "coder",
+        "flash-next",
+        "gyro",
+        "nvfp4",
+        "qwen",
+        "qwen36",
+        "qwen4-35b-a3b",
+        "swift",
+        "unsloth"
+      ],
+      "backends": [
+        "cuda",
+        "hip"
+      ],
+      "antwort": "exact",
+      "bedingungen": [
+        "ctx_ge_128k"
+      ],
+      "klassen": [
+        "A",
+        "B",
+        "C"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": false,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "prefill_32k",
+      "etikett": "Larger prompt chunks (faster very long prompts)",
+      "flags": {
+        "--prefill": "auto:32768"
+      },
+      "environment": {},
+      "familien": [
+        "flash-next"
+      ],
+      "backends": [
+        "cuda",
+        "hip"
+      ],
+      "antwort": "exact",
+      "bedingungen": [
+        "vram_ge_24g",
+        "long_prompts",
+        "discrete_gpu"
+      ],
+      "klassen": [
+        "B"
+      ],
+      "speicher_mib": 4096,
+      "nur_grundlich": false,
+      "messgroesse": "prompt",
+      "dynamic": {},
+      "vorgaben": [
+        "coding",
+        "chat"
+      ]
+    },
+    {
+      "id": "adapt_async",
+      "etikett": "Learn which experts to keep while you chat, in the background",
+      "flags": {
+        "--adapt-async": 1
+      },
+      "environment": {},
+      "familien": [
+        "flash-next"
+      ],
+      "backends": [
+        "cuda"
+      ],
+      "antwort": "nonrepeatable",
+      "bedingungen": [
+        "resident_ram",
+        "one_gpu"
+      ],
+      "klassen": [
+        "A"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": false,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "adapt_tier_fast",
+      "etikett": "Re-balance the expert cache faster",
+      "flags": {
+        "--adapt-every": 1,
+        "--adapt-swaps": 80,
+        "--adapt-decay": 0.97
+      },
+      "environment": {},
+      "familien": [
+        "flash-next"
+      ],
+      "backends": [
+        "cuda",
+        "hip"
+      ],
+      "antwort": "placement",
+      "bedingungen": [],
+      "klassen": [
+        "B",
+        "C"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": false,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "adapt_decay_09",
+      "etikett": "Forget old expert use a little faster",
+      "flags": {
+        "--adapt-decay": 0.9
+      },
+      "environment": {},
+      "familien": [
+        "flash-next"
+      ],
+      "backends": [
+        "cuda",
+        "hip",
+        "sycl"
+      ],
+      "antwort": "placement",
+      "bedingungen": [],
+      "klassen": [
+        "B",
+        "C",
+        "G"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": false,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "spec3",
+      "etikett": "Shorter speculative window (3 tokens)",
+      "flags": {
+        "--spec": 3
+      },
+      "environment": {},
+      "familien": [
+        "flash-next"
+      ],
+      "backends": [
+        "cuda",
+        "hip"
+      ],
+      "antwort": "placement",
+      "bedingungen": [],
+      "klassen": [
+        "A",
+        "B"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": false,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "trim_stage",
+      "etikett": "Trim stage weights on two cards",
+      "flags": {
+        "--trim-stage-weights": true
+      },
+      "environment": {},
+      "familien": [
+        "flash-next"
+      ],
+      "backends": [
+        "cuda"
+      ],
+      "antwort": "exact",
+      "bedingungen": [
+        "two_gpus"
+      ],
+      "klassen": [
+        "C"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": false,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "pcie_start_02",
+      "etikett": "Start with a smaller PCIe share",
+      "flags": {
+        "--pcie-frac": 0.2
+      },
+      "environment": {},
+      "familien": [
+        "flash-next"
+      ],
+      "backends": [
+        "sycl"
+      ],
+      "antwort": "placement",
+      "bedingungen": [],
+      "klassen": [
+        "G"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": false,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "q36_workers_explicit",
+      "etikett": "Fix the CPU helper thread count",
+      "flags": {},
+      "environment": {},
+      "familien": [
+        "qwen36"
+      ],
+      "backends": [
+        "cuda",
+        "hip"
+      ],
+      "antwort": "exact",
+      "bedingungen": [
+        "hybrid_experts"
+      ],
+      "klassen": [
+        "D"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": false,
+      "messgroesse": "decode",
+      "dynamic": {
+        "--pool-workers": "workers"
+      },
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "q36_mtp1",
+      "etikett": "Shorter draft window (1)",
+      "flags": {
+        "--mtp": 1
+      },
+      "environment": {},
+      "familien": [
+        "qwen36"
+      ],
+      "backends": [
+        "cuda",
+        "hip"
+      ],
+      "antwort": "placement",
+      "bedingungen": [
+        "hybrid_experts"
+      ],
+      "klassen": [
+        "D"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": false,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "q36_prefill_4096",
+      "etikett": "Larger prompt chunks (twice the prompt speed, a little slower answers)",
+      "flags": {
+        "--prefill": 4096
+      },
+      "environment": {},
+      "familien": [
+        "qwen36"
+      ],
+      "backends": [
+        "cuda",
+        "hip"
+      ],
+      "antwort": "placement",
+      "bedingungen": [
+        "hybrid_experts"
+      ],
+      "klassen": [
+        "D"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": false,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "coding"
+      ]
+    },
+    {
+      "id": "q36_hybrid_rows_256",
+      "etikett": "Larger hybrid row blocks",
+      "flags": {
+        "--hybrid-rows": 256
+      },
+      "environment": {},
+      "familien": [
+        "qwen36"
+      ],
+      "backends": [
+        "cuda",
+        "hip"
+      ],
+      "antwort": "placement",
+      "bedingungen": [
+        "hybrid_experts"
+      ],
+      "klassen": [
+        "D"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": true,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "pin_by_need",
+      "etikett": "Pin memory only when needed",
+      "flags": {},
+      "environment": {
+        "STRATA_PIN_BY_NEED": "1"
+      },
+      "familien": [
+        "flash-next"
+      ],
+      "backends": [
+        "cuda"
+      ],
+      "antwort": "exact",
+      "bedingungen": [
+        "one_gpu"
+      ],
+      "klassen": [
+        "C"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": true,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "host_core_last",
+      "etikett": "Run the control thread on the last CPU core",
+      "flags": {
+        "--host-core": "last"
+      },
+      "environment": {},
+      "familien": [
+        "flash-next"
+      ],
+      "backends": [
+        "cuda",
+        "hip"
+      ],
+      "antwort": "exact",
+      "bedingungen": [],
+      "klassen": [
+        "B",
+        "C"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": true,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "workers_minus1",
+      "etikett": "One fewer CPU helper thread",
+      "flags": {},
+      "environment": {},
+      "familien": [
+        "flash-next"
+      ],
+      "backends": [
+        "cuda",
+        "hip"
+      ],
+      "antwort": "exact",
+      "bedingungen": [
+        "hybrid_cpu"
+      ],
+      "klassen": [
+        "F"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": true,
+      "messgroesse": "decode",
+      "dynamic": {
+        "--pool-workers": "workers-1"
+      },
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    },
+    {
+      "id": "kv_grow",
+      "etikett": "Allocate the conversation memory as it grows",
+      "flags": {
+        "--kv-grow": true
+      },
+      "environment": {},
+      "familien": [
+        "flash-next"
+      ],
+      "backends": [
+        "cuda",
+        "hip",
+        "sycl"
+      ],
+      "antwort": "exact",
+      "bedingungen": [],
+      "klassen": [
+        "B",
+        "C"
+      ],
+      "speicher_mib": 0,
+      "nur_grundlich": true,
+      "messgroesse": "decode",
+      "dynamic": {},
+      "vorgaben": [
+        "speed",
+        "coding",
+        "chat",
+        "room"
+      ]
+    }
+  ]
+}

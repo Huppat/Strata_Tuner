@@ -114,6 +114,32 @@ def main() -> int:
     if tuner._setup_verwirft_datei(groessen_warnung):
         fund("die Feinabnahme-Größenwarnung wird zur Nachladelast")
 
+    # 7. Der Fond-Scanner irrt beim Namen: ein Ordner, der als Familie/Bau erkannt wird, aber
+    #    die Katalog-Hauptdatei nicht enthält (29.12.2026, Benutzer: der Qwen3.6-Ordner zählt
+    #    als Ornith Q6_K), darf nicht eingerichtet werden — die Reparatur lädt nach. Hält der
+    #    Ordner die Hauptdatei dagegen, gewinnt der Fund weiter (kein Nachladen).
+    strata_io.models_installed = lambda: [{"modellname": "Qwen4-35B-A3B-iq3_s", "pfade": []}]
+    tuner.modell_fonde_lesen = lambda *a, **kw: {"funde": [
+        {"familie": "qwen4-35b-a3b", "modell": "IQ3_S", "ordner": "/mnt/disk/fremd"}]}
+    echt_pruefen = tuner.tabelle.ordner_pruefen
+    echt_laden = tuner.tabelle.laden
+    tuner.tabelle.laden = lambda familie: {}
+    try:
+        tuner.tabelle.ordner_pruefen = lambda daten, modell, ordner: {
+            "da": 0, "ganz": 1, "fehlt": [{"name": "Ornith-Q6_K.gguf", "art": "haupt"}],
+            "abweichungen": []}
+        if tuner._install_ziele("qwen4-35b-a3b", "IQ3_S") != ("", ""):
+            fund(f"der fremde Fundordner richtet ein statt nachzuladen: "
+                 f"{tuner._install_ziele('qwen4-35b-a3b', 'IQ3_S')!r}")
+        tuner.tabelle.ordner_pruefen = lambda daten, modell, ordner: {
+            "da": 1, "ganz": 1, "fehlt": [], "abweichungen": []}
+        if tuner._install_ziele("qwen4-35b-a3b", "IQ3_S") != ("/mnt/disk/fremd", "/mnt/disk/modelle"):
+            fund(f"der Fundordner mit Hauptdatei wird nicht eingerichtet: "
+                 f"{tuner._install_ziele('qwen4-35b-a3b', 'IQ3_S')!r}")
+    finally:
+        tuner.tabelle.ordner_pruefen = echt_pruefen
+        tuner.tabelle.laden = echt_laden
+
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0
 

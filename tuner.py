@@ -47,7 +47,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.62"
+FASSUNG = "0.1.63"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -714,6 +714,21 @@ def models_state() -> dict:
             "protokoll": INSTALL["protokoll"]}
 
 
+def _fond_haelt_hauptdatei(ordner: str, familie: str, modell: str) -> bool:
+    """True, wenn der Fundordner die Hauptdatei dieses Baus wirklich enthält.
+
+    Der Fond-Scanner erkennt ein Modell an Größe und gemeinsamen Worten ("35b"/"a3b" + "Q6_K"),
+    nicht am Namen: so hält er eine Qwen3.6-Datei für Ornith Q6_K (29.12.2026, Benutzer — die
+    Reparatur der Ornith-Config richtete aus dem Qwen-Ordner ein und lud die echte Ornith nie).
+    Der Katalog ist die Richtschnur: fehlt die Hauptdatei des Baus im Ordner (`tabelle.
+    ordner_pruefen` meldet sie als fehlend), ist der Fund eine fremde Datei — die Reparatur muss
+    herunterladen, statt aus dem Ordner einzurichten. Eine unbekannte Tabelle hält den alten Weg."""
+    stand = tabelle.ordner_pruefen(tabelle.laden(familie), modell, ordner)
+    if not stand:
+        return True
+    return not any(str(f.get("art") or "") == "haupt" for f in (stand.get("fehlt") or []))
+
+
 def _install_ziele(familie: str, modell: str) -> tuple[str, str]:
     """Wo die Installation liest und schreibt, wenn der Knopf ohne eigenen Ordner gedrückt wird.
     Stehen die Dateien im gewählten Modellordner, wird daraus eingerichtet --gguf-dir, nichts
@@ -734,7 +749,10 @@ def _install_ziele(familie: str, modell: str) -> tuple[str, str]:
             # zweitens auch beim Reparieren eines gemeldeten Modells die richtige Quelle:
             # sonst lädt setup die fehlenden Teile in seinen Standardordner, obwohl dieselben
             # Dateien im angegebenen Modellordner schon dastehen (26.12.2026, Benutzer).
-            return str(fond.get("ordner") or ""), ziel
+            # Aber der Scanner irrt beim Namen: hält der Ordner die Katalog-Hauptdatei nicht,
+            # ist er eine fremde Datei (Qwen3.6 für Ornith) — nicht einrichten, nachladen.
+            if _fond_haelt_hauptdatei(str(fond.get("ordner") or ""), familie, modell):
+                return str(fond.get("ordner") or ""), ziel
     if record:
         return "", ""
     return "", ziel
