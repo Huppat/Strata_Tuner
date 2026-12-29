@@ -2,7 +2,6 @@
 
 **All Strata settings on one web page — and one click that shows what really got faster on
 this machine.** The tuning tool for [Strata](https://github.com/Niko1221/Strata).
-The German version is in [README.de.md](README.de.md).
 
 <img src="social-preview.png" alt="Strata Tuner: the Strata word mark above the tuner icon (a speedometer)" width="500">
 

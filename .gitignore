@@ -25,3 +25,8 @@ AUFGABEN.md
 ANWEISUNGEN.md
 Agent_Handover.md
 AGENT_HANDOVER.md
+
+# Obsolete language versions — only the English version is maintained (29.12.2026, user: the
+# German and the internationalized version are obsolete). The German README stays on disk but
+# out of git; it is never committed or updated again.
+README.de.md
