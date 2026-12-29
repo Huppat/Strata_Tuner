@@ -26,6 +26,9 @@ def quelltyp(name: str, capture: dict) -> str:
     """Der Typ, den Strata in seinem Hilfetext ankuendigt, oder "" wenn dort nichts steht."""
     info = capture.get(name) or {}
     meta = (info.get("metavars") or [""])[0].strip()
+    if not any(ch.isalnum() for ch in meta):
+        # Ein bloesses Trennzeichen ("--turbo | --turbo-max") kuendigt keinen Typ an.
+        return ""
     if meta in WHOLE_NUMBERS:
         return "int"
     if meta in FLIESSZAHLEN:

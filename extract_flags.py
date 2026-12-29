@@ -7,7 +7,8 @@ Drei Quellen, weil keine allein vollstaendig ist:
    bricht nach Zeile 203 mit einem Segfault (Rueckgabewert 139) ab und laesst etliche Knopfe weg
    (--expert-cache, --adapt-*, --pool-*, --pcie-frac, --serve, --layer-split). Der Text wird trotzdem
    gelesen; ein Absturz ist hier kein Grund, die Liste zu verwerfen.
-2. Der Parse-Block im Quelltext (`src/program/generate.cpp`, `src/dsv41/ds4_main.cpp`): jede Zeile,
+2. Der Parse-Block im Quelltext (`src/program/generate.cpp`, `src/dsv41/ds4_main.cpp`,
+   `src/qwen35/q36_engine.cu`): jede Zeile,
    in der ein Flag verglichen wird. Das ist die Menge, die die Engine wirklich annimmt.
 3. Die Option-Deklaration im Quelltext (Kommentar + Standardwert) fuer die Default-Werte.
 
@@ -292,6 +293,23 @@ def parse_help(text: str) -> dict[str, dict]:
                 current = None
                 continue
             flag, meta, desc = m.group(1), m.group(2), m.group(3).strip()
+            if meta in {"|", "/", ","}:
+                # "--turbo | --turbo-max  opt-in speed presets": das Zeichen ist ein
+                # Trenner, keine Meta-Variablen — und der zweite Schalter teilt diese
+                # Zeile: beide bekommen dieselbe Beschreibung.
+                if desc.startswith("--"):
+                    second, _, rest = desc.partition(" ")
+                    rest = rest.strip()
+                    e = found.get(second)
+                    if e is None:
+                        e = found[second] = {"help": [], "metavars": [], "help_default": None}
+                        order.append(second)
+                    if rest:
+                        e["help"].append(rest)
+                    desc = rest
+                else:
+                    desc = f"{meta} {desc}".strip()
+                meta = ""
             if meta and not meta.startswith("--") and re.match(r"^[a-z]+:", desc or ""):
                 # Description, not metavar: "--no-ple-prefetch  A/B arm: read ..." – the word after
                 # the token has a colon, so the token belongs to the text (in "A/B arm", A/B is not
@@ -378,6 +396,12 @@ def main() -> int:
     src = next((p for p in SOURCE_CANDIDATES if (p / "src/program/generate.cpp").is_file()), None)
     qwen_src = src / "src/program/generate.cpp" if src else None
     ds_src = src / "src/dsv41/ds4_main.cpp" if src else None
+    # Qwen3.6 (qwen35moe) läuft auf einem eigenen Engine-Pfad in der allgemeinen Engine
+    # (der Familien-Umschalter in generate.cpp): sein Parse-Block steht in
+    # src/qwen35/q36_engine.cu. Ohne diese Datei bleiben die q36-Schalter (--hybrid-rows,
+    # --expert-slots, --expert-vram, --chunk …) unbekannt, und der eigene q36-Messplan löst
+    # die Falschkarte „does not name" aus (Fund 29.12.2026 beim Prüfen der q36-Vorlagen).
+    q36_src = src / "src/qwen35/q36_engine.cu" if src else None
 
     inventur: dict[str, dict] = {"qwen": {}, "dsv41": {}, "engines": []}
 
@@ -400,14 +424,17 @@ def main() -> int:
         for f, e in flags.items():
             inventur[ziel].setdefault(f, {}).update({k: v for k, v in e.items() if v})
 
-    for kind, path in (("qwen", qwen_src), ("dsv41", ds_src)):
+    for kind, path in (("qwen", qwen_src), ("dsv41", ds_src), ("qwen", q36_src)):
         if not path:
             continue
         defaults = source_defaults(path)
         for flag, info in source_flags(path).items():
             entry = inventur[kind].setdefault(flag, {"help": [], "metavars": [], "help_default": None})
             entry["source_lines"] = info["lines"]
-            entry["accepted_by_source"] = info["compared"]
+            # Mehrere Quelltextdateien koennen denselben Schalter nennen: einer darf ihn nicht
+            # herabsetzen, nur weil eine zweite Datei ihn nur in einem Kommentar traegt.
+            entry["accepted_by_source"] = bool(info["compared"]) or bool(
+                entry.get("accepted_by_source"))
             if flag in defaults:
                 entry.setdefault("source_default", defaults[flag])
             doc = source_doc(path, flag)

@@ -102,6 +102,11 @@ def conditions(u: Environment) -> dict[str, tuple[bool, str, dict[str, object]]]
     scaling = (u.value("--rope-scaling") or "").lower()
     set_value("rope_scaling", bool(scaling), "apply.condition.rope_scaling")
     set_value("rope_yarn", scaling == "yarn", "apply.condition.rope_yarn")
+    # Der Loop-Kern der q4_lite-Engine: die Vorlagen-Datei entscheidet, ihre Zahlenfelder
+    # gehören erst dazu (Hilfetext 0.1.94: „when --loop-adapter is set“).
+    set_value("loop_adapter", u.value("--loop-adapter") is not None, "apply.condition.loop_adapter")
+    set_value("loop_cd_omega", u.value("--loop-cd-omega") is not None, "apply.condition.loop_cd_omega")
+    set_value("loop_cd_thinking", "--loop-cd-thinking" in a, "apply.condition.loop_cd_thinking")
     # Der Entwurf: die Engine-Flags nennt die Config selten, weil Control sie beim Start aus ihrem
     # Schlüssel „drafting“ baut (serve/qwen4_kind.py; die Modi in strata_control/drafting.py:46).
     # Der Schlüssel ist die Quelle, --draft ist die Ausgabe beim Start.
