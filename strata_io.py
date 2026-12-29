@@ -4935,6 +4935,28 @@ def _stamm_datei(name: str) -> str:
     return stamm
 
 
+def _fond_ist_katalogmodell(ordner: str, familie: str, modell: str,
+                            geladen: dict[str, dict] | None = None) -> bool:
+    """Nur was der Katalog führt, ist ein Strata-Modell — der Katalog ist die Autorität
+    (30.12.2026, Benutzer: ComfyUI-Modelle wie Qwen-Image/flux liegen zufällig im selben
+    Modellordner und dürfen nicht als Strata-Bau erkannt werden). Der Fond-Scanner ordnet Dateien
+    allein nach Größe und Wortteilen zu; das erwischt auch artfremde Dateien. Der Katalog
+    entscheidet: kennt er den Bau nicht, oder hält der Ordner nicht die dort erwartete
+    Hauptdatei, ist der Fund kein Strata-Bau — er bleibt „unbekannt" und wird nie zum Setup
+    angeboten. Was als Strata-Modell erkannt werden soll, muss im Katalog stehen."""
+    if not familie or not modell:
+        return False
+    daten = (geladen if geladen is not None else {}).get(familie)
+    if daten is None:
+        daten = tabelle.laden(familie)
+        if geladen is not None:
+            geladen[familie] = daten
+    bericht = tabelle.ordner_pruefen(daten, modell, ordner)
+    if not bericht:
+        return False                       # der Katalog kennt den Bau nicht: kein Strata-Modell
+    return not any(str(f.get("art") or "") == "haupt" for f in (bericht.get("fehlt") or []))
+
+
 def model_funde(ordner_list: list[str], menue: dict[str, Any]) -> dict[str, Any]:
     """What model files stand in the chosen folders: every GGUF/safetensors file, grouped to one
     find per folder and name stem. The chosen folder is searched two levels down (a model root
@@ -5055,6 +5077,22 @@ def model_funde(ordner_list: list[str], menue: dict[str, Any]) -> dict[str, Any]
         grund = str(fund["modell"] or "")
         if grund and wahl.lower().endswith("-" + grund.lower()):
             fund["familie"], fund["modell"] = wahlfamilie, wahl
+    # Nur was der Katalog führt, gilt als Strata-Bau: ein Fundordner, der die erwartete
+    # Hauptdatei des Baus nicht hält (oder den der Katalog gar nicht kennt), ist artfremd —
+    # ComfyUI-Modelle im selben Ordner bleiben so „unbekannt" statt als Bau angeboten (30.12.2026).
+    # Stratas Import-Plan bestätigt den Bau aus dem Dateiinneren (Feinabnahmen heißen oft anders
+    # als der Katalog); wer so bestätigt wurde, bleibt gelten.
+    geladen: dict[str, dict] = {}
+    for fund in out:
+        if not fund["familie"]:
+            continue
+        ordner = str(fund["ordner"])
+        waehler = je_ordner.get(ordner) or {}
+        if (str(waehler.get("family") or "") == str(fund["familie"])
+                and str(waehler.get("model") or "") == str(fund["modell"])):
+            continue                       # Strata bestätigt den Bau aus dem Dateiinneren
+        if not _fond_ist_katalogmodell(ordner, str(fund["familie"]), str(fund["modell"]), geladen):
+            fund["familie"] = fund["modell"] = ""
     return {"funde": out, "uebersprungen": ordner_uebersprungen, "gesichtet": gesichtet}
 
 
