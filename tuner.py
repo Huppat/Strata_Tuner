@@ -1871,9 +1871,12 @@ def check_model(name: str) -> dict:
             #: checksum deviation of a file no start file reads is information, not a
             #: download offer — the cut-view exemption alone left this hole open.
             read: set[str] = set()
-            for p in (bericht.get("modell_dateien") or []):
+            #: `modell_dateien` are the referenced model/pack paths, not the start files:
+            #: reading those as JSON would open the GGUFs (and could read a 40 GB shard).
+            #: The actual inputs are this model's run configs and install records.
+            for p in strata_io._dateien_eines_modells(name):
                 try:
-                    cfg = json.loads(Path(str(p)).read_text(encoding="utf-8"))
+                    cfg = strata_io.read_config(p)
                 except (OSError, ValueError):
                     continue
                 for wert in strata_io._pfad_stellen(cfg):

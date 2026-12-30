@@ -146,9 +146,71 @@ def menue_und_bericht() -> None:
             tabelle.abgleich = grund_abgleich
 
 
+def startdateien_sind_nicht_modell_dateien() -> None:
+    """`modell_dateien` sind die referenzierten Modell-Pfade, nicht die Start-JSONs.
+
+    Die `read`-Menge des Tabellen-Vergleichs muss aus den Lauf-/Install-Configs kommen.
+    Sonst wird eine GGUF als JSON gelesen und die Menge bleibt leer (30.12.2026)."""
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus)
+        config = grund / "strata-test.json"
+        fremd = grund / "models" / "qwen-andere.gguf"
+        fremd.parent.mkdir(parents=True)
+        fremd.write_bytes(b"not json")                  # darf nie als JSON gelesen werden
+        config.write_text(json.dumps({"args": ["--native", str(fremd)]}), encoding="utf-8")
+        menue = {"fam": {"name": "test", "title": "Test",
+                         "bauten": [{"size": "T1", "weg": "strata"}]}}
+        grund_laden = strata_io.tabelle.laden
+        grund_dateien = strata_io._dateien_eines_modells
+        grund_menue = tuner.models_menu_cached
+        grund_heilung = tuner._heilung_ohne_download
+        grund_start = strata_io.model_start_check
+        grund_abgleich = tabelle.abgleich
+        grund_such_ordner = strata_io.such_ordner
+        grund_read_config = strata_io.read_config
+        gelesen: list[Path] = []
+        capture: dict[str, object] = {}
+
+        def read_config(p):
+            gelesen.append(Path(p))
+            return grund_read_config(p)
+
+        def abgleich(*args, **kwargs):
+            capture["read"] = kwargs.get("read")
+            return {"fehlt": [], "pruefsummen": [], "not_needed": [],
+                    "variant": [], "size_note": []}
+
+        try:
+            strata_io.tabelle.laden = lambda familie: {}
+            strata_io._dateien_eines_modells = lambda name: [config]
+            strata_io.such_ordner = lambda: []
+            strata_io.read_config = read_config
+            tuner.models_menu_cached = lambda: menue
+            tuner._heilung_ohne_download = lambda name: None
+            strata_io.model_start_check = lambda name: {
+                "modell": name, "befund": "ok", "pfad_plan": [],
+                "modell_dateien": [str(fremd)]}
+            tabelle.abgleich = abgleich
+
+            tuner.check_model("test-t1")
+            if gelesen != [config]:
+                fund(f"als Startdatei wurden nicht die Configs gelesen: {gelesen}")
+            if capture.get("read") != {fremd.name.lower()}:
+                fund(f"read kommt nicht aus der Startdatei: {capture.get('read')!r}")
+        finally:
+            strata_io.tabelle.laden = grund_laden
+            strata_io._dateien_eines_modells = grund_dateien
+            strata_io.such_ordner = grund_such_ordner
+            strata_io.read_config = grund_read_config
+            tuner.models_menu_cached = grund_menue
+            tuner._heilung_ohne_download = grund_heilung
+            strata_io.model_start_check = grund_start
+            tabelle.abgleich = grund_abgleich
+
+
 def main() -> int:
     # Die Stuecke setzen globale Pfade auf Tempordner; das echte Haus bleibt danach erhalten.
-    for lauf in (detail_und_ruhe, menue_und_bericht):
+    for lauf in (detail_und_ruhe, menue_und_bericht, startdateien_sind_nicht_modell_dateien):
         lauf()
     print("Fehler: " + str(FEHLER))
 
