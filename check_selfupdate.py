@@ -157,6 +157,39 @@ def main() -> int:
     if probe.wait() != 0:
         fund("data/inventur.json ist nicht im Git-Ordner — das GitHub-Paket hätte sie nicht")
 
+    # 9. Ein bereits laufender Prozess vergleicht seinen Start-Commit, nicht den heutigen
+    #    Git-HEAD des Ordners. Die Standdatei nennt hier bewusst den neueren Stand: ohne den
+    #    eingefrorenen Start-Commit würde der alte Code fälschlich „aktuell“ antworten.
+    vorher_start = getattr(tuner, "HELFER_START_COMMIT", None)
+    merk_start = getattr(tuner, "tuner_start_commit", None)
+    if merk_start is None:
+        fund("der Helfer kann seinen Start-Commit nicht merken")
+    else:
+        tuner.HELFER_START_COMMIT = None
+        (wurzel / "daten" / "selbstupdate.json").write_text(
+            json.dumps({"commit": "alt0"}), encoding="utf-8")
+        if merk_start() != "alt0" or tuner.HELFER_START_COMMIT != "alt0":
+            fund("der Start merkt den Commit nicht für den laufenden Prozess")
+    if "tuner_start_commit" not in tuner.hauptlauf.__code__.co_names:
+        fund("der Helfer-Start ruft das Merken des Start-Commits nicht auf")
+    tuner.HELFER_START_COMMIT = "alt0"
+    (wurzel / "daten" / "selbstupdate.json").write_text(
+        json.dumps({"commit": "neu1"}), encoding="utf-8")
+    tuner.tuner_commit_lokal = echt_lokal
+    tuner.tuner_commit_fern = lambda: "neu1"
+    if echt_lokal() != "alt0":
+        fund("der laufende Prozess liest den Ordner-Stand statt seines Start-Commits")
+    tuner.tuner_update_pruefen()
+    if tuner.TUNER_UPDATE["neuer_stand"] is not True:
+        fund("der veraltete Prozess wird nicht als Update erkannt")
+    tuner.tuner_update_run = lambda fern: None
+    tuner.TUNER_UPDATE["laufend"] = False
+    antwort = echt_start()
+    if antwort.get("gleich") is not False or "fehler" in antwort:
+        fund("der Update-Knopf hält den veralteten Prozess für aktuell: %r" % antwort)
+    tuner.TUNER_UPDATE["laufend"] = False
+    tuner.HELFER_START_COMMIT = vorher_start
+
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0
 

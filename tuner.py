@@ -46,7 +46,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.75"
+FASSUNG = "0.1.76"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -270,9 +270,14 @@ SERVER_PORT = 8790
 HELFER_MARKE = f"{int(time.time() * 1000)}-{os.getpid()}"
 
 #: Die Standdatei des Selbstupdates: sie merkt den GitHub-Zweigpunkt (commit), aus dem der
-#: Ordner stammt. Ein Git-Arbeitsordner nennt ihn selbst, ein heruntergeladenes Paket
+#: Ordner stammt. Ein Git-Arbeitsordner nennt ihn beim Start selbst, ein heruntergeladenes Paket
 #: (install.py) bekommt ihn erst nach dem ersten Selbstupdate.
 SELBSTUPDATE_DATEN = WURZEL / "daten" / "selbstupdate.json"
+
+#: Der Zweigpunkt des laufenden Helfer-Prozesses. Er wird beim Start einmal gelesen und bleibt
+#: für diesen Prozess unverändert. Sonst würde ein späterer Git-Stand im selben Ordner den alten
+#: Prozess fälschlich als aktuell aussehen lassen.
+HELFER_START_COMMIT: str | None = None
 
 #: Der Stand des Selbstupdates; es läuft immer nur einer. `grund` nennt, warum GitHub
 #: nicht geantwortet hat — die Meldung auf der Seite soll den Grund zeigen, nicht nur „geht nicht".
@@ -306,9 +311,8 @@ def tuner_commit_fern() -> str:
         return ""
 
 
-def tuner_commit_lokal() -> str:
-    """Der Zweigpunkt, aus dem dieser Ordner stammt: die Standdatei, sonst der Git-HEAD,
-    sonst leer — dann holt der Selbstupdate sicherheitshalber das ganze Paket."""
+def _tuner_commit_aus_ordner() -> str:
+    """Liest die Standdatei, sonst den Git-HEAD; leer, wenn beides unbekannt ist."""
     try:
         return str(json.loads(SELBSTUPDATE_DATEN.read_text(encoding="utf-8")).get("commit") or "")
     except (OSError, ValueError):
@@ -319,6 +323,27 @@ def tuner_commit_lokal() -> str:
     except (OSError, subprocess.SubprocessError):
         return ""
     return ruf.stdout.strip() if ruf.returncode == 0 else ""
+
+
+def tuner_commit_lokal() -> str:
+    """Der Zweigpunkt, mit dem dieser Helfer-Prozess gestartet wurde.
+
+    Beim Start wird die Standdatei, sonst der Git-HEAD gelesen und in
+    `HELFER_START_COMMIT` festgehalten. Ein späterer Git-Stand des Ordners ändert diesen
+    Vergleich nicht. Ohne Standdatei und ohne Git-Ordner bleibt er leer — dann holt der
+    Selbstupdate sicherheitshalber das ganze Paket.
+    """
+    if HELFER_START_COMMIT is not None:
+        return HELFER_START_COMMIT
+    return _tuner_commit_aus_ordner()
+
+
+def tuner_start_commit() -> str:
+    """Merk den Commit dieses Prozessstarts einmal für alle späteren Vergleiche."""
+    global HELFER_START_COMMIT
+    if HELFER_START_COMMIT is None:
+        HELFER_START_COMMIT = _tuner_commit_aus_ordner()
+    return HELFER_START_COMMIT
 
 
 def tuner_update_pruefen() -> None:
@@ -2817,6 +2842,9 @@ def hauptlauf() -> int:
     args = parser.parse_args()
     LAN_MODE = args.lan
     SERVER_PORT = args.port
+    # Der Prozess vergleicht später immer mit diesem Startstand, nicht mit einem Git-HEAD,
+    # der sich im Ordner inzwischen geändert haben kann.
+    tuner_start_commit()
     if LAN_MODE and args.config:
         parser.error("--config is only available without --lan")
     host = "0.0.0.0" if LAN_MODE else "127.0.0.1"
