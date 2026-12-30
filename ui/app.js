@@ -1359,8 +1359,41 @@ const anzeigeWert = (value) =>
   (value === true ? "an" : (value === false || value === null) ? "aus" : String(value));
 
 function optZeile(name) {
-  const treffer = state.options.find((z) => z.opt.name === name);
-  return treffer && treffer.urteil.anwendbar ? treffer.opt : null;
+  // Nicht die erste Zeile mit diesem Namen: eine Config kennt denselben Namen mehrfach, weil
+  // eine andre Engine denselben Schalter anders meint (--mtp: q36 die Zahl der Entwürfe, die
+  // allgemeine Engine ein Pfad). Maßgeblich ist die Zeile, die diese Config schreiben darf.
+  const anwendbare = state.options.filter((z) => z.opt.name === name && z.urteil && z.urteil.anwendbar);
+  return anwendbare.length ? anwendbare[0].opt : null;
+}
+
+// Die Katalogzeile, die zu einem Messplan-Eintrag passt: zuerst die anwendbare Zeile derselben
+// Klasse, dann eine mit diesem Namen überhaupt. Der Messplan baut sein Feld aus dieser Zeile;
+// wäre es die erste Zeile mit demselben Namen, wäre es die einer andren Engine — q36 zeigte in
+// der rechten Leiste nur 0 und 1 für --mtp, obwohl dieser Zweig 0 bis 7 Entwürfe nimmt
+// (3.1.2027, Benutzer: Ornith 3.6).
+function planOptZeile(name, klasse) {
+  const treffer = state.options.filter((z) => z.opt.name === name &&
+                                              (!klasse || z.opt.klasse === klasse));
+  const anwendbare = treffer.filter((z) => z.urteil && z.urteil.anwendbar);
+  for (const menge of [anwendbare, treffer]) {
+    if (menge.length) return menge[0].opt;
+  }
+  return optZeile(name);
+}
+
+// Eine Zahl ohne Werteliste: die Leiterung ihrer Grenzen, in der Schrittweite des Katalogfelds,
+// höchstens zehn Werte. q36 --mtp (0 bis 7) sind das 0, 1, 2 … 7; ein Feld wie --max-context mit
+// einem Sprung von 256 auf 262144 bekommt dagegen keine Leiterung, weil die Werte nur stören.
+function planWertLeiterung(opt) {
+  if (!opt || (opt.typ !== "int" && opt.typ !== "number")) return [];
+  const unten = Number(opt.min), oben = Number(opt.max);
+  if (!Number.isFinite(unten) || !Number.isFinite(oben)) return [];
+  const schritt = Number(stepSize(opt)) || 1;
+  if (oben - unten > 20 * schritt) return [];
+  const werte = [];
+  for (let wert = unten; wert <= oben && werte.length < 10; wert += schritt)
+    werte.push(opt.typ === "int" ? String(Math.round(wert)) : String(wert));
+  return werte;
 }
 
 // Die Werte, die für diese Option bekannt sind: die Vorschläge der Strata-Tabelle zuerst,
@@ -1444,8 +1477,8 @@ function planZeile(eintrag) {
       const beschriftung = document.createElement("span");
       beschriftung.className = "values";
       beschriftung.textContent = flag.name + " =";
-      const treffer = state.options.find((z) => z.opt.name === flag.name);
-      const feld = planWertFeld(treffer ? treffer.opt : null, flag.wert,
+      const treffer = planOptZeile(flag.name, flag.klasse);
+      const feld = planWertFeld(treffer ? treffer : null, flag.wert,
                                 (neu) => { flag.wert = neu; planSecure(); });
       wertzeile.append(beschriftung, feld);
       const direkt = planBasketButton(flag.name, () => flag.wert, flag.klasse);
@@ -1453,11 +1486,11 @@ function planZeile(eintrag) {
       zeile.append(wertzeile);
     }
   } else {
-    const treffer = state.options.find((z) => z.opt.name === eintrag.name);
+    const treffer = planOptZeile(eintrag.name, eintrag.klasse);
     (eintrag.werte || []).forEach((wert, stelle) => {
       const wertzeile = document.createElement("div");
       wertzeile.className = "plan-value";
-      const feld = planWertFeld(treffer ? treffer.opt : null, wert,
+      const feld = planWertFeld(treffer ? treffer : null, wert,
                                 (neu) => { eintrag.werte[stelle] = neu; planSecure(); });
       const raus = document.createElement("button");
       raus.className = "secondary plan-remove-value";
@@ -1481,6 +1514,9 @@ function planZeile(eintrag) {
       dazu.title = t("ui.plan.wert_hinzu.title");
       dazu.addEventListener("click", () => {
         const vorschlag = werteVorschlaege(eintrag.name);
+        // Keine Werteliste bekannt (eine Zahl ohne Kandidaten): die Leiterung der Kataloggrenzen,
+        // damit --mtp 3 nicht erst geschrieben werden muss, sondern 0 … 7 bereitstehen.
+        if (!vorschlag.length) vorschlag.push(...planWertLeiterung(treffer));
         const neueStelle = eintrag.werte.length;
         eintrag.werte.push(vorschlag[neueStelle] !== undefined ? vorschlag[neueStelle] : "");
         planShow();
@@ -1789,8 +1825,10 @@ async function groupSave(top) {
       : [{ name: top.knopf, wert: top.wert, klasse: top.klasse, aktion: "" }];
   const instant = [];
   for (const change of changes) {
-    const hit = state.options.find((z) => z.opt.name === change.name);
-    const opt = hit ? hit.opt : { name: change.name, klasse: change.klasse, typ: "text" };
+    // Die Zeile dieser Config, nicht die erste mit diesem Namen: mehrere Engines meinen denselben
+    // Schalter unterschiedlich (q36: --mtp als Zahl, allgemeine Engine: als Pfad).
+    const opt = planOptZeile(change.name, change.klasse) ||
+      { name: change.name, klasse: change.klasse, typ: "text" };
     merke(opt, change.wert);
     if (opt.uebernehmbar === false) { instant.push({ name: change.name, wert: change.wert }); continue; }
     direktUebernehmen(change.name, change.wert);

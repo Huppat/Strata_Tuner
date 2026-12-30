@@ -73,6 +73,11 @@ const context = vm.createContext({
         urteil: { anwendbar: true }, aktuell: "/alt/vertippt.bin" },
       { opt: { name: "--gpus", klasse: "engine", typ: "int", werte: [], uebernehmbar: true },
         urteil: { anwendbar: true }, aktuell: "2" },
+      // der Fall des q36-Zweigs: derselbe Name, zwei Zeilen, die andre Engine meint einen Schalter
+      { opt: { name: "--mtp", klasse: "engine", typ: "enum", werte: ["0", "1"], uebernehmbar: true },
+        urteil: { anwendbar: false } },
+      { opt: { name: "--mtp", klasse: "engine", typ: "int", min: 0, max: 7, werte: [],
+        schritt: "1", uebernehmbar: true }, urteil: { anwendbar: true }, aktuell: "2" },
     ],
     basket: new Map(), measurePlan: new Map(),
   },
@@ -131,8 +136,8 @@ function tickTimer(id) {
 vm.runInContext(section("async function apply()", "// --------------------------------------------------------------------------- Auswertung"), context);
 vm.runInContext(section("function basketValue", "function bodyShow"), context);
 vm.runInContext(section("function scoreWahl", "// --------------------------------------------------------------------------- sofort ohne Neustart"), context);
-vm.runInContext(section("function planZeile", "// Das Einstellfeld"), context);
-vm.runInContext(section("function planWertFeld", "function vorschlagZeile"), context);
+vm.runInContext(section("function optZeile(name)", "// Die Werte, die für diese Option bekannt sind"), context);
+vm.runInContext(section("function planZeile", "// Das Einstellfeld"), context);vm.runInContext(section("function planWertFeld", "function vorschlagZeile"), context);
 vm.runInContext(section("function stepSize", "// --------------------------------------------------------------------------- Sammelkorb"), context);
 
 // Entering a value is only a measurement candidate; it must not fill the basket.
@@ -287,6 +292,59 @@ const planIntPfeile = [];
 assert(planIntPfeile.length === 2, "plan integer field has no arrow stack");
 klick(planIntPfeile[0]);
 assert(planIntFields[0].value === "769", "plan integer arrow did not step by 1");
+
+// The same option name in two engines, with a different meaning: the measurement plan builds its
+// field from the row of this config (q36 --mtp: the number of drafts, 0 to 7) and not from the
+// first row with that name (another engine spells the same name as a switch with 0 and 1).
+assert(run('planOptZeile("--mtp", "engine").typ') === "int", "the plan took the wrong --mtp row");
+const mtpZeile = run('state.measurePlan.set("--mtp", { name: "--mtp", klasse: "engine", typ: "int",' +
+                      ' werte: ["2"] }); planZeile(state.measurePlan.get("--mtp"))');
+assert(findInputs(mtpZeile)[0].tagName !== "SELECT",
+       "the --mtp plan row built a dropdown instead of a number field");
+const mtpStapel = [];
+(function sammle(knoten) {
+  for (const kind of knoten.children || []) {
+    if (kind.className === "zahl-pfeile") mtpStapel.push(kind);
+    sammle(kind);
+  }
+})(mtpZeile);
+assert(mtpStapel.length === 1, "the --mtp plan row has no number stack");
+const mtpFeld = findInputs(mtpZeile)[0];
+mtpFeld.value = "7";
+klick(mtpStapel[0].children[0]);
+assert(mtpFeld.value === "7", "the --mtp field left its maximum of 7 drafts");
+mtpFeld.value = "0";
+klick(mtpStapel[0].children[1]);
+assert(mtpFeld.value === "0", "the --mtp field left its minimum");
+// No value list known for this number: the ladder of the catalog bounds stands ready, so a
+// benchmark with --mtp 3, 4 and 5 can be set up without typing.
+run('state.measurePlan.set("--mtp", { name: "--mtp", klasse: "engine", typ: "int", werte: [] });');
+const mtpZeileNeu = run('planZeile(state.measurePlan.get("--mtp"))');
+const mtpHinzu = [];
+(function sammle(knoten) {
+  for (const kind of knoten.children || []) {
+    if (kind.tagName === "BUTTON" && kind.textContent === "ui.plan.wert_hinzu") mtpHinzu.push(kind);
+    sammle(kind);
+  }
+})(mtpZeileNeu);
+assert(mtpHinzu.length === 1, "the plan row has no add-value button");
+for (const stelle of [0, 1, 2]) {
+  mtpHinzu[0].listeners.click();
+  assert(run(`state.measurePlan.get("--mtp").werte[${stelle}]`) === String(stelle),
+         `the ladder for --mtp did not offer value ${stelle}`);
+}
+// An integer without catalog bounds stays as before: an empty field, nothing invented.
+run('state.measurePlan.set("ctx", { name: "ctx", klasse: "engine", typ: "int", werte: [] });');
+const ctxHinzu = [];
+(function sammle(knoten) {
+  for (const kind of knoten.children || []) {
+    if (kind.tagName === "BUTTON" && kind.textContent === "ui.plan.wert_hinzu") ctxHinzu.push(kind);
+    sammle(kind);
+  }
+})(run('planZeile(state.measurePlan.get("ctx"))'));
+ctxHinzu[0].listeners.click();
+assert(run('state.measurePlan.get("ctx").werte[0]') === "",
+       "an unbounded number got a ladder where none is known");
 
 // The plan fields are the option-list fields: bool and enum come as a dropdown with the
 // leading „ohne Angabe" choice, and an empty choice means "leave this one alone".
