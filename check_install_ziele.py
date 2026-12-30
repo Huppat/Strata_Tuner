@@ -16,6 +16,9 @@ Aufruf: python3 check_install_ziele.py
 """
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
+
 import tuner
 
 FEHLER = 0
@@ -139,6 +142,18 @@ def main() -> int:
     finally:
         tuner.tabelle.ordner_pruefen = echt_pruefen
         tuner.tabelle.laden = echt_laden
+
+    # 8. A folder that holds only the cut view (`trunk40-<Build>.gguf`): the Setup protocol
+    #    must not complain about the Scherben the view replaces (30.12.2026 — the same
+    #    asymmetry that made the Model page offer 41.65 GB for files the model never opens).
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus)
+        (grund / "trunk40-UD-Q8_K_XL.gguf").write_bytes(b"x")
+        if tuner._tabelle_ordner_note("qwen4-35b-a3b", "UD-Q8_K_XL", str(grund)):
+            fund(f"the view folder is still complained about: "
+                 f"{tuner._tabelle_ordner_note('qwen4-35b-a3b', 'UD-Q8_K_XL', str(grund))!r}")
+        if not tuner._fond_haelt_hauptdatei(str(grund), "qwen4-35b-a3b", "UD-Q8_K_XL"):
+            fund("the view folder does not count as holding the main file")
 
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0

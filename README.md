@@ -81,4 +81,15 @@ value into the start file and drops the old one — the flag stands exactly once
 before, the old value could stay in the start line next to the new one, and the check answered
 “the same flag stands twice with different values”.
 
+**A checksum that differs is not always a broken file.** The tuner compares the files of a
+build with its table — size first, then the checksum in the `.done` marker, never by reading
+a 40 GB shard. A file that matches nothing this machine knows is called wrong and offered
+for download, with the size named. A file the tools do know — Strata's own build data, the
+ancestry of a cut `trunk40` view, another row of the family — is shown as a variant, usually
+an older revision of the same file, and no download is offered: measured on 30.12.2026,
+unsloth re-uploaded one shard on 28.12.2026 (1069 MB larger), and the card had offered
+41.65 GB for a file the model never opens. Every family table says when it was last updated;
+one button reads Hugging Face's file list (a few KB per folder, no model data) and shows
+what would change before it writes.
+
 Nothing is applied without your click, and every run stays stored for later comparison.

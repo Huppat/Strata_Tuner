@@ -390,8 +390,10 @@ function modelCheckShow(report) {
   }
 
   // the Datei-Tabelle (28.12.2026): what the build must hold, what the disk holds,
-  // and where the .done marker's sum differs from the table
-  for (const fehlt of (report.tabelle || {}).fehlt || []) {
+  // and where the disk is not the file the table expects. 30.12.2026: a checksum that
+  // differs is a defect only when nothing knows it — the states come from tabelle.abgleich
+  const tab = report.tabelle || {};
+  for (const fehlt of tab.fehlt || []) {
     const line = document.createElement("div");
     line.className = "check-lines";
     const item = document.createElement("li");
@@ -404,14 +406,17 @@ function modelCheckShow(report) {
     line.append(item);
     field.append(line);
   }
-  for (const sum of (report.tabelle || {}).pruefsummen || []) {
+  // a checksum that differs from the table is a defect only when nothing knows it: a
+  // variant the tools know (Strata Control, the cut view's own ancestry, another row of
+  // the family) is an older revision of the same file, never a download offer
+  for (const sum of tab.pruefsummen || []) {
     const line = document.createElement("div");
     line.className = "check-lines";
     const item = document.createElement("li");
     item.className = "check-fehler";
     item.textContent = t("helper.check.tabelle_sha");
     const value = document.createElement("code");
-    value.textContent = sum.name;
+    value.textContent = sum.name + (sum.soll_bytes ? " · " + gb(sum.soll_bytes) : "");
     item.append(value);
     const note = document.createElement("span");
     note.textContent = " " + t("helper.check.tabelle_sha_note");
@@ -419,7 +424,49 @@ function modelCheckShow(report) {
     line.append(item);
     field.append(line);
   }
-  const angebote = (report.tabelle || {}).angebote || [];
+  for (const one of tab.variant || []) {
+    const line = document.createElement("div");
+    line.className = "check-lines";
+    const item = document.createElement("li");
+    item.className = "check-hinweis";
+    item.textContent = t("helper.check.tabelle_variant",
+                         { source: t("helper.check.tabelle_variant." + one.known) });
+    const value = document.createElement("code");
+    value.textContent = one.name + (one.ist_bytes ? " · " + gb(one.ist_bytes) : "");
+    item.append(value);
+    const note = document.createElement("span");
+    note.textContent = " " + t("helper.check.tabelle_variant_note");
+    item.append(note);
+    line.append(item);
+    field.append(line);
+  }
+  if ((tab.not_needed || []).length) {
+    const line = document.createElement("div");
+    line.className = "check-lines";
+    const item = document.createElement("li");
+    item.className = "check-hinweis";
+    item.textContent = t("helper.check.tabelle_not_needed",
+                         { zahl: String((tab.not_needed || []).length) });
+    const value = document.createElement("code");
+    value.textContent = (tab.not_needed || []).map((f) => f.name).join(", ");
+    item.append(value);
+    line.append(item);
+    field.append(line);
+  }
+  for (const one of tab.size_note || []) {
+    const line = document.createElement("div");
+    line.className = "check-lines";
+    const item = document.createElement("li");
+    item.className = "check-hinweis";
+    item.textContent = t("helper.check.tabelle_size_note",
+                         { ist: gb(one.ist_bytes), soll: gb(one.soll_bytes) });
+    const value = document.createElement("code");
+    value.textContent = one.name;
+    item.append(value);
+    line.append(item);
+    field.append(line);
+  }
+  const angebote = tab.angebote || [];
   if (angebote.length) {
     const line = document.createElement("div");
     line.className = "check-lines";
@@ -433,6 +480,12 @@ function modelCheckShow(report) {
       line.append(item);
     }
     field.append(line);
+  }
+  if (tab.as_of) {
+    const note = document.createElement("p");
+    note.className = "note";
+    note.textContent = t("helper.check.tabelle_as_of", { date: tab.as_of });
+    field.append(note);
   }
 
   if (!(report.prüfungen || []).length) {
@@ -493,13 +546,22 @@ function checkActions(report) {
   const plan = report.pfad_plan || [];
   const missing = (report.fehlende_dateien || []).length;
   // A file the table says must be there, and a config that points to a foreign main file,
-  // are repair reasons too: the path checks cannot see either (29.12.2026, Ornith).
-  const fehlt = (report.tabelle || {}).fehlt || [];
+  // are repair reasons too: the path checks cannot see either (29.12.2026, Ornith). A
+  // checksum that differs counts as well (30.12.2026, user) — but only because tabelle
+  // already filtered it: `pruefsummen` holds files nothing on this machine knows, never
+  // an older upstream revision and never a shard the cut view stands in for.
+  const tab = report.tabelle || {};
+  const fehlt = tab.fehlt || [];
   const falsch = report.haupt_datei || [];
-  const hatDateien = missing > 0 || fehlt.length > 0 || falsch.length > 0;
+  const pruef = tab.pruefsummen || [];
+  const hatDateien = missing > 0 || fehlt.length > 0 || falsch.length > 0 || pruef.length > 0;
+  // what the table could still explain about this model: a known variant, a checksum
+  // nothing knows, a size that differs, a shard the cut view stands in for
+  const stale = (tab.variant || []).length + (tab.pruefsummen || []).length
+                + (tab.size_note || []).length + (tab.not_needed || []).length;
   const reason = hatDateien || report.befund === "keine_startdatei"
                  || report.befund === "datei_fehlt";
-  if (!plan.length && !(reason && report.reparat)) return null;
+  if (!plan.length && !(reason && report.reparat) && !stale) return null;
   const wrap = document.createElement("div");
   wrap.className = "check-aktionen";
   if (plan.length) {
@@ -532,12 +594,13 @@ function checkActions(report) {
     button.textContent = (plan.length || hatDateien) ? t("ui.defekt.repair")
                                                      : t("ui.model.setup");
     button.addEventListener("click", async () => {
-      // the table knows the sizes: say what the repair would download (29.12.2026, user:
-      // you never know whether it pulls 10 or 90 GB the moment you are asked)
-      // the table knows the sizes; when it does not list the file, the wrong-main-file
-      // report carries the expected size instead — never both, or the ask would double it
-      const fehlBytes = ((report.tabelle || {}).fehlt || [])
-        .reduce((sum, f) => sum + (f.bytes || 0), 0)
+      // the table knows the sizes; say what the repair would download (29.12.2026, user:
+      // you never know whether it pulls 10 or 90 GB the moment you are asked). A file
+      // whose checksum matches nothing counts too: repairing it downloads the table's
+      // version, so its size comes from the table. The wrong-main-file report carries the
+      // expected size instead — never both, or the ask would double it.
+      const fehlBytes = (fehlt.reduce((sum, f) => sum + (f.bytes || 0), 0)
+                         + pruef.reduce((sum, f) => sum + (f.soll_bytes || 0), 0))
         || falsch.reduce((sum, f) => sum + (f.bytes || 0), 0);
       const teile = [];
       if (plan.length) teile.push(t("helper.check.ask_pfade", { zahl: String(plan.length) }));
@@ -564,6 +627,31 @@ function checkActions(report) {
         body: JSON.stringify({ modellname: report.modell }) }));
     });
     wrap.append(button);
+  }
+  // Freshness by explicit action, never by the check going online (30.12.2026): a file
+  // the tools know but the table does not is usually an older upstream revision — the
+  // user decides whether the table should learn the current one. Reads Hugging Face's
+  // file list (a few KB per folder, no model data) and shows what changed before it
+  // writes; the write needs the confirm below.
+  if (stale && report.reparat) {
+    const refresh = document.createElement("button");
+    refresh.textContent = t("helper.check.tabelle_refresh");
+    refresh.addEventListener("click", async () => {
+      if (!window.confirm(t("helper.check.tabelle_refresh_ask",
+                            { familie: report.reparat.familie })
+                          + "\n\n" + t("ui.defekt.ask_start"))) return;
+      try {
+        const diff = await ask("/api/models/table", { method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ familie: report.reparat.familie, bestaetigt: true }) });
+        notice(t("helper.check.tabelle_refresh_done", {
+          changed: String((diff.changed || []).length),
+          same: String(diff.same || 0),
+          unknown: String((diff.unknown || []).length),
+          date: diff.as_of_new || "" }));
+      } catch (errors) { notice(errors.message); }
+    });
+    wrap.append(refresh);
   }
   return wrap;
 }

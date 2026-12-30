@@ -968,7 +968,8 @@ def _tabelle_ordner_note(familie: str, modell: str, gguf_dir: str) -> str:
     if not daten:
         return ""
     bericht = tabelle.ordner_pruefen(daten, modell, gguf_dir)
-    if not bericht or (bericht["da"] == bericht["ganz"]
+    #: a cut view counts as its shards: the folder is complete for this build (30.12.2026)
+    if not bericht or (bericht["da"] + len(bericht.get("not_needed") or []) >= bericht["ganz"]
                        and not bericht["fehlt"] and not bericht["abweichungen"]):
         return ""
     zeilen = [language.t("helper.install_tabelle_ordner",
@@ -1883,6 +1884,28 @@ def check_model(name: str) -> dict:
     return bericht
 
 
+def table_refresh(familie: str, *, bestaetigt: bool = False) -> dict:
+    """Hows current one Family of the Table is: Hugging Faces own File-List gets read
+    (a few KB per Folder — Sizes and LFS-Checksums, never Model-Data), and with
+    `bestaetigt` the new Values are written into the Family-File and `as_of` is set to
+    today. Without it nothing is written: the Caller sees the Diff first.
+
+    The Model-Check never calls this — going online is an explicit Action (30.12.2026:
+    unsloth re-uploaded the UD-Q8_K_XL Shard on 28.12.2026, 1069 MB larger; the Table
+    follows that, the Disk holds the older Revision, and only a fresh Read can say so).
+    """
+    if not familie:
+        return {"fehler": language.t("helper.table_family_missing")}
+    try:
+        out = tabelle.refresh(str(familie), apply=bool(bestaetigt))
+    except Exception as exc:                       # noqa: BLE001 - a broken connection says so
+        return {"fehler": f"{type(exc).__name__}: {exc}"}
+    if not out:
+        return {"fehler": language.t("helper.table_family_unknown",
+                                     values={"familie": str(familie)})}
+    return out
+
+
 def reparat_info(name: str) -> dict:
     """Familie und Baugröße einer möglichen Reparatur: welcher Menübau zu diesem Modellnamen
     gehört. Wie die Defektkarte zuordnet: der Bauname als Modellname, Anhang nur mit Trenner."""
@@ -2365,6 +2388,9 @@ class Treatment(BaseHTTPRequestHandler):
                                         str(body.get("pfad", ""))))
             elif path == "/api/models/check":
                 self._json(check_model(str(body.get("modellname", ""))))
+            elif path == "/api/models/table":
+                self._json(table_refresh(str(body.get("familie", "")),
+                                         bestaetigt=bool(body.get("bestaetigt"))))
             elif path == "/api/models/layout":
                 self._json(model_layout(str(body.get("aktion", "plan"))))
             elif path == "/api/models/paths":

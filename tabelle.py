@@ -5,12 +5,26 @@ werden, und wo die Prüfumme des .done-Markers von der Tabelle abweicht. Die Tab
 entscheidet den Soll-Zustand; die Prüfumme kommt aus dem Marker neben der Datei —
 ohne die Datei selbst zu lesen (40-GB-Scherben bleiben unangefasst).
 
+Every file gets one state (30.12.2026, after a real false positive: unsloth re-uploaded
+the Q8_K_XL shard on 28.12.2026, 1069 MB larger, and the card called the older file
+broken and offered 41.65 GB — see the states in abgleich):
+  • equal      — size and marker agree with the table: nothing is said
+  • not_needed — a cut view (`trunk40-<Build>.gguf`) stands in for the shards
+  • variant    — the checksum is one the tools know (Strata Control's build data, the
+                 view's own `*.prepared.json`, another row of this family): an older
+                 revision, not a defect, and never a download offer
+  • size_note  — the size differs from the table and no marker decides: information only
+  • pruefsummen — matches nothing known: the only checksum state that offers a repair
+
 Aufruf: python3 check_tabelle.py   (Prüfung gegen einen Kunstordner)
 """
 from __future__ import annotations
 
 import json
 import re
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -89,11 +103,11 @@ def familien() -> list[str]:
     return sorted(out, key=lambda n: (-len(n), n))
 
 
-def soll_pruefummen(familie: str, dateiname: str) -> set[str]:
-    """Die sha256, die die Tabelle für genau diesen Dateinamen in dieser Familie verspricht —
-    aus der gemeinsamen Tabelle und aus allen Bauten. Leeres Bild, wenn die Tabelle den
-    Namen dort nicht mit Prüfumme führt."""
-    daten = laden(familie)
+def family_pruefummen(daten: dict[str, Any], dateiname: str) -> set[str]:
+    """The sha256 values this Family-Table carries for exactly this File-Name — from the
+    shared Rows and from all Bauten. Leeres Bild, if the Table does not lead that Name
+    there with a Prüfumme. Works on the Family-dict already in hand (the Checkers use a
+    fake Family); `soll_pruefummen` is the same by Family-name."""
     such = str(dateiname).rsplit("/", 1)[-1].rsplit("\\", 1)[-1].lower()
     out: set[str] = set()
     reihen = [daten.get("gemeinsam") or []]
@@ -107,6 +121,13 @@ def soll_pruefummen(familie: str, dateiname: str) -> set[str]:
             if name == such and re.fullmatch(r"[0-9a-f]{64}", summe or ""):
                 out.add(summe)
     return out
+
+
+def soll_pruefummen(familie: str, dateiname: str) -> set[str]:
+    """Die sha256, die die Tabelle für genau diesen Dateinamen in dieser Familie verspricht —
+    aus der gemeinsamen Tabelle und aus allen Bauten. Leeres Bild, wenn the Table den
+    Name dort not with a Prüfumme leads."""
+    return family_pruefummen(laden(familie), dateiname)
 
 
 def zuordnung(dateinamen: list[str]) -> dict[str, str]:
@@ -144,7 +165,7 @@ def bau_dateien(daten: dict[str, Any], modell: str) -> list[dict[str, Any]]:
 
 
 def marker_pruefumme(pfad: Path) -> str:
-    """Die sha256 aus dem .done-Marker neben der Datei; leer ohne Marker oder Fund."""
+    """The sha256 aus the .done-Marker beside the Datei; leer without Marker or Fund."""
     marke = Path(str(pfad) + ".done")
     if not marke.is_file():
         return ""
@@ -156,10 +177,128 @@ def marker_pruefumme(pfad: Path) -> str:
     return fund.group(1) if fund else ""
 
 
+#: where Strata keeps its own build data; every installed Control package contributes
+CONTROL_ROOT = Path.home() / ".local/share/strata/components/control"
+
+#: index of the checksums Strata's own Control package expects (built once per run)
+_CONTROL: dict[str, list[dict[str, Any]]] | None = None
+
+
+def _control_walk(node: Any, out: dict[str, list[dict[str, Any]]], key: str = "") -> None:
+    """One Control JSON: every file name it names with a size and a sha256. Two shapes
+    occur on the Platte: `shard1_name`/`shard1_bytes`/`shard1_sha256` beside each other
+    (qwen4-builds.json), and a file name as the key of `{"bytes": …, "sha256": …}`
+    (hy4-sources.json)."""
+    if isinstance(node, dict):
+        for name, val in node.items():
+            if not str(name).endswith("_name") or not isinstance(val, str) or not val:
+                continue
+            stem = str(name)[:-5]
+            sha = str(node.get(stem + "_sha256") or "").lower()
+            if re.fullmatch(r"[0-9a-f]{64}", sha):
+                out.setdefault(str(val).rsplit("/", 1)[-1].lower(), []).append(
+                    {"bytes": int(node.get(stem + "_bytes") or 0), "sha256": sha})
+        sha = str(node.get("sha256") or "").lower()
+        if re.fullmatch(r"[0-9a-f]{64}", sha) and re.search(
+                r"\.(gguf|bin|safetensors)$", str(key)):
+            out.setdefault(str(key).rsplit("/", 1)[-1].lower(), []).append(
+                {"bytes": int(node.get("bytes") or 0), "sha256": sha})
+        for name, val in node.items():
+            _control_walk(val, out, str(name))
+    elif isinstance(node, list):
+        for val in node:
+            _control_walk(val, out, key)
+
+
+def control_variants(root: Path | None = None) -> dict[str, list[dict[str, Any]]]:
+    """What Strata's own Control package expects per file name: bytes and sha256, read
+    from every installed `components/control/<version>/data/*.json`. Leer without an
+    installed package; gemerkt per Lauf, unless the Caller names another root (the
+    Checkers use a fake one).
+
+    These values are evidence that a File is a known Variant, never that it is current:
+    measured 30.12.2026 on this Machine (Control 0.1.98 and 0.1.99 installed) — 44 file
+    names both tables know, 12 of them disagree with the Tuner table, and Control is the
+    older one (its UD-Q8_K_XL shard is 40,530,169,952 bytes where Hugging Face publishes
+    41,651,081,312 today)."""
+    global _CONTROL
+    if root is None and _CONTROL is not None:
+        return _CONTROL
+    out: dict[str, list[dict[str, Any]]] = {}
+    wurzel = Path(root) if root is not None else CONTROL_ROOT
+    try:
+        versions = sorted(p for p in wurzel.glob("*") if p.is_dir())
+    except OSError:
+        versions = []
+    for pfad in versions:
+        for datei in sorted(pfad.glob("data/*.json")):
+            _control_walk(laden_frei(datei), out)
+    if root is None:
+        _CONTROL = out
+    return out
+
+
+def prepared_sources(ordner: list[str]) -> dict[str, str]:
+    """Which sha256 a cut view in these folders was cut from: the `*.prepared.json`
+    beside the view names its source (`source.sha256`). Maps that sha256 to the view's
+    file name; leer without a cut view here. Measured 30.12.2026 on this machine:
+    `trunk40-UD-Q8_K_XL.gguf.prepared.json` names source.sha256 `30782cc4…`, which is
+    exactly the sha256 the shard's own `.done` marker carries — so the shard on the disk
+    is the ancestor of what runs, not a broken copy."""
+    out: dict[str, str] = {}
+    for grund in ordner:
+        try:
+            for pfad in Path(grund).rglob("*.prepared.json"):
+                if not pfad.is_file():
+                    continue
+                daten = laden_frei(pfad)
+                source = daten.get("source") or {}
+                sha = str(source.get("sha256") or "").lower()
+                if re.fullmatch(r"[0-9a-f]{64}", sha):
+                    out.setdefault(sha, str(pfad.name)[:-len(".prepared.json")])
+        except OSError:
+            continue
+    return out
+
+
+def variant_reason(name: str, ist_summe: str, *,
+                   control: dict[str, list[dict[str, Any]]] | None = None,
+                   sources: dict[str, str] | None = None,
+                   family_shas: set[str] | None = None) -> str:
+    """Why a checksum that is not the table's is still a known variant: `control`
+    (Strata's own build data expects it), `prepared` (a view in this folder was cut
+    from that file), `table` (another row of this family carries it). Leer when nothing
+    knows it — only that state may call a checksum deviation a defect and offer a
+    repair."""
+    if not ist_summe:
+        return ""
+    if control is None:
+        control = control_variants()
+    if any(str(v.get("sha256") or "") == ist_summe for v in control.get(name.lower(), ())):
+        return "control"
+    if sources and ist_summe in sources:
+        return "prepared"
+    if family_shas and ist_summe in family_shas:
+        return "table"
+    return ""
+
+
+def _ansicht_present(vorhanden: dict[str, Path], modell: str) -> bool:
+    """Does a cut view of this build stand in this folder? `trunk40-<Build>.gguf` or
+    `trunk40.gguf` (control models `_is_prepared_view`). Whoever cut the view may clear
+    the shards away (29.12.2026, user: the UkisAI model runs on trunk40, the shards are
+    gone from the disk, and the table still demanded 57 GB back)."""
+    return ("trunk40.gguf" in vorhanden
+            or f"trunk40-{str(modell).lower()}.gguf" in vorhanden)
+
+
 def ordner_pruefen(daten: dict[str, Any], modell: str, ordner: str) -> dict[str, Any]:
-    """Der Vorcheck für setup aus eigenem Ordner: wie die Dateien des Ordners zur
-    Soll-Liste des Baus stehen — da, fehlend, abweichend (Größe und Prüfumme aus dem
-    Marker, ohne die Datei zu lesen). Leeres Bild, wenn die Tabelle den Bau nicht kennt."""
+    """The Vorcheck for setup aus eigenem Ordner: wie the Files of the Ordner stand to the
+    Soll-Liste of the Build — da, fehlend, abweichend (Größe and Prüfumme from the
+    Marker, without the File to be read). Leeres Bild, when the Table nothing knows about
+    the Build. A cut view replaces the shards here as well (30.12.2026: without it a
+    folder that holds only the view counts as "no main file", and setup downloads a
+    build that is already there)."""
     soll = bau_dateien(daten, modell)
     if not soll:
         return {}
@@ -170,13 +309,19 @@ def ordner_pruefen(daten: dict[str, Any], modell: str, ordner: str) -> dict[str,
                 vorhanden.setdefault(pfad.name.lower(), pfad)
     except OSError:
         return {}
-    da, fehlt, abweichungen = 0, [], []
+    ansicht = _ansicht_present(vorhanden, modell)
+    control = control_variants()
+    sources = prepared_sources([str(ordner)])
+    da, fehlt, abweichungen, not_needed, variant = 0, [], [], [], []
     for satz in soll:
         name = str(satz.get("name") or "").rsplit("/", 1)[-1]
+        art = str(satz.get("art") or "")
         ort = vorhanden.get(name.lower())
         if ort is None:
-            fehlt.append({"name": name, "art": str(satz.get("art") or ""),
-                          "hf": str(satz.get("hf") or "")})
+            if ansicht and art in PLICHT:
+                not_needed.append({"name": name, "art": art, "grund": "fehlt"})
+                continue
+            fehlt.append({"name": name, "art": art, "hf": str(satz.get("hf") or "")})
             continue
         da += 1
         groesse = int(satz.get("bytes") or 0)
@@ -190,14 +335,36 @@ def ordner_pruefen(daten: dict[str, Any], modell: str, ordner: str) -> dict[str,
         soll_summe = str(satz.get("sha256") or "")
         ist_summe = marker_pruefumme(ort)
         if soll_summe and ist_summe and soll_summe != ist_summe:
-            abweichungen.append({"name": name, "grund": "pruefumme"})
-    return {"da": da, "ganz": len(soll), "fehlt": fehlt, "abweichungen": abweichungen}
+            if ansicht and art in PLICHT:
+                not_needed.append({"name": name, "art": art, "grund": "pruefumme"})
+                continue
+            why = variant_reason(name, ist_summe, control=control, sources=sources,
+                                 family_shas=family_pruefummen(daten, name))
+            if why:
+                variant.append({"name": name, "art": art, "known": why,
+                                "soll": soll_summe, "ist": ist_summe})
+            else:
+                abweichungen.append({"name": name, "grund": "pruefumme"})
+    return {"da": da, "ganz": len(soll), "fehlt": fehlt, "abweichungen": abweichungen,
+            "not_needed": not_needed, "variant": variant, "ansicht": ansicht}
 
 
-def abgleich(daten: dict[str, Any], modell: str, ordner: list[str]) -> dict[str, Any]:
-    """Soll (Tabelle) gegen Ist (Ordnerinhalt): fehlt Pflicht, fehlt optional, weicht
-    die Prüfumme ab. Die Suche findet Dateien beim Namen (Scherbenordner im HF-Pfad
-    sind egal); leeres Ergebnis, wenn die Tabelle zu dem Bau nichts weiß."""
+def abgleich(daten: dict[str, Any], modell: str, ordner: list[str], *,
+             control: dict[str, list[dict[str, Any]]] | None = None) -> dict[str, Any]:
+    """Soll (Tabelle) against Ist (Ordnerinhalt): which required Files are gone, which
+    optional ones are gone and offered, and which File on the Platte is not the File the
+    Table expects. The search finds Files by Name (the folder part of the HF-Pfad is
+    irrelevant); leeres Result, when the Table knows nothing about the Build.
+
+    Every File gets one state (see the module docstring): `fehlt`, `angebote`,
+    `not_needed`, `variant`, `size_note`, `pruefsummen`. Only `fehlt`, `angebote` and
+    `pruefsummen` may lead to a download; the card shows the size a repair would pull.
+    `control` names the known variants per File name (Strata Control's build data): the
+    Checkers pass a fake one, without it the installed Packages are read.
+    A checksum that differs is a defect only when nothing knows it: measured 30.12.2026
+    on this machine, the UD-Q8_K_XL shard carries `30782cc4…` where the table says
+    `2a199b17…` because unsloth re-uploaded that shard on 28.12.2026 (1069 MB larger),
+    the model reads the cut view instead of the shards, and the card offered 41.65 GB."""
     soll = bau_dateien(daten, modell)
     if not soll:
         return {}
@@ -209,15 +376,15 @@ def abgleich(daten: dict[str, Any], modell: str, ordner: list[str]) -> dict[str,
                     vorhanden.setdefault(pfad.name.lower(), pfad)
         except OSError:
             continue
-    # Stratae eigene geschnittene Ansicht (`trunk40-<Bau>.gguf`, control models
-    # `_is_prepared_view`): sie steht anstelle der Scherben — das Modell startet aus ihr,
-    # und wer die Ansicht schneidet, darf die Scherben wegräumen (29.12.2026, Benutzer:
-    # das UkisAI-Modell läuft auf trunk40, die Scherben sind von der Platte weg, und die
-    # Tabelle verlangte trotzdem 57 GB zurück).
-    ansicht = ("trunk40.gguf" in vorhanden
-               or f"trunk40-{str(modell).lower()}.gguf" in vorhanden)
+    ansicht = _ansicht_present(vorhanden, modell)
+    if control is None:
+        control = control_variants()
+    sources = prepared_sources(ordner)
     fehlt: list[dict[str, Any]] = []
     angebote: list[dict[str, Any]] = []
+    not_needed: list[dict[str, Any]] = []
+    variant: list[dict[str, Any]] = []
+    size_note: list[dict[str, Any]] = []
     pruefsummen: list[dict[str, Any]] = []
     for satz in soll:
         name = str(satz.get("name") or "").rsplit("/", 1)[-1]
@@ -227,14 +394,164 @@ def abgleich(daten: dict[str, Any], modell: str, ordner: list[str]) -> dict[str,
         ort = vorhanden.get(name.lower())
         if ort is None:
             if ansicht and art in PLICHT:
+                not_needed.append({"name": name, "art": art, "grund": "fehlt",
+                                   "bytes": int(satz.get("bytes") or 0)})
                 continue
             satz_str = {"name": name, "art": art, "bytes": int(satz.get("bytes") or 0),
                         "hf": str(satz.get("hf") or ""), "tempo": art in TEMPO}
             (fehlt if art in PLICHT else angebote).append(satz_str)
             continue
-        soll_summe = str(satz.get("sha256") or "")
+        soll_bytes = int(satz.get("bytes") or 0)
+        try:
+            ist_bytes = int(ort.stat().st_size)
+        except OSError:
+            ist_bytes = 0
+        soll_summe = str(satz.get("sha256") or "").lower()
         ist_summe = marker_pruefumme(ort)
+        if soll_summe and ist_summe and soll_summe == ist_summe:
+            # the table's own file; only the size can still speak (a stale marker)
+            if soll_bytes and ist_bytes and soll_bytes != ist_bytes:
+                size_note.append({"name": name, "art": art, "soll_bytes": soll_bytes,
+                                  "ist_bytes": ist_bytes})
+            continue
         if soll_summe and ist_summe and soll_summe != ist_summe:
-            pruefsummen.append({"name": name, "art": art, "soll": soll_summe, "ist": ist_summe})
+            if ansicht and art in PLICHT:
+                not_needed.append({"name": name, "art": art, "grund": "pruefumme"})
+                continue
+            why = variant_reason(name, ist_summe, control=control, sources=sources,
+                                 family_shas=family_pruefummen(daten, name))
+            if why:
+                variant.append({"name": name, "art": art, "soll": soll_summe,
+                                "ist": ist_summe, "known": why,
+                                "soll_bytes": soll_bytes, "ist_bytes": ist_bytes,
+                                "view": sources.get(ist_summe, "")})
+            else:
+                pruefsummen.append({"name": name, "art": art, "soll": soll_summe,
+                                    "ist": ist_summe, "soll_bytes": soll_bytes,
+                                    "ist_bytes": ist_bytes})
+            continue
+        if soll_bytes and ist_bytes and soll_bytes != ist_bytes:
+            # no marker to decide: a different size is worth a line, never a download
+            size_note.append({"name": name, "art": art, "soll_bytes": soll_bytes,
+                              "ist_bytes": ist_bytes})
     return {"fehlt": fehlt, "angebote": angebote, "pruefsummen": pruefsummen,
-            "soll": len(soll)}
+            "not_needed": not_needed, "variant": variant, "size_note": size_note,
+            "ansicht": ansicht, "soll": len(soll),
+            "as_of": str(daten.get("as_of") or "")}
+
+
+#: the one place the table may go online: Hugging Face's own file list (a few KB per
+#: folder — sizes and LFS checksums, never model data). Only an explicit action reads it.
+HF_TREE = "https://huggingface.co/api/models/{repo}/tree/main/{folder}"
+
+
+def hf_tree(repo: str, folder: str = "", *, timeout: int = 30) -> dict[str, dict[str, Any]]:
+    """The file list Hugging Face publishes for one repo folder: lower file name -> size
+    and LFS sha256. A few KB; leer on every network or parse error, so a broken
+    connection never looks like a changed table."""
+    url = HF_TREE.format(repo=repo, folder=folder.rstrip("/"))
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as answer:
+            rows = json.loads(answer.read().decode("utf-8", errors="replace"))
+    except (urllib.error.URLError, OSError, ValueError):
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for row in rows if isinstance(rows, list) else []:
+        path = str(row.get("path") or "").rsplit("/", 1)[-1].lower()
+        if not path:
+            continue
+        lfs = row.get("lfs") or {}
+        out[path] = {"bytes": int(row.get("size") or 0),
+                     "sha256": str(lfs.get("oid") or "").lower()}
+    return out
+
+
+def refresh(familie: str, *, apply: bool = False) -> dict[str, Any]:
+    """How current one family of the table is: compare its sizes and checksums with what
+    Hugging Face publishes today, and with `apply=True` write the new values into the
+    family file and set `as_of` to today. The check itself never calls this — going
+    online is an explicit action (30.12.2026: unsloth re-uploaded the UD-Q8_K_XL shard
+    on 28.12.2026, 1069 MB larger, and only a fresh read says which revision the table
+    should hold).
+
+    Returns `{"familie", "as_of", "as_of_new", "changed": […], "same": n, "unknown": […]}`;
+    leer when the family is not in the table or nothing could be read."""
+    pfad = familien_datei(familie)
+    if pfad is None:
+        return {}
+    daten = laden_frei(pfad)
+    if not daten:
+        return {}
+    #: rows of this family that name a repo: (repo, folder) -> the rows to compare
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    reihen = [(None, daten.get("gemeinsam") or [])]
+    for baue in (daten.get("hersteller") or {}).values():
+        for info in (baue or {}).values():
+            reihen.append((str(info.get("hf") or ""), info.get("dateien") or []))
+    for default, reihe in reihen:
+        for satz in reihe:
+            repo = str(satz.get("hf") or default or "")
+            if not repo:
+                continue
+            full = str(satz.get("name") or "").replace("\\", "/")
+            folder = full.rsplit("/", 1)[0] if "/" in full else ""
+            groups.setdefault((repo, folder), []).append(satz)
+    if not groups:
+        return {"familie": familie, "as_of": str(daten.get("as_of") or ""),
+                "as_of_new": str(daten.get("as_of") or ""), "changed": [], "same": 0,
+                "unknown": []}
+    #: read every repo folder once; the same lists decide the diff and the write
+    online_by_group: dict[tuple[str, str], dict[str, dict[str, Any]]] = {}
+    for (repo, folder), rows in groups.items():
+        online_by_group[(repo, folder)] = hf_tree(repo, folder)
+    changed: list[dict[str, Any]] = []
+    unknown: list[str] = []
+    same = 0
+    for (repo, folder), rows in groups.items():
+        online = online_by_group[(repo, folder)]
+        if not online:
+            unknown.extend(str(s.get("name") or "") for s in rows)
+            continue
+        for satz in rows:
+            name = str(satz.get("name") or "").replace("\\", "/").rsplit("/", 1)[-1].lower()
+            ist = online.get(name)
+            if ist is None:
+                unknown.append(str(satz.get("name") or ""))
+                continue
+            for field in ("bytes", "sha256"):
+                want = str(ist.get(field) or "")
+                was = str(satz.get(field) or "")
+                if not want:
+                    continue
+                if want == was:
+                    same += 1
+                else:
+                    changed.append({"name": str(satz.get("name") or ""), "field": field,
+                                    "was": was, "now": want})
+    today = time.strftime("%Y-%m-%d")
+    out = {"familie": familie, "as_of": str(daten.get("as_of") or ""), "as_of_new": today,
+           "changed": changed, "same": same, "unknown": unknown}
+    if not apply or not changed:
+        return out
+    #: apply: only the named fields of the named rows change; everything else stays byte-
+    #: identical, the file is rewritten in its own style (indent 1, sorted keys)
+    for (repo, folder), rows in groups.items():
+        online = online_by_group[(repo, folder)]
+        for satz in rows:
+            name = str(satz.get("name") or "").replace("\\", "/").rsplit("/", 1)[-1].lower()
+            ist = online.get(name)
+            if ist is None:
+                continue
+            if ist.get("bytes"):
+                satz["bytes"] = int(ist["bytes"])
+            if ist.get("sha256"):
+                satz["sha256"] = str(ist["sha256"])
+    daten["as_of"] = today
+    try:
+        pfad.write_text(json.dumps(daten, indent=1, sort_keys=True,
+                                   ensure_ascii=False) + "\n", encoding="utf-8")
+    except OSError:
+        out["written"] = False
+    else:
+        out["written"] = True
+    return out
