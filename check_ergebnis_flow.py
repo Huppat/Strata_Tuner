@@ -43,7 +43,14 @@ const atrat = {
 const netz = async (pfad, anfrage) => {
   if (anfrage && anfrage.body) posted.push({ pfad, body: JSON.parse(anfrage.body) });
   const antworten = {
-    "/api/lexicon": { woerter: {}, fehlend: [] },
+    "/api/lexicon": { woerter: {
+      "ui.watch.min_max": "min {kleinste} · max {groesste}",
+      "ui.watch.words_s": "{wert} t/s",
+      "ui.watch.in_out": "{eingang} in · {ausgang} out",
+      "ui.watch.sub": "{kontext}K context · engine v{fassung}",
+      "ui.watch.requests": "{anzahl} requests",
+      "ui.watch.no_serving": "nothing served in this window",
+    }, fehlend: [] },
     "/api/sweep": {},                       // kein Stand: die Seite bleibt beim frühen Rückweg
     "/api/runs": {},
   };
@@ -151,6 +158,50 @@ const lauf = {
   } else if (!Array.isArray(loesch.body.ids) || loesch.body.ids.length !== 2) {
     funde.push("/api/runs/delete: ids fehlen oder falsch: " + JSON.stringify(loesch.body).slice(0, 120));
   }
+  // 5. Die Beobachtung: der Helfer-Bericht wird in zwei Karten geschrieben (Tempo und Modell), mit
+  //    min, max und Mittel, den Wortzahlen pro Anfrage und einer Spinnlinie. Ein Fehlerbericht des
+  //    Helfers und ein leeren Zeitraum bleiben Hinweise statt leerer Karten.
+  const sprung = { port: 8080, modell: "probe-modell", engine: "0.1.97", kontext: 307200,
+    antworten: { folgen: [65.9, 122.7, 90.5], mittel: 93, kleinste: 65.9, groesste: 122.7, jetzt: 90.5 },
+    lesen: { folgen: [120, 1775, 1000], mittel: 965, kleinste: 120, groesste: 1775, jetzt: 1000 },
+    worte_gefragt: 59128, worte_geantwortet: 789, prompt_wiederverwendet: 0.96, anfragen: 28 };
+  try {
+    vm.runInContext("watchShow(" + JSON.stringify(sprung) + ", new Date(\"2026-12-30T04:30:00\"))", bereich);
+  } catch (fehler) {
+    funde.push("die Beobzeichnung läuft nicht: " + String(fehler));
+  }
+  const karten = feldter["watch-karten"] ? feldter["watch-karten"].innerHTML : "";
+  if (!karten.includes("90.5")) funde.push("die aktuelle Antwortzahl fehlt in der Karte: " + karten.slice(0, 120));
+  if (!karten.includes("min 65.9 · max 122.7")) funde.push("min und max der Antworten fehlen");
+  if (!karten.includes("1,000")) funde.push("die aktuelle Lesezahl fehlt oder ist nicht gruppiert");
+  if (!karten.includes("min 120 · max 1,775")) funde.push("min und max des Lesens fehlen");
+  if (!karten.includes("59,128 in · 789 out")) funde.push("die Wortzahlen pro Anfrage fehlen");
+  if (!karten.includes("96%")) funde.push("die Prompt-Wiederverwendung fehlt");
+  if (!karten.includes("300K context · engine v0.1.97")) funde.push("Modellzeile ohne Kontext und Fassung");
+  if (!karten.includes("28 requests")) funde.push("die Anfragezahl fehlt");
+  if (!karten.includes("<polyline")) funde.push("die Zahlenreihe wird nicht als Spinnlinie gezeichnet");
+  vm.runInContext("watchShow(" + JSON.stringify({ fehler: "nichts auf Port 8080" }) + ")", bereich);
+  if (!(feldter["watch-karten"].innerHTML || "").includes("nichts auf Port 8080"))
+    funde.push("ein Fehler des Beobachters wird nicht gezeigt");
+  vm.runInContext("watchShow(" + JSON.stringify({ antworten: { jetzt: null, folgen: [] },
+                                                  lesen: { jetzt: null, folgen: [] } }) + ")", bereich);
+  if (!(feldter["watch-karten"].innerHTML || "").includes("nothing served in this window"))
+    funde.push("ein leerer Zeitraum wird nicht als Hinweis gezeigt");
+
+  // 6. Der Knopf der Beobachtung schickt dem Helfer den Zeitraum — der Helfer liest „zeit“.
+  try {
+    await Promise.race([vm.runInContext("watchRun()", bereich),
+                        new Promise((done) => setTimeout(done, 1500))]);
+  } catch (fehler) {
+    funde.push("die Beobachtung läuft nicht durch: " + String(fehler));
+  }
+  const beobachtung = posted.find((p) => p.pfad === "/api/measure");
+  if (!beobachtung) {
+    funde.push("die Beobachtung schickt keine Anfrage an /api/measure");
+  } else if (!Number(beobachtung.body.zeit)) {
+    funde.push("die Beobachtung schickt keinen Zeitraum: " + JSON.stringify(beobachtung.body));
+  }
+
   console.log(JSON.stringify(funde));
 })();
 """

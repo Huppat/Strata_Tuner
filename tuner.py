@@ -46,7 +46,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.73"
+FASSUNG = "0.1.74"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -1744,6 +1744,30 @@ def _set_keys(data: dict, name: str, value) -> None:
         data[name] = value
 
 
+def serving_port() -> int:
+    """Der Port des Modells, das gerade dient. Leer heißt 0: kein Modell läuft.
+
+    Der Beobachter braucht ihn, weil er das Modell misst, das ein andrer gerade antreibt — eine
+    eigne Config hat dieser Lauf nicht."""
+    for eintrag in strata_io.run_info():
+        if eintrag.get("port"):
+            return int(eintrag["port"])
+    return 0
+
+
+def serving_key(port: int) -> str | None:
+    """Der Schlüssel des Servers auf diesem Port: die Config-Datei, die er liest, kennt ihn. Ohne das
+    wäre die Beobachtung bei einem Modell mit API-Schlüssel blind (die Seite schickt keinen)."""
+    datei = strata_io.config_on_port(port)
+    if not datei:
+        return None
+    try:
+        daten = strata_io.read_config(datei)
+    except Exception:                                       # noqa: BLE001 - die Auskunft bleibt leer
+        return None
+    return sweep._keys_from_config(daten) if isinstance(daten, dict) else None
+
+
 def _profil_for(path: str) -> str | None:
     """Zum Config-Pfad die Preset- oder Profilverbindung, damit der Neustart dasselbe Modell trifft."""
     p = Path(path)
@@ -2301,9 +2325,19 @@ class Treatment(BaseHTTPRequestHandler):
             elif path == "/api/live":
                 self._json(self._live(body))
             elif path == "/api/measure":
-                self._json(measure.messblock(int(body["port"]), config="Schnellmessung",
-                                             rounds=int(body.get("runden", 2)),
-                                             keys=body.get("schluessel")))
+                dauer = int(body.get("zeit") or 0)
+                anlage = int(body.get("port") or 0) or serving_port()
+                if dauer:
+                    # Die Beobachtung: der Zeitraum wird zugeschaut, keine eigne Anfrage gesendet.
+                    if not anlage:
+                        self._json({"fehler": language.t("helper.watch.no_port")})
+                    else:
+                        self._json(measure.beobachtung(anlage, dauer_s=dauer,
+                                                        keys=body.get("schluessel") or serving_key(anlage)))
+                else:
+                    self._json(measure.messblock(int(body["port"]), config="Schnellmessung",
+                                                 rounds=int(body.get("runden", 2)),
+                                                 keys=body.get("schluessel")))
             elif path == "/api/sweep":
                 self._json(self._sweep_start(body))
             elif path == "/api/recheck":

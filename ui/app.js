@@ -1981,18 +1981,9 @@ async function engineNewStart() {
 
 // --------------------------------------------------------------------------- los geht es
 
-async function fastMeasure() {
-  if (!state.port) { $("result").textContent = t("ui.fast.without_model"); return; }
-  $("sweep").textContent = t("ui.fast.running");
-  const measure = await send("/api/measure", { port: state.port, runden: 2, schluessel: state.key });
-  $("sweep").innerHTML = `<p>${t("ui.fast.on_port", { port: state.port })}</p>
-    <table class="table"><tbody>
-    <tr><td>${t("ui.fast.answers")}</td><td>${t("ui.fast.words_per_second", { wert: text(measure.decode_tok_s) })}</td></tr>
-    <tr><td>${t("ui.fast.prompt_read")}</td><td>${t("ui.fast.words_per_second", { wert: text(measure.prompt_tok_s) })}</td></tr>
-    <tr><td>${t("ui.fast.first_answer")}</td><td>${t("ui.fast.milliseconds", { wert: text(measure.ttft_ms) })}</td></tr>
-    <tr><td>${t("ui.fast.measure_noise")}</td><td>${t("ui.fast.words_per_second", { wert: text(measure.decode_streuung) })}</td></tr>
-    </tbody></table>`;
-}
+// Die schnelle Messung auf dem laufenden Server ist kein Knopf mehr: sie misst das Modell, das gerade
+// dient, und nicht die geöffnete Config. Der Helfer-Aufruf /api/measure bleibt und wird auf der
+// Ergebnisseite von der Beobachtung benutzt.
 
 $("config").addEventListener("change", (e) => configOpen(e.target.value));
 $("group").addEventListener("change", optionsShow);
@@ -2086,7 +2077,6 @@ $("option-suche").addEventListener("input", optionsShow);
 $("auto-placement").addEventListener("change", () => { autoOptionsLoad(); planShow(); });
 $("auto-non-repeatable").addEventListener("change", () => { autoOptionsLoad(); planShow(); });
 $("sweep-abort").addEventListener("click", async () => { await send("/api/sweep/abort", {}); });
-$("fast").addEventListener("click", fastMeasure);
 $("plan-clear").addEventListener("click", () => {
   state.measurePlan.clear();
   planShow();

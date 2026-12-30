@@ -347,8 +347,88 @@ def prüfumrechnung() -> list[str]:
     return finding
 
 
+def prüfbeobachtung() -> list[str]:
+    """Der Beobachter zählt pro Anfrage nur eine Probe und rechnet min, max und Mittel.
+
+    Der Server nennt in `last_timings` die Zahlen seiner letzten Anfrage samt Zeitstempel `at`;
+    derselbe Zeitstempel darf nicht zweimal in die Reihe. Der Anfrage-Zähler `activity.requests`
+    wird als Unterschied über den Zeitraum gelesen. Geprüft wird mit einer vorgesprochenen
+    /status-Auskunft; es wird kein Server gefragt und nichts gestartet.
+    """
+    findings: list[str] = []
+
+    def status(zeitstempel, decode, prefill, fragte, antwortete, treffer, anfragen):
+        return {"model": "probe-modell", "engine": "0.1.97", "cache_max_tokens": 307200,
+                "last_timings": {"at": zeitstempel, "predicted_per_second": decode,
+                                  "prompt_per_second": prefill, "prompt_n": fragte,
+                                  "predicted_n": antwortete, "hit_rate": treffer},
+                "activity": {"requests": anfragen},
+                "machine": {"gpu": {"util_pct": 40}}}
+
+    folge = iter([status(1, 10, 500, 100, 20, 0.5, 5), status(1, 10, 500, 100, 20, 0.5, 5),
+                  status(2, 30, 900, 200, 40, 0.7, 8), status(2, 30, 900, 200, 40, 0.7, 8),
+                  status(3, 50, 700, 300, 60, 0.9, 12), status(3, 50, 700, 300, 60, 0.9, 12)])
+    ursprung = measure._v1_status
+    measure._v1_status = lambda port, keys=None: (200, next(folge))
+    try:
+        bericht = measure.beobachtung(8080, dauer_s=1.0, schritt_s=0.2)
+    finally:
+        measure._v1_status = ursprung
+    antworten = bericht.get("antworten") or {}
+    if antworten.get("folgen") != [10.0, 30.0, 50.0]:
+        findings.append(f"derselbe Zeitstempel zählt mehrfach: {antworten.get('folgen')}")
+    if antworten.get("mittel") != 30.0 or antworten.get("kleinste") != 10.0 \
+            or antworten.get("groesste") != 50.0:
+        findings.append(f"min, max und Mittel der Antworten stimmen nicht: {antworten}")
+    if (bericht.get("lesen") or {}).get("mittel") != 700.0:
+        findings.append(f"das Mittel des Lesens stimmt nicht: {bericht.get('lesen')}")
+    if bericht.get("anfragen") != 7:
+        findings.append(f"die Anfragen über den Zeitraum: {bericht.get('anfragen')}, erwartet 7")
+    if bericht.get("prompt_wiederverwendet") != 0.7:
+        findings.append(f"die Prompt-Wiederverwendung: {bericht.get('prompt_wiederverwendet')}")
+    if bericht.get("worte_gefragt") != 200 or bericht.get("worte_geantwortet") != 40:
+        findings.append(f"die Wortzahlen pro Anfrage: {bericht.get('worte_gefragt')} in, "
+                        f"{bericht.get('worte_geantwortet')} out")
+    if bericht.get("modell") != "probe-modell" or bericht.get("kontext") != 307200:
+        findings.append(f"Modell und Kontext aus /status: {bericht.get('modell')}, "
+                        f"{bericht.get('kontext')}")
+
+    ohne = measure._v1_status
+    measure._v1_status = lambda port, keys=None: (0, {})
+    try:
+        leer = measure.beobachtung(8080, dauer_s=0.4, schritt_s=0.2)
+    finally:
+        measure._v1_status = ohne
+    if not leer.get("fehler"):
+        findings.append("ein Server ohne Auskunft wird nicht als Fehler gemeldet")
+    elif "8080" not in str(leer.get("fehler")):
+        findings.append(f"der Fehler nennt den Port nicht: {leer.get('fehler')}")
+    if (leier := leer.get("antworten") or {}).get("folgen"):
+        findings.append(f"ein Server ohne Auskunft bekommt Messwerte: {leier.get('folgen')}")
+
+    # Die weite Auskunft liegt auf /v1/status: das schmale /status nennt last_timings nicht.
+    gesendet: dict[str, str] = {}
+
+    def fanger(anfrage, *args, **kwargs):
+        gesendet["weg"] = getattr(anfrage, "full_url", str(anfrage))
+        raise measure.urllib.error.URLError("kein Server im Prüfstück")
+
+    urello = measure.urllib.request.urlopen
+    measure.urllib.request.urlopen = fanger
+    try:
+        mass = measure.beobachtung(8080, dauer_s=0.4, schritt_s=0.2)
+    finally:
+        measure.urllib.request.urlopen = urello
+    if not str(gesendet.get("weg", "")).endswith("/v1/status"):
+        findings.append(f"die Beobachtung liest nicht /v1/status: {gesendet.get('weg')!r}")
+    if (mass.get("antworten") or {}).get("folgen"):
+        findings.append("ein nicht erreichbarer Server bekommt Messwerte")
+    return findings
+
+
 def display() -> int:
-    findings = prüfschritte() + prüfqualitaet() + prüfkandidaten() + prüfumstellung() + prüfumrechnung()
+    findings = (prüfschritte() + prüfqualitaet() + prüfkandidaten() + prüfumstellung()
+                + prüfumrechnung() + prüfbeobachtung())
     print(f"Stufen: {', '.join(stage['name'] for stage in measure.STAGES)}")
     print(f"Testanfragen: {', '.join(test['name'] for test in measure.QUALITY)}")
     print(f"Wortzahlen der Prompttexte: "

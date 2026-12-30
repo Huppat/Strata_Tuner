@@ -518,6 +518,139 @@ def _status(port: int, keys: str | None) -> tuple[int, Any]:
         return 0, {}
 
 
+# --------------------------------------------------------------------------- der Beobachter
+
+
+def _v1_status(port: int, keys: str | None) -> tuple[int, Any]:
+    """Die weite Auskunft des Servers über `/v1/status`: Modell, Engine-Fassung, die Zahlen der
+    letzten Anfrage, sein Anfrage-Zähler und der Rechnerstand.
+
+    Das schmale `/status` (das der Messblock für seine Tempo-Zahlen benutzt) nennt diese Felder
+    nicht: gelesen am 30.12.2026, 04:55 Uhr antwortete `/status` mit busy, queued, phase,
+    prompt_tokens und generated, `/v1/status` dagegen mit activity, last_timings, machine und
+    cache_max_tokens.
+    """
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/status")
+    if keys:
+        request.add_header("authorization", f"Bearer {keys}")
+    try:
+        with urllib.request.urlopen(request, timeout=10) as answer:
+            return answer.status, json.loads(answer.read().decode("utf-8", "replace"))
+    except (urllib.error.URLError, OSError, ValueError):
+        return 0, {}
+
+
+def beobachtung(port: int, *, dauer_s: float, keys: str | None = None,
+                schritt_s: float = 1.0) -> dict[str, Any]:
+    """Was der Server im Zeitraum tatsächlich liefert — ohne eine einzige eigne Anfrage.
+
+    Gefragt wird nur `/v1/status`: der Server nennt dort die Zahlen seiner **letzten** Anfrage
+    (`last_timings`) samt Zeitstempel (`at`), seinen Anfrage-Zähler (`activity.requests`) und die
+    Grafik-Auslastung. Ein Probe zählt nur, wenn `at` ein neuer ist — sonst stünde dieselbe Anfrage
+    zweimal in der Reihe. Mehrere Anfragen innerhalb eines Schrittes überdeckt der Beobachter nicht:
+    er ist ein Beobachter, keine Zählung, und für min, max und Mittel über zwei Minuten brauchbar.
+
+    Der Lauf blockiert `dauer_s` Sekunden; der Helfer bedient jede Anfrage in einem eignen Strang,
+    die Seite bleibt also erreichbar.
+
+    Gelesen am 30.12.2026, 04:30 Uhr an diesem Rechner: `last_timings` nannte predicted_per_second
+    72,9 und prompt_per_second 978,2 bei 2.627 Prompt-Wörtern, `activity.requests` zählte 22
+    Anfragen, `machine.gpu.util_pct` 98 %.
+    """
+    dauer = max(1.0, float(dauer_s))
+    schritt = max(0.2, float(schritt_s))
+    anfang = time.monotonic()
+    ende = anfang + dauer
+    decode: list[float] = []
+    prefill: list[float] = []
+    auslastung: list[float] = []
+    antwort_worte: list[float] = []
+    frage_worte: list[float] = []
+    wiederverwendung: list[float] = []
+    modell = fassung = ""
+    kontext = 0
+    anfragen_vorher: float | None = None
+    anfragen_letzte: float | None = None
+    zeitstempel_letzte: Any = None
+    ohne_antwort = 0
+    while True:
+        code, status = _v1_status(port, keys)
+        if code != 200 or not isinstance(status, dict):
+            ohne_antwort += 1
+        else:
+            timings = status.get("last_timings")
+            if isinstance(timings, dict) and timings and timings.get("at") != zeitstempel_letzte:
+                # Ein Zeitstempel, der schon geholt wurde: dieselbe Anfrage, kein neuer Messwert.
+                zeitstempel_letzte = timings.get("at")
+                for ziel, feld in ((decode, "predicted_per_second"), (prefill, "prompt_per_second")):
+                    wert = _watch_zahl(timings.get(feld))
+                    if wert > 0:
+                        ziel.append(wert)
+                for ziel, feld in ((antwort_worte, "predicted_n"), (frage_worte, "prompt_n"),
+                                   (wiederverwendung, "hit_rate")):
+                    wert = _watch_zahl(timings.get(feld))
+                    if wert >= 0:
+                        ziel.append(wert)
+            aktiv = status.get("activity")
+            if isinstance(aktiv, dict) and _watch_zahl(aktiv.get("requests"), -1.0) >= 0:
+                anfragen_letzte = _watch_zahl(aktiv.get("requests"))
+                if anfragen_vorher is None:
+                    anfragen_vorher = anfragen_letzte
+            if not modell:
+                modell = str(status.get("model") or "")
+            if not fassung:
+                fassung = str(status.get("engine") or "")
+            if not kontext:
+                kontext = int(_watch_zahl(status.get("cache_max_tokens")))
+            maschine = status.get("machine")
+            gpu = maschine.get("gpu") if isinstance(maschine, dict) else None
+            if isinstance(gpu, dict) and gpu.get("util_pct") is not None:
+                auslastung.append(_watch_zahl(gpu.get("util_pct")))
+        if time.monotonic() >= ende:
+            break
+        time.sleep(min(schritt, max(0.05, ende - time.monotonic())))
+    if not decode and not prefill and anfragen_letzte is None:
+        return {"fehler": language.t("measure.watch.no_answer", values={"port": port}),
+                "antworten": _watch_numbers([]), "lesen": _watch_numbers([])}
+    anfragen = int(round(anfragen_letzte - (anfragen_vorher or 0.0))) \
+        if anfragen_letzte is not None and anfragen_vorher is not None else None
+    return {
+        "port": port,
+        "modell": modell,
+        "engine": fassung,
+        "kontext": kontext,
+        "dauer_s": round(time.monotonic() - anfang, 1),
+        "antworten": _watch_numbers(decode),
+        "lesen": _watch_numbers(prefill),
+        "worte_geantwortet": (round(statistics.mean(antwort_worte)) if antwort_worte else None),
+        "worte_gefragt": (round(statistics.mean(frage_worte)) if frage_worte else None),
+        "prompt_wiederverwendet": (round(statistics.mean(wiederverwendung), 4)
+                                   if wiederverwendung else None),
+        "anfragen": anfragen,
+        "grafik": _watch_numbers(auslastung),
+        "proben": len(decode),
+        "proben_ohne_antwort": ohne_antwort,
+        "fehler": "",
+    }
+
+
+def _watch_zahl(wert: Any, vorgabe: float = 0.0) -> float:
+    """Eine Zahl aus der Server-Auskunft; Unbrauchbares wird zur Vorgabe, nie ein Absturz."""
+    zahl = _finite_number(wert)
+    return vorgabe if zahl is None else zahl
+
+
+def _watch_numbers(werte: list[float]) -> dict[str, Any]:
+    """min, max und Mittel aus einer Reihe von Proben — die Zahlen, die der Beobachter zeichnet."""
+    if not werte:
+        return {"folgen": [], "mittel": None, "kleinste": None, "groesste": None, "jetzt": None}
+    return {"folgen": [round(wert, 2) for wert in werte],
+            "mittel": round(statistics.mean(werte), 2),
+            "kleinste": round(min(werte), 2),
+            "groesste": round(max(werte), 2),
+            "jetzt": round(werte[-1], 2)}
+
+
 # --------------------------------------------------------------------------- das Urteil
 
 FIELDS = (

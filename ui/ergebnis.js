@@ -486,6 +486,111 @@ async function visibleDelete(knopf) {
   await redraw();
 }
 
+// --------------------------------------------------------------------------- die Beobachtung
+
+// Der Beobachter misst das Modell, das gerade dient: die Seite schickt den Zeitraum, der Helfer
+// schaut über diesen Zeitraum /status. Eine eigne Anfrage geht nicht raus, ein Modell wird nicht
+// neu gestartet — der laufende Betrieb bleibt, wie er ist (Nutzer am 30.12.2026: „ich kann auch
+// extern laufende Aufgaben damit messen"). Die Zahlen stammen vom Server selbst: `last_timings`
+// nennt die Zahlen seiner letzten Anfrage, `activity.requests` seinen Anfrage-Zähler.
+let beobachter_laeuft = false;
+
+async function watchRun() {
+  const knopf = document.getElementById("watch-start");
+  const hinweis = document.getElementById("watch-note");
+  const fenster = document.getElementById("watch-dauer");
+  if (beobachter_laeuft) return;
+  const dauer = Number(fenster.value || 60);
+  beobachter_laeuft = true;
+  knopf.disabled = true;
+  hinweis.textContent = t("ui.watch.running", { sekunden: dauer, port: "…" });
+  const anfang = new Date();
+  try {
+    const bericht = await send("/api/measure", { zeit: dauer });
+    watchShow(bericht, anfang);
+    hinweis.textContent = "";
+  } catch (fehler) {
+    hinweis.textContent = String(fehler && fehler.message ? fehler.message : fehler);
+  } finally {
+    beobachter_laeuft = false;
+    knopf.disabled = false;
+  }
+}
+
+function watchShow(bericht, anfang) {
+  const feld = document.getElementById("watch-karten");
+  if (!bericht) return;
+  if (bericht.fehler) {
+    feld.innerHTML = `<p class="empty">${bericht.fehler}</p>`;
+    return;
+  }
+  const antworten = bericht.antworten || {}, lesen = bericht.lesen || {};
+  if (antworten.jetzt === null && lesen.jetzt === null) {
+    feld.innerHTML = `<p class="empty">${t("ui.watch.no_serving")}</p>`;
+    return;
+  }
+  const zeit = (anfang || new Date()).toTimeString().slice(0, 5);
+  feld.innerHTML = `
+    <div class="watch-card">
+      <h3>${t("ui.watch.speed")}</h3>
+      <div class="watch-zeilen">
+        <div>
+          <p class="watch-ueberschrift">${t("ui.watch.decode_now")}</p>
+          <p class="watch-zahl">${zahl(antworten.jetzt)} <span class="watch-einheit">t/s</span></p>
+          <p class="watch-klein">${t("ui.watch.min_max", { kleinste: zahl(antworten.kleinste),
+                                                           groesste: zahl(antworten.groesste) })}</p>
+          ${spinnlinien(antworten.folgen)}
+        </div>
+        <div>
+          <p class="watch-ueberschrift">${t("ui.watch.prefill_now")}</p>
+          <p class="watch-zahl">${zahl(lesen.jetzt)} <span class="watch-einheit">t/s</span></p>
+          <p class="watch-klein">${t("ui.watch.min_max", { kleinste: zahl(lesen.kleinste),
+                                                           groesste: zahl(lesen.groesste) })}</p>
+          ${spinnlinien(lesen.folgen)}
+        </div>
+      </div>
+    </div>
+    <div class="watch-card">
+      <h3>${t("ui.watch.model")}</h3>
+      <p class="watch-name">${bericht.modell || ""}</p>
+      <p class="watch-klein">${t("ui.watch.sub", { kontext: Math.round((bericht.kontext || 0) / 1024),
+                                                  fassung: bericht.engine || "?" })}</p>
+      ${watchZeile(t("ui.watch.decode_avg"), t("ui.watch.words_s", { wert: zahl(antworten.mittel) }))}
+      ${watchZeile(t("ui.watch.prefill_avg"), t("ui.watch.words_s", { wert: zahl(lesen.mittel) }))}
+      ${watchZeile(t("ui.watch.per_request"), t("ui.watch.in_out", {
+          eingang: zahl(bericht.worte_gefragt), ausgang: zahl(bericht.worte_geantwortet) }))}
+      ${watchZeile(t("ui.watch.prompt_reused"),
+                   bericht.prompt_wiederverwendet === null ? "—"
+                     : Math.round(bericht.prompt_wiederverwendet * 100) + "%")}
+      ${watchZeile(t("ui.watch.since"), t("ui.watch.requests", { anzahl: zahl(bericht.anfragen) })
+                                                  + " · " + zeit)}
+    </div>`;
+}
+
+function watchZeile(ueberschrift, inhalt) {
+  return `<div class="watch-zeile"><span>${ueberschrift}</span><b>${inhalt}</b></div>`;
+}
+
+// Eine Zahlenreihe als kleine Spinnlinie: dieselbe Höhe wie in der Skizze, ohne Achsen. Der Helfer
+// schickt die Reihe als Proben; zwei Punkte sind nötig, sonst bleibt die Zeile leer.
+function spinnlinien(folgen, breite = 150, hoehe = 34) {
+  const werte = (folgen || []).filter((wert) => Number.isFinite(Number(wert)));
+  if (werte.length < 2) return "";
+  const tiefste = Math.min(...werte), hoechste = Math.max(...werte);
+  const span = hoechste - tiefste || 1;
+  const schritt = breite / (werte.length - 1);
+  const punkte = werte.map((wert, folge) =>
+    `${(folge * schritt).toFixed(1)},${(hoehe - 3 - ((wert - tiefste) / span) * (hoehe - 6)).toFixed(1)}`
+  ).join(" ");
+  return `<svg class="watch-spinn" viewBox="0 0 ${breite} ${hoehe}" preserveAspectRatio="none"` +
+         ` aria-hidden="true"><polyline points="${punkte}"/></svg>`;
+}
+
+function zahl(wert) {
+  if (wert === null || wert === undefined || wert === "" || !Number.isFinite(Number(wert))) return "—";
+  return Number(wert).toLocaleString("en-US", { maximumFractionDigits: 1 });
+}
+
 function pollingAdjust(snap) {
   const running = String(snap.status).includes(RUN_STATUS);
   const wuenscht = document.getElementById("auto").checked;
@@ -539,6 +644,7 @@ document.getElementById("result-page").addEventListener("toggle", (event) => {
   }
 }, true);
 document.getElementById("load-now").addEventListener("click", redraw);
+document.getElementById("watch-start").addEventListener("click", watchRun);
 document.getElementById("delete-visible").addEventListener("click", (event) => {
   visibleDelete(event.currentTarget);
 });

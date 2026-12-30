@@ -31,6 +31,24 @@
 </div>
 
 <main>
+  <section class="watch" id="watch">
+    <div class="watch-head">
+      <h2 data-key="ui.watch.title">Observation</h2>
+      <label class="field inline">
+        <span data-key="ui.watch.window">time window</span>
+        <select id="watch-dauer">
+          <option value="60">1 min</option>
+          <option value="120" selected>2 min</option>
+          <option value="300">5 min</option>
+        </select>
+      </label>
+      <button id="watch-start" class="secondary" data-key="ui.watch.start">watch now</button>
+      <span class="note" id="watch-note"></span>
+    </div>
+    <p class="note" data-key="ui.watch.note">Watches the model that is serving for the time you choose: only the numbers the server reports itself, no request of its own and no restart. Use it while another program drives the model.</p>
+    <div id="watch-karten" class="watch-karten"></div>
+  </section>
+
   <div id="result-page" class="result-page"></div>
 </main>
 
