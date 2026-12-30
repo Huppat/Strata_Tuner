@@ -760,10 +760,14 @@ ENGINE_OPTS: tuple[Opt, ...] = (
         "number", "engine", min=0.0, answer="neutral", families=QWEN36,
         result="option.expert_vram.q36.result",
         origin="option.expert_vram.q36.origin"),
-    Opt("--chunk", "context", "option.chunk.q36.text",
-        "int", "engine", min=0, default="auto", answer="neutral", families=QWEN36,
-        result="option.chunk.q36.result",
-        origin="option.chunk.q36.origin"),
+    # Derselbe Schalter unter zwei Wörtern: der Parse-Block dieses Zweids vergleicht `--chunk`
+    # und `--prefill` in einer Zeile (src/qwen35/q36_engine.cu:3744). Gezeigt wird der eine Name
+    # (usage.check hält `--chunk` dafür zurück), die Grenze heißt 4096 (ebenda:3795), 0 läßt die
+    # Engine selbst wählen, und Anwenden und Heilen bleiben bei beiden Wörtern.
+    Opt("--prefill", "context", "option.prefill.q36.text",
+        "int", "engine", min=0, max=4096, default="auto", answer="neutral", families=QWEN36,
+        result="option.prefill.q36.result",
+        origin="option.prefill.q36.origin"),
     # Der Kontext ist hier die Speicherfrage: der q36-Zweig teilt K / V in FP32 auf der Karte zu
     # (src/qwen35/q36_engine.cu:1455) und hat weder --kv noch --kv-resident. Die untere Grenze
     # steht wörtlich in seinem Parse-Block (:3795, ctx < 256); die obere holt das Modell selbst

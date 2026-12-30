@@ -6917,7 +6917,8 @@
     3754
    ],
    "accepted_by_source": true,
-   "source_doc": "the GGUF-native MTP block (blk.<n_layers>, loaded with --mtp): eh_proj over [enorm(e) | hnorm(h)], then an"
+   "source_doc": "the GGUF-native MTP block (blk.<n_layers>, loaded with --mtp): eh_proj over [enorm(e) | hnorm(h)], then an",
+   "wertform_ablehnung": "            else std::fprintf(stderr, \"strata-q36: ignoring --mtp %s (this family's MTP is the GGUF's own block: --mtp N \"                                       \"drafts)\\n\", v.c_str());         }"
   },
   "--draft-vocab": {
    "help": [],
@@ -7143,6 +7144,103 @@
    "quelle": "setenv(\"STRATA_Q8_PACKED\", \"1\", 0);   // the packed Q8_0 decode copy unless STRATA_Q8_PACKED is set otherwise"
   }
  ],
+ "config_schluessel": {
+  "vram_reserve_mib": {
+   "flags": [
+    {
+     "flag": "--vram-reserve-mib",
+     "wertform": "zahl",
+     "wertformen": [
+      "zahl"
+     ]
+    }
+   ],
+   "quelle": "(0.1.98) serve/runconfig.py:43 art ('arg',)"
+  },
+  "drafting": {
+   "flags": [
+    {
+     "flag": "--draft",
+     "wertformen": [],
+     "wertform": ""
+    },
+    {
+     "flag": "--draft-conf",
+     "wertformen": [
+      "zahl"
+     ],
+     "wertform": "zahl"
+    },
+    {
+     "flag": "--draft-fallback",
+     "wertformen": [],
+     "wertform": ""
+    },
+    {
+     "flag": "--draft-model",
+     "wertformen": [
+      "pfad"
+     ],
+     "wertform": "pfad"
+    },
+    {
+     "flag": "--mtp",
+     "wertformen": [
+      "pfad"
+     ],
+     "wertform": "pfad"
+    },
+    {
+     "flag": "--mtp-draft-vocab",
+     "wertformen": [
+      "pfad"
+     ],
+     "wertform": "pfad"
+    },
+    {
+     "flag": "--spec",
+     "wertformen": [
+      "zahl"
+     ],
+     "wertform": "zahl"
+    }
+   ],
+   "verwaelt": [
+    "--draft",
+    "--draft-cap",
+    "--draft-conf",
+    "--draft-fallback",
+    "--draft-model",
+    "--draft-mtp-min-p",
+    "--draft-mtp-spec",
+    "--draft-rule",
+    "--draft-tap"
+   ],
+   "quelle": "(0.1.98) strata_control/drafting.py:2446 DRAFT_FLAGS, Nutzungstext, :1662 (args beim Start)"
+  },
+  "mtp": {
+   "flags": [
+    {
+     "flag": "--mtp",
+     "wertformen": [
+      "pfad"
+     ],
+     "wertform": "pfad"
+    }
+   ],
+   "verwaelt": [
+    "--batch-mtp",
+    "--mtp",
+    "--mtp-draft-vocab",
+    "--mtp-hnorm",
+    "--mtp-q4",
+    "--mtp-window",
+    "--spec-long-ctx",
+    "--spec-min-p"
+   ],
+   "quelle": "(0.1.98) strata_control/drafting.py:2449 MTP_ONLY_FLAGS, Nutzungstext, :1662 (args beim Start)"
+  }
+ },
  "ling32": {
   "--chunk": {
    "help": [],

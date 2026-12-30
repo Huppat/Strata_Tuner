@@ -16,6 +16,7 @@ Ausgabe: data/inventur.json mit einem Eintrag pro Flag und was ueber es bekannt 
 """
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -36,6 +37,9 @@ SOURCE_CANDIDATES = [Path.home(), ROOT.parent, Path.cwd()]
 ENGINE_ROOTS = [Path.home() / ".local/share/strata/components/engine"]
 
 HELP_FLAG = re.compile(r"^\s+(--[a-z0-9][a-z0-9-]*)\s*(\S*)\s*(.*)$")
+#: ein Schalterwort mit seinem Wert in der Nutzungazeile der Steuerung
+#: (`--draft-model <pack>`, `--spec 6`, `--mtp <folder>`)
+FAHNE_METAVAR = re.compile(r"(--[a-z][a-z0-9-]*)\s*(?:``)?\s*(<[^>]+>|-?\d+(?:\.\d+)?)?")
 SRC_COMPARE = re.compile(r'(?:==|!=)\s*"(--[a-z][a-z0-9-]*)"|"(--[a-z][a-z0-9-]*)"\s*(?:==|!=)')
 #: Ein Flagwort mit Wortgrenze danach — erfaßt auch die Nutzungazeilen des Serve-Paketes
 #: (`[--overlap 0|1]`), nicht nur die verglichenen Literalen des Parse-Blocks.
@@ -379,6 +383,176 @@ def source_defaults(path: Path) -> dict[str, str]:
     return out
 
 
+#: Ein Parse-Zweig, der ein Schalterwort nennt, die Wertform der Steuerung aber ausdrücklich
+#: verwirft — der q36-Zweig sagt für `--mtp <Ordner>` „ignoring --mtp … (this family's MTP is the
+#: GGUF's own block: --mtp N drafts)“ (src/qwen35/q36_engine.cu:3758). Dasselbe Wort, andere Form:
+#: die Inventur merkt die Warnung, damit usage.check eine Config-Zeile nicht als wirksam zeigt.
+IGNORIERTE_WERTFORM = re.compile(r"ignoring\s+(--[\w-]+)")
+
+
+def source_wertform_ablehnung(path: Path, flag: str, zeilen: list[int]) -> str:
+    """Der Warnungs-Wortlaut, mit dem dieser Parse-Block eine fremde Wertform desselben Schalters
+    verwirft — gelest in den Zeilen nach dem Vergleich. Leer, wenn der Block die Form annimmt."""
+    if not path.is_file():
+        return ""
+    texte = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    for start in zeilen:
+        for fenster in range(start - 1, min(len(texte), start + 6)):
+            fund = IGNORIERTE_WERTFORM.search(texte[fenster])
+            if fund and fund.group(1) == flag:
+                return " ".join(texte[fenster:fenster + 3])[:240]
+    return ""
+
+
+def _zuweisung_wortlaut(text: str, name: str) -> tuple[object, list[int]]:
+    """Der wörtliche Wert einer Zuweisung im Quelltext, mit ihren Zeilennummern. None, wenn es
+    sie nicht gibt oder ast.literal_eval sie nicht als Wert liest."""
+    try:
+        zweig = ast.parse(text)
+    except SyntaxError:
+        return None, []
+    for knoten in zweig.body:
+        if not isinstance(knoten, ast.Assign):
+            continue
+        if not any(getattr(z, "id", "") == name for z in knoten.targets):
+            continue
+        try:
+            return ast.literal_eval(knoten.value), [knoten.lineno]
+        except ValueError:
+            return None, [knoten.lineno]
+    return None, []
+
+
+#: Die Wertform, die eine Steuerung angibt, wenn sie einen Schalter schreibt: ein Pfad aus
+#: `<folder>` / `<pack>` / `<file>` / `str(Path(...))`, eine Zahl, sonst die Wortangabe selbst.
+WERT_PFAD = re.compile(r"^<[^>]*(?:folder|dir|path|pack|file|vocab)[^>]*>$", re.IGNORECASE)
+WERT_ZAHL = re.compile(r"^-?\d+(?:\.\d+)?$")
+
+
+def _wertform(metavar: str) -> str:
+    """Die Form, in der die Steuerung eine Flag schreibt: Pfad, Zahl oder Wort."""
+    if WERT_PFAD.match((metavar or "").strip()):
+        return "pfad"
+    if WERT_ZAHL.match((metavar or "").strip()):
+        return "zahl"
+    return "wort" if (metavar or "").strip() else ""
+
+
+def config_schluessel_aus_der_control() -> tuple[dict[str, dict], str]:
+    """Die Config-Schlüssel der Steuerung, die beim Start Schalter **der Engine** schreiben, mit den
+    Schaltern und der Wertform, die die Steuerung schreibt. Gelesen, nicht gemessen.
+
+    Der Katalog nennt diese Zeilen als Config-Schlüssel (nicht als `--flag`), deshalb hält die
+    Prüfstelle sie bisher nicht gegen die Schaltermenge des Engine-Zweigs: die q36-Seite zeigte
+    `drafting`, `mtp` und `vram_reserve_mib`, obwohl der q36-Parse-Block deren Schalter beim Start
+    verwirft. Zwei Quellen, beide wörtlich in der installierten Steuerung:
+
+    1. `serve/runconfig.py::EDITABLE`: die Art `("arg", "--flag")` sagt es wörtlich.
+    2. `strata_control/drafting.py`: der Nutzungstext des Moduls nennt je Entwurf-Angabe die
+    Schalter samt Wertform (`--mtp <folder>`, `--spec 6`), die Tabellen `DRAFT_FLAGS` und
+    `MTP_ONLY_FLAGS` (ebenda:2446, :2449) nennen die zugehörigen Schalter.
+
+    Eine Zeile ohne Schalter bleibt weg: `open_browser`, `aliases` und ihresgleichen handelt der
+    Server selbst, die Engine sieht davon nichts — die Zeile ist auch in jedem Zweig anwendbar."""
+    control = last_control()
+    if not control:
+        return {}, ""
+    funde: dict[str, dict] = {}
+
+    datei = control / "serve" / "runconfig.py"
+    if datei.is_file():
+        text = datei.read_text(encoding="utf-8", errors="replace")
+        try:
+            knoten = next(k for k in ast.parse(text).body
+                          if isinstance(k, ast.Assign)
+                          and any(getattr(z, "id", "") == "EDITABLE" for z in k.targets))
+        except (SyntaxError, StopIteration):
+            knoten = None
+        if knoten is not None:
+            for eintrag in getattr(knoten.value, "elts", ()):
+                zeile = getattr(eintrag, "lineno", 0)
+                if not isinstance(eintrag, ast.Tuple) or len(eintrag.elts) < 2:
+                    continue
+                schluessel = getattr(eintrag.elts[0], "value", "")
+                art = eintrag.elts[1]
+                if (isinstance(art, ast.Tuple) and len(art.elts) == 2
+                        and getattr(art.elts[0], "value", "") == "arg"):
+                    fahne = str(getattr(art.elts[1], "value", ""))
+                    if schluessel and fahne.startswith("--"):
+                        funde[str(schluessel)] = {
+                            "flags": [{"flag": fahne, "wertform": "zahl", "wertformen": ["zahl"]}],
+                            "quelle": f"({control.name}) serve/runconfig.py:{zeile} art ('arg',)",
+                        }
+
+    datei = control / "strata_control" / "drafting.py"
+    if datei.is_file():
+        text = datei.read_text(encoding="utf-8", errors="replace")
+        try:
+            zweig = ast.parse(text)
+        except SyntaxError:
+            zweig = None
+        if zweig is None:
+            return funde, control.name
+        nutzung = ast.get_docstring(zweig) or ""
+        # Der Nutzungstext nennt je Angabe, was die Engine beim Start bekommt:
+        #   dflash2  `--draft dflash2 --draft-model <pack> … --spec 6 --draft-conf 0.35`
+        #   mtp      the model's own draft layer (`--mtp <folder>`)
+        # Die beiden Schalter-Tabellen desselben Moduls stehen unter :2446 und :2449.
+        angabe = re.compile(r"^\s{2,}(dflash2|mtp|off|auto)\b.*$")
+        je_angabe: dict[str, dict[str, dict]] = {}
+        for lauf, zeile in enumerate(nutzung.splitlines(), 1):
+            treffer = angabe.match(zeile)
+            if not treffer:
+                continue
+            fahnen = je_angabe.setdefault(treffer.group(1), {})
+            for wort, metavar in re.findall(FAHNE_METAVAR, zeile):
+                fahnen.setdefault(wort, {"flag": wort, "wertform": _wertform(metavar), "zeile": lauf})
+        tabellen, orte = _zuweisung_wortlaut(text, "DRAFT_FLAGS")
+        draft_zeile = orte[0] if orte else 0
+        tabellen_mtp, orte = _zuweisung_wortlaut(text, "MTP_ONLY_FLAGS")
+        mtp_zeile = orte[0] if orte else 0
+        for schlüssel, tabelle, orte_angaben, quelzeile, quellname in (
+                ("drafting", tabellen, list(je_angabe.values()), draft_zeile, "DRAFT_FLAGS"),
+                ("mtp", tabellen_mtp, [je_angabe.get("mtp", {})], mtp_zeile, "MTP_ONLY_FLAGS")):
+            if not isinstance(tabelle, dict):
+                continue
+            gemischt = {str(e["flag"]): {"flag": str(e["flag"])}
+                        for e in funde.get(schlüssel, {}).get("flags", [])}
+            formen: dict[str, set[str]] = {}
+            for eintrag in funde.get(schlüssel, {}).get("flags", []):
+                if eintrag.get("wertform"):
+                    formen.setdefault(str(eintrag["flag"]), set()).add(str(eintrag["wertform"]))
+            for fahnen in orte_angaben:
+                for wort, eintrag in fahnen.items():
+                    gemischt.setdefault(wort, {"flag": wort})
+                    if eintrag.get("wertform"):
+                        formen.setdefault(wort, set()).add(eintrag["wertform"])
+            for wort, eintrag in gemischt.items():
+                erlaubte = sorted(formen.get(wort, ()))
+                # Eine Angabe kann dieselbe Flag in zwei Formen schreiben (`--mtp` ohne Wert in der
+                # dflash2-Zeile, `--mtp <folder>` in der mtp-Zeile): alle Formen bleiben stehen.
+                eintrag["wertformen"] = erlaubte
+                eintrag["wertform"] = next((f for f in ("pfad", "zahl", "wort")
+                                            if f in erlaubte), "")
+            if not gemischt and isinstance(tabelle, dict):
+                # Eine Steuerung ohne Nutzungstext-zeilen: dann bleibt nur die Schalter-Tabelle,
+                # ohne Form-Auskunft — mehr weiß die Quelle nicht.
+                for fahne in tabelle:
+                    gemischt[fahne] = {"flag": fahne, "wertformen": [], "wertform": ""}
+            funde[schlüssel] = {
+                "flags": [gemischt[f] for f in sorted(gemischt)],
+                # Die Tabelle desselben Moduls ist die Menge, die beim Wechsel des Entwurfs aus den
+                # args genommen wird — nicht die, die der Schlüssel schreibt. Die Prüfstelle hält
+                # nur das Geschriebene gegen die Engine: `--batch-mtp` etwa nimmt der q36-Zweig,
+                # und die Config-Zeile wäre sonst fälschlich wirksam, obwohl ihr `--mtp <Ordner>`
+                # dort verworfen wird.
+                "verwaelt": sorted(str(f) for f in tabelle),
+                "quelle": f"({control.name}) strata_control/drafting.py:{quelzeile} {quellname}, "
+                          "Nutzungstext, :1662 (args beim Start)",
+            }
+    return funde, control.name
+
+
 def source_doc(path: Path, flag: str) -> str:
     """Der Kommentar, der ein Flag als erstes erklaert (bestimmt aus der Options-Struktur)."""
     if not path.is_file():
@@ -465,6 +639,13 @@ def main() -> int:
             doc = source_doc(path, flag)
             if doc:
                 entry.setdefault("source_doc", doc)
+            # Derselbe Schalter in einer andren Wertform: der q36-Zweig verwirft das
+            # `--mtp <Ordner>` der Steuerung ausdrücklich (q36_engine.cu:3758). Die Warnung wird
+            # gemerkt, damit usage.check eine Config-Zeile, die genau diese Form schreibt, nicht
+            # als wirksam zeigt.
+            abwehr = source_wertform_ablehnung(path, flag, info["lines"])
+            if abwehr:
+                entry.setdefault("wertform_ablehnung", abwehr)
 
     # Die Umgebungsvariaten, die der q36-Zweig selbst liest: eine eigene Liste, damit die
     # Schalter der Engine und die Variaten ihrer Laufbahn getrennt bleiben (usage.check gateert
@@ -472,6 +653,15 @@ def main() -> int:
     # gemeinsame Variaten — die Umgebungszeile der allgemeinen Qwen-Engine tut dort nichts.
     if q36_src and q36_src.is_file():
         inventur["q36_umgebung"] = source_umgebung(q36_src)
+
+    # Die Config-Schlüssel der Steuerung, die beim Start Schalter der Engine schreiben: eine eigene
+    # Reihe, damit usage.check die Config-Zeilen derselben Prüfung hält wie die Engine-Zeilen.
+    # Ohne sie zeigt die q36-Seite `drafting`, `mtp` und `vram_reserve_mib`, deren Schalter der
+    # q36-Parse-Block beim Start verwirft (2.1.2027, Benutzer: Ornith 3.6).
+    schlüssel, fassung = config_schluessel_aus_der_control()
+    if schlüssel:
+        inventur["config_schluessel"] = schlüssel
+        print(f"  config_schluessel: {len(schlüssel)} Schlüssel (Steuerung {fassung})")
 
     for familie in FAMILIES_SOURCES:
         eintraege, version = switch_from_the_control(familie)

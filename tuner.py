@@ -46,7 +46,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.71"
+FASSUNG = "0.1.72"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -1472,6 +1472,12 @@ def _current_value(opt, data: dict, info: dict):
         if value is None and name == "--draft":
             # Control baut --draft aus dem Config-Schlüssel drafting; in der Datei steht kein Flag.
             value = data.get("drafting")
+        if value is None and name == "--prefill":
+            # q36 nennt --chunk und --prefill dasselbe Wort (src/qwen35/q36_engine.cu:3744): die
+            # Seite zeigt --prefill, die Config kann --chunk geschrieben haben.
+            value = info["args"].get("--chunk")
+        elif value is None and name == "--chunk":
+            value = info["args"].get("--prefill")
         return value
     if name == "drafting" and strata_io.is_nemochonk_pack(data):
         return strata_io.nemo_drafting_mode(data)

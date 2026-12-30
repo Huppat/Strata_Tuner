@@ -39,7 +39,11 @@ EXTRA_INVENTUR = {"qwen4": "qwen3", "q36": "qwen3",
                   # die Umgebungsvariaten des q36-Zweigs sind keine Familie: eine eigene Liste in
                   # der Inventur, gelesen aus denselben Quelltext (usage.check haelt die
                   # Umgebungszeilen des Katalogs dagegen)
-                  "q36_umgebung": "qwen36"}
+                  "q36_umgebung": "qwen36",
+                  # die Config-Schluessel der Steuerung, die Engine-Schalter schreiben: eine eigene
+                  # Liste, gelesen aus dem Steuerungs-Paket (usage.check haelt genau diese
+                  # Katalogzeilen dagegen)
+                  "config_schluessel": "qwen"}
 
 #: Wo die Reasoning-Worte einer Familie stehen: die Serve-Schicht (die den Start zusammenbaut und
 #: die Anfrage prüft) und die Control-Schicht (die die Config prüft). Dazu die gemeinsame Prüfstelle

@@ -202,6 +202,26 @@ def check(opt: Opt, u: Environment, *, action: str = "") -> Verdict:
     if opt.name.isupper() and u.umgebung_of_engine and opt.name not in u.umgebung_of_engine:
         return Verdict(False, "apply.env_unknown", unknown=True)
 
+    # Dasselbe Schalterwort in zwei Namen: der q36-Block vergleicht `--chunk` und `--prefill` in
+    # einer Zeile (src/qwen35/q36_engine.cu:3744). Die Seite zeigt `--prefill` — so schreibt die
+    # Config es — und `--chunk` fällt aus demselben Grund raus. Anwenden und Heilen bleiben bei
+    # beiden Wörtern, die Engine nimmt beide.
+    if opt.name == "--chunk" and u.model_family == "qwen36":
+        return Verdict(False, "apply.q36_prefill_word")
+
+    # Ein Config-Schlüssel, beim Start Schalter der Engine schreibt, ist in dieser Laufbahn
+    # wirkungslos, wenn der Zweig jeden dieser Schalter verwirft — auch dasselbe Wort in anderer
+    # Form: die Entwurfs-Angabe der Steuerung schreibt `--mtp <Ordner>`, der q36-Zweig nimmt dort
+    # nur die Zahl der Entwürfe und sagt das selbst („ignoring --mtp …“, q36_engine.cu:3758).
+    # Gehalten wird nur, wo die Inventur beide Seiten kennt (Reihe `config_schluessel`).
+    if (action != "environment" and u.flags_of_engine and opt.can_apply
+            and not opt.name.startswith("--") and not opt.name.isupper()):
+        fahnen = strata_io.config_fahnen(opt.name)
+        if fahnen and not any(strata_io.fahne_nutzt(u.konfig, f) for f in fahnen):
+            return Verdict(False, "apply.config_flag_unknown", unknown=True,
+                           values={"schluessel": opt.name,
+                                   "flag": str(fahnen[0].get("flag") or "")})
+
     if opt.backends and u.backend and u.backend not in opt.backends:
         return Verdict(False, "apply.cards_wrong",
                       values={"backends": ", ".join(opt.backends), "backend": u.backend})

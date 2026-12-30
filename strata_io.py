@@ -1826,8 +1826,61 @@ def akzeptierte_umgebung(data: dict[str, Any]) -> frozenset[str]:
     return frozenset(str(e.get("name")) for e in gelesen if isinstance(e, dict) and e.get("name"))
 
 
-# ------------------------------------------------------------------- Startbarkeits-Prüfung
+def akzeptierte_reihe(data: dict[str, Any]) -> str:
+    """Der Name der Inventur-Reihe, die zu diesem Lauf passt — dasselbe Muster wie
+    `akzeptierte_flags`, nur als Name (leer, wenn keine Reihe bekannt ist)."""
+    if q36_pfad(data):
+        return "q36"
+    info = engine_info(data or {})
+    return inventur_reihe(str(info.get("pfad") or ""))
 
+
+def config_schluessel_reihe() -> dict[str, dict]:
+    """Die Config-Schlüssel der Steuerung, die beim Start Schalter der Engine schreiben (Inventur-
+    Reihe `config_schluessel`). Ein leerer Wörterbuch heißt: die Steuerung ist ungelesen, also
+    weiß niemand Bescheid — dann hält die Prüfstelle diese Zeilen nicht gegen die Engine."""
+    reihe = inventur().get("config_schluessel")
+    if not isinstance(reihe, dict):
+        return {}
+    return {str(name): eintrag for name, eintrag in reihe.items() if isinstance(eintrag, dict)}
+
+
+def config_fahnen(schluessel: str) -> list[dict]:
+    """Die Engine-Schalter, die dieser Config-Schlüssel beim Start schreibt — mit den Wertformen,
+    die die Steuerung dafür nennt. Leere Liste heißt: kein Engine-Schalter (der Schlüssel handelt
+    selbst im Server) oder die Steuerung ist ungelesen."""
+    eintrag = config_schluessel_reihe().get(str(schluessel or ""))
+    if not eintrag:
+        return []
+    return [f for f in (eintrag.get("flags") or []) if isinstance(f, dict) and f.get("flag")]
+
+
+def fahne_nutzt(data: dict[str, Any], fahne: dict[str, Any]) -> bool:
+    """Ob dieser Schalter in diesem Lauf ankommt — das Schalterwort und die Wertform zusammen.
+
+    Der q36-Zweig nimmt `--mtp` nur als Zahl der Entwürfe und verwirft die Ordner-Angabe der
+    Steuerung selbst („ignoring --mtp … this family's MTP is the GGUF's own block“,
+    src/qwen35/q36_engine.cu:3758, gemerkt als `wertform_ablehnung` in seiner Inventurreihe).
+    Dasselbe Wort in anderer Form ist dort also kein Platz, den die Config erreichen kann."""
+    flag = str(fahne.get("flag") or "")
+    if not flag:
+        return False
+    kenn = akzeptierte_flags(data or {})
+    if kenn and flag not in kenn:
+        return False
+    if not kenn:
+        return False          # keine Schalter bekannt: nichts behaupten
+    forms = {str(f) for f in (fahne.get("wertformen") or []) if f}
+    if not forms:
+        return True           # die Quelle nennt keine Form: nur das Wort hält die Prüfung
+    reihe = inventur().get(akzeptierte_reihe(data or {})) or {}
+    eintrag = reihe.get(flag) if isinstance(reihe, dict) else None
+    if isinstance(eintrag, dict) and eintrag.get("wertform_ablehnung"):
+        return "zahl" in forms
+    return True
+
+
+# ------------------------------------------------------------------- Startbarkeits-Prüfung
 #: Flags, deren Wert ein Pfad auf der Platte ist. Die Prüfung schaut, ob die Datei da ist, und
 #: nennt die Größe, die beim Start gelesen werden will.
 PFAD_FLAGS: tuple[str, ...] = (
@@ -2594,6 +2647,13 @@ def start_check(path: str, *, suche: dict[str, Any] | None = None,
             punkt("regeln", "fehler", language.t("helper.check.q36_mtp_grenze",
                   values={"mtp": str(entwurf)}),
                   "src/qwen35/q36_engine.cu:3794: --mtp takes 0 .. 7 drafts")
+        # Die Steuerung schreibt `--mtp <Ordner>` der eigenen Entwurfsschicht; derselbe Zweig
+        # nimmt dort nur die Zahl der Entwürfe und verwirft die Ordner-Angabe mit einer eigenen
+        # Warnung. Die Config läuft dann durch, ohne dass ein einziger Entwurf kommt.
+        if "--mtp" in args and not str(args.get("--mtp") or "").strip().lstrip("-").isdigit():
+            punkt("regeln", "warnung", language.t("helper.check.q36_mtp_ordner",
+                  values={"wert": str(args.get("--mtp") or "")}),
+                  "src/qwen35/q36_engine.cu:3754-3758 (--mtp takes a number of drafts)")
     for doppel in _flag_dopplungen(data):
         punkt("regeln", "warnung", language.t("helper.check.flag_twice"), doppel)
 

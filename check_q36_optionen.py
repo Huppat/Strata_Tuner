@@ -113,20 +113,71 @@ def hauptlauf(ordner: Path) -> None:
     namen = [zeile["opt"]["name"] for zeile in anwendbar]
     for fremd in ("--resident-experts", "--pcie-mode", "--kv", "--pool-tasks", "--mmap-experts",
                   "--prompt-cache", "--conversation-cache-mib", "--vram-reserve-mib", "--seed",
-                  "STRATA_KVA", "STRATA_IO_PREFETCH"):
+                  "STRATA_KVA", "STRATA_IO_PREFETCH",
+                  # drei Config-Schluessel, deren Schalter der q36-Zweig beim Start verwirft:
+                  # drafting / mtp schreiben --draft und --mtp <Ordner>, vram_reserve_mib schreibt
+                  # --vram-reserve-mib (none davon nimmt der Parse-Block)
+                  "drafting", "mtp", "vram_reserve_mib",
+                  "--chunk"):     # dasselbe Schalterwort wie --prefill: die Seite zeigt eins
         if fremd in namen:
             fund(f"die q36-Seite zeigt {fremd}, das der Zweig nicht annimmt")
     for doppel in sorted({name for name in namen if namen.count(name) > 1}):
         fund(f"die q36-Seite zeigt {doppel} zweimal")
     zeilen = {zeile["opt"]["name"]: zeile["opt"] for zeile in anwendbar}
-    if "--chunk" not in zeilen or "--hybrid-rows" not in zeilen or "--expert-slots" not in zeilen:
+    if ("--prefill" not in zeilen or "--hybrid-rows" not in zeilen
+            or "--expert-slots" not in zeilen):
         fund(f"die q36-Seite zeigt die eigenen Schalter nicht: {sorted(zeilen)[:8]}")
     if zeilen.get("--mtp", {}).get("max") != 7:
         fund(f"die q36-Seite zeigt --mtp mit der Wertegrenze {zeilen.get('--mtp', {}).get('max')}")
+    if zeilen.get("--prefill", {}).get("max") != 4096:
+        fund(f"die q36-Seite zeigt --prefill mit der Wertegrenze "
+             f"{zeilen.get('--prefill', {}).get('max')}")
     if (zeilen.get("--max-context", {}).get("min"), zeilen.get("--max-context", {}).get("max")) \
             != (256, 262144):
         fund(f"die q36-Kontextzeile hat die Grenzen {zeilen.get('--max-context', {}).get('min')}"
              f"/{zeilen.get('--max-context', {}).get('max')}")
+    # Die Schalter, die der q36-Zweig zwar annimmt, deren Ordner-Form der Steuerung aber verwirft,
+    # bleiben anwendbar: --mtp als Zahl ist in diesem Zweig ein echter Schalter.
+    if not strata_io.fahne_nutzt(lauf, {"flag": "--mtp", "wertformen": ["zahl"]}):
+        fund("fahne_nutzt: die Zahl-Form von --mtp gilt im q36-Zweig nicht")
+    if strata_io.fahne_nutzt(lauf, {"flag": "--mtp", "wertformen": ["pfad"]}):
+        fund("fahne_nutzt: die Ordner-Form von --mtp gilt auch im q36-Zweig")
+
+    # Die Regel selbst, nicht nur ihre Folge: das Urteil ueber die drafting-Zeile muss von der
+    # Schalter-Pruefung kommen (sonst fiele die Zeile aus einem ganz anderen Grund weg).
+    gründe = {zeile["opt"]["name"]: zeile["urteil"] for zeile in seite["optionen"]}
+    for schluessel in ("drafting", "mtp", "vram_reserve_mib"):
+        urteil = gründe.get(schluessel) or {}
+        if urteil.get("anwendbar") or "engine branch" not in str(urteil.get("grund") or ""):
+            fund(f"das Urteil ueber {schluessel} ist nicht die Schalter-Regel: {urteil}")
+
+    # 7. die Config-Schluessel der Steuerung: dieselbe Schalter-Pruefung wie bei den Engine-Zeilen,
+    # auch fuer eine Laufbahn, die die Schalter nur in anderer Form annimmt. Vollstaendig ist die
+    # Reihe gegenueber der installierten Steuerung, nicht gegen eine erfundene Liste.
+    reihe = strata_io.config_schluessel_reihe()
+    if not reihe:
+        fund("die Inventur-Reihe config_schluessel fehlt")
+    for schluessel in ("drafting", "mtp", "vram_reserve_mib"):
+        if not strata_io.config_fahnen(schluessel):
+            fund(f"config_fahnen: {schluessel} steht in keiner Inventurreihe")
+    try:
+        import extract_flags
+
+        frisch, _ = extract_flags.config_schluessel_aus_der_control()
+    except Exception as fehler:                # noqa: BLE001 - die Steuerung ist optional gelesen
+        print("  (Steuerung ungelesen:", fehler, ")")
+    else:
+        fehlend = sorted(set(frisch) - set(reihe))
+        if fehlend:
+            fund(f"die Inventurreihe fehlt gegenueber der Steuerung: {fehlend}")
+    # Eine andere Laufbahn bleibt bei ihren Zeilen: flash-next nimmt --draft und --mtp <Ordner>.
+    dicht = {"arch": "qwen3nextn", "exe": "component:strata-engine",
+             "args": ["--pack", "/x/iq3_s", "--max-context", "204800", "--kv", "int8"]}
+    if not strata_io.config_fahnen("drafting"):
+        fund("config_fahnen: drafting fehlt")
+    elif strata_io.akzeptierte_flags(dicht) and not any(
+            strata_io.fahne_nutzt(dicht, f) for f in strata_io.config_fahnen("drafting")):
+        fund("fahne_nutzt: die allgemeine Engine nimmt keinen Schalter des drafting-Schluessels")
 
     # 5. Grenzen des Zweigs: Chunk ueber 4096, ein mtp ueber 7, ein Kontext unter 256.
     grenzen = q36_config(model)
@@ -140,6 +191,18 @@ def hauptlauf(ordner: Path) -> None:
         fund(f"die Startpruefung nennt die Chunk-Grenze nicht: {meldungen}")
     if not any("--mtp" in text for text in meldungen):
         fund(f"die Startpruefung nennt die mtp-Grenze nicht: {meldungen}")
+    # Die Ordner-Angabe der Entwurfs-Schicht: derselbe Schalter, andere Form, und der q36-Zweig
+    # verwirft sie selbst (q36_engine.cu:3754-3758). Die Config laeuft, ohne dass ein Entwurf kommt.
+    ordner_lauf = q36_config(model)
+    ordner_lauf["args"] = [("rt" if x == "2" else x) for x in ordner_lauf["args"]]
+    ordnerdatei = ordner / "ornith-mtp-ordner.json"
+    ordnerdatei.write_text(json.dumps(ordner_lauf), encoding="utf-8")
+    fundstellen = [p for p in strata_io.start_check(str(ordnerdatei))["prüfung"]
+                   if p["punkt"] == "regeln" and "--mtp" in str(p.get("wert") or "")]
+    if not fundstellen:
+        fund("die Startpruefung nennt die Ordner-Form von --mtp nicht")
+    elif fundstellen[0]["befund"] != "warnung":
+        fund(f"die Ordner-Form von --mtp heisst {fundstellen[0]['befund']}, erwartet warnung")
 
     # 6. der Kontext: die K / V-Rechnung aus den GGUF-Schluesseln des Modells.
     maß = strata_io.q36_kontext_speicher(lauf)
