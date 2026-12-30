@@ -440,15 +440,30 @@ function modelCheckShow(report) {
     line.append(item);
     field.append(line);
   }
-  if ((tab.not_needed || []).length) {
+  const view_gone = (tab.not_needed || []).filter((f) => f.why === "view");
+  if (view_gone.length) {
     const line = document.createElement("div");
     line.className = "check-lines";
     const item = document.createElement("li");
     item.className = "check-hinweis";
     item.textContent = t("helper.check.tabelle_not_needed",
-                         { zahl: String((tab.not_needed || []).length) });
+                         { zahl: String(view_gone.length) });
     const value = document.createElement("code");
-    value.textContent = (tab.not_needed || []).map((f) => f.name).join(", ");
+    value.textContent = view_gone.map((f) => f.name).join(", ");
+    item.append(value);
+    line.append(item);
+    field.append(line);
+  }
+  const unread = (tab.not_needed || []).filter((f) => f.why === "not_read");
+  if (unread.length) {
+    const line = document.createElement("div");
+    line.className = "check-lines";
+    const item = document.createElement("li");
+    item.className = "check-hinweis";
+    item.textContent = t("helper.check.tabelle_not_read",
+                         { zahl: String(unread.length) });
+    const value = document.createElement("code");
+    value.textContent = unread.map((f) => f.name).join(", ");
     item.append(value);
     line.append(item);
     field.append(line);

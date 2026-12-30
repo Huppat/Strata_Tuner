@@ -1867,9 +1867,20 @@ def check_model(name: str) -> dict:
             if str(vater) not in wurzeln:            # die Familienordner daneben mitlesen:
                 orte.append(str(vater.parent))       # dort stehen mmproj und Tokenizer
         try:
+            #: which files the start files of this model name themselves (30.12.2026): a
+            #: checksum deviation of a file no start file reads is information, not a
+            #: download offer — the cut-view exemption alone left this hole open.
+            read: set[str] = set()
+            for p in (bericht.get("modell_dateien") or []):
+                try:
+                    cfg = json.loads(Path(str(p)).read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                for wert in strata_io._pfad_stellen(cfg):
+                    read.add(Path(str(wert)).name.lower())
             bericht["tabelle"] = tabelle.abgleich(
                 tabelle.laden(str(reparat["familie"])), str(reparat["modell"]),
-                list(dict.fromkeys(orte)))
+                list(dict.fromkeys(orte)), read=read or None)
         except Exception:                            # noqa: BLE001 - die Karte prüft weiter
             pass
     # A config that points to an existing but foreign main file is not a dead path: the path

@@ -287,6 +287,25 @@ def main() -> int:
         if not tabelle.laden(familie).get("as_of"):
             fund(f"{familie}: the table says no as_of")
 
+    # a file the Config never reads: a deviation is a line, not a download (30.12.2026)
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus)
+        (grund / "a.gguf").write_bytes(b"x")
+        (grund / "a.gguf.done").write_text("sha256 " + "e" * 64 + "\n")
+        (grund / "b.gguf").write_bytes(b"x")
+        (grund / "b.gguf.done").write_text("sha256 " + "b" * 64 + "\n")
+        bericht = tabelle.abgleich(DATEN, "UD-Q8_K_XL", [str(grund)], control={},
+                                   read={"b.gguf"})
+        if bericht["pruefsummen"]:
+            fund(f"a file the Config does not read offers a repair: {bericht['pruefsummen']}")
+        if [(s["name"], s["why"]) for s in bericht["not_needed"]] != [("a.gguf", "not_read")]:
+            fund(f"not_read: {bericht['not_needed']}")
+        # the same file, this time named by the Config: the repair offer comes back
+        bericht = tabelle.abgleich(DATEN, "UD-Q8_K_XL", [str(grund)], control={},
+                                   read={"a.gguf", "b.gguf"})
+        if [s["name"] for s in bericht["pruefsummen"]] != ["a.gguf"]:
+            fund(f"a read file lost its repair offer: {bericht['pruefsummen']}")
+
     print(f"Fehler: {FEHLER}")
     return FEHLER
 

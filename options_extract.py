@@ -26,6 +26,13 @@ WURZEL = Path(__file__).resolve().parent
 DATA = WURZEL / "data"
 CONTROL_ROOT = Path.home() / ".local/share/strata/components/control"
 
+#: The tuner's own policy for one option. Upstream's measured table decides which families an
+#: option touches, but the user asked (29.12.2026) to raise the KV-cache for every Qwen model,
+#: so `kv_resident_64k` is widened to all Qwen families in every extracted table. Upstream 0.1.99
+#: narrowed it to `flash-next`; the tuner keeps its own decision (see check_nach_install.py case 2).
+QWEN_FAMILIES = {"coder", "flash-next", "gyro", "nvfp4", "qwen", "qwen36", "qwen4-35b-a3b",
+                 "swift", "unsloth"}
+
 
 def active_version() -> tuple[str, Path] | None:
     """Die Fassung, die Strata gerade benutzt (active.json), sonst die neueste auf der Platte."""
@@ -75,6 +82,16 @@ def options_off_version(path: Path) -> tuple[list[dict[str, Any]], list[str]]:
     conditions = [n for n in dir(knobs) if n.startswith("COND")]
     names = sorted({str(getattr(knobs, n, "")) for n in conditions if getattr(knobs, n)})
     return entries, names
+
+
+def qwen_policy(entries: list[dict[str, Any]]) -> None:
+    """The tuner's own KV-cache policy, applied to every extracted table (see QWEN_FAMILIES).
+
+    `kv_resident_64k` is widened to all Qwen families regardless of what upstream's measured
+    table says for that one option; every other option is left exactly as upstream measured it."""
+    for entry in entries:
+        if entry.get("id") == "kv_resident_64k":
+            entry["familien"] = sorted(set(entry.get("familien") or ()) | QWEN_FAMILIES)
 
 
 def umgebungswerte(entry: dict[str, Any]) -> dict[str, Any]:
@@ -152,6 +169,7 @@ def main() -> int:
         return 1
     version, path = hit
     entries, conditions = options_off_version(path)
+    qwen_policy(entries)
     target = write(version, entries, conditions)
     print(f"Fassung {version}: {len(entries)} Optionen nach {target.relative_to(WURZEL)}")
     for entry in entries:

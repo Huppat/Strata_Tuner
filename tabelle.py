@@ -350,7 +350,8 @@ def ordner_pruefen(daten: dict[str, Any], modell: str, ordner: str) -> dict[str,
 
 
 def abgleich(daten: dict[str, Any], modell: str, ordner: list[str], *,
-             control: dict[str, list[dict[str, Any]]] | None = None) -> dict[str, Any]:
+             control: dict[str, list[dict[str, Any]]] | None = None,
+             read: set[str] | None = None) -> dict[str, Any]:
     """Soll (Tabelle) against Ist (Ordnerinhalt): which required Files are gone, which
     optional ones are gone and offered, and which File on the Platte is not the File the
     Table expects. The search finds Files by Name (the folder part of the HF-Pfad is
@@ -360,7 +361,10 @@ def abgleich(daten: dict[str, Any], modell: str, ordner: list[str], *,
     `not_needed`, `variant`, `size_note`, `pruefsummen`. Only `fehlt`, `angebote` and
     `pruefsummen` may lead to a download; the card shows the size a repair would pull.
     `control` names the known variants per File name (Strata Control's build data): the
-    Checkers pass a fake one, without it the installed Packages are read.
+    Checkers pass a fake one, without it the installed Packages are read. `read` names
+    the files the Config actually refers to (lower names); a checksum deviation of a
+    file no Config reads is information too — `None` means "not known", and then the
+    deviation stays a repair reason as before.
     A checksum that differs is a defect only when nothing knows it: measured 30.12.2026
     on this machine, the UD-Q8_K_XL shard carries `30782cc4…` where the table says
     `2a199b17…` because unsloth re-uploaded that shard on 28.12.2026 (1069 MB larger),
@@ -395,7 +399,7 @@ def abgleich(daten: dict[str, Any], modell: str, ordner: list[str], *,
         if ort is None:
             if ansicht and art in PLICHT:
                 not_needed.append({"name": name, "art": art, "grund": "fehlt",
-                                   "bytes": int(satz.get("bytes") or 0)})
+                                   "why": "view", "bytes": int(satz.get("bytes") or 0)})
                 continue
             satz_str = {"name": name, "art": art, "bytes": int(satz.get("bytes") or 0),
                         "hf": str(satz.get("hf") or ""), "tempo": art in TEMPO}
@@ -416,7 +420,14 @@ def abgleich(daten: dict[str, Any], modell: str, ordner: list[str], *,
             continue
         if soll_summe and ist_summe and soll_summe != ist_summe:
             if ansicht and art in PLICHT:
-                not_needed.append({"name": name, "art": art, "grund": "pruefumme"})
+                not_needed.append({"name": name, "art": art, "grund": "pruefumme",
+                                   "why": "view"})
+                continue
+            if read is not None and name.lower() not in read:
+                # the Config never opens this file: a deviation is worth a line, and a
+                # download would pull a file that changes nothing (30.12.2026)
+                not_needed.append({"name": name, "art": art, "grund": "pruefumme",
+                                   "why": "not_read"})
                 continue
             why = variant_reason(name, ist_summe, control=control, sources=sources,
                                  family_shas=family_pruefummen(daten, name))
