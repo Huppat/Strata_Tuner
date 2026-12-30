@@ -154,6 +154,10 @@ class Opt:
 QWEN = ("qwen",)
 QWEN3 = ("qwen3",)
 QWEN4 = ("qwen4",)
+#: der q36-Zweig der allgemeinen Engine (GGUF-Architektur `qwen35moe`, src/qwen35/q36_engine.cu).
+#: Er fährt mit derselben Engine-Datei wie Qwen3.8 flash-next, hat aber einen eigenen, schmalen
+#: Parse-Block — seine eigenen Schalter kennt nur diese Familie, alles andre bleibt bei qwen3.
+QWEN36 = ("qwen36",)
 ALL_ITEMS = ("qwen", "dsv41")
 #: NemoChonk hat eigene Schalter (strata_control/nemochonk_fit.py); die sampling-Regeln dagegen
 #: holt der Server aus serve/runconfig.py und gelten fuer jede Familie gleich.
@@ -165,7 +169,7 @@ GLIMMER = ("glimmer",)
 LING32 = ("ling32",)
 HY4 = ("hy4",)
 ALL_ITEMS_FAMILIES = ("qwen", "dsv41", "nemochonk", "inkling2", "glimmer", "ling32", "hy4")
-DETAIL_FAMILIES = frozenset(("qwen3", "qwen4", "nemochonk", "inkling2", "dsv41", "glimmer",
+DETAIL_FAMILIES = frozenset(("qwen3", "qwen4", "qwen36", "nemochonk", "inkling2", "dsv41", "glimmer",
                                             "ling32", "hy4"))
 
 ENGINE_OPTS: tuple[Opt, ...] = (
@@ -745,21 +749,37 @@ ENGINE_OPTS: tuple[Opt, ...] = (
     # Diese Schalter nennt nur der q36-Parse-Block (src/qwen35/q36_engine.cu): sie gelten für
     # qwen35moe-Dateien (Qwen3.6-35B-A3B), nicht für Qwen3.8-Flash-Next.
     Opt("--hybrid-rows", "vram", "option.hybrid_rows.text",
-        "int", "engine", min=64, max=256, default="128", answer="neutral", families=QWEN3,
+        "int", "engine", min=64, max=256, default="128", answer="neutral", families=QWEN36,
         result="option.hybrid_rows.result",
         origin="option.hybrid_rows.origin"),
     Opt("--expert-slots", "vram", "option.expert_slots.q36.text",
-        "int", "engine", min=0, default="0 = auto", answer="neutral", families=QWEN3,
+        "int", "engine", min=0, default="0 = auto", answer="neutral", families=QWEN36,
         result="option.expert_slots.q36.result",
         origin="option.expert_slots.q36.origin"),
     Opt("--expert-vram", "vram", "option.expert_vram.q36.text",
-        "number", "engine", min=0.0, answer="neutral", families=QWEN3,
+        "number", "engine", min=0.0, answer="neutral", families=QWEN36,
         result="option.expert_vram.q36.result",
         origin="option.expert_vram.q36.origin"),
     Opt("--chunk", "context", "option.chunk.q36.text",
-        "int", "engine", min=0, default="auto", answer="neutral", families=QWEN3,
+        "int", "engine", min=0, default="auto", answer="neutral", families=QWEN36,
         result="option.chunk.q36.result",
         origin="option.chunk.q36.origin"),
+    # Der Kontext ist hier die Speicherfrage: der q36-Zweig teilt K / V in FP32 auf der Karte zu
+    # (src/qwen35/q36_engine.cu:1455) und hat weder --kv noch --kv-resident. Die untere Grenze
+    # steht wörtlich in seinem Parse-Block (:3795, ctx < 256); die obere holt das Modell selbst
+    # aus seiner GGUF-Datei (qwen35moe.context_length, gemessen an Ornith 1.5 35B A3B: 262144).
+    Opt("--max-context", "context", "option.max_context.q36.text",
+        "int", "engine", min=256, max=262144, default="32768", answer="placement", families=QWEN36,
+        result="option.max_context.q36.result",
+        result_long="option.max_context.q36.result_long",
+        origin="option.max_context.q36.origin"),
+    # q36 sagt „--mtp N“ die Zahl der Entwürfe an, nicht den Ordner der Entwurfsschicht wie die
+    # allgemeine Qwen-Engine: derselbe Name, andere Bedeutung („this family's MTP is the GGUF's own
+    # block“, src/qwen35/q36_engine.cu:3751-3755; die Grenze 0..7 ebenda:3794).
+    Opt("--mtp", "draft", "option.mtp.q36.text",
+        "int", "engine", min=0, max=7, default="0", answer="neutral", families=QWEN36,
+        result="option.mtp.q36.result",
+        origin="option.mtp.q36.origin"),
 
     # -------------------------------------------------- Qwen4-35B-A3B: der Loop-Kern (q4_lite)
     Opt("--loop-adapter", "model", "option.loop_adapter.text",
@@ -1851,12 +1871,19 @@ for _o in sorted(ALL_ITEMS_OPTS, key=lambda o: not o.legacy):
     BY_NAME.setdefault((_o.name, _o.class_name), _o)
 
 
+def familien_wörter(fein: str) -> tuple[str, ...]:
+    """Die Familiennamen, die für eine feine Familie gelten — der q36-Zweig gehört zur
+    allgemeinen Engine dazu (0.1.71): seine Dateien laufen mit derselben Engine-Datei und dem
+    allgemeinen Reasoning, haben aber ihren eigenen Parse-Block."""
+    return ("qwen36", "qwen3") if fein == "qwen36" else ((fein,) if fein else ())
+
+
 def family_fits(opt_families: tuple[str, ...], family: str, model_family: str = "") -> bool:
     """Ob eine Option zur breiten und zur feinen Modellfamilie passt."""
     if not opt_families:
         return True
     if model_family:
-        return model_family in opt_families or family in opt_families
+        return any(wort in opt_families for wort in familien_wörter(model_family)) or family in opt_families
     if family == "qwen":
         # Ohne erkennbare feine Familie bleibt der generische Qwen-Eintrag maßgeblich.
         return "qwen" in opt_families
@@ -1873,9 +1900,11 @@ def option_for(name: str, class_name: str, family: str = "", model_family: str =
     if not candidates:
         return None
     if model_family:
-        for opt in sorted(candidates, key=lambda o: o.legacy):
-            if model_family in opt.families:
-                return opt
+        wörter = familien_wörter(model_family)
+        for wort in wörter:
+            for opt in sorted(candidates, key=lambda o: o.legacy):
+                if wort in opt.families:
+                    return opt
         # Wenn es familienabhängige Alternativen gibt, aber keine passt, nicht auf einen
         # anderen Dialekt ausweichen. Die eigene Engine-Familie der Config ist dabei kein
         # Ausweichen: eine qwen3-Config nimmt ihre qwen-Reihe, auch wenn derselbe Name bei

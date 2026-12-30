@@ -241,30 +241,37 @@ def heilungsregeln() -> int:
             if strata_io.heal_grenzen(daten) or daten["args"] != erlaubt:
                 fund(f"heal_grenzen: {erlaubt} wurde angerührt")
 
-        # 10. heal_chunk_kontext: --max-context muß ein Vielfaches von --chunk sein
-        # (strata-q36: bad --chunk / --max-context, 29.12.2026, Benutzer: Ornith 45012 + 8192).
-        # Der Kontext rückt abwärts auf das nächste Vielfache — in args, user_args und beiden
-        # Schnappschüssen.
-        daten = {"args": ["--max-context", "45012", "--chunk", "8192"],
-                 "user_args": ["--max-context", "45012"],
-                 "args_written": ["--max-context", "45012"]}
-        meld = strata_io.heal_chunk_kontext(daten)
-        if " ".join(daten["args"]) != "--max-context 40960 --chunk 8192":
-            fund(f"heal_chunk_kontext: args: {daten['args']}")
-        if daten["user_args"] != ["--max-context", "40960"] or \
-                daten["args_written"] != ["--max-context", "40960"]:
-            fund(f"heal_chunk_kontext: user_args/Schnappschuß: {daten['user_args']} "
-                 f"{daten['args_written']}")
+        # 10. heal_chunk_kontext: die Zahlengrenzen des q36-Zweigs (src/qwen35/q36_engine.cu:3794
+        # und :3795). Ein Chunk über 4096 und ein --mtp über 7 brechen den Start mit Exit-Code 2 —
+        # die Heilung rückt in args, user_args und beiden Schnappschüssen auf den erlaubten Wert.
+        # Eine Regel für ein Vielfaches des Chunks gibt es nicht: die Quelle nennt sie nicht, und
+        # ein Kontext, der nicht aufs Chunk-Maß paßt, läuft beim Start durch (2.1.2027).
+        q36 = {"arch": "qwen35moe",
+               "args": ["--max-context", "45012", "--chunk", "8192", "--mtp", "12"],
+               "user_args": ["--chunk", "8192", "--mtp", "12"],
+               "args_written": ["--chunk", "8192", "--mtp", "12"]}
+        meld = strata_io.heal_chunk_kontext(q36)
+        if " ".join(q36["args"]) != "--max-context 45012 --chunk 4096 --mtp 7":
+            fund(f"heal_chunk_kontext: args: {q36['args']}")
+        if q36["user_args"] != ["--chunk", "4096", "--mtp", "7"] or \
+                q36["args_written"] != ["--chunk", "4096", "--mtp", "7"]:
+            fund(f"heal_chunk_kontext: user_args/Schnappschuß: {q36['user_args']} "
+                 f"{q36['args_written']}")
         if not meld:
             fund("heal_chunk_kontext: Meldung fehlt")
-        # Erlaubt bleibt unangerührt: Vielfaches, Chunk 0, Chunk über dem Kontext, kein Chunk.
-        for unveraendert in (["--max-context", "45056", "--chunk", "4096"],   # Vielfaches
-                             ["--max-context", "45012", "--chunk", "0"],      # Chunk 0
-                             ["--max-context", "4096", "--chunk", "8192"],    # Chunk > Kontext
-                             ["--max-context", "45012"]):                     # kein Chunk
-            daten = {"args": list(unveraendert)}
+        # Ein Kontext, der nicht zum Chunk paßt, bleibt stehen: 45012 zur 4096 sind erlaubt.
+        for unveraendert in (["--max-context", "45012", "--chunk", "4096"],   # kein Vielfaches
+                             ["--max-context", "45012", "--chunk", "0"],      # Chunk 0 = auto
+                             ["--max-context", "4096", "--chunk", "2048"],    # Chunk über dem Kontext
+                             ["--max-context", "45012"],                      # kein Chunk
+                             ["--mtp", "7"]):                                 # 7 sind erlaubt
+            daten = {"arch": "qwen35moe", "args": list(unveraendert)}
             if strata_io.heal_chunk_kontext(daten) or daten["args"] != unveraendert:
                 fund(f"heal_chunk_kontext: {unveraendert} wurde angerührt")
+        # Eine andere Engine bleibt unangetastet: die Grenze gilt nur im q36-Zweig (qwen35moe).
+        daten = {"args": ["--max-context", "45012", "--chunk", "8192"]}
+        if strata_io.heal_chunk_kontext(daten) or daten["args"] != ["--max-context", "45012", "--chunk", "8192"]:
+            fund(f"heal_chunk_kontext: fremde Engine wurde angerührt: {daten['args']}")
 
     print(f"Fehler: {FEHLER}")
     return FEHLER

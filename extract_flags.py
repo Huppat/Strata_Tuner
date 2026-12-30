@@ -392,6 +392,27 @@ def source_doc(path: Path, flag: str) -> str:
     return ""
 
 
+def source_umgebung(path: Path) -> list[dict]:
+    """Die Umgebungsvariaten, die diese Engine-Quelldatei selbst liest, mit der Zeile, die sie
+    nennt. Gelesen werden `getenv("…")` und `std::getenv("…")`; gesetzt wird nichts."""
+    if not path.is_file():
+        return []
+    funde: dict[str, dict] = {}
+    for lauf, zeile in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        for name in re.findall(r"(?:std::)?getenv\(\"([A-Z][A-Z0-9_]*)\"", zeile):
+            eintrag = funde.setdefault(name, {"name": name, "zeilen": [], "quelle": ""})
+            eintrag["zeilen"].append(lauf)
+            if not eintrag["quelle"]:
+                text = zeile.strip()
+                eintrag["quelle"] = text[:160]
+        for name in re.findall(r"(?:std::)?setenv\(\"([A-Z][A-Z0-9_]*)\"", zeile):
+            eintrag = funde.setdefault(name, {"name": name, "zeilen": [], "quelle": ""})
+            eintrag["zeilen"].append(lauf)
+            if not eintrag["quelle"]:
+                eintrag["quelle"] = zeile.strip()[:160]
+    return [funde[name] for name in sorted(funde)]
+
+
 def main() -> int:
     src = next((p for p in SOURCE_CANDIDATES if (p / "src/program/generate.cpp").is_file()), None)
     qwen_src = src / "src/program/generate.cpp" if src else None
@@ -444,6 +465,13 @@ def main() -> int:
             doc = source_doc(path, flag)
             if doc:
                 entry.setdefault("source_doc", doc)
+
+    # Die Umgebungsvariaten, die der q36-Zweig selbst liest: eine eigene Liste, damit die
+    # Schalter der Engine und die Variaten ihrer Laufbahn getrennt bleiben (usage.check gateert
+    # die Umgebungszeilen des Katalogs dagegen). q36_engine.cu liest nur STRATA_Q36_* und drei
+    # gemeinsame Variaten — die Umgebungszeile der allgemeinen Qwen-Engine tut dort nichts.
+    if q36_src and q36_src.is_file():
+        inventur["q36_umgebung"] = source_umgebung(q36_src)
 
     for familie in FAMILIES_SOURCES:
         eintraege, version = switch_from_the_control(familie)

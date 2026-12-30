@@ -21,6 +21,7 @@ import re
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -1602,6 +1603,11 @@ def model_family(data: dict[str, Any], exe: str = "", path: str = "") -> str:
     Nur wenn die Config keine Startdatei nennt, hilft die Namenssuche weiter.
     """
     exe = str(exe or data.get("exe") or "")
+    # Die Architektur der Datei entscheidet zuerst: `qwen35moe` läuft im q36-Zweig der allgemeinen
+    # Engine (src/qwen35/q36_engine.cu) und hat dort einen eigenen, schmalen Parse-Block — die
+    # Startdatei `component:strata-engine` wäre dagegen zu allgemein (0.1.71).
+    if str((data or {}).get("arch") or "").strip().casefold() == "qwen35moe":
+        return "qwen36"
     template = catalog.template_for(exe)
     if template is not None:
         return template.model_family
@@ -1662,7 +1668,7 @@ def engine_info(data: dict[str, Any]) -> dict[str, Any]:
         family = "inkling2"
     elif fine in ("nemochonk", "dsv41", "glimmer", "ling32", "hy4"):
         family = fine
-    elif fine in ("qwen3", "qwen4"):
+    elif fine in ("qwen3", "qwen4", "qwen36"):
         family = "qwen"
     args = arguments(data)
     return {"pfad": path, "version": version, "backend": backend, "familie": family,
@@ -1718,22 +1724,106 @@ def flags_of_engine(path: str) -> frozenset[str]:
                 off_help |= set(re.findall(r"--[a-z][a-z0-9-]*", text))
         except (OSError, subprocess.SubprocessError):
             off_help = set()
-    inventur = Path(__file__).resolve().parent / "data" / "inventur.json"
-    extra: set[str] = set()
-    if inventur.is_file():
-        try:
-            data = json.loads(inventur.read_text(encoding="utf-8"))
-            for art, entries in data.items():
-                if art == "engines" or not isinstance(entries, dict):
-                    continue
-                for flag, e in entries.items():
-                    if e.get("accepted_by_source") and not e.get("not_taken"):
-                        extra.add(flag)
-        except (OSError, ValueError):
-            extra = set()
+    extra = inventur_flags(inventur_reihe(path))
     ergebnis = frozenset(off_help | extra) if (off_help | extra) else frozenset()
     _FLAG_KENNTNIS[merke] = (time.time(), ergebnis)
     return ergebnis
+
+
+_INVENTUR: dict[str, Any] | None = None
+
+
+def inventur() -> dict[str, Any]:
+    """Die Inventur aus dem Quelltext (data/inventur.json): eine Reihe pro Engine, dazu die
+    Liste der gelesenen Engine-Hilfetexte. None, wenn die Datei fehlt."""
+    global _INVENTUR
+    if _INVENTUR is None:
+        pfad = Path(__file__).resolve().parent / "data" / "inventur.json"
+        try:
+            gel = json.loads(pfad.read_text(encoding="utf-8"))
+            _INVENTUR = gel if isinstance(gel, dict) else {}
+        except (OSError, ValueError):
+            _INVENTUR = {}
+    return _INVENTUR
+
+
+def inventur_reihe(path: str) -> str:
+    """Der Name der Inventur-Reihe, die zu diesem Engine-Pfad gehört ('', wenn keine passt).
+
+    Die `engines`-Liste der Inventur nennt Pfad, Bau und Familie jeder Engine, deren Hilfetext
+    gelesen ist; die Familie sagt, welche Quelle die Schalter beschreibt: „“ ist die allgemeine
+    Engine (ihre Reihe heißt „qwen“), eine Form-Engine heißt nach ihrer Form. Hilft die Liste
+    nicht, nimmt der Pfad selbst die Form-Engine beim Ordner `shapes/<name>`.
+
+    Bis 0.1.70 wurden alle Reihen zusammen genommen: damit kannte jede Engine die Schalter jeder
+    andern, und die Optionsseite einer q36-Datei zeigte die MoE-Schalter der allgemeinen Engine,
+    die der q36-Zweig beim Start selbst verwirft („ignoring … not an option of this engine“)."""
+    data = inventur()
+    wenn = str(path or "")
+    if not wenn:
+        return ""
+    eigen = str(Path(wenn).expanduser())
+    for eintrag in data.get("engines") or ():
+        if not isinstance(eintrag, dict):
+            continue
+        genannt = str(eintrag.get("path") or "")
+        if not genannt:
+            continue
+        fremd = str(Path(genannt).expanduser())
+        genau = fremd == eigen
+        # dieselbe Bauart in einer andern Fassung:components/…/<bau>/<name>
+        gleich = (Path(fremd).name == Path(eigen).name
+                  and bool(str(eintrag.get("build") or "")) and str(eintrag["build"]) in eigen)
+        if genau or gleich:
+            return str(eintrag.get("family") or "") or "qwen"
+    for teil in eigen.replace("\\", "/").split("/"):        # components/shapes/<form>/engine/…
+        if teil in data and isinstance(data[teil], dict):
+            return teil
+    return ""
+
+
+def inventur_flags(reihe: str) -> frozenset[str]:
+    """Die Schalter einer Inventur-Reihe, die die Quelle annimmt (ohne die verworfenen)."""
+    entries = inventur().get(reihe or "")
+    if not isinstance(entries, dict):
+        return frozenset()
+    return frozenset(flag for flag, e in entries.items()
+                     if isinstance(e, dict) and e.get("accepted_by_source") and not e.get("not_taken"))
+
+
+def q36_flags() -> frozenset[str]:
+    """Die Schalter des q36-Zweigs, so wie sein Parse-Block sie nennt ( Inventur-Reihe „q36“)."""
+    return inventur_flags("q36")
+
+
+def akzeptierte_flags(data: dict[str, Any]) -> frozenset[str]:
+    """Die Schalter, die dieser Configs Engine-Zweig annimmt — nicht die der Datei nach ihrem
+    Namen, sondern nach dem Zweig, den sie beim Start tatsächlich spricht.
+
+    Der q36-Zweig (Architektur `qwen35moe`, siehe `q36_pfad`) hat einen eigenen, schmalen
+    Parse-Block in `src/qwen35/q36_engine.cu`; er läuft mit derselben Engine-Datei wie die
+    allgemeine Qwen-Engine, nimmt aber ganz andere Schalter. Alles andre nach der Engine-Datei."""
+    if q36_pfad(data):
+        kenn = q36_flags()
+        if kenn:
+            return kenn
+    info = engine_info(data or {})
+    return flags_of_engine(str(info.get("pfad") or ""))
+
+
+def akzeptierte_umgebung(data: dict[str, Any]) -> frozenset[str]:
+    """Die Umgebungsvariaten, die dieser Engine-Zweig liest — eine leere Menge, wenn die Quelle
+    das nicht hergibt und die Optionen deshalb nicht gegengehalten werden können.
+
+    Nur der q36-Zweig gibt das her (seine Inventur-Reihe `q36_umgebung`, gelesen aus
+    `src/qwen35/q36_engine.cu`): er liest ausschließlich `STRATA_Q36_*` und drei gemeinsame
+    Variaten, die 11 Umgebungszeilen der allgemeinen Qwen-Engine tun dort nichts."""
+    if not q36_pfad(data):
+        return frozenset()
+    gelesen = inventur().get("q36_umgebung")
+    if not isinstance(gelesen, list):
+        return frozenset()
+    return frozenset(str(e.get("name")) for e in gelesen if isinstance(e, dict) and e.get("name"))
 
 
 # ------------------------------------------------------------------- Startbarkeits-Prüfung
@@ -1876,23 +1966,131 @@ def q36_pfad(data: dict[str, Any]) -> bool:
     return str((data or {}).get("arch") or "").strip().casefold() == "qwen35moe"
 
 
-def heal_chunk_kontext(data: dict[str, Any]) -> list[str]:
-    """Zwei Regeln des q36-Zweigs (`src/qwen35/q36_engine.cu:3795`), die sonst mit
-    „bad --chunk / --max-context" und Exit-Code 2 abbrechen:
+def gguf_kopf(pfad: str, schlüssel: tuple[str, ...]) -> dict[str, Any]:
+    """Ein paar Zahlen aus dem GGUF-Kopf, ohne die Tensorliste zu lesen.
 
-    - `--chunk` über 4096 (und ein `--max-context` unter 256) lehnt q36 ab — der q36-Zweig nimmt
-      nur einen Chunk bis 4096. Ein zu großer Chunk wird auf 4096 gesetzt.
-    - `--max-context` muss ein Vielfaches von `--chunk` sein; sonst abwärts auf das nächste
-      Chunk-Vielfache gesetzt (29.12.2026, Benutzer: die Ornith-Config mit 8192/45012).
+    Nur Zahlen (und Zahlenfelder) werden geholt; Texte und Felder bleiben leer. Eine nicht lesbare
+    Datei gibt eine leere Menge. Gelesen wird bis zum ersten unbekannten Schalter, nicht der ganze
+    Kopf — der GGUF-Kopf vor der Tensorliste ist klein (Ornith 1.5 35B: 49 Paare, 29,2 GB Datei)."""
+    ergebnis: dict[str, Any] = {}
+    gewollt = set(schlüssel)
+    try:
+        with open(pfad, "rb") as datei:
+            if datei.read(4) != b"GGUF":
+                return {}
+            version = struct.unpack("<I", datei.read(4)[0:4])[0]
+
+            def text() -> str:
+                laenge = struct.unpack("<Q" if version >= 3 else "<I", datei.read(8 if version >= 3 else 4))[0]
+                if laenge > 1_000_000:                   # ein gelesener Quatsch darf kein Speicher holen
+                    raise ValueError(f"zu lange Zeichenkette im GGUF-Kopf: {laenge}")
+                return datei.read(laenge).decode("utf-8", "replace")
+
+            datei.read(8 if version >= 3 else 4)           # nur die Tensoranzahl; die Paaranzahl folgt
+            paare = struct.unpack("<Q" if version >= 3 else "<I", datei.read(8 if version >= 3 else 4))[0]
+            form = {0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f",
+                    7: "<?", 9: "<Q", 10: "<d"}
+            groesse = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 9: 8, 10: 8}
+            for _ in range(paare):
+                schluessel = text()
+                art = struct.unpack("<I", datei.read(4))[0]
+                if art == 8:                                   # Zeichenkette
+                    wert: Any = text()
+                elif art == 9:                                 # Feld: Art, Anzahl, Werte
+                    unter = struct.unpack("<I", datei.read(4))[0]
+                    anzahl = struct.unpack("<Q", datei.read(8))[0]
+                    if schluessel in gewollt and unter in form:
+                        wert = list(struct.unpack(form[unter] * anzahl,
+                                                  datei.read(groesse[unter] * anzahl)))
+                    elif unter == 8:
+                        wert = [text() for _ in range(anzahl)]
+                    else:
+                        datei.read(groesse.get(unter, 0) * anzahl)
+                        wert = None
+                elif art in form:
+                    wert = struct.unpack(form[art], datei.read(groesse[art]))[0]
+                else:
+                    break
+                if schluessel in gewollt and wert is not None:
+                    ergebnis[schluessel] = wert
+            return ergebnis
+    except (OSError, ValueError, struct.error):
+        return ergebnis
+
+
+def q36_kontext_speicher(data: dict[str, Any]) -> dict[str, Any] | None:
+    """Was der eingestellte Kontext eines q36-Laufs an Grafikspeicher will, so wie der q36-Zweig
+    ihn zuteilt — oder None, wenn das Modell nicht zu lesen ist.
+
+    Der q36-Zweig teilt den K/V-Speicher in FP32 zu (`src/qwen35/q36_engine.cu:1455`):
+    `n_head_kv * head_dim * 2 * 4` Bytes je Schicht und Zelle, für die vollen
+    Aufmerkschichten (eine von je `full_attention_interval`) und den MTP-Baustein dazu. Dazu
+    holt sich der Prompt-Pfad fp16-Abschriften je Zelle (:3830 `kv_shared = 5120`). q36 kennt
+    keinen halbierten K/V-Speicher (`--kv`) und kein Nachladen in den Arbeitsspeicher
+    (`--kv-resident`): was hier steht, muss auf die Karte.
+
+    Die Schlüssel kommen aus dem GGUF selbst (Ornith 1.5 35B A3B Q6_K auf diesem Rechner:
+    41 Schichten, volle Aufmerkschicht jede vierte, zwei KV-Köpfe zu 256, ein MTP-Baustein,
+    262144 Zellen trainiert)."""
+    modell = ""
+    werte = arguments(data)
+    for schluessel in ("--native", "--model", "--pack"):
+        text = str(werte.get(schluessel) or "").split()
+        if text and Path(text[0]).is_file():
+            modell = text[0]
+            break
+    if not modell:
+        return None
+    arch = str((data or {}).get("arch") or "").strip().casefold()
+    maß = gguf_kopf(modell, (f"{arch}.block_count", f"{arch}.attention.head_count_kv",
+                             f"{arch}.attention.key_length", f"{arch}.full_attention_interval",
+                             f"{arch}.nextn_predict_layers", f"{arch}.context_length",
+                             f"{arch}.attention.value_length"))
+    schichten = maß.get(f"{arch}.block_count")
+    köpfe = maß.get(f"{arch}.attention.head_count_kv")
+    maße = maß.get(f"{arch}.attention.key_length") or maß.get(f"{arch}.attention.value_length")
+    if not (isinstance(schichten, int) and isinstance(köpfe, int) and isinstance(maße, int)):
+        return None
+    interval = maß.get(f"{arch}.full_attention_interval") or 1
+    volle = sum(1 for laufbahn in range(schichten) if (laufbahn + 1) % int(interval or 1) == 0)
+    volle = volle + int(maß.get(f"{arch}.nextn_predict_layers") or 0)
+    je_zelle = int(köpfe) * int(maße) * 2 * 4 * volle + 5120
+    zellen = _arg_zahl(werte, "--max-context", "--ctx")
+    räume = int(werte.get("--batch") or werte.get("--slots") or 0) or 1
+    return {"je_zelle": je_zelle, "zellen": zellen, "schichten": volle,
+            "trainiert": int(maß.get(f"{arch}.context_length") or 0),
+            "sessions": räume, "bytes": je_zelle * zellen * räume, "datei": modell}
+
+
+def _arg_zahl(args: dict[str, str], *flags: str) -> int:
+    """Die erste Zahl dieser Schalter (0, wenn keiner gesetzt ist oder er kein Zahlwort trägt —
+    `auto` und `auto:32768` rechnet die Engine selbst aus)."""
+    for flag in flags:
+        wort = str(args.get(flag) or "").split()
+        if not wort:
+            continue
+        try:
+            return int(number_value(wort[0]))
+        except (TypeError, ValueError):
+            return 0
+    return 0
+
+
+def heal_chunk_kontext(data: dict[str, Any]) -> list[str]:
+    """Die Zahlengrenzen des q36-Zweigs, die sonst mit „bad --chunk / --max-context" und
+    Exit-Code 2 abbrechen (src/qwen35/q36_engine.cu:3794-3795):
+
+    - `--chunk` (bei q36 auch `--prefill`) nimmt nur Werte bis 4096; ein größerer Chunk wird
+      auf 4096 gesetzt.
+    - `--mtp` nimmt 0 bis 7 Entwürfe; ein größerer Wert rückt auf 7.
 
     Die Werte bleiben in allen Arg-Listen konsistent (wie bei `heal_grenzen`), damit Control den
-    Schnappschuss nicht als Handänderung liest. Die q36-Grenze gilt nur im q36-Zweig (arch
-    qwen35moe); die Vielfachen-Regel für alle Engines."""
+    Schnappschuss nicht als Handänderung liest. Die Grenzen gelten nur im q36-Zweig (Architektur
+    qwen35moe); jede andere Engine bleibt unangetastet. Eine Regel für ein Vielfaches des Chunks
+    gibt es nicht: die Quelle nennt sie nicht, und ein Kontext, der nicht auf den Chunk passt,
+    läuft beim Start durch (2.1.2027 mit 40960 und 8192/45012)."""
     werte = arguments(data)
-    try:
-        schachtel = int(number_value(str(werte.get("--chunk") or "").split()[0]))
-        grenze = int(number_value(str(werte.get("--max-context") or "").split()[0]))
-    except (IndexError, TypeError, ValueError):
+    if not q36_pfad(data):
         return []
     meldungen: list[str] = []
 
@@ -1910,16 +2108,16 @@ def heal_chunk_kontext(data: dict[str, Any]) -> list[str]:
             if neu_flach != [str(t) for t in liste]:
                 data[schluessel] = neu_flach
 
-    if q36_pfad(data) and schachtel > 4096:
-        setze("--chunk", "4096")
-        meldungen.append(f"--chunk: {schachtel} über der q36-Grenze (src/qwen35/q36_engine.cu:3795) "
-                         f"— auf 4096 gesetzt")
-        schachtel = 4096
-    if 0 < schachtel < grenze and grenze % schachtel != 0:
-        neu = str((grenze // schachtel) * schachtel)
-        setze("--max-context", neu)
-        meldungen.append(f"--max-context: {grenze} ist kein Vielfaches von --chunk {schachtel} — "
-                         f"auf {neu} gesetzt (strata-q36: bad --chunk / --max-context)")
+    schachtel = _arg_zahl(werte, "--chunk", "--prefill")
+    if schachtel > 4096:
+        setze("--chunk" if "--chunk" in werte else "--prefill", "4096")
+        meldungen.append(f"der q36-Chunk {schachtel} steht über der Grenze "
+                         f"(src/qwen35/q36_engine.cu:3795: chunk > 4096) — auf 4096 gesetzt")
+    entwurf = _arg_zahl(werte, "--mtp")
+    if entwurf > 7:
+        setze("--mtp", "7")
+        meldungen.append(f"--mtp {entwurf} nimmt der q36-Zweig nicht "
+                         f"(src/qwen35/q36_engine.cu:3794: --mtp takes 0 .. 7 drafts) — auf 7 gesetzt")
     return meldungen
 
 
@@ -2339,8 +2537,8 @@ def start_check(path: str, *, suche: dict[str, Any] | None = None,
                 punkt("vision", "ok", language.t("helper.check.path_here",
                                                  values={"flag": grund}), wert)
 
-    # 5. Flags, die diese Engine nicht annimmt, und Flag-Kombinationen, die sie ablehnt
-    annimmt = flags_of_engine(engine) if engine else frozenset()
+    # 5. Flags, die dieser Engine-Zweig nicht annimmt, und Flag-Kombinationen, die er ablehnt
+    annimmt = akzeptierte_flags(data) or (flags_of_engine(engine) if engine else frozenset())
     for flag in sorted(args):
         if annimmt and flag.startswith("--") and flag not in annimmt:
             punkt("flags", "warnung", language.t("helper.check.flag_unknown",
@@ -2373,25 +2571,29 @@ def start_check(path: str, *, suche: dict[str, Any] | None = None,
             if mit and str(args.get(str(mit[0])) or "") == str(mit[1]):
                 continue
             punkt("regeln", "fehler", grenze["text"], grenze["quelle"])
-    # --max-context muss ein Vielfaches von --chunk sein: strata-q36 bricht sonst mit
-    # „bad --chunk / --max-context" ab (Exit-Code 2). Die Heilung (heal_chunk_kontext) richtet
-    # es; diese Prüfung meldet es, falls ein Wert doch einmal schief gesetzt wurde.
-    if "--chunk" in args and "--max-context" in args:
-        try:
-            schachtel = int(number_value(str(args["--chunk"]).split()[0]))
-            grenze = int(number_value(str(args["--max-context"]).split()[0]))
-        except (IndexError, TypeError, ValueError):
-            schachtel = grenze = 0
-        if schachtel > 0 and grenze > 0 and grenze % schachtel != 0:
-            punkt("regeln", "fehler", language.t("helper.check.chunk_kontext",
-                  values={"chunk": str(schachtel), "kontext": str(grenze)}),
-                  "strata-q36: bad --chunk / --max-context (engine 0.1.97)")
-        if q36_pfad(data) and schachtel > 4096:
-            # Strata-Q36 (src/qwen35/q36_engine.cu:3795) verwirft einen Chunk ueber 4096 — der
-            # Start bricht mit "bad --chunk / --max-context" ab. heal_chunk_kontext setzt auf 4096.
+    # Die Grenzen des q36-Zweigs, Wort für Wort aus seinem Parse-Block: `chunk < 0 || chunk >
+    # 4096 || ctx < 256` bricht mit „bad --chunk / --max-context“ ab (Exit-Code 2), und
+    # „--mtp takes 0 .. 7 drafts“ (src/qwen35/q36_engine.cu:3794-3795). `--prefill` ist dort
+    # dasselbe Schalterwort wie `--chunk`. Eine Regel, dass der Kontext ein Vielfaches des
+    # Chunks sein muss, nennt die Quelle nicht: der letzte Teil eines Prompts wird auch so in
+    # einem kleineren Stück gelesen (q36_engine.cu::process), und ein Kontext, der es nicht
+    # trifft, läuft beim Start durch (2.1.2027: 40960 und 8192/45012 scheitern nur am Chunk).
+    if q36_pfad(data):
+        schachtel = _arg_zahl(args, "--chunk", "--prefill")
+        grenze = _arg_zahl(args, "--max-context", "--ctx")
+        entwurf = _arg_zahl(args, "--mtp")
+        if schachtel and schachtel > 4096:
             punkt("regeln", "fehler", language.t("helper.check.q36_chunk_grenze",
                   values={"chunk": str(schachtel)}),
                   "src/qwen35/q36_engine.cu:3795: chunk < 0 || chunk > 4096")
+        if grenze and grenze < 256:
+            punkt("regeln", "fehler", language.t("helper.check.q36_kontext_grenze",
+                  values={"kontext": str(grenze)}),
+                  "src/qwen35/q36_engine.cu:3795: ctx < 256")
+        if entwurf and not 1 <= entwurf <= 7:
+            punkt("regeln", "fehler", language.t("helper.check.q36_mtp_grenze",
+                  values={"mtp": str(entwurf)}),
+                  "src/qwen35/q36_engine.cu:3794: --mtp takes 0 .. 7 drafts")
     for doppel in _flag_dopplungen(data):
         punkt("regeln", "warnung", language.t("helper.check.flag_twice"), doppel)
 
@@ -2436,6 +2638,28 @@ def start_check(path: str, *, suche: dict[str, Any] | None = None,
         punkt("speicher", "hinweis",
               language.t("helper.check.card_free",
                          values={"frei": speicher["karte_frei_bytes"]}), "")
+    # Der q36-Zweig hält den K/V-Speicher in FP32 auf der Karte und hat keinen Schalter, ihn zu
+    # halbieren oder in den Arbeitsspeicher zu legen. Was hier steht, ist die Zuweisungsformel der
+    # Quelle (src/qwen35/q36_engine.cu:1455, :3830) mit den GGUF-Schlüsseln des Modells gerechnet.
+    if q36_pfad(data):
+        kv = q36_kontext_speicher(data)
+        if kv and kv.get("zellen") and kv.get("bytes"):
+            zellen = str(kv["zellen"])
+            bedarf = f"{kv['bytes'] / 2**30:.1f} GiB"
+            quelle = "src/qwen35/q36_engine.cu:1455, :3830 (K / V in fp32, kv_shared)"
+            if kv.get("trainiert") and kv["zellen"] > kv["trainiert"]:
+                punkt("speicher", "warnung", language.t("helper.check.q36_geige", values={
+                    "zellen": zellen, "trainiert": str(kv["trainiert"])}),
+                      "src/qwen35/q36_engine.cu:3743 (--max-context; no rope scaling in this branch)")
+            if speicher.get("karte_gesamt_bytes") and kv["bytes"] > speicher["karte_gesamt_bytes"]:
+                punkt("speicher", "warnung", language.t("helper.check.q36_kv_passt", values={
+                    "zellen": zellen, "bedarf": bedarf,
+                    "karte": f"{speicher['karte_gesamt_bytes'] / 2**30:.1f} GiB"}), quelle)
+            else:
+                punkt("speicher", "hinweis", language.t("helper.check.q36_kv_groesse", values={
+                    "zellen": zellen, "bedarf": bedarf, "je_zelle": f"{kv['je_zelle'] / 1024:.0f} KiB",
+                    "schichten": str(kv["schichten"]),
+                    "trainiert": str(kv.get("trainiert") or "")}), quelle)
 
     fehler = [f for f in funde if f["befund"] == "fehler"]
     warnungen = [f for f in funde if f["befund"] == "warnung"]

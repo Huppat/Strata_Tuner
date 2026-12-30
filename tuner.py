@@ -46,7 +46,7 @@ UI = WURZEL / "ui"
 
 # Die Fassung des Helfers: dieselbe Zahl wie das Git-Stichwort („v0.1.4"). Sie erscheint im Fuß der
 # Seiten und im `/api/helper`, damit eine Person ohne Terminal sehen kann, welche Fassung läuft.
-FASSUNG = "0.1.70"
+FASSUNG = "0.1.71"
 
 #: Nach dem Update schaut der Tuner so lange nach Stratas eigenem Neustart, bevor er selbst
 #: startet (Sekunden). Prüfer setzen die Werte auf 0, um ohne echte Wartezeit zu testen.
@@ -1232,15 +1232,36 @@ def options_for(path: str) -> dict:
                         backend=info["backend"], cards=_cards(data),
                         engine_path=info["pfad"], engine_version=info["version"],
                         vision_program=info["vision_programm"],
-                        flags_of_engine=strata_io.flags_of_engine(info["pfad"]),
+                        flags_of_engine=strata_io.akzeptierte_flags(data),
+                        umgebung_of_engine=strata_io.akzeptierte_umgebung(data),
                         args=info["args"], env=info["env"], konfig=data)
-    lines = []
+    zeilen: list[tuple] = []
     for opt in catalog.ALL_ITEMS_OPTS:
         # Auch pro Anfrage einstellbare Werte werden mit ihrer eigenen Familie und Werteliste
         # angezeigt; nur das direkte Schreiben in die Config bleibt für diese Klasse gesperrt.
         verdict = check(opt, environment)
         current = _current_value(opt, data, info)
-        lines.append({"opt": opt.to_dict(), "urteil": verdict.to_dict(), "aktuell": current})
+        zeilen.append((opt, verdict, current))
+    # Zwei Zeilen für dieselbe Flag sind eine Doppeleinladung: der Katalog hat den Schalter pro
+    # Familie, und eine Config mit feiner Familie kennt denselben Namen doppelt (q36 und die
+    # allgemeine Qwen-Engine sagen beide „--max-context“ und beide „--mtp“, nur mit anderer
+    # Bedeutung: 0.1.71 fand die q36-Seite zwei --mtp-Zeilen, einer mit einem Pfad als Werteliste).
+    # Die konkrete Familie gewinnt — dieselbe Regel, die catalog.option_for beim Anwenden und im
+    # Messlauf benutzt. Eine Zeile, die diese Prüfung nicht besteht, fällt nie für eine andere weg.
+    je_name: dict[tuple[str, str], list[int]] = {}
+    for lauf, (opt, urteil, _) in enumerate(zeilen):
+        if opt.class_name != "anfrage" and urteil.applicable:
+            je_name.setdefault((opt.name, opt.class_name), []).append(lauf)
+    verwerfen: set[int] = set()
+    for (name, klasse), laufbahnen in je_name.items():
+        if len(laufbahnen) < 2:
+            continue
+        beste = catalog.option_for(name, klasse, info["familie"], info.get("modellfamilie", ""))
+        siegreich = [lauf for lauf in laufbahnen if zeilen[lauf][0] is beste]
+        if len(laufbahnen) > 1 and siegreich:
+            verwerfen.update(lauf for lauf in laufbahnen if lauf != siegreich[0])
+    lines = [{"opt": opt.to_dict(), "urteil": urteil.to_dict(), "aktuell": wert}
+             for lauf, (opt, urteil, wert) in enumerate(zeilen) if lauf not in verwerfen]
     # Messlauf und Korb führen Werte beim Anfrage-Schlüssel: Was als „sampling.top_p" in die
     # Config schreibt und was „top_p" in die Messanfrage setzt, misst dieselbe Einstellung
     # (sweep.py::_request_extra stellt beide auf denselben Schlüssel), und Reasoning steht mit

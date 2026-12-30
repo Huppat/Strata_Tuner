@@ -38,6 +38,9 @@ class Environment:
     engine_version: str = ""
     vision_program: bool = False
     flags_of_engine: frozenset[str] = frozenset()
+    #: die Umgebungsvariaten, die dieser Engine-Zweig liest — leer heißt: nicht bekannt, also
+    #: wird keine Umgebungszeile gegengehalten (Stand 0.1.71: nur der q36-Zweig gibt das her)
+    umgebung_of_engine: frozenset[str] = frozenset()
     args: dict[str, str] = field(default_factory=dict)      # --flag -> Wert ("" bei Boolean)
     env: dict[str, str] = field(default_factory=dict)
     konfig: dict[str, Any] = field(default_factory=dict)
@@ -191,6 +194,13 @@ def check(opt: Opt, u: Environment, *, action: str = "") -> Verdict:
             opt.name not in u.flags_of_engine:
         return Verdict(False, "apply.flag_unknown", unknown=True,
                       values={"version": f" {u.engine_version}" if u.engine_version else ""})
+
+    # Eine Umgebungszeile, deren Varinat dieser Engine-Zweig nie liest, schreibt ins Leere: der
+    # q36-Zweig kennt nur STRATA_Q36_* und drei gemeinsame Variaten (gelesen aus
+    # src/qwen35/q36_engine.cu), die Umgebungszeilen der allgemeinen Qwen-Engine gehen ihn nichts
+    # an. Gehalten wird nur, wo die Quelle die Menge hergibt — sonst bleibt es beim Familienurteil.
+    if opt.name.isupper() and u.umgebung_of_engine and opt.name not in u.umgebung_of_engine:
+        return Verdict(False, "apply.env_unknown", unknown=True)
 
     if opt.backends and u.backend and u.backend not in opt.backends:
         return Verdict(False, "apply.cards_wrong",

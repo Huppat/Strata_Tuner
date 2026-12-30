@@ -74,7 +74,7 @@ def family_of_config(data: dict[str, Any]) -> str:
     Stratas Tabelle kennt die Formen nicht: für sie springt auto_tune.extra_option ein.
     """
     fine = strata_io.model_family(data)
-    if fine in ("qwen4", "inkling2", "nemochonk", "dsv41", "glimmer", "ling32", "hy4"):
+    if fine in ("qwen4", "inkling2", "nemochonk", "dsv41", "glimmer", "ling32", "hy4", "qwen36"):
         return fine
     texte = " ".join(str(data.get(field) or "") for field in
                      ("model_name", "model", "exe", "pack", "profil", "arch")).lower()
@@ -271,11 +271,24 @@ def context_option(data: dict[str, Any]) -> Optionsvorschlag | None:
         number = int(float(str(current_value).split()[0]))
     except (ValueError, IndexError, AttributeError):
         return None
-    opt = next((o for o in catalog.ALL_ITEMS_OPTS if o.name == flag), None)
+    info = strata_io.engine_info(data or {})
+    # Die Grenzen holt die Familie, nicht die erste Katalogzeile dieses Namens: q36 hat eine eigene
+    # Kontextzeile (256 bis 262144 Zellen), die allgemeine Qwen-Zeile wäre daran vorbei.
+    opt = (catalog.option_for(flag, "engine", info["familie"], info.get("modellfamilie", ""))
+           or next((o for o in catalog.ALL_ITEMS_OPTS if o.name == flag), None))
     below = int(opt.min) if opt and opt.min else 1024
     oben = int(opt.max) if opt and opt.max else 1048576
     values: list[int] = []
-    for v in (32768, number // 2, number, number * 2):
+    # Das trainierte Fenster des Modells ist ein eigener Messwert, wenn die Datei es hergibt:
+    # 0.1.71, Benutzer mit Ornith — die Config lief mit 40960 und bot nie das Fenster an, das die
+    # GGUF-Datei nennt (qwen35moe.context_length = 262144). Der Start-Check sagt dazu, was der
+    # Kontext an Grafikspeicher holt; das q36-Fenster ist damit nach oben offen, nicht geraten.
+    gelernt = [number]
+    if strata_io.q36_pfad(data):
+        maß = strata_io.q36_kontext_speicher(data) or {}
+        if maß.get("trainiert"):
+            gelernt.append(int(maß["trainiert"]))
+    for v in (32768, number // 2, number * 2, *gelernt):
         v = int(max(below, min(oben, round(v / 1024) * 1024)))
         if v not in values:
             values.append(v)
@@ -332,7 +345,8 @@ def catalog_options(data: dict[str, Any]) -> list[Optionsvorschlag]:
     args = strata_io.arguments(data)
     environment = usage.Environment(family=info["familie"], model_family=info.get("modellfamilie", ""),
                                     backend=info["backend"], args=args, env=info["env"], konfig=data,
-                                    flags_of_engine=strata_io.flags_of_engine(info["pfad"]))
+                                    flags_of_engine=strata_io.akzeptierte_flags(data),
+                                    umgebung_of_engine=strata_io.akzeptierte_umgebung(data))
     context = context_option(data)
     kontext_flag = context_flag(family)
     tips: list[Optionsvorschlag] = []

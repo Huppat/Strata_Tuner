@@ -7009,6 +7009,140 @@
    "accepted_by_source": true
   }
  },
+ "q36_umgebung": [
+  {
+   "name": "CUDA_MODULE_LOADING",
+   "zeilen": [
+    3786,
+    3792
+   ],
+   "quelle": "setenv(\"CUDA_MODULE_LOADING\", \"EAGER\", 0);   // every kernel loaded with the context, not in the first prompt"
+  },
+  {
+   "name": "STRATA_BATCH_MTP",
+   "zeilen": [
+    3873,
+    3873
+   ],
+   "quelle": "E.bmtp = (batch_mtp || (std::getenv(\"STRATA_BATCH_MTP\") != nullptr && std::string(std::getenv(\"STRATA_BATCH_MTP\")) != \"0\")) && E.n_sess > 1 && E.mtp_d > 0;"
+  },
+  {
+   "name": "STRATA_MMQ_KQ",
+   "zeilen": [
+    3788,
+    3790
+   ],
+   "quelle": "setenv(\"STRATA_MMQ_KQ\", \"1\", 0);      // the K-quant MMQ prompt kernels (every expert of this family is a K-quant)"
+  },
+  {
+   "name": "STRATA_Q36_BLAS_F32",
+   "zeilen": [
+    1539
+   ],
+   "quelle": "static const bool blas_f32 = std::getenv(\"STRATA_Q36_BLAS_F32\") != nullptr;   // the hipBLAS / cuBLAS SGEMM (A/B)"
+  },
+  {
+   "name": "STRATA_Q36_CHUNK",
+   "zeilen": [
+    3845
+   ],
+   "quelle": "if (const char* cv = std::getenv(\"STRATA_Q36_CHUNK\")) chunk = std::max(256, std::min(4096, std::atoi(cv)));   // force a chunk (512: the old default)"
+  },
+  {
+   "name": "STRATA_Q36_DRAFT_VOCAB",
+   "zeilen": [
+    3871,
+    3871
+   ],
+   "quelle": "if (draft_vocab < 0 && std::getenv(\"STRATA_Q36_DRAFT_VOCAB\") != nullptr) draft_vocab = std::atoi(std::getenv(\"STRATA_Q36_DRAFT_VOCAB\"));"
+  },
+  {
+   "name": "STRATA_Q36_FIXED_SLOTS",
+   "zeilen": [
+    2300
+   ],
+   "quelle": "static const bool off = std::getenv(\"STRATA_Q36_FIXED_SLOTS\") != nullptr;   // the slots as placed (tests)"
+  },
+  {
+   "name": "STRATA_Q36_KEEP_PACKED",
+   "zeilen": [
+    2827
+   ],
+   "quelle": "std::getenv(\"STRATA_Q36_KEEP_PACKED\") == nullptr) {"
+  },
+  {
+   "name": "STRATA_Q36_NO_EXT",
+   "zeilen": [
+    2007
+   ],
+   "quelle": "const bool ext = one || (fast_k && std::getenv(\"STRATA_Q36_NO_EXT\") == nullptr && !verify_k && T <= kGemmT && g.n_expert == 256 && Kp == 8);"
+  },
+  {
+   "name": "STRATA_Q36_NO_MMQ",
+   "zeilen": [
+    1374
+   ],
+   "quelle": "use_mmq = MMQ::built() && std::getenv(\"STRATA_Q36_NO_MMQ\") == nullptr;"
+  },
+  {
+   "name": "STRATA_Q36_NO_MTP_CPU",
+   "zeilen": [
+    2824,
+    2849
+   ],
+   "quelle": "const bool mtp_cpu_ok = m.has_mtp && std::getenv(\"STRATA_Q36_NO_MTP_CPU\") == nullptr;"
+  },
+  {
+   "name": "STRATA_Q36_OLD_KERNELS",
+   "zeilen": [
+    1577
+   ],
+   "quelle": "bool fast_k = std::getenv(\"STRATA_Q36_OLD_KERNELS\") == nullptr;"
+  },
+  {
+   "name": "STRATA_Q36_PLACE_DEBUG",
+   "zeilen": [
+    3846
+   ],
+   "quelle": "if (std::getenv(\"STRATA_Q36_PLACE_DEBUG\"))"
+  },
+  {
+   "name": "STRATA_Q36_READ_WINDOWS",
+   "zeilen": [
+    3181
+   ],
+   "quelle": "if (const char* v = std::getenv(\"STRATA_Q36_READ_WINDOWS\")) read_windows = std::max(0, std::min(64, std::atoi(v)));"
+  },
+  {
+   "name": "STRATA_Q36_STREAM_ALL",
+   "zeilen": [
+    2181
+   ],
+   "quelle": "static const bool all = std::getenv(\"STRATA_Q36_STREAM_ALL\") != nullptr;"
+  },
+  {
+   "name": "STRATA_Q36_VDEBUG",
+   "zeilen": [
+    1639
+   ],
+   "quelle": "if (v_bad != before && std::getenv(\"STRATA_Q36_VDEBUG\") && v_by[what] <= 2) {   // a mismatching block, on the host"
+  },
+  {
+   "name": "STRATA_Q36_VERIFY",
+   "zeilen": [
+    1578
+   ],
+   "quelle": "bool verify_k = std::getenv(\"STRATA_Q36_VERIFY\") != nullptr;"
+  },
+  {
+   "name": "STRATA_Q8_PACKED",
+   "zeilen": [
+    3787,
+    3791
+   ],
+   "quelle": "setenv(\"STRATA_Q8_PACKED\", \"1\", 0);   // the packed Q8_0 decode copy unless STRATA_Q8_PACKED is set otherwise"
+  }
+ ],
  "ling32": {
   "--chunk": {
    "help": [],
