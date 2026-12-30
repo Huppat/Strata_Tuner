@@ -111,9 +111,14 @@ function stagesTable(mess) {
       `<td>${text(s.streuung_prozent !== undefined ? s.streuung_prozent + " %" : s.streuung)}</td>` +
       `<td>${s.grund ? `<span class="reason">${s.grund}</span>` : ""}</td></tr>`;
   }).join("");
+  // Die eignen Zahlen des Servers: sie gelten seiner letzten Anfrage, nicht dem ganzen Block —
+  // deshalb steht dabei, dass es die letzte Anfrage ist.
+  const eigen = (mess.server_tok_s === undefined && mess.server_prefill_tok_s === undefined) ? "" :
+    `<p class="note">${t("ui.result.engine_own", { antworten: text(mess.server_tok_s),
+                                                   lesen: text(mess.server_prefill_tok_s) })}</p>`;
   return `<table class="table"><thead><tr><th>${t("ui.result.head.stage")}</th><th>${t("ui.result.head.prompt_words")}</th><th>${t("ui.result.head.produces")}</th>` +
     `<th>${t("ui.result.head.answer_words")}</th><th>${t("ui.result.head.think_words")}</th><th>${t("ui.result.head.reaction_ms")}</th><th>${t("ui.result.head.answers")}</th>` +
-    `<th>${t("ui.result.head.read")}</th><th>${t("ui.result.head.spread")}</th><th>${t("ui.result.head.note")}</th></tr></thead><tbody>${series}</tbody></table>`;
+    `<th>${t("ui.result.head.read")}</th><th>${t("ui.result.head.spread")}</th><th>${t("ui.result.head.note")}</th></tr></thead><tbody>${series}</tbody></table>` + eigen;
 }
 
 function qualityListing(mess) {

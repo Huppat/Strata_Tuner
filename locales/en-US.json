@@ -1804,6 +1804,7 @@
  "ui.result.delete_visible_title": "delete every run this page shows right now",
  "ui.result.earlier": "Earlier test runs",
  "ui.result.elapsed": "{zeit} s · candidates {anzahl} · mode {modus}",
+ "ui.result.engine_own": "the server's own numbers for its last request: {antworten} words/s answers, {lesen} words/s read",
  "ui.result.errors": "error: {grund}",
  "ui.result.events.title": "events of this run",
  "ui.result.field.answers": "answering",

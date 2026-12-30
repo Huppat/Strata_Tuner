@@ -50,6 +50,8 @@ const netz = async (pfad, anfrage) => {
       "ui.watch.sub": "{kontext}K context · engine v{fassung}",
       "ui.watch.requests": "{anzahl} requests",
       "ui.watch.no_serving": "nothing served in this window",
+      "ui.result.engine_own": "the server's own numbers for its last request: {antworten} words/s"
+                              + " answers, {lesen} words/s read",
     }, fehlend: [] },
     "/api/sweep": {},                       // kein Stand: die Seite bleibt beim frühen Rückweg
     "/api/runs": {},
@@ -201,6 +203,24 @@ const lauf = {
   } else if (!Number(beobachtung.body.zeit)) {
     funde.push("die Beobachtung schickt keinen Zeitraum: " + JSON.stringify(beobachtung.body));
   }
+
+  // 7. Die eignen Zahlen des Servers stehen unter der Stufentabelle, aber nur, wenn es sie gibt.
+  const stufen = vm.runInContext("stagesTable(" + JSON.stringify(
+    { stufen: { kurz: { anzeige: "short", prompt_woerter: 11, generiert_woerter: 40,
+                        streuung_prozent: 3 } },
+      server_tok_s: 72.9, server_prefill_tok_s: 978.2 }) + ")", bereich);
+  if (!stufen.includes("72.9")) funde.push("die eigne Antwortzahl des Servers fehlt unter der Tabelle");
+  if (!stufen.includes("978.2")) funde.push("die eigne Lesezahl des Servers fehlt unter der Tabelle");
+  const ohne = vm.runInContext("stagesTable(" + JSON.stringify(
+    { stufen: { kurz: { anzeige: "short", prompt_woerter: 11, generiert_woerter: 40,
+                        streuung_prozent: 3 } } }) + ")", bereich);
+  if (ohne.includes("last request")) funde.push("ohne Serverzahlen wird die Zeile trotzdem gezeigt");
+  const mit = vm.runInContext("stagesTable(" + JSON.stringify(
+    { stufen: { kurz: { anzeige: "short", prompt_woerter: 11, generiert_woerter: 40,
+                        streuung_prozent: 3 } },
+      server_tok_s: 72.9, server_prefill_tok_s: 978.2 }) + ")", bereich);
+  if (!mit.includes("last request"))
+    funde.push("die Zeile nennt nicht, dass sie die letzte Anfrage ist");
 
   console.log(JSON.stringify(funde));
 })();

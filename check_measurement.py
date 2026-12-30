@@ -347,13 +347,48 @@ def prüfumrechnung() -> list[str]:
     return finding
 
 
+def prüfe_serverzahlen() -> list[str]:
+    """Die eignen Zahlen des Servers kommen von /v1/status und bleiben eine Einzelanfrage-Zahl.
+
+    Früher standen diese Felder aus `/status` (tok_s_mean und prefill_tok_s_mean) — dieses Build
+    nennt dort kein einziges davon, also blieb der Vergleich mit der Wanduhr-Messung immer leer.
+    Geprüft wird auch, dass der Messblock die Zahlen überhaupt einbaut.
+    """
+    import inspect
+
+    findings: list[str] = []
+    ursprung = measure._v1_status
+    measure._v1_status = lambda port, keys=None: (200, {
+        "last_timings": {"at": 111, "predicted_per_second": 72.9, "prompt_per_second": 978.2}})
+    try:
+        bericht = measure.server_numbers(8080, None)
+    finally:
+        measure._v1_status = ursprung
+    if bericht.get("server_tok_s") != 72.9 or bericht.get("server_prefill_tok_s") != 978.2:
+        findings.append(f"die eignen Zahlen des Servers: {bericht}")
+    if bericht.get("server_at") != 111:
+        findings.append(f"der Zeitstempel der Anfrage fehlt: {bericht}")
+
+    measure._v1_status = lambda port, keys=None: (200, {"busy": False, "generated": 345})
+    try:
+        leer = measure.server_numbers(8080, None)
+    finally:
+        measure._v1_status = ursprung
+    if leer:
+        findings.append(f"das schmale /status liefert Zahlen, die es nicht nennt: {leer}")
+
+    if "server_numbers(" not in inspect.getsource(measure.messblock):
+        findings.append("der Messblock baut die eignen Zahlen des Servers nicht ein")
+    return findings
+
+
 def prüfbeobachtung() -> list[str]:
     """Der Beobachter zählt pro Anfrage nur eine Probe und rechnet min, max und Mittel.
 
     Der Server nennt in `last_timings` die Zahlen seiner letzten Anfrage samt Zeitstempel `at`;
     derselbe Zeitstempel darf nicht zweimal in die Reihe. Der Anfrage-Zähler `activity.requests`
     wird als Unterschied über den Zeitraum gelesen. Geprüft wird mit einer vorgesprochenen
-    /status-Auskunft; es wird kein Server gefragt und nichts gestartet.
+    /v1-status-Auskunft; es wird kein Server gefragt und nichts gestartet.
     """
     findings: list[str] = []
 
@@ -428,7 +463,7 @@ def prüfbeobachtung() -> list[str]:
 
 def display() -> int:
     findings = (prüfschritte() + prüfqualitaet() + prüfkandidaten() + prüfumstellung()
-                + prüfumrechnung() + prüfbeobachtung())
+                + prüfumrechnung() + prüfe_serverzahlen() + prüfbeobachtung())
     print(f"Stufen: {', '.join(stage['name'] for stage in measure.STAGES)}")
     print(f"Testanfragen: {', '.join(test['name'] for test in measure.QUALITY)}")
     print(f"Wortzahlen der Prompttexte: "

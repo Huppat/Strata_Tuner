@@ -14,8 +14,8 @@ Drei Zahlen pro Runde, alle aus der gemessenen Zeit und den Wortzahlen des Serve
   decode      Wörter pro Sekunde beim Antworten: (letzte - erste Zeit) / (Wörter - 1)
   prompt      Wörter pro Sekunde beim Lesen: Prompt-Wörter / (erste Zeit - Anfragebeginn)
 
-Dazu die Zahlen des Servers selbst (tok_s_mean und prefill_tok_s_mean aus /status), damit eine
-Wanduhr-Messung und die interne Messung nebeneinander stehen und nicht vermischt werden.
+Dazu die Zahlen des Servers selbst (last_timings von /v1/status): sie gelten seiner letzten Anfrage,
+damit eine Wanduhr-Messung und die interne Messung nebeneinander stehen und nicht vermischt werden.
 
 Nach den Messrunden kommen drei Anfragen auf die Antwortqualität: eine Zähl-, eine Rechen- und eine
 Formaufgabe. Eine schnellere Konfiguration, die diese Aufgaben nicht mehr richtig beantwortet, ist
@@ -278,10 +278,35 @@ def messblock(port: int, *, config: str, rounds: int = 3, keys: str | None = Non
         "fehler": "; ".join(errors),
         "einzeln": [r.to_dict() for r in single],
     }
-    code, status = _status(port, keys)
-    if code == 200 and isinstance(status, dict):
-        output["server_tok_s"] = status.get("tok_s_mean") or (status.get("engine") or {}).get("tok_s_mean")
-        output["server_prefill_tok_s"] = status.get("prefill_tok_s_mean") or (status.get("engine") or {}).get("prefill_tok_s_mean")
+    output.update(server_numbers(port, keys))
+    return output
+
+
+def server_numbers(port: int, keys: str | None) -> dict[str, Any]:
+    """Die eignen Zahlen des Servers zu ihrer letzten Anfrage — die Wanduhr-Zahlen daneben stellen.
+
+    Der Server nennt sie auf `/v1/status` unter `last_timings` (predicted_per_second und
+    prompt_per_second). Das schmale `/status` (das hier früher gefragt wurde) nennt diese Felder
+    nicht: gelesen am 30.12.2026, 05:40 Uhr antwortete es mit busy, queued, phase, prompt_tokens,
+    generated, max_tokens, reasoning_recoveries und thinking_budget. Es sind die Zahlen **einer**
+    Anfrage — der letzten des Messblockes — und kein Mittel über den Block; deshalb heißt die Zeile
+    auf dem Bildschirm auch „letzte Anfrage“.
+    """
+    code, status = _v1_status(port, keys)
+    if code != 200 or not isinstance(status, dict):
+        return {}
+    timings = status.get("last_timings")
+    if not isinstance(timings, dict) or not timings:
+        return {}
+    output: dict[str, Any] = {}
+    antworten = _finite_number(timings.get("predicted_per_second"))
+    lesen = _finite_number(timings.get("prompt_per_second"))
+    if antworten is not None:
+        output["server_tok_s"] = antworten
+    if lesen is not None:
+        output["server_prefill_tok_s"] = lesen
+    if timings.get("at") is not None:
+        output["server_at"] = timings.get("at")
     return output
 
 
