@@ -1868,39 +1868,59 @@ def heal_grenzen(data: dict[str, Any]) -> list[str]:
     return meldungen
 
 
+def q36_pfad(data: dict[str, Any]) -> bool:
+    """Läuft diese Config im q36-Zweig der allgemeinen Engine? Stratas Familien-Schalter in
+    `generate.cpp` entscheidet allein nach der GGUF-Architektur `qwen35moe` um in
+    `src/qwen35/q36_engine.cu` (Zeile 2942) — dasselbe Signal, nicht die Modellfamilie
+    (2.1.2027). q36 hat einen eigenen, schmalen Parse-Block und eine eigene Chunk-Grenze."""
+    return str((data or {}).get("arch") or "").strip().casefold() == "qwen35moe"
+
+
 def heal_chunk_kontext(data: dict[str, Any]) -> list[str]:
-    """`--max-context` muss ein Vielfaches von `--chunk` sein: `strata-q36` sonst „bad --chunk /
-    --max-context" sagt und der Start mit Exit-Code 2 abbricht (29.12.2026, Benutzer: die
-    Ornith-Config lief mit `--max-context 45012` und `--chunk 8192`). Ist es das nicht, wird
-    `--max-context` abwärts auf das nächste Vielfache des Chunks gesetzt — der kleinere Kontext
-    passt immer noch auf die Karte. Die Werte bleiben in allen Arg-Listen konsistent (wie bei
-    heal_grenzen), damit Control den Snapshot nicht als Handänderung liest."""
+    """Zwei Regeln des q36-Zweigs (`src/qwen35/q36_engine.cu:3795`), die sonst mit
+    „bad --chunk / --max-context" und Exit-Code 2 abbrechen:
+
+    - `--chunk` über 4096 (und ein `--max-context` unter 256) lehnt q36 ab — der q36-Zweig nimmt
+      nur einen Chunk bis 4096. Ein zu großer Chunk wird auf 4096 gesetzt.
+    - `--max-context` muss ein Vielfaches von `--chunk` sein; sonst abwärts auf das nächste
+      Chunk-Vielfache gesetzt (29.12.2026, Benutzer: die Ornith-Config mit 8192/45012).
+
+    Die Werte bleiben in allen Arg-Listen konsistent (wie bei `heal_grenzen`), damit Control den
+    Schnappschuss nicht als Handänderung liest. Die q36-Grenze gilt nur im q36-Zweig (arch
+    qwen35moe); die Vielfachen-Regel für alle Engines."""
     werte = arguments(data)
     try:
         schachtel = int(number_value(str(werte.get("--chunk") or "").split()[0]))
         grenze = int(number_value(str(werte.get("--max-context") or "").split()[0]))
     except (IndexError, TypeError, ValueError):
         return []
-    if schachtel <= 0 or schachtel >= grenze or grenze % schachtel == 0:
-        return []
-    neu = str((grenze // schachtel) * schachtel)
-    geändert = False
-    for schluessel in ("args", "user_args", "args_written", "args_derived"):
-        liste = data.get(schluessel)
-        if not isinstance(liste, list):
-            continue
-        gruppen = groups(liste)
-        if not any(g and str(g[0]) == "--max-context" for g in gruppen):
-            continue
-        neu_flach = [str(t) for g in gruppen
-                     for t in (["--max-context", neu] if g and str(g[0]) == "--max-context" else g)]
-        if neu_flach != [str(t) for t in liste]:
-            data[schluessel] = neu_flach
-            geändert = True
-    if not geändert:
-        return []
-    return [f"--max-context: {grenze} ist kein Vielfaches von --chunk {schachtel} — auf {neu} "
-            f"gesetzt (strata-q36: bad --chunk / --max-context)"]
+    meldungen: list[str] = []
+
+    def setze(flag: str, neu: str) -> None:
+        """Ein Flag in allen Arg-Listen auf `neu` setzen."""
+        for schluessel in ("args", "user_args", "args_written", "args_derived"):
+            liste = data.get(schluessel)
+            if not isinstance(liste, list):
+                continue
+            gruppen = groups(liste)
+            if not any(g and str(g[0]) == flag for g in gruppen):
+                continue
+            neu_flach = [str(t) for g in gruppen
+                         for t in ([flag, neu] if g and str(g[0]) == flag else g)]
+            if neu_flach != [str(t) for t in liste]:
+                data[schluessel] = neu_flach
+
+    if q36_pfad(data) and schachtel > 4096:
+        setze("--chunk", "4096")
+        meldungen.append(f"--chunk: {schachtel} über der q36-Grenze (src/qwen35/q36_engine.cu:3795) "
+                         f"— auf 4096 gesetzt")
+        schachtel = 4096
+    if 0 < schachtel < grenze and grenze % schachtel != 0:
+        neu = str((grenze // schachtel) * schachtel)
+        setze("--max-context", neu)
+        meldungen.append(f"--max-context: {grenze} ist kein Vielfaches von --chunk {schachtel} — "
+                         f"auf {neu} gesetzt (strata-q36: bad --chunk / --max-context)")
+    return meldungen
 
 
 #: Die Zeilen im Engine-Protokoll, die einen fehlgeschlagenen Start anzeigen.
@@ -2366,6 +2386,12 @@ def start_check(path: str, *, suche: dict[str, Any] | None = None,
             punkt("regeln", "fehler", language.t("helper.check.chunk_kontext",
                   values={"chunk": str(schachtel), "kontext": str(grenze)}),
                   "strata-q36: bad --chunk / --max-context (engine 0.1.97)")
+        if q36_pfad(data) and schachtel > 4096:
+            # Strata-Q36 (src/qwen35/q36_engine.cu:3795) verwirft einen Chunk ueber 4096 — der
+            # Start bricht mit "bad --chunk / --max-context" ab. heal_chunk_kontext setzt auf 4096.
+            punkt("regeln", "fehler", language.t("helper.check.q36_chunk_grenze",
+                  values={"chunk": str(schachtel)}),
+                  "src/qwen35/q36_engine.cu:3795: chunk < 0 || chunk > 4096")
     for doppel in _flag_dopplungen(data):
         punkt("regeln", "warnung", language.t("helper.check.flag_twice"), doppel)
 

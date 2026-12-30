@@ -32,7 +32,10 @@ CONTROL_ROOT = Path.home() / ".local/share/strata/components/control"
 
 #: Die Familien, deren Inventur nur die Engine einer Unterform meint (dsv41 und qwen4 teilen sich
 #: die Schalter mit qwen3 nicht, haben aber dieselben Katalog-Reihen wie qwen).
-EXTRA_INVENTUR = {"qwen4": "qwen3"}
+#: q36 ist kein Familien-Zweig, sondern der q36-Pfad der allgemeinen qwen-Engine (generate.cpp
+#: schaltet `qwen35moe` in src/qwen35/q36_engine.cu): eigener, schmaler Parse-Block, eigene
+#: Inventur-Gruppe, aber dieselbe Katalog-Reihe wie qwen3 (2.1.2027).
+EXTRA_INVENTUR = {"qwen4": "qwen3", "q36": "qwen3"}
 
 #: Wo die Reasoning-Worte einer Familie stehen: die Serve-Schicht (die den Start zusammenbaut und
 #: die Anfrage prüft) und die Control-Schicht (die die Config prüft). Dazu die gemeinsame Prüfstelle

@@ -424,12 +424,16 @@ def main() -> int:
         for f, e in flags.items():
             inventur[ziel].setdefault(f, {}).update({k: v for k, v in e.items() if v})
 
-    for kind, path in (("qwen", qwen_src), ("dsv41", ds_src), ("qwen", q36_src)):
+    # q36 haelt einen eigenen Abschnitt: der Familien-Schalter in generate.cpp leitet
+    # `qwen35moe` in src/qwen35/q36_engine.cu, dessen Parse-Block eine eigene, schmalere
+    # Flag-Liste hat (2.1.2027). In den qwen-Abschnitt gefaltet, haette die allgemeinen
+    # Engine-Flags mit q36 vermischt und der Start-Check liese MoE-Flags auf q36 als erlaubt.
+    for kind, path in (("qwen", qwen_src), ("dsv41", ds_src), ("q36", q36_src)):
         if not path:
             continue
         defaults = source_defaults(path)
         for flag, info in source_flags(path).items():
-            entry = inventur[kind].setdefault(flag, {"help": [], "metavars": [], "help_default": None})
+            entry = inventur.setdefault(kind, {}).setdefault(flag, {"help": [], "metavars": [], "help_default": None})
             entry["source_lines"] = info["lines"]
             # Mehrere Quelltextdateien koennen denselben Schalter nennen: einer darf ihn nicht
             # herabsetzen, nur weil eine zweite Datei ihn nur in einem Kommentar traegt.

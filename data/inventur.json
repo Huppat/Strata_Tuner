@@ -24,7 +24,8 @@
     "LIST"
    ],
    "source_lines": [
-    3745
+    2966,
+    2969
    ],
    "accepted_by_source": true,
    "source_doc": "`--tokens`.  That is not a placeholder: it is exactly what Gate C1 needs, because C1 compares logits against"
@@ -51,7 +52,9 @@
    ],
    "help_default": "every visible one",
    "source_lines": [
-    3740
+    2914,
+    2964,
+    2964
    ],
    "accepted_by_source": true,
    "source_doc": "--gpu LIST pins the visible GPUs (nvidia-smi/PCI order) from the command line instead of the caller's"
@@ -398,7 +401,9 @@
     "SHARD1"
    ],
    "source_lines": [
-    3736
+    2938,
+    3040,
+    3040
    ],
    "accepted_by_source": true,
    "source_doc": "/ Every shard of --native's model (strata::gguf_split_paths: the metadata shard first; a missing shard is an"
@@ -464,7 +469,8 @@
    ],
    "help_default": "16",
    "source_lines": [
-    3737
+    2984,
+    2984
    ],
    "accepted_by_source": true,
    "source_default": "16",
@@ -479,7 +485,8 @@
    ],
    "help_default": "4096",
    "source_lines": [
-    3743
+    2985,
+    2985
    ],
    "accepted_by_source": true,
    "source_default": "4096",
@@ -583,7 +590,7 @@
     "argmax"
    ],
    "source_lines": [
-    3741
+    2995
    ],
    "accepted_by_source": true,
    "source_doc": "--tokens decodes greedily here anyway"
@@ -741,7 +748,7 @@
     "takes images too (GENI requests; embeddings from strata-vision)"
    ],
    "source_lines": [
-    3762
+    3178
    ],
    "accepted_by_source": true,
    "source_doc": "/< --vision: the image-position table on its device"
@@ -944,7 +951,8 @@
     "N"
    ],
    "source_lines": [
-    3763
+    3149,
+    3149
    ],
    "accepted_by_source": true,
    "source_doc": "/ The --batch slots in this many groups pipelined through the stages of a layer split (stage k"
@@ -954,7 +962,7 @@
     "(opt-in, needs --mtp and --spec): each slot also verifies one MTP proposal per window (STRATA_BATCH_MTP=1 does the same); works on one GPU and on a layer split (the slot drafters sit on the last stage's GPU; not with --batch-groups); needs VRAM per slot"
    ],
    "source_lines": [
-    3764
+    3158
    ],
    "accepted_by_source": true,
    "source_default": "false",
@@ -1397,7 +1405,7 @@
     "A/B:"
    ],
    "source_lines": [
-    3738
+    3321
    ],
    "accepted_by_source": true,
    "source_doc": "(the VRAM expert tier and the per-layer dumps do).  `--no-token-graph` keeps two graphs per layer."
@@ -1422,7 +1430,8 @@
     "CHUNK"
    ],
    "source_lines": [
-    3744
+    3114,
+    3115
    ],
    "accepted_by_source": true,
    "source_doc": "/ `--prefill auto`: the largest chunk (up to 8192) whose buffers the expert cache can lend.  A chunk of"
@@ -1813,7 +1822,8 @@
     "N"
    ],
    "source_lines": [
-    3739
+    3050,
+    3050
    ],
    "accepted_by_source": true
   },
@@ -2039,9 +2049,9 @@
    "metavars": [],
    "help_default": null,
    "source_lines": [
-    3736
+    2938
    ],
-   "accepted_by_source": true
+   "accepted_by_source": false
   },
   "--help": {
    "help": [],
@@ -2173,7 +2183,8 @@
    "metavars": [],
    "help_default": null,
    "source_lines": [
-    3763
+    3150,
+    3150
    ],
    "accepted_by_source": true,
    "source_doc": "the same as --batch"
@@ -2204,7 +2215,8 @@
    "metavars": [],
    "help_default": null,
    "source_lines": [
-    3754
+    3163,
+    3163
    ],
    "accepted_by_source": true,
    "source_doc": "/ The MTP's own window cap (0 = --spec): with --spec 6 --mtp-max-t 4 the long windows come from suffix matches."
@@ -2322,7 +2334,7 @@
    "metavars": [],
    "help_default": null,
    "source_lines": [
-    3742
+    3177
    ],
    "accepted_by_source": true,
    "source_default": "-1",
@@ -2618,7 +2630,7 @@
     1213
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+   "source_doc": "control 0.1.98: strata_control/dsv41_fit.py"
   },
   "--max-context": {
    "help": [],
@@ -2629,7 +2641,7 @@
     1214
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+   "source_doc": "control 0.1.98: strata_control/dsv41_fit.py"
   },
   "--reserve-mib": {
    "help": [],
@@ -2701,7 +2713,7 @@
     1224
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+   "source_doc": "control 0.1.98: strata_control/dsv41_fit.py"
   },
   "--no-expert-cache": {
    "help": [],
@@ -2793,7 +2805,7 @@
     1240
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+   "source_doc": "control 0.1.98: strata_control/dsv41_fit.py"
   },
   "--mmap-experts": {
    "help": [],
@@ -3017,66 +3029,228 @@
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+   "source_doc": "control 0.1.98: strata_control/dsv41_fit.py"
   },
   "--engram": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+   "source_doc": "control 0.1.98: strata_control/dsv41_fit.py"
   },
   "--mmproj": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+   "source_doc": "control 0.1.98: strata_control/dsv41_fit.py"
   },
   "--model": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+   "source_doc": "control 0.1.98: strata_control/dsv41_fit.py"
   },
   "--parallel": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+   "source_doc": "control 0.1.98: strata_control/dsv41_fit.py"
   },
   "--vision-lazy": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+   "source_doc": "control 0.1.98: strata_control/dsv41_fit.py"
   },
   "--vision-mode": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+   "source_doc": "control 0.1.98: strata_control/dsv41_fit.py"
   },
   "--vision-resident": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/dsv41_fit.py"
+   "source_doc": "control 0.1.98: strata_control/dsv41_fit.py"
   },
   "--prompt-cache-spread": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/dsv41_kind.py"
+   "source_doc": "control 0.1.98: serve/dsv41_kind.py"
   }
  },
  "engines": [
+  {
+   "path": "~/.local/share/strata/components/engine/0.1.97-linux-x86_64-cuda-cuda13/strata",
+   "build": "0.1.97-linux-x86_64-cuda-cuda13",
+   "family": "",
+   "help_returncode": 0,
+   "help_lines": 314,
+   "help_flags": [
+    "--adapt-async",
+    "--adapt-min-gain",
+    "--aux-cpus",
+    "--batch",
+    "--batch-groups",
+    "--batch-mtp",
+    "--check-logits",
+    "--control-vector-layer-range",
+    "--control-vector-scaled",
+    "--conversation-cache-mib",
+    "--conversation-cache-min-free-mib",
+    "--conversation-cache-min-tokens",
+    "--conversation-cache-park-gain",
+    "--conversation-cache-rewind-keep",
+    "--conversation-cache-slots",
+    "--conversation-cache-swap-block-mib",
+    "--coupled-draft",
+    "--cpu-oracle-q8-0",
+    "--cvec-dir",
+    "--cvec-mode",
+    "--deterministic",
+    "--draft",
+    "--draft-cap",
+    "--draft-conf",
+    "--draft-fallback",
+    "--draft-tap",
+    "--dump-halves",
+    "--dump-layers",
+    "--dump-logits",
+    "--dump-mixed",
+    "--dump-residual",
+    "--dump-routing",
+    "--embd-gguf",
+    "--expert-cache",
+    "--expert-cache-cpu-order",
+    "--expert-cache-device1",
+    "--expert-cache-device2",
+    "--expert-cache-device3",
+    "--expert-cache-per-layer",
+    "--expert-cache-remote-placement",
+    "--expert-profile",
+    "--expert-profile-save",
+    "--gpu",
+    "--gpu-only-full",
+    "--gpu-stages",
+    "--gr-fp32-activations",
+    "--gr-native-mmvf",
+    "--graph-only",
+    "--greedy",
+    "--host-core",
+    "--keep-canonical",
+    "--kv",
+    "--kv-grow",
+    "--kv-resident",
+    "--logits-stride",
+    "--lookup-chain",
+    "--lookup-chain-min",
+    "--lookup-max-t",
+    "--lookup-sizes",
+    "--max-context",
+    "--max-new",
+    "--memory-limit-mib",
+    "--mmap-experts",
+    "--mtp-draft-vocab",
+    "--mtp-hnorm",
+    "--mtp-max-t",
+    "--mtp-q4",
+    "--native",
+    "--native-bf16",
+    "--native-bf16-extra",
+    "--native-dense-gguf",
+    "--native-flash-attn-short",
+    "--native-gdn",
+    "--native-head-gguf",
+    "--native-moe-combine",
+    "--native-ple-key",
+    "--native-ple-postops",
+    "--native-qsa",
+    "--native-qsa-indexer",
+    "--native-rope",
+    "--native-router",
+    "--no-capture",
+    "--no-coupled-draft",
+    "--no-fused-gr",
+    "--no-hit-poke",
+    "--no-host-worker",
+    "--no-ple",
+    "--no-ple-prefetch",
+    "--no-pool",
+    "--no-token-graph",
+    "--no-trim-stage-weights",
+    "--pack",
+    "--peer-adapt-swaps",
+    "--peer-device",
+    "--peer-prefill-rows",
+    "--peer-reserve-mib",
+    "--peer-slots",
+    "--pipeline-windows",
+    "--ple-delay-us",
+    "--ple-gguf",
+    "--ple-inflight",
+    "--ple-io",
+    "--ple-row-cache",
+    "--ple-sync-submit",
+    "--pool-affinity",
+    "--pool-cores",
+    "--pool-tasks",
+    "--pool-workers",
+    "--prefill",
+    "--prefill-head-alias",
+    "--prefill-pipe",
+    "--prefill-yield-tokens",
+    "--prompt-cache",
+    "--prompt-cache-every",
+    "--prompt-cache-spread",
+    "--prompt-cache-tail",
+    "--ram-keep-gib",
+    "--remote-expert-opt",
+    "--resident-cpu-experts",
+    "--resident-experts",
+    "--rope-freq-base",
+    "--rope-freq-scale",
+    "--rope-scale",
+    "--rope-scaling",
+    "--seed",
+    "--session-min-free-mib",
+    "--session-save-reclaim",
+    "--shared-expert-arena",
+    "--shared-late",
+    "--short-read",
+    "--spec",
+    "--spec-follow",
+    "--spec-long-ctx",
+    "--spec-min-p",
+    "--stage-timing",
+    "--stats",
+    "--stream-token",
+    "--suffix-draft",
+    "--sync-every-layer",
+    "--tail-role-token",
+    "--tokens",
+    "--tokens-file",
+    "--top-k",
+    "--trim-stage-weights",
+    "--turn-token",
+    "--vision",
+    "--vram-elastic",
+    "--vram-reserve-later-mib",
+    "--vram-reserve-mib",
+    "--window-hashes",
+    "--yarn-ext-factor",
+    "--yarn-orig-ctx"
+   ],
+   "help_truncated": false
+  },
   {
    "path": "~/.local/share/strata/components/engine/0.1.94-linux-x86_64-cuda-cuda13/strata",
    "build": "0.1.94-linux-x86_64-cuda-cuda13",
@@ -3240,11 +3414,11 @@
    "help_truncated": false
   },
   {
-   "path": "~/.local/share/strata/components/engine/0.1.93-linux-x86_64-cuda-cuda13/strata",
-   "build": "0.1.93-linux-x86_64-cuda-cuda13",
-   "family": "",
+   "path": "~/.local/share/strata/components/shapes/q4_lite/engine/0.1.97-linux-x86_64-cuda-cuda13/strata",
+   "build": "0.1.97-linux-x86_64-cuda-cuda13",
+   "family": "qwen4",
    "help_returncode": 0,
-   "help_lines": 310,
+   "help_lines": 321,
    "help_flags": [
     "--adapt-async",
     "--adapt-min-gain",
@@ -3305,6 +3479,12 @@
     "--lookup-chain-min",
     "--lookup-max-t",
     "--lookup-sizes",
+    "--loop-adapter",
+    "--loop-cd-omega",
+    "--loop-cd-think-ids",
+    "--loop-cd-thinking",
+    "--loop-coda",
+    "--loop-passes",
     "--max-context",
     "--max-new",
     "--memory-limit-mib",
@@ -3393,6 +3573,8 @@
     "--turn-token",
     "--vision",
     "--vram-elastic",
+    "--vram-reserve-later-mib",
+    "--vram-reserve-mib",
     "--window-hashes",
     "--yarn-ext-factor",
     "--yarn-orig-ctx"
@@ -3568,172 +3750,6 @@
    "help_truncated": false
   },
   {
-   "path": "~/.local/share/strata/components/shapes/q4_lite/engine/0.1.93-linux-x86_64-cuda-cuda13/strata",
-   "build": "0.1.93-linux-x86_64-cuda-cuda13",
-   "family": "qwen4",
-   "help_returncode": 0,
-   "help_lines": 317,
-   "help_flags": [
-    "--adapt-async",
-    "--adapt-min-gain",
-    "--aux-cpus",
-    "--batch",
-    "--batch-groups",
-    "--batch-mtp",
-    "--check-logits",
-    "--control-vector-layer-range",
-    "--control-vector-scaled",
-    "--conversation-cache-mib",
-    "--conversation-cache-min-free-mib",
-    "--conversation-cache-min-tokens",
-    "--conversation-cache-park-gain",
-    "--conversation-cache-rewind-keep",
-    "--conversation-cache-slots",
-    "--conversation-cache-swap-block-mib",
-    "--coupled-draft",
-    "--cpu-oracle-q8-0",
-    "--cvec-dir",
-    "--cvec-mode",
-    "--deterministic",
-    "--draft",
-    "--draft-cap",
-    "--draft-conf",
-    "--draft-fallback",
-    "--draft-tap",
-    "--dump-halves",
-    "--dump-layers",
-    "--dump-logits",
-    "--dump-mixed",
-    "--dump-residual",
-    "--dump-routing",
-    "--embd-gguf",
-    "--expert-cache",
-    "--expert-cache-cpu-order",
-    "--expert-cache-device1",
-    "--expert-cache-device2",
-    "--expert-cache-device3",
-    "--expert-cache-per-layer",
-    "--expert-cache-remote-placement",
-    "--expert-profile",
-    "--expert-profile-save",
-    "--gpu",
-    "--gpu-only-full",
-    "--gpu-stages",
-    "--gr-fp32-activations",
-    "--gr-native-mmvf",
-    "--graph-only",
-    "--greedy",
-    "--host-core",
-    "--keep-canonical",
-    "--kv",
-    "--kv-grow",
-    "--kv-resident",
-    "--logits-stride",
-    "--lookup-chain",
-    "--lookup-chain-min",
-    "--lookup-max-t",
-    "--lookup-sizes",
-    "--loop-adapter",
-    "--loop-cd-omega",
-    "--loop-cd-think-ids",
-    "--loop-cd-thinking",
-    "--loop-coda",
-    "--loop-passes",
-    "--max-context",
-    "--max-new",
-    "--memory-limit-mib",
-    "--mmap-experts",
-    "--mtp-draft-vocab",
-    "--mtp-hnorm",
-    "--mtp-max-t",
-    "--mtp-q4",
-    "--native",
-    "--native-bf16",
-    "--native-bf16-extra",
-    "--native-dense-gguf",
-    "--native-flash-attn-short",
-    "--native-gdn",
-    "--native-head-gguf",
-    "--native-moe-combine",
-    "--native-ple-key",
-    "--native-ple-postops",
-    "--native-qsa",
-    "--native-qsa-indexer",
-    "--native-rope",
-    "--native-router",
-    "--no-capture",
-    "--no-coupled-draft",
-    "--no-fused-gr",
-    "--no-hit-poke",
-    "--no-host-worker",
-    "--no-ple",
-    "--no-ple-prefetch",
-    "--no-pool",
-    "--no-token-graph",
-    "--no-trim-stage-weights",
-    "--pack",
-    "--peer-adapt-swaps",
-    "--peer-device",
-    "--peer-prefill-rows",
-    "--peer-reserve-mib",
-    "--peer-slots",
-    "--pipeline-windows",
-    "--ple-delay-us",
-    "--ple-gguf",
-    "--ple-inflight",
-    "--ple-io",
-    "--ple-row-cache",
-    "--ple-sync-submit",
-    "--pool-affinity",
-    "--pool-cores",
-    "--pool-tasks",
-    "--pool-workers",
-    "--prefill",
-    "--prefill-head-alias",
-    "--prefill-pipe",
-    "--prefill-yield-tokens",
-    "--prompt-cache",
-    "--prompt-cache-every",
-    "--prompt-cache-spread",
-    "--prompt-cache-tail",
-    "--ram-keep-gib",
-    "--remote-expert-opt",
-    "--resident-cpu-experts",
-    "--resident-experts",
-    "--rope-freq-base",
-    "--rope-freq-scale",
-    "--rope-scale",
-    "--rope-scaling",
-    "--seed",
-    "--session-min-free-mib",
-    "--session-save-reclaim",
-    "--shared-expert-arena",
-    "--shared-late",
-    "--short-read",
-    "--spec",
-    "--spec-follow",
-    "--spec-long-ctx",
-    "--spec-min-p",
-    "--stage-timing",
-    "--stats",
-    "--stream-token",
-    "--suffix-draft",
-    "--sync-every-layer",
-    "--tail-role-token",
-    "--tokens",
-    "--tokens-file",
-    "--top-k",
-    "--trim-stage-weights",
-    "--turn-token",
-    "--vision",
-    "--vram-elastic",
-    "--window-hashes",
-    "--yarn-ext-factor",
-    "--yarn-orig-ctx"
-   ],
-   "help_truncated": false
-  },
-  {
    "path": "~/.local/share/strata/components/shapes/inkling2/engine/0.1.83-linux-x86_64-cuda-cuda13/strata-inkling",
    "build": "0.1.83-linux-x86_64-cuda-cuda13",
    "family": "inkling2",
@@ -3778,6 +3794,15 @@
    "help_truncated": false
   },
   {
+   "path": "~/.local/share/strata/components/shapes/nemochonk/engine/0.1.97-linux-x86_64-cuda-cuda13/strata-nemochonk",
+   "build": "0.1.97-linux-x86_64-cuda-cuda13",
+   "family": "nemochonk",
+   "help_returncode": 1,
+   "help_lines": 2,
+   "help_flags": [],
+   "help_truncated": false
+  },
+  {
    "path": "~/.local/share/strata/components/shapes/nemochonk/engine/0.1.96-linux-x86_64-cuda-cuda13/strata-nemochonk",
    "build": "0.1.96-linux-x86_64-cuda-cuda13",
    "family": "nemochonk",
@@ -3787,11 +3812,11 @@
    "help_truncated": false
   },
   {
-   "path": "~/.local/share/strata/components/shapes/nemochonk/engine/0.1.94-linux-x86_64-cuda-cuda13/strata-nemochonk",
-   "build": "0.1.94-linux-x86_64-cuda-cuda13",
-   "family": "nemochonk",
-   "help_returncode": 1,
-   "help_lines": 2,
+   "path": "~/.local/share/strata/components/shapes/glimmer/engine/0.1.97-linux-x86_64-cuda-cuda13/strata-glimmer",
+   "build": "0.1.97-linux-x86_64-cuda-cuda13",
+   "family": "glimmer",
+   "help_returncode": 0,
+   "help_lines": 20,
    "help_flags": [],
    "help_truncated": false
   },
@@ -3815,7 +3840,7 @@
    ],
    "help_default": "pack/full",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--tokens": {
    "help": [
@@ -3842,7 +3867,7 @@
    ],
    "help_default": "every visible one",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py"
   },
   "--ple-gguf": {
    "help": [
@@ -3852,7 +3877,7 @@
     "PATH"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py",
    "help_default": null
   },
   "--no-ple": {
@@ -3871,7 +3896,7 @@
     "direct|mmap|ram|anon"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--ple-row-cache": {
@@ -3919,7 +3944,7 @@
     "fp8"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--kv-resident": {
@@ -3930,7 +3955,7 @@
     "N"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py",
    "help_default": null
   },
   "--kv-grow": {
@@ -3941,7 +3966,7 @@
     "the"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--stream-token": {
@@ -4080,7 +4105,7 @@
     "SHARD1"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--native-head-gguf": {
@@ -4107,7 +4132,7 @@
     "PATH"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--expert-cache-cpu-order": {
@@ -4136,7 +4161,7 @@
    ],
    "help_default": "4096",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--rope-scaling": {
    "help": [
@@ -4290,7 +4315,7 @@
     "takes images too (GENI requests; embeddings from strata-vision)"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null,
    "metavars": []
   },
@@ -4339,7 +4364,7 @@
    ],
    "help_default": "2560",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--memory-limit-mib": {
    "help": [
@@ -4399,7 +4424,7 @@
    ],
    "help_default": "700; auto-adjusted on low-VRAM and WDDM cards",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--vram-reserve-later-mib": {
    "help": [
@@ -4423,7 +4448,7 @@
     "N"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--batch-mtp": {
@@ -4431,7 +4456,7 @@
     "(opt-in, needs --mtp and --spec): each slot also verifies one MTP proposal per window (STRATA_BATCH_MTP=1 does the same); works on one GPU and on a layer split (the slot drafters sit on the last stage's GPU; not with --batch-groups); needs VRAM per slot"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/qwen4_kind.py",
+   "source_doc": "control 0.1.98: serve/qwen4_kind.py",
    "help_default": null,
    "metavars": []
   },
@@ -4545,7 +4570,7 @@
    ],
    "help_default": "12 on one GPU in the 8-row CUDA build, not Metal; 0 = off",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+   "source_doc": "control 0.1.98: serve/qwen4_kind.py"
   },
   "--lookup-sizes": {
    "help": [
@@ -4564,7 +4589,7 @@
     "N"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py",
    "help_default": null
   },
   "--spec-min-p": {
@@ -4575,7 +4600,7 @@
     "P"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py",
    "help_default": null
   },
   "--spec-long-ctx": {
@@ -4586,7 +4611,7 @@
     "N"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--lookup-chain": {
@@ -4614,7 +4639,7 @@
     "pooled|stream"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--mtp-q4": {
@@ -4625,7 +4650,7 @@
     "all|proj|head"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--mtp-draft-vocab": {
@@ -4637,7 +4662,7 @@
    ],
    "help_default": "<mtp>/draft_vocab.bin",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--draft": {
    "help": [
@@ -4649,7 +4674,7 @@
    ],
    "help_default": "mtp",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--draft-tap": {
    "help": [
@@ -4660,7 +4685,7 @@
    ],
    "help_default": "auto: block-input for Qwen4 / cfg tap block-input packs, output for Flash-Next and other packs; passing --draft-tap output or block-input always overrides",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--draft-fallback": {
    "help": [
@@ -4671,7 +4696,7 @@
    ],
    "help_default": "none",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--draft-conf": {
    "help": [
@@ -4682,7 +4707,7 @@
    ],
    "help_default": "0.35 on q4_lite desktop Blackwell cc 12.0 (15 GB+",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--draft-cap": {
    "help": [
@@ -4693,7 +4718,7 @@
    ],
    "help_default": "by card: 8 on Strix Halo / iGPU and on desktop Blackwell cc 12.0 with 15 GB or more, 6 on other Blackwell, --spec as given elsewhere",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--control-vector-scaled": {
    "help": [
@@ -4735,7 +4760,7 @@
     "FILE"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--loop-passes": {
@@ -4747,7 +4772,7 @@
    ],
    "help_default": "2; supports 2..8; 2..3 for the Qwen4 dual-coda file",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--loop-coda": {
    "help": [
@@ -4757,7 +4782,7 @@
     "SET"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--loop-cd-omega": {
@@ -4810,7 +4835,7 @@
     "CHUNK"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--prefill-pipe": {
@@ -4917,7 +4942,7 @@
     "P"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--expert-profile-save": {
@@ -4951,7 +4976,7 @@
     "N"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py",
    "help_default": null
   },
   "--expert-cache-device1": {
@@ -5001,7 +5026,9 @@
    ],
    "metavars": [
     "N"
-   ]
+   ],
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: serve/qwen4_kind.py"
   },
   "--peer-reserve-mib": {
    "help": [
@@ -5138,7 +5165,7 @@
     "R2.1:"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--shared-expert-arena": {
@@ -5165,7 +5192,7 @@
     "the"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py",
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py",
    "help_default": null
   },
   "--ram-keep-gib": {
@@ -5177,7 +5204,7 @@
    ],
    "help_default": "0; STRATA_RAM_KEEP_GIB is the same",
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--adapt-min-gain": {
    "help": [
@@ -5201,336 +5228,357 @@
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py"
   },
   "--mtp": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py"
   },
   "--parallel": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py"
   },
   "--ple": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py"
   },
   "--probe-cap": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py"
   },
   "--ram-budget-mib": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py"
   },
   "--vision-reserve-mib": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_fit.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_fit.py"
   },
   "--compat-bf16": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--ctx": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--data-dir": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--device": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
+  },
+  "--direct-native": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--draft-model": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--effort": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--experts": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--features": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--gguf": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--gguf-dir": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--gguf-file": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--hf-dir": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--iq1s-as-iq1m": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--kv-style": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--loop": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--loop-direct-t1": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--loop-file": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--max-ctx": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--mmproj": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--model": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--model-path": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--mtp-sidecar": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--out": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--q4s": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--ram-experts-gb": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--ram-reserve-mib": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--resident-budget-gib": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--safetensors": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--serve": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--slots": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--ssd-experts": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--strata": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--thinking": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--version": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--vision-mode": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--vram-reserve": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/qwen4_family.py"
+   "source_doc": "control 0.1.98: strata_control/qwen4_family.py"
   },
   "--info": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+   "source_doc": "control 0.1.98: serve/qwen4_kind.py"
+  },
+  "--layer-split": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: serve/qwen4_kind.py"
   },
   "--mode": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+   "source_doc": "control 0.1.98: serve/qwen4_kind.py"
+  },
+  "--prefill-cpu-share": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: serve/qwen4_kind.py"
   },
   "--set": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+   "source_doc": "control 0.1.98: serve/qwen4_kind.py"
   },
   "--vision-device": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+   "source_doc": "control 0.1.98: serve/qwen4_kind.py"
   },
   "--vision-max-pixels": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/qwen4_kind.py"
+   "source_doc": "control 0.1.98: serve/qwen4_kind.py"
   }
  },
  "inkling2": {
@@ -5547,7 +5595,7 @@
     "PATH"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_family.py",
+   "source_doc": "control 0.1.98: strata_control/inkling_family.py",
    "help_default": null
   },
   "--export-tokenizer": {
@@ -5613,7 +5661,7 @@
     "auto"
    ],
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_fit.py",
+   "source_doc": "control 0.1.98: strata_control/inkling_fit.py",
    "help_default": null
   },
   "--kv-prealloc": {
@@ -5634,210 +5682,210 @@
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_fit.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_fit.py"
   },
   "--cpu": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_fit.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_fit.py"
   },
   "--gpus": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_fit.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_fit.py"
   },
   "--kv-offload": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_fit.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_fit.py"
   },
   "--layer-split": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_fit.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_fit.py"
   },
   "--parallel": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_fit.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_fit.py"
   },
   "--ram-experts-gb": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_fit.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_fit.py"
   },
   "--ssd-experts": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_fit.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_fit.py"
   },
   "--vram-experts-gb": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_fit.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_fit.py"
   },
   "--conversation-cache-dir": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_family.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_family.py"
   },
   "--conversation-cache-gb": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_family.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_family.py"
   },
   "--draft": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_family.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_family.py"
   },
   "--draft-adapt": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_family.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_family.py"
   },
   "--draft-beam": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_family.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_family.py"
   },
   "--drafting": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_family.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_family.py"
   },
   "--dspark": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/inkling_family.py"
+   "source_doc": "control 0.1.98: strata_control/inkling_family.py"
   },
   "--ep-split": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--gpu": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--max-context": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--model": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--native": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--plan": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--pool-workers": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--prompt-cache-spread": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--slot-cache-mib": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--status": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--tail-role-token": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--threads": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--vision": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--vision-reader": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/inkling_kind.py"
+   "source_doc": "control 0.1.98: serve/inkling_kind.py"
   },
   "--cpu-threads": {
    "accepted_by_source": true,
@@ -5879,315 +5927,336 @@
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--cpu-experts": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--cpu-threads": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--ctx": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--dmtp5": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--elastic": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--eos": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--expert-profile": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--gpu-ids": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--gpus": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--json": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--kv": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
+  },
+  "--kv-grow": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--kv-init": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
+  },
+  "--kv-resident": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--lookup": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--metallib": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--mmproj": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--model": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--mtp": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--mtp-depth": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--mtp-dir": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--mtp-gguf": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
+  },
+  "--no-kv-grow": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--no-mpp": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--no-mps": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--no-pipe": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--peer-auto": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--peer-device": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--peer-direct": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--plan": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--prefix-cache": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--promote": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--ram-gib": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--serve": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--spec-pack": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--tier": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--vision": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--vision-mode": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--vram-experts-gb": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--vram-gib": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--vram-gib1": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--vram-reserve-gb": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_fit.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
   "--data-dir": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_family.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_family.py"
   },
   "--family": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_family.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_family.py"
   },
   "--port": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_family.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_family.py"
   },
   "--script-filter": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_family.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_family.py"
   },
   "--version": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/nemochonk_family.py"
+   "source_doc": "control 0.1.98: strata_control/nemochonk_family.py"
   },
   "--batch": {
    "help": [],
@@ -6195,63 +6264,63 @@
    "help_default": null,
    "not_taken": true,
    "accepted_by_source": false,
-   "source_doc": "serve/nemochonk_kind.py: takes none of the Flash-Next flags (0.1.96)"
+   "source_doc": "serve/nemochonk_kind.py: takes none of the Flash-Next flags (0.1.98)"
   },
   "--cuda-graph": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+   "source_doc": "control 0.1.98: serve/nemochonk_kind.py"
   },
   "--info": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+   "source_doc": "control 0.1.98: serve/nemochonk_kind.py"
   },
   "--mtp-adaptive": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+   "source_doc": "control 0.1.98: serve/nemochonk_kind.py"
   },
   "--mtp-sample": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+   "source_doc": "control 0.1.98: serve/nemochonk_kind.py"
   },
   "--native": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+   "source_doc": "control 0.1.98: serve/nemochonk_kind.py"
   },
   "--overlap": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+   "source_doc": "control 0.1.98: serve/nemochonk_kind.py"
   },
   "--pool-workers": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+   "source_doc": "control 0.1.98: serve/nemochonk_kind.py"
   },
   "--prompt-cache-spread": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/nemochonk_kind.py"
+   "source_doc": "control 0.1.98: serve/nemochonk_kind.py"
   },
   "--vram-reserve-mib": {
    "help": [],
@@ -6259,7 +6328,7 @@
    "help_default": null,
    "not_taken": true,
    "accepted_by_source": false,
-   "source_doc": "serve/nemochonk_kind.py: takes none of the Flash-Next flags (0.1.96)"
+   "source_doc": "serve/nemochonk_kind.py: takes none of the Flash-Next flags (0.1.98)"
   },
   "--max-ckpts": {
    "help": [],
@@ -6275,77 +6344,77 @@
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--ctx": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--draft": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--gpus": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--host-selector": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--kv": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--kv-swa": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--mmproj": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--model": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--parallel": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--serve": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--slot-cache-mib": {
    "help": [
@@ -6356,21 +6425,87 @@
    ],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "usage of strata-glimmer 0.1.97 on this machine, 29.12.2026"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--split-layer": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
   },
   "--suffix": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
+  },
+  "--vision-mode": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/glimmer_fit.py"
+  },
+  "--batch": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "not_taken": true,
+   "accepted_by_source": false,
+   "source_doc": "serve/muse_kind.py: takes none of the Flash-Next flags (0.1.98)"
+  },
+  "--chunk": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: serve/muse_kind.py"
+  },
+  "--max-context": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: serve/muse_kind.py"
+  },
+  "--native": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: serve/muse_kind.py"
+  },
+  "--prompt-cache-spread": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: serve/muse_kind.py"
+  },
+  "--resident-budget-gib": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "not_taken": true,
+   "accepted_by_source": false,
+   "source_doc": "serve/muse_kind.py: takes none of the Flash-Next flags (0.1.98)"
+  },
+  "--tier-hot": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: serve/muse_kind.py"
+  },
+  "--vram-reserve-mib": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "not_taken": true,
+   "accepted_by_source": false,
+   "source_doc": "serve/muse_kind.py: takes none of the Flash-Next flags (0.1.98)"
   },
   "--tp": {
    "help": [
@@ -6382,72 +6517,6 @@
    "help_default": null,
    "accepted_by_source": true,
    "source_doc": "usage of strata-glimmer 0.1.97 on this machine, 29.12.2026"
-  },
-  "--vision-mode": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/glimmer_fit.py"
-  },
-  "--batch": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "not_taken": true,
-   "accepted_by_source": false,
-   "source_doc": "serve/muse_kind.py: takes none of the Flash-Next flags (0.1.96)"
-  },
-  "--chunk": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/muse_kind.py"
-  },
-  "--max-context": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/muse_kind.py"
-  },
-  "--native": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/muse_kind.py"
-  },
-  "--prompt-cache-spread": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/muse_kind.py"
-  },
-  "--resident-budget-gib": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "not_taken": true,
-   "accepted_by_source": false,
-   "source_doc": "serve/muse_kind.py: takes none of the Flash-Next flags (0.1.96)"
-  },
-  "--tier-hot": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/muse_kind.py"
-  },
-  "--vram-reserve-mib": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "not_taken": true,
-   "accepted_by_source": false,
-   "source_doc": "serve/muse_kind.py: takes none of the Flash-Next flags (0.1.96)"
   },
   "--bench-batch": {
    "accepted_by_source": true,
@@ -6638,195 +6707,497 @@
    "source_doc": "usage of strata-glimmer 0.1.94 on this machine, 28.12.2026"
   }
  },
+ "q36": {
+  "--model": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3736
+   ],
+   "accepted_by_source": true
+  },
+  "--native": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3736
+   ],
+   "accepted_by_source": true
+  },
+  "--max-new": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3737
+   ],
+   "accepted_by_source": true
+  },
+  "--no-token-graph": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3738
+   ],
+   "accepted_by_source": true
+  },
+  "--pool-workers": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3739
+   ],
+   "accepted_by_source": true
+  },
+  "--gpu": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3740
+   ],
+   "accepted_by_source": true,
+   "source_doc": "applied by strata before the switch (CUDA/HIP_VISIBLE_DEVICES)"
+  },
+  "--greedy": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3741
+   ],
+   "accepted_by_source": true,
+   "source_doc": "--tokens decodes greedily here anyway"
+  },
+  "--serve": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3742
+   ],
+   "accepted_by_source": true,
+   "source_doc": "Modes: --serve (serve/server.py's engine protocol: READY / GEN / T / DONE / STOP / PP), --tokens IDS [--n N]"
+  },
+  "--max-context": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3743
+   ],
+   "accepted_by_source": true
+  },
+  "--ctx": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3743
+   ],
+   "accepted_by_source": true
+  },
+  "--chunk": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3744
+   ],
+   "accepted_by_source": true,
+   "source_doc": "* the prompt read in chunks of --chunk tokens through the same driver (batched matmuls, ncols <= 8 per launch);"
+  },
+  "--prefill": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3744
+   ],
+   "accepted_by_source": true
+  },
+  "--tokens": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3745
+   ],
+   "accepted_by_source": true,
+   "source_doc": "Modes: --serve (serve/server.py's engine protocol: READY / GEN / T / DONE / STOP / PP), --tokens IDS [--n N]"
+  },
+  "--n": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3746
+   ],
+   "accepted_by_source": true,
+   "source_doc": "* decode one token at a time from a captured graph (positions on the device), or with --no-graph eagerly."
+  },
+  "--force": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3747
+   ],
+   "accepted_by_source": true,
+   "source_doc": "[--force IDS] [--dump-full-logits F] (tools/qwen35/kl.py's reference interface), --bench-pp N / --bench-tg N."
+  },
+  "--emb": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3748
+   ],
+   "accepted_by_source": true,
+   "source_doc": "--tokens with pictures: a strata-vision file (the ids carry <|image_pad|> runs)"
+  },
+  "--dump-full-logits": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3749
+   ],
+   "accepted_by_source": true,
+   "source_doc": "[--force IDS] [--dump-full-logits F] (tools/qwen35/kl.py's reference interface), --bench-pp N / --bench-tg N."
+  },
+  "--bench-pp": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3750
+   ],
+   "accepted_by_source": true,
+   "source_doc": "[--force IDS] [--dump-full-logits F] (tools/qwen35/kl.py's reference interface), --bench-pp N / --bench-tg N."
+  },
+  "--bench-tg": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3751
+   ],
+   "accepted_by_source": true,
+   "source_doc": "[--force IDS] [--dump-full-logits F] (tools/qwen35/kl.py's reference interface), --bench-pp N / --bench-tg N."
+  },
+  "--no-graph": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3752
+   ],
+   "accepted_by_source": true,
+   "source_doc": "* decode one token at a time from a captured graph (positions on the device), or with --no-graph eagerly."
+  },
+  "--no-warmup": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3753
+   ],
+   "accepted_by_source": true
+  },
+  "--mtp": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3754
+   ],
+   "accepted_by_source": true,
+   "source_doc": "the GGUF-native MTP block (blk.<n_layers>, loaded with --mtp): eh_proj over [enorm(e) | hnorm(h)], then an"
+  },
+  "--draft-vocab": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3761
+   ],
+   "accepted_by_source": true,
+   "source_doc": "the MTP drafts pick among the first N token ids"
+  },
+  "--vision": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3762
+   ],
+   "accepted_by_source": true,
+   "source_doc": "pictures (--vision): the request's rows replace the embeddings of its <|image_pad|> cells; M-RoPE"
+  },
+  "--batch": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3763
+   ],
+   "accepted_by_source": true,
+   "source_doc": "---- sessions: the conversation states.  One for a single-request engine; --batch N keeps N, each with its own"
+  },
+  "--slots": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3763
+   ],
+   "accepted_by_source": true,
+   "source_doc": "sessions decoding together"
+  },
+  "--batch-mtp": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3764
+   ],
+   "accepted_by_source": true,
+   "source_default": "false",
+   "source_doc": "--batch-mtp: batch windows verify MTP proposals"
+  },
+  "--expert-vram": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3765
+   ],
+   "accepted_by_source": true,
+   "source_doc": "slices in a long prompt) and the reserve at 256 MiB instead of 768 (said in the log; --expert-vram sets the"
+  },
+  "--cpu-threads": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3766
+   ],
+   "accepted_by_source": true
+  },
+  "--expert-slots": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3767
+   ],
+   "accepted_by_source": true,
+   "source_doc": "--expert-slots: that many per layer (tests: the same split with and without the MTP block)"
+  },
+  "--hybrid-rows": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "source_lines": [
+    3768
+   ],
+   "accepted_by_source": true
+  }
+ },
  "ling32": {
   "--chunk": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--cpu-coexec": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--map-experts": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--mtp": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--mtp-auto": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--probe-cap": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--ram-budget-gib": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--skip-tau": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--tier": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--tier-pool": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--turbo-ssd": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--vision": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--vram-budget-gib": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_fit.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_fit.py"
   },
   "--export-tokenizer": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--graph": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--info": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--kv": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--mla-kernel": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--spec": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--spec-adaptive": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--spec-k": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--tc": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--tc-moe": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--thinking": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--version": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--vision-device": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--vision-max-pixels": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/ling32_family.py"
+   "source_doc": "control 0.1.98: strata_control/ling32_family.py"
   },
   "--batch": {
    "help": [],
@@ -6834,42 +7205,42 @@
    "help_default": null,
    "not_taken": true,
    "accepted_by_source": false,
-   "source_doc": "serve/ling32_kind.py: takes none of the Flash-Next flags (0.1.96)"
+   "source_doc": "serve/ling32_kind.py: takes none of the Flash-Next flags (0.1.98)"
   },
   "--ctx": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+   "source_doc": "control 0.1.98: serve/ling32_kind.py"
   },
   "--model": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+   "source_doc": "control 0.1.98: serve/ling32_kind.py"
   },
   "--native": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+   "source_doc": "control 0.1.98: serve/ling32_kind.py"
   },
   "--pool-workers": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+   "source_doc": "control 0.1.98: serve/ling32_kind.py"
   },
   "--prompt-cache-spread": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+   "source_doc": "control 0.1.98: serve/ling32_kind.py"
   },
   "--resident-budget-gib": {
    "help": [],
@@ -6877,28 +7248,28 @@
    "help_default": null,
    "not_taken": true,
    "accepted_by_source": false,
-   "source_doc": "serve/ling32_kind.py: takes none of the Flash-Next flags (0.1.96)"
+   "source_doc": "serve/ling32_kind.py: takes none of the Flash-Next flags (0.1.98)"
   },
   "--serve": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+   "source_doc": "control 0.1.98: serve/ling32_kind.py"
   },
   "--spec-block": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+   "source_doc": "control 0.1.98: serve/ling32_kind.py"
   },
   "--threads": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/ling32_kind.py"
+   "source_doc": "control 0.1.98: serve/ling32_kind.py"
   },
   "--vram-reserve-mib": {
    "help": [],
@@ -6906,7 +7277,7 @@
    "help_default": null,
    "not_taken": true,
    "accepted_by_source": false,
-   "source_doc": "serve/ling32_kind.py: takes none of the Flash-Next flags (0.1.96)"
+   "source_doc": "serve/ling32_kind.py: takes none of the Flash-Next flags (0.1.98)"
   }
  },
  "hy4": {
@@ -6915,337 +7286,245 @@
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_fit.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_fit.py"
   },
   "--layer-split": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_fit.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_fit.py"
   },
   "--ram-experts-gb": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_fit.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_fit.py"
   },
   "--ssd-experts": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_fit.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_fit.py"
   },
   "--info": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_family.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_family.py"
   },
   "--context": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--conversation-cache-dir": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--conversation-cache-gib": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--conversation-cache-mib": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--conversation-cache-slots": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--data-dir": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--dfly-model": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--draft": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--draft-max": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--draft-model": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--draft-tokens": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--draft-window": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--drafting": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--effort": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--engine-path": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--expert-host": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--expert-vram": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--format": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--gpu": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--greedy": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--model-path": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--mtp": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--native": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--no-resident-experts": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--pack": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--parallel": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--prefill-chunk": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--query-gpu": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--repeat-last": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--repeat-penalty": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--resident-experts": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--seed": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--serve": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--set": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--split-engine": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--temp": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--top-k": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--top-p": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--tune": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--vision": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--vision-mode": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--vision-shard": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: strata_control/hy4_flash.py"
-  },
-  "--batch": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "not_taken": true,
-   "accepted_by_source": false,
-   "source_doc": "serve/hy4_kind.py: strata-hy4 does not have these flags (0.1.96)"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--engram": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/hy4_kind.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--expert-host": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--expert-vram": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--format": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--gpu": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--gpus": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/hy4_kind.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
-  "--max-context": {
+  "--greedy": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/hy4_kind.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
-  "--model": {
+  "--hy4-peer-device": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/hy4_kind.py"
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--kv-resident": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--model-path": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--mtp": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--native": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--no-resident-experts": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--pack": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--parallel": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
   },
   "--pool-workers": {
    "help": [],
@@ -7253,14 +7532,190 @@
    "help_default": null,
    "not_taken": true,
    "accepted_by_source": false,
-   "source_doc": "serve/hy4_kind.py: strata-hy4 does not have these flags (0.1.96)"
+   "source_doc": "serve/hy4_kind.py: strata-hy4 does not have these flags (0.1.98)"
+  },
+  "--prefill-chunk": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--query-gpu": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--repeat-last": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--repeat-penalty": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--resident-experts": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--seed": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--serve": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--session-cache-dir": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--session-cache-max-gib": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--session-cache-slots": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--set": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--split-engine": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--temp": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--temperature": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--thinking": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--threads": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--top-k": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--top-p": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--tune": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--vision": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--vision-mode": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--vision-shard": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: strata_control/hy4_flash.py"
+  },
+  "--batch": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "not_taken": true,
+   "accepted_by_source": false,
+   "source_doc": "serve/hy4_kind.py: strata-hy4 does not have these flags (0.1.98)"
+  },
+  "--max-context": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: serve/hy4_kind.py"
+  },
+  "--model": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.98: serve/hy4_kind.py"
   },
   "--prompt-cache-spread": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/hy4_kind.py"
+   "source_doc": "control 0.1.98: serve/hy4_kind.py"
   },
   "--resident-budget-gib": {
    "help": [],
@@ -7268,21 +7723,14 @@
    "help_default": null,
    "not_taken": true,
    "accepted_by_source": false,
-   "source_doc": "serve/hy4_kind.py: strata-hy4 does not have these flags (0.1.96)"
+   "source_doc": "serve/hy4_kind.py: strata-hy4 does not have these flags (0.1.98)"
   },
   "--session-reuse": {
    "help": [],
    "metavars": [],
    "help_default": null,
    "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/hy4_kind.py"
-  },
-  "--threads": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "control 0.1.96: serve/hy4_kind.py"
+   "source_doc": "control 0.1.98: serve/hy4_kind.py"
   },
   "--vram-reserve-mib": {
    "help": [],
@@ -7290,7 +7738,7 @@
    "help_default": null,
    "not_taken": true,
    "accepted_by_source": false,
-   "source_doc": "serve/hy4_kind.py: strata-hy4 does not have these flags (0.1.96)"
+   "source_doc": "serve/hy4_kind.py: strata-hy4 does not have these flags (0.1.98)"
   },
   "--dfly": {
    "accepted_by_source": true,

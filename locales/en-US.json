@@ -111,6 +111,7 @@
  "helper.candidates_to_many": "this would be {anzahl} candidates (above the limit {grenze}); narrow a range",
  "helper.check.card_free": "the card has {frei} free right now; the model and its cache fill it on purpose",
  "helper.check.chunk_kontext": "the context {kontext} is not a multiple of the chunk {chunk} — the engine needs a multiple (bad --chunk / --max-context)",
+"helper.check.q36_chunk_grenze": "the chunk {chunk} is above the q36 limit — this engine needs a chunk up to 4096 (src/qwen35/q36_engine.cu:3795)",
  "helper.check.config_file_gone": "the {art} of this configuration is gone",
  "helper.check.config_files": "{zahl} files make up this configuration",
  "helper.check.config_title": "{anzeige} — what would stop a start",
