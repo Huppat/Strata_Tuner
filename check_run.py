@@ -41,6 +41,131 @@ def _Import_prepare(with_folder: str | None) -> None:
     sys.path.insert(0, str(when))
 
 
+def base_measures_the_opened_config() -> list[str]:
+    """Ein Messlauf misst das Modell **der geöffneten Config**, nicht das Modell, das gerade dient.
+
+    Der Bildschirm schickt die Config-Datei des Laufes (ui/app.js → /api/sweep); der Helfer darf
+    deshalb nicht der laufenden Instanz hinterherlaufen. Geprüft wird an einer wegwerfbaren
+    Abschrift, gestartet wird nichts:
+
+      1. Der Port kommt aus der Config, nicht aus `run_info` — sonst misst der Lauf gegen die
+         Config einer andren Datei.
+      2. Dient eine andre Config auf dem Port, meldet `_foreign_reason` sie beim Namen und die
+         Basis bekommt eine eigene Engine.
+      3. Dient dieselbe Config und die Datei ist seither unverändert, bleibt die laufende Engine
+         stehen — zwei Läufe hintereinander kosten kein zweites Laden.
+      4. Ein Lauf ohne Engine-Änderung misst nicht gegen ein fremdes Modell.
+
+    Gelesen am 30.12.2026, 04:30 Uhr: die angewählte `ornith-q6k-test.json` (Port 8080) wurde gegen
+    das laufende `iq3_s-256k-dflash2.json` gemessen; die Basis-Stelle fragte nur, ob die Datei
+    jünger ist als der Arbeiter, und nie, welche Config dort dient."""
+    import time
+
+    import strata_io
+    import sweep
+
+    findings: list[str] = []
+    folder = Path(tempfile.mkdtemp(prefix="check_basis-"))
+    tries = folder / "probe.json"
+    andere = folder / "andere-config.json"
+    shutil.copy(REAL_CONFIG, tries)
+    andere.write_text(REAL_CONFIG.read_text(encoding="utf-8"), encoding="utf-8")
+
+    alt = {nam: getattr(strata_io, nam) for nam in
+           ("run_info", "config_on_port", "port_free", "worker_on_port", "process_start_time",
+            "wait_for_ready", "frage", "Worker")}
+
+    def umschalten(**werte):
+        for nam, wert in werte.items():
+            setattr(strata_io, nam, wert)
+
+    def zurueck():
+        for nam, wert in alt.items():
+            setattr(strata_io, nam, wert)
+
+    started: list[int] = []
+
+    class keineEngine:
+        def __init__(self, config, port, **kwargs):
+            self.port = port
+            self.profil = None
+
+        def start(self, timeout=0.0, reporter=None):
+            started.append(self.port)
+            return True, ""
+
+        def stop(self):
+            pass
+
+    try:
+        laeufer = sweep.Run(config_path=str(tries), group=[sweep.Change("--kv-grow", "engine", True)],
+                            vary=[])
+        port = int(laeufer.config_base.get("port") or 0)
+        if not port:
+            raise AssertionError("die Abschrift nennt keinen Port")
+
+        # 1. Der Port der Config gilt, auch wenn eine andre Instanz auf einem andren Port dient.
+        umschalten(run_info=lambda: [{"port": 9999}])
+        if laeufer._base_port() != port:
+            findings.append(f"der Lauf läuft auf Port {laeufer._base_port()}, erwartet {port} aus der Config")
+        laeufer_ohne = sweep.Run(config_path=str(tries), group=[], vary=[])
+        laeufer_ohne.config_base = {}
+        if laeufer_ohne._base_port() != 9999:
+            findings.append("eine Config ohne Port bekommt keinen Port von der laufenden Instanz")
+        zurueck()
+
+        # 2. Eine andre Config auf dem Port: sie wird beim Namen genannt.
+        umschalten(config_on_port=lambda p: str(andere), port_free=lambda p: False,
+                   worker_on_port=lambda p: 111, process_start_time=lambda p: time.time())
+        grund = laeufer._foreign_reason(port)
+        if "andere-config.json" not in grund:
+            findings.append(f"die fremde Config auf dem Port wird nicht gemeldet: {grund!r}")
+        if not laeufer._base_restart_reason(port):
+            findings.append("bei einer andren Config auf dem Port bleibt die Basis ohne eigenen Start")
+
+        # 3. Dieselbe Config, Datei unverändert: die laufende Engine bleibt stehen.
+        umschalten(config_on_port=lambda p: str(tries))
+        if laeufer._base_restart_reason(port):
+            findings.append(f"die eigene Config zwingt zu einem Neustart: {laeufer._base_restart_reason(port)!r}")
+
+        # 3b. Die Befehlszeile nennt keine Config-Datei: das Modell aus /status entscheidet.
+        umschalten(config_on_port=lambda p: "",
+                   frage=lambda p, weg, **kw: (200, {"model": "ein-andres-modell"}))
+        if not laeufer._foreign_reason(port):
+            findings.append("ein Server ohne Config-Angabe in der Zeile wird als eigenes Modell gezählt")
+        eigenes = str(laeufer.config_base.get("model_name") or "")
+        if not eigenes:
+            findings.append("die Abschrift nennt kein model_name für den Rückfall auf /status")
+        umschalten(frage=lambda p, weg, **kw: (200, {"model": eigenes}))
+        if laeufer._foreign_reason(port):
+            findings.append(f"das eigene Modell ({eigenes}) gilt als fremd: {laeufer._foreign_reason(port)!r}")
+
+        # 4. Ein Lauf ohne Engine-Änderung bekommt eine eigene Engine, wenn ein fremdes Modell dient.
+        umschalten(config_on_port=lambda p: str(andere), Worker=keineEngine)
+        sofort = sweep.Run(config_path=str(tries),
+                           group=[sweep.Change("reasoning_effort", "live", "high", "settings")], vary=[])
+        if sofort._start_base() != port or started != [port]:
+            findings.append(f"ein Lauf gegen ein fremdes Modell startet keine eigene Engine: {started}")
+        if sofort.mode == sweep.Run.MODE_LIVE_SERVER:
+            findings.append("der Lauf gegen ein fremdes Modell gilt als Lauf gegen den laufenden Server")
+
+        # 4b. Dient dieselbe Config, wird keine zweite Instanz gestartet.
+        started.clear()
+        umschalten(config_on_port=lambda p: str(tries), wait_for_ready=lambda *a, **kw: True)
+        gleich = sweep.Run(config_path=str(tries),
+                           group=[sweep.Change("reasoning_effort", "live", "high", "settings")], vary=[])
+        if gleich._start_base() != port:
+            findings.append("der Lauf gegen die eigene Config bekommt keinen Port")
+        if started:
+            findings.append(f"für die eigene Config wird eine zweite Engine gestartet: {started}")
+        if gleich.mode != sweep.Run.MODE_LIVE_SERVER:
+            findings.append(f"die eigene Config läuft nicht gegen den laufenden Server: {gleich.mode}")
+        return findings
+    finally:
+        zurueck()
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def clean_returns_the_config() -> None:
     """1. Nach einem Kandidaten-Lauf: Config zurück auf die Basis, Modell wieder hoch."""
     import strata_io
@@ -394,6 +519,7 @@ def main() -> int:
                        ("Kaputte Altlaeufe werden uebersprungen", saved_run_reading_is_tolerant),
                        ("Tabelle einer anderen Fassung", option_table_of_other_version),
                        ("Lauf ohne Pfad nennt die Config", run_without_path_names_the_Config),
+                       ("Basis misst die geöffnete Config", base_measures_the_opened_config),
                        ("Runden-Vorgabe und Rauschwarnung", rounds_default_value_and_noise_warn),
                        ("Lauf-Stände wie auf der Ergebnisseite", run_state_and_screen_same_names),
                        ("Hebeltabelle und Übersetzer gleich Feld", lever_table_and_translator_same_field),

@@ -23,6 +23,7 @@ from __future__ import annotations
 import copy
 import itertools
 import math
+import os
 import re
 import json
 import shutil
@@ -50,6 +51,16 @@ def _finite_float(value: Any, default: float = 0.0) -> float:
     except (TypeError, ValueError, OverflowError):
         return default
     return number if math.isfinite(number) else default
+
+
+def _same_config_file(first: Any, second: Any) -> bool:
+    """Zwei Config-Pfade auf dieselbe Datei prüfen: aufgelöst und auf dem eigenen System. Ein
+    Vergleich von Wörtern reicht nicht, weil dieselbe Datei anders dastehen kann (ein Ordner
+    über ein Symbol-Link, auf Windows die Groß- und Kleinschreibung anders)."""
+    if not first or not second:
+        return False
+    return (os.path.normcase(os.path.realpath(str(first)))
+            == os.path.normcase(os.path.realpath(str(second))))
 
 
 def _current_results(base: Any, results: Any) -> list[dict[str, Any]]:
@@ -512,11 +523,58 @@ class Run:
 
     # ------------------------------------------------------------------ Helfer
 
+    def _serving_model(self, port: int) -> str:
+        """Das Modell, das der Server auf dem Port gerade angibt (`/status` nennt es, die Config-
+        Datei nicht). Leer heißt: der Server ist nicht zu befragen."""
+        code, status = strata_io.frage(port, "/status", keys=_keys_from_config(self.config_base))
+        if code != 200 or not isinstance(status, dict):
+            return ""
+        return str(status.get("model") or "")
+
+    def _foreign_reason(self, port: int) -> str:
+        """Warum der Server auf diesem Port **nicht** das Modell dieser Config ist. Leer heißt: er
+        ist es.
+
+        Die Config-Datei ist der Maßstab: der Bildschirm wählt sie oben im Feld „Configuration“, und
+        ein Messlauf soll genau das Modell messen, das zu ihr gehört. Der Arbeiter auf dem Port nennt
+        seine Datei in seiner Befehlszeile (`config_on_port`), weil `/health` und `/status` das Modell
+        nennen, aber nicht die Datei: zwei Configs mit demselben Modell können sich in einer Option
+        unterscheiden.
+
+        Gelesen am 30.12.2026, 04:30 Uhr: die angewählte `ornith-q6k-test.json` (Port 8080) sollte
+        gemessen werden, es diente aber `iq3_s-256k-dflash2.json` auf demselben Port — die Basis lief
+        gegen ein andres Modell, weil der Lauf bis dahin nur fragte, ob die Datei jünger ist als der
+        Arbeiter, und nie, welche Config dort dient."""
+        serving = strata_io.config_on_port(port)
+        if serving:
+            if _same_config_file(serving, self.config_path):
+                return ""
+            return language.t("helper.other_config", values={
+                "port": port, "datei": Path(serving).name, "eigene": Path(self.config_path).name})
+        expected = str(self.config_base.get("model_name") or "")
+        model = self._serving_model(port)
+        if model and expected and model.lower() == expected.lower():
+            return ""
+        return language.t("helper.other_model", values={
+            "port": port, "modell": model or "?",
+            "eigene": expected or Path(self.config_path).name})
+
+    def _base_port(self) -> int:
+        """Der Port dieses Laufes: die Config sagt ihn. Die laufende Instanz wird nur gefragt, wenn
+        die Config gar keinen Port nennt — sonst läuft der Lauf gegen das Modell einer andren Config
+        und misst etwas, das der Bildschirm gerade nicht ausgewählt hat."""
+        port = self.config_base.get("port")
+        if port:
+            return int(port)
+        pending = strata_io.run_info()
+        return int(pending[0]["port"]) if pending else 8080
+
     def _base_restart_reason(self, port: int) -> str:
         """Warum die Basis nicht einfach gegen den laufenden Server gemessen werden kann. Leer heißt:
-        sie kann. Der laufende Arbeiter zählt nur dann als Basis, wenn die Config-Datei unverändert
-        ist, seit er gestartet wurde — der Tuner schreibt bei jedem Kandidaten in diese Datei, und
-        dann wäre eine Messung gegen diesen Server eine Messung mit Kandidaten-Werten.
+        sie kann. Der laufende Arbeiter zählt nur dann als Basis, wenn er **diese** Config-Datei liest
+        und die Datei unverändert ist, seit er gestartet wurde — der Tuner schreibt bei jedem
+        Kandidaten in diese Datei, und dann wäre eine Messung gegen diesen Server eine Messung mit
+        Kandidaten-Werten.
 
         Gemessen am 20.12.2026: ein Modell aus einem früheren Tuner-Lauf (Start 15:29:17) lief über
         drei Messläufe mit, obwohl die Datei längst Kandidaten-Werte trug; kein Neustart kam zustande,
@@ -526,6 +584,9 @@ class Run:
         pid = strata_io.worker_on_port(port)
         if pid is None:
             return language.t("helper.without_worker", values={"port": port})
+        grund = self._foreign_reason(port)
+        if grund:
+            return grund
         start = strata_io.process_start_time(pid)
         if start is None:
             return language.t("helper.start_time_unknown", values={"port": port})
@@ -540,25 +601,29 @@ class Run:
     def _start_base(self) -> int | None:
         """Den Port bestimmen, gegen den gemessen wird.
 
-        Änderungen, die keinen Engine-Neustart brauchen, werden immer gegen den laufenden Server
-        gemessen: eine zweite Instanz wäre verschwendeter Speicher und eine andere Messgrundlage als
-        die Kandidaten sie später vorfinden."""
+        Gemessen wird immer das Modell der Config, die der Bildschirm ausgewählt hat: der laufende
+        Server zählt nur dann als Basis, wenn er genau diese Config-Datei liest (sonst sagt
+        `_foreign_reason` den Grund). Eine zweite Instanz ist nur nötig, wenn der Port ein andres
+        Modell trägt oder die Datei seit seinem Start geändert wurde.
+
+        Änderungen, die keinen Engine-Neustart brauchen, werden gegen den laufenden Server gemessen,
+        wenn er zu dieser Config gehört: eine zweite Instanz wäre verschwendeter Speicher und eine
+        andere Messgrundlage als die Kandidaten sie später vorfinden."""
         all_items = list(self.group) + [Change(k.name, k.class_name, None, k.action) for k in self.vary]
+        port = self._base_port()
         if not any(a.class_name in ("engine", "server") for a in all_items) and not self._own_restart():
-            self.mode = Run.MODE_LIVE_SERVER
-            pending = strata_io.run_info()
-            port = int(pending[0]["port"]) if pending else int(self.config_base.get("port") or 8080)
-            if not strata_io.wait_for_ready(port, 30.0):
-                self.status_code = self.REASON_NO_SERVER
-                self.status = language.t("sweep.log.no_server", values={"port": port})
-                return None
-            self.keys = self.keys or _keys_from_config(self.config_base)
-            self._sage(language.t("sweep.log.server_measure", values={"port": port}))
-            return port
-        port = int(self.config_base.get("port") or 8080)
-        pending = strata_io.run_info()
-        if pending:
-            port = int(pending[0]["port"])
+            if not self._foreign_reason(port):
+                self.mode = Run.MODE_LIVE_SERVER
+                if not strata_io.wait_for_ready(port, 30.0):
+                    self.status_code = self.REASON_NO_SERVER
+                    self.status = language.t("sweep.log.no_server", values={"port": port})
+                    return None
+                self.keys = self.keys or _keys_from_config(self.config_base)
+                self._sage(language.t("sweep.log.server_measure", values={"port": port}))
+                return port
+            # Ein andres Modell auf dem Port: auch ein Lauf ohne Engine-Änderung bekommt deshalb
+            # eine eigene Engine, sonst maß er das Modell einer andren Config.
+            self._sage(language.t("sweep.log.server_other", values={"port": port}))
         reason = self._base_restart_reason(port)
         if not reason:
             self._port_applied = port
