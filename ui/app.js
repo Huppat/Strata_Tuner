@@ -2195,6 +2195,36 @@ function tunerUpdateAnschluss() {
 // darunter, weil die Frage nach einem Update am Anfang steht.
 const megBen = (bytes) => bytes > 0 ? " (" + Math.round(bytes / 1000 / 1000) + " MB" + ")" : "";
 
+// The helper has just started and the table knows newer revisions of installed models
+// (31.12.2026, user: ask right away — yes installs, no hears where the model page offers
+// it later). Once per page load; the check page keeps the buttons either way.
+let updateFrageGellaufen = false;
+
+async function modellUpdateFrage() {
+  if (updateFrageGellaufen) return;
+  updateFrageGellaufen = true;
+  let bericht;
+  try {
+    bericht = await frage("/api/model_updates");
+  } catch (errors) { return; }
+  for (const eintrag of (bericht.modelle || [])) {
+    const titel = String(eintrag.titel || eintrag.modellname || "");
+    if (!window.confirm(t("helper.update_modelle_ask",
+                          { titel: titel,
+                            datei: (eintrag.dateien || []).join(", "),
+                            groesse: engineGroesse(eintrag.bytes) }))) {
+      notice(t("helper.update_modelle_nein", { titel: titel }));
+      continue;
+    }
+    try {
+      await send("/api/models/install", { familie: eintrag.familie, modell: eintrag.modell,
+                                          download: true,
+                                          ...(eintrag.ordner ? { ordner: eintrag.ordner } : {}) });
+      notice(t("helper.update_modelle_angekommen"));
+    } catch (errors) { notice(errors.message); }
+  }
+}
+
 async function updateFetch() {
   let snap = null;
   try {
@@ -2618,4 +2648,5 @@ lexiconLoad().then(() => {
   });
   updateFetch();
   tunerUpdateAnschluss();
+  modellUpdateFrage();
 });
