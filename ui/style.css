@@ -371,6 +371,7 @@ main.view {
 .tab a, .tab button, .tab input, .tab select { background: var(--neutral-surface); color: var(--text); border: 1px solid var(--edge);
   border-radius: 8px; padding: 6px 12px; font-size: 13.5px; text-decoration: none; }
 .tab input { flex: 0 1 260px; }
+.option-count { font-size: 12px; color: var(--text-mild); white-space: nowrap; }
 /* Die drei Haken der Optionsliste stehen in einer eigenen Reihe ueber den Tabs; Group und
    Suche folgen direkt in der Tab-Zeile, links buendig. Der Sprung auf die Ergebnisseite steht
    rechts, gelb gerahmt wie die gelben Knöpfe. */

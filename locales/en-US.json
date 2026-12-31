@@ -1815,6 +1815,8 @@
  "ui.only_speed": "show only speed options",
  "ui.option_search": "search options by name",
  "ui.option_search.title": "the search looks only through the option names, not through the explanations",
+ "ui.option_count": "{anzahl} options shown",
+ "ui.option_count_one": "1 option shown",
  "ui.options_new_load": "Reload options",
  "ui.path_tip": "or the path to a strata-*.json",
  "ui.plan.choice": "pick a range to run through …",

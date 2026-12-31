@@ -448,6 +448,10 @@ function optionsShow() {
       for (const line of shown) { container.append(lineBuild(line)); visible += 1; }
     }
   }
+  // Beside the search field: how many option rows the current filters leave visible.
+  const counter = $("option-count");
+  if (counter) counter.textContent = visible === 1 ? t("ui.option_count_one")
+                  : visible ? t("ui.option_count", {anzahl: visible}) : "";
   if (!visible && !state.vorlagen.some((vorlage) => istPaket(vorlage))) {
     container.innerHTML = `<p class="empty">${t("ui.no_option")}</p>`;
   }
