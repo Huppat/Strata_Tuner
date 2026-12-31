@@ -143,12 +143,23 @@ def hauptlauf(ordner: Path) -> None:
     if strata_io.fahne_nutzt(lauf, {"flag": "--mtp", "wertformen": ["pfad"]}):
         fund("fahne_nutzt: die Ordner-Form von --mtp gilt auch im q36-Zweig")
 
-    # Die Regel selbst, nicht nur ihre Folge: das Urteil ueber die drafting-Zeile muss von der
-    # Schalter-Pruefung kommen (sonst fiele die Zeile aus einem ganz anderen Grund weg).
-    gründe = {zeile["opt"]["name"]: zeile["urteil"] for zeile in seite["optionen"]}
+    # Die Regel selbst, nicht nur ihre Folge: das Urteil ueber die Config-Schluessel muss von der
+    # Schalter-Pruefung kommen. drafting und mtp schreiben Schalter, die der q36-Zweig in anderer
+    # Form annimmt (--draft bzw. --mtp <Ordner>); vram_reserve_mib schreibt --vram-reserve-mib,
+    # den der schmale Parse-Block gar nicht kennt. Alle drei Urteile kommen aus der
+    # Config-Flag-Regel (apply.config_flag_unknown), deren Text "engine branch" nennt.
+    # Bei doppelten Namen (vram_reserve_mib hat einen generischen und einen NemoChonk-Eintrag)
+    # muss der generische Eintrag den richtigen Grund liefern; der NemoChonk-Eintrag ist fuer
+    # q36 irrelevant und bekommt apply.other_family.
+    gründe = {}
+    for zeile in seite["optionen"]:
+        name = zeile["opt"]["name"]
+        if name not in gründe or "engine branch" in str(zeile["urteil"].get("grund") or ""):
+            gründe[name] = zeile["urteil"]
     for schluessel in ("drafting", "mtp", "vram_reserve_mib"):
         urteil = gründe.get(schluessel) or {}
-        if urteil.get("anwendbar") or "engine branch" not in str(urteil.get("grund") or ""):
+        grund_text = str(urteil.get("grund") or "")
+        if urteil.get("anwendbar") or "engine branch" not in grund_text:
             fund(f"das Urteil ueber {schluessel} ist nicht die Schalter-Regel: {urteil}")
 
     # 7. die Config-Schluessel der Steuerung: dieselbe Schalter-Pruefung wie bei den Engine-Zeilen,
