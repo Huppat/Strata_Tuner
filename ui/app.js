@@ -326,11 +326,10 @@ async function configOpen(path) {
     state.measurePlan.clear();
   }
   state.config = payload;
-  // Für den q36-Zweig zeigt die Seite nur, was sein Parse-Block annimmt: die Checkbox
-  // "show only changeable options" wird dafür voraktiviert. Beim Wechsel zu einer anderen
-  // Familie (Qwen3.8, Qwen4 ...) wird sie wieder deaktiviert, damit alle Optionen sichtbar sind.
-  const istQ36 = (payload.engine || {}).modellfamilie === "qwen36";
-  $("only-possible").checked = istQ36;
+  // "show only changeable options" starts on for every config and family: a row this
+  // engine cannot change should not stand in a long list (2026-12-31: until now the box
+  // was only pre-activated for the q36 family, every other model showed all rows).
+  $("only-possible").checked = true;
   autoOptionsLoad(ziel, sequence);
   auswertungLoad(ziel);
   state.options = payload.optionen;

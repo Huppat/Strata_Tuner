@@ -211,6 +211,23 @@ def check_helper_page() -> None:
                                    f"vs. Platzhalter {sorted(should) or '—'}")
 
 
+def check_only_possible_default(files: dict[str, str]) -> None:
+    """The options page starts with "show only changeable options" on for every config.
+
+    The line that sets the box must not carry a family condition, and the HTML must start
+    it checked (2026-12-31: only the q36 family had it on — every other model, engine and
+    config showed the whole list with the box off)."""
+    app = files["app.js"]
+    # assignments to the box, the read in optionsShow() is not one of them
+    setting = [m.group(1).strip() for m in
+               re.finditer(r'^\s*\$\("only-possible"\)\.checked\s*=\s*([^=].*?);', app, re.M)]
+    if setting != ["true"]:
+        hit_place.append(f'ui/app.js: "only-possible" does not start on for every config: {setting}')
+    page = (PROJEKT / "ui/index.html").read_text(encoding="utf-8")
+    if '<input type="checkbox" id="only-possible" checked>' not in page:
+        hit_place.append("ui/index.html: the only-possible box is not checked at the start")
+
+
 def check_favicon(tuner: str) -> None:
     """The tab icon: every page links one, the helper serves what it links, and a file
     stands behind it (2026-12-31: the pages had no icon at all, so the tab stayed grey)."""
@@ -337,6 +354,7 @@ def main() -> int:
     check_undefined_names({k: v for k, v in files.items() if k.endswith(".js")})
     check_helper_page()
     check_favicon(tuner)
+    check_only_possible_default(files)
     for hit in hit_place:
         print("  Fund:", hit)
     print(f"Fundstellen: {len(hit_place)}")
