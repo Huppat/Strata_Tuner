@@ -85,6 +85,31 @@ def ignore_files(_directory: str, names: list[str]) -> set[str]:
     }
 
 
+def keep_executable_bit(root: Path) -> int:
+    """Set the executable bit again on every script of an installed folder.
+
+    A zip extraction and a copytree write files with the default umask, so a script
+    that starts with `#!` loses its bit and `./check_x.py` stops working (2026-12-31:
+    after a self-update 58 scripts of the folder had lost it, only start.sh was
+    restored). Only files ending in .py or .sh whose first two bytes are a shebang
+    are touched, and the excluded folders stay out of the walk."""
+    skip = {name for name in EXCLUDED_FOLDERS}
+    count = 0
+    for pfad in root.rglob("*"):
+        if any(part in skip for part in pfad.relative_to(root).parts[:-1]):
+            continue
+        if pfad.suffix not in (".py", ".sh") or not pfad.is_file():
+            continue
+        try:
+            if pfad.open("rb").read(2) != b"#!":
+                continue
+            pfad.chmod(0o755)
+            count += 1
+        except OSError:
+            continue
+    return count
+
+
 def local_source() -> Path | None:
     try:
         candidate = Path(__file__).resolve().parent
@@ -227,6 +252,7 @@ def main() -> int:
             # so erkennt das Start-Icon den alten Helfer danach wieder und kann ihn neu starten.
             shutil.copytree(source, target, ignore=ignore_files, dirs_exist_ok=True)
             (target / "start.sh").chmod(0o755)
+            keep_executable_bit(target)
             # Die Standdatei des Selbstupdates: sie merkt den Zweigpunkt dieses Pakets, damit der
             # Helfer später „aktuell" meldet — nicht nur beim Installer, auch beim Selbstupdate
             # schreibt derselbe Weg die Datei (Benutzer, 27.12.2026).

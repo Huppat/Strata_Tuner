@@ -421,6 +421,9 @@ def tuner_update_run(fern: str) -> None:
             start_skript = WURZEL / "start.sh"
             if start_skript.is_file():
                 start_skript.chmod(0o755)
+                # The archive carries no modes: every script with a shebang gets its bit
+                # back, not only the starter (2026-12-31: 58 scripts lost it at an update).
+                install.keep_executable_bit(WURZEL)
         SELBSTUPDATE_DATEN.parent.mkdir(parents=True, exist_ok=True)
         SELBSTUPDATE_DATEN.write_text(json.dumps({"commit": fern}), encoding="utf-8")
         TUNER_UPDATE["commit_fern"] = fern
