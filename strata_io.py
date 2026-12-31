@@ -803,11 +803,25 @@ def _nemochonk_ncx_datei(name: str) -> bool:
     return model_kind({"args": ["--model", nied]}) == "pack"
 
 
+def _ncx_program(data: dict[str, Any]) -> bool:
+    """True when the start names the ncx engine by its short program name.
+
+    Control 0.1.100 (serve/nemochonk_kind.py: is_nemochonk_exe) accepts `ncx` and `ncx.exe`
+    beside `strata-nemochonk`, so a start file may name the family engine that way."""
+    for wert in (data.get("exe"), data.get("engine"), data.get("engine_path")):
+        basis = str(wert or "").replace("\\", "/").split("/")[-1].lower()
+        if basis.endswith(".exe"):
+            basis = basis[:-4]
+        if basis == "ncx":
+            return True
+    return False
+
+
 def is_nemochonk_pack(data: dict[str, Any]) -> bool:
     """Ob diese Config ein NemoChonk-Pack und damit die ncx-Pack-Engine benutzt."""
     text = " ".join(str(data.get(key) or "") for key in
                     ("family", "arch", "exe", "model_name", "model")).lower()
-    return "nemochonk" in text and model_kind(data) == "pack"
+    return ("nemochonk" in text or _ncx_program(data)) and model_kind(data) == "pack"
 
 
 def is_nemochonk_metal(data: dict[str, Any]) -> bool:
@@ -1724,7 +1738,8 @@ def model_family(data: dict[str, Any], exe: str = "", path: str = "") -> str:
     texte = " ".join(str(data.get(field) or "") for field in
                      ("model_name", "model", "family", "pack", "profil", "arch", "engine"))
     text = f"{texte} {exe} {path}".lower()
-    if "nemochonk" in text or "mistral 5 nano" in text or "mistral-5-nano" in text:
+    if "nemochonk" in text or "mistral 5 nano" in text or "mistral-5-nano" in text \
+            or _ncx_program(data):
         return "nemochonk"
     if "inkling" in text or "strata-inkling" in text:
         return "inkling2"
