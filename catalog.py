@@ -790,6 +790,14 @@ ENGINE_OPTS: tuple[Opt, ...] = (
         "bool", "engine", answer="neutral", families=NEMO,
         result="option.no_kv_grow.engine.nemochonk.result",
         origin="option.no_kv_grow.engine.nemochonk.origin"),
+    # Several chats at once on one card (Control 0.1.100, serve/nemochonk_kind.py:601-634):
+    # `--parallel` and `--batch` are one switch, the choices are PARALLEL_CHOICES (1..4), and
+    # Control needs growing GPU KV plus exactly one card. Drafting goes away with slots.
+    Opt("--parallel", "context", "option.parallel.engine.nemochonk.text",
+        "int", "engine", values=("1", "2", "3", "4"), min=1, max=4, default="1", answer="neutral",
+        families=NEMO, backends=("cuda",), needs=("nemo_ncx", "one_card", "kv_grow"),
+        result="option.parallel.engine.nemochonk.result",
+        origin="option.parallel.engine.nemochonk.origin"),
 
     # Community GGUF/safetensors: diese Schalter gehören nicht zur ncx-ABI.
     Opt("--gpu-ids", "cards", "option.gpu_ids.engine.nemochonk.text",
@@ -1626,10 +1634,13 @@ CONFIG_OPTS: tuple[Opt, ...] = (
         backends=("cuda", "hip", "sycl"),
         result="option.vram_reserve_mib.result",
         origin="option.vram_reserve_mib.server.nemochonk.origin"),
-    # Diese Schlüssel werden von Control 0.1.99 beim Start gelesen, nicht als Engine-Flags
-    # erfunden. Metal-only Schlüssel bleiben bewusst aus diesem Linux-Katalog heraus.
+    # These keys are read by the Control at start (0.1.100), not invented as engine flags.
+    # Metal-only keys stay out of this Linux catalogue on purpose.
+    # Control 0.1.100 reads this key on the CUDA path too (serve/nemochonk_kind.py:601-634), where
+    # it needs one NVIDIA card and growing GPU KV; the SYCL path (613-617) caps it at PARALLEL_MAX.
     Opt("parallel", "server", "option.parallel.engine.nemochonk.text",
-        "int", "server", min=1, max=8, answer="placement", families=NEMO, backends=("sycl",),
+        "int", "server", min=1, max=4, answer="placement",
+        families=NEMO, backends=("cuda", "sycl"), needs=("nemo_ncx", "kv_grow"),
         result="option.parallel.engine.nemochonk.result",
         origin="option.parallel.engine.nemochonk.origin"),
     Opt("nemochonk_tier", "vram", "option.nemochonk_tier.text",

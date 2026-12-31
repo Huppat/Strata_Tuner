@@ -156,9 +156,12 @@ PACK_ENGINE_FLAGS = frozenset({
 #: generate them, but serve/nemochonk_kind.py merges user_args into every start and the
 #: installed 03bfd7fa6b43 parser reads and uses all four values. Keep these separate from
 #: Control's PACK_ENGINE_FLAGS: that set describes generated arguments, not the whole manual ABI.
+#: `--parallel` and its alias `--batch` are here because serve/nemochonk_kind.py:604-611 reads
+#: a saved group of either spelling back; the ncx binary 0.1.100 names both words (strings of
+#: this machine, 31.12.2026), so a start file may carry them.
 NCX_USER_ARGS_FLAGS = frozenset({
     "--max-ckpts", "--conversation-cache-mib", "--conversation-cache-slots",
-    "--conversation-cache-min-tokens",
+    "--conversation-cache-min-tokens", "--parallel", "--batch",
 })
 
 #: The Metal pack engine has its own small ABI, kept here only for compatibility with existing
@@ -1434,6 +1437,7 @@ Engine 0.1.93, obwohl die Heilung das gekonnt hätte."""
         geändert += heal_grenzen(daten)
         geändert += heal_chunk_kontext(daten)
         geändert += heal_foreign_flags(daten)
+        geändert += heal_parallel_slots(daten)
         if not geändert:
             return
         try:
@@ -1491,6 +1495,7 @@ def heal_config_file(path: str) -> list[str]:
         return []
     changed = heal_paths(daten) + heal_dopplungen(daten) + heal_grenzen(daten)
     changed += heal_chunk_kontext(daten) + heal_foreign_flags(daten)
+    changed += heal_parallel_slots(daten)
     if not changed:
         return []
     write_config(daten)
@@ -2391,6 +2396,98 @@ def heal_foreign_flags(data: dict[str, Any]) -> list[str]:
     return meldungen
 
 
+def _parallel_slots(data: dict[str, Any], werte: dict[str, str]) -> int:
+    """How many chats run at once, as Control 0.1.100 reads that number.
+
+    Control 0.1.100 (serve/nemochonk_kind.py:601-634) reads the number from a `--parallel` or
+    `--batch` group in the manual arguments, from the saved start line, or from the key
+    `parallel`; 0.1.99 had PARALLEL_CHOICES = (1,) and could not ask for more."""
+    slots = 0
+    for name in ("--parallel", "--batch"):
+        try:
+            slots = max(slots, int(str(werte.get(name) or "").split()[0]))
+        except (ValueError, IndexError, TypeError, AttributeError):
+            continue
+    if slots < 2:
+        try:
+            slots = max(slots, int(str((data or {}).get("parallel") or 0)))
+        except (ValueError, TypeError):
+            pass
+    return slots
+
+
+def _nemo_multi_card(data: dict[str, Any], werte: dict[str, str]) -> bool:
+    """Whether this start puts more than one card to work, as the Control checks it.
+
+    Control 0.1.100 (serve/nemochonk_kind.py:620-626) looks at the peer switches, at a `--gpus`
+    group with anything but exactly one value of \"1\" (--gpus names the index of the card, not
+    the number of cards, so `--gpus 0` counts as more than one too) and at a `--gpu-ids` group
+    whose value is not a single number; the keys `gpu` and `gpus` of the start file as well."""
+    for name in ("--peer-device", "--peer-pool", "--peer-auto"):
+        if name in werte:
+            return True
+    gpus = [str(v) for v in str(werte.get("--gpus") or "").split()]
+    if gpus and gpus != ["1"]:
+        return True
+    ids = [str(v) for v in str(werte.get("--gpu-ids") or "").split()]
+    if ids and (len(ids) != 1 or not ids[0].isdigit()):
+        return True
+    for schluessel in ("gpu", "gpus"):
+        raw = (data or {}).get(schluessel)
+        if isinstance(raw, (list, tuple)):
+            if len([v for v in raw if str(v).strip()]) > 1:
+                return True
+        elif len([v for v in str(raw or "").replace(",", " ").split()]) > 1:
+            return True
+    return bool(str(werte.get("--gpu-roles") or "").strip())
+
+
+def heal_parallel_slots(data: dict[str, Any]) -> list[str]:
+    """A NemoChonk start with several chats: keep the file in step with what Control starts.
+
+    Control 0.1.100 (serve/nemochonk_kind.py:601-634) reads the slot count from the key
+    `parallel` or from a saved `--parallel`/`--batch` group, then drops `--dmtp5` and `--spec`
+    (drafting is off when several chats run) and needs growing GPU KV: with `--no-kv-grow` or a
+    `--kv-resident` above zero the start stops with "NemoChonk --parallel requires growing GPU
+    KV". A start file that still holds those flags shows an error the repair can take away.
+    Every Arg-List is kept consistent, as in heal_grenzen, so Control does not read the
+    snapshot as a hand change.
+
+    Only an ncx pack start on one card is healed; a start over several cards is left to the
+    check page, because Control refuses `--parallel` there and only the person knows which
+    card should serve."""
+    if not is_nemochonk_pack(data) or is_nemochonk_metal(data):
+        return []
+    werte = arguments(data)
+    slots = _parallel_slots(data, werte)
+    if slots < 2:
+        return []
+    if _nemo_multi_card(data, werte):
+        return []
+    weg = {"--dmtp5", "--spec"}
+    if "--no-kv-grow" in werte:
+        weg.add("--no-kv-grow")
+    try:
+        if float(str(werte.get("--kv-resident") or "0").split()[0]) > 0:
+            weg.add("--kv-resident")
+    except (ValueError, IndexError, TypeError, AttributeError):
+        pass
+    meldungen: list[str] = []
+    for schluessel in ("args", "user_args", "args_written", "args_derived"):
+        liste = data.get(schluessel)
+        if not isinstance(liste, list):
+            continue
+        gruppen = groups(liste)
+        found = {str(g[0]) for g in gruppen if g and str(g[0]) in weg}
+        if not found:
+            continue
+        data[schluessel] = [str(t) for g in gruppen
+                            if not (g and str(g[0]) in found) for t in g]
+        meldungen.append(f"{', '.join(sorted(found))}: {slots} chats run at once, drafting is "
+                         f"off and the KV must grow here — removed from {schluessel}")
+    return meldungen
+
+
 #: Die Zeilen im Engine-Protokoll, die einen fehlgeschlagenen Start anzeigen.
 START_BRUCH: tuple[str, ...] = (
     "exited before it was ready", "the engine process ended", "out of memory",
@@ -2850,11 +2947,13 @@ def start_check(path: str, *, suche: dict[str, Any] | None = None,
             zahl = number_value(str(args[grenze["flag"]]).split()[0])
         except (IndexError, ValueError, TypeError):
             continue
-        if isinstance(zahl, (int, float)) and grenze["prüfung"](zahl):
+        boden = grenze["boden"](data) if grenze.get("boden") else 0
+        if isinstance(zahl, (int, float)) and grenze["prüfung"](zahl, boden):
             mit = grenze.get("mit")
             if mit and str(args.get(str(mit[0])) or "") == str(mit[1]):
                 continue
-            punkt("regeln", "fehler", grenze["text"], grenze["quelle"])
+            punkt("regeln", "fehler", str(grenze["text"]).replace("{boden}", str(boden)),
+                  grenze["quelle"])
     # Die Grenzen des q36-Zweigs, Wort für Wort aus seinem Parse-Block: `chunk < 0 || chunk >
     # 4096 || ctx < 256` bricht mit „bad --chunk / --max-context“ ab (Exit-Code 2), und
     # „--mtp takes 0 .. 7 drafts“ (src/qwen35/q36_engine.cu:3794-3795). `--prefill` ist dort
@@ -2885,6 +2984,20 @@ def start_check(path: str, *, suche: dict[str, Any] | None = None,
             punkt("regeln", "warnung", language.t("helper.check.q36_mtp_ordner",
                   values={"wert": str(args.get("--mtp") or "")}),
                   "src/qwen35/q36_engine.cu:3754-3758 (--mtp takes a number of drafts)")
+    # NemoChonk with several chats: Control 0.1.100 (serve/nemochonk_kind.py:601-634) makes the
+    # slot count from the key `parallel` or a saved --parallel/--batch group, and stops the start
+    # when the file names more than one card or a KV cache that does not grow.
+    if (is_nemochonk_pack(data) and not is_nemochonk_metal(data)
+            and str(data.get("backend") or "cuda").strip().lower() == "cuda"):
+        ladung = _parallel_slots(data, args)
+        if ladung > 1:
+            if _nemo_multi_card(data, args):
+                punkt("regeln", "fehler", language.t("helper.check.nemo_parallel_card",
+                                                     values={"flag": f"--parallel {ladung}"}),
+                      "serve/nemochonk_kind.py:620-626 (Control 0.1.100)")
+            elif "--no-kv-grow" in args or (_arg_zahl(args, "--kv-resident") or 0) > 0:
+                punkt("regeln", "fehler", language.t("helper.check.nemo_parallel_kv"),
+                      "serve/nemochonk_kind.py:627-629 (Control 0.1.100)")
     for doppel in _flag_dopplungen(data):
         punkt("regeln", "warnung", language.t("helper.check.flag_twice"), doppel)
 
@@ -3468,7 +3581,8 @@ def new_start(profil: str | None = None, config: str | None = None, port: int | 
         try:
             daten = read_config(config)
             geaendert = (heal_paths(daten) + heal_dopplungen(daten) + heal_grenzen(daten)
-                         + heal_chunk_kontext(daten) + heal_foreign_flags(daten))
+                         + heal_chunk_kontext(daten) + heal_foreign_flags(daten)
+                         + heal_parallel_slots(daten))
             if geaendert:
                 write_config(daten)
                 if reporter:

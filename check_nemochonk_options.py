@@ -2,14 +2,21 @@
 """Reine Regression fuer die NemoChonk-Optionen; keine Engine oder kein Serverstart.
 
 Alle Configs werden im Speicher gebaut. Die pruefenden Aufrufe lesen nur Katalog,
-Sprachdatei und die vorhandenen Python-Module; es werden keine Dateien geschrieben.
+Sprachdatei und die vorhandenen Python-Module; geschrieben wird nur in einem
+Tempoerdner der Pruefung (start_check braucht eine Datei auf dem Leib).
 Aufruf: python3 check_nemochonk_options.py
 """
 from __future__ import annotations
 
+import json
+import os
 import sys
+import tempfile
+from pathlib import Path
 
 sys.dont_write_bytecode = True
+#: the probes must not signal a running model (strata_io._prozess_sperren, 3704)
+os.environ["STRATA_TUNER_PRUEFUNG"] = "1"
 
 from unittest.mock import patch
 
@@ -156,7 +163,7 @@ def abi_constants_test() -> list[str]:
            f"METAL_PACK_ENGINE_FLAGS weicht von Control ab: {strata_io.METAL_PACK_ENGINE_FLAGS ^ expected_metal}")
     manual = {
         "--max-ckpts", "--conversation-cache-mib", "--conversation-cache-slots",
-        "--conversation-cache-min-tokens",
+        "--conversation-cache-min-tokens", "--parallel", "--batch",
     }
     expect(findings, strata_io.NCX_USER_ARGS_FLAGS == manual,
            f"manuelle ncx-Flags weichen vom Parser ab: {strata_io.NCX_USER_ARGS_FLAGS ^ manual}")
@@ -234,10 +241,23 @@ def config_keys_test() -> list[str]:
                f"{name}: ncx-Linux-Schlüssel wird abgelehnt")
     expect(findings, usage.check(option("STRATA_RAM_KEEP_GIB"), ncx, action="environment").applicable,
            "STRATA_RAM_KEEP_GIB: ncx-Umgebungsvariable wird abgelehnt")
-    expect(findings, not usage.check(option("parallel", "server"), ncx).applicable,
-           "parallel darf nicht auf CUDA angeboten werden")
+    # Control 0.1.100 reads the key on the CUDA path as well (serve/nemochonk_kind.py:601-634);
+    # 0.1.99 had PARALLEL_CHOICES (1,) and only used the SYCL branch.
+    expect(findings, usage.check(option("parallel", "server"), ncx).applicable,
+           "parallel wird auf CUDA nicht angeboten (Control 0.1.100)")
     expect(findings, usage.check(option("parallel", "server"), sycl).applicable,
            "parallel fehlt auf SYCL")
+    expect(findings, not usage.check(option("parallel", "server"),
+                                     environment(config("/models/model.strata"),
+                                                 backend="hip")).applicable,
+           "parallel wird auf HIP angeboten")
+    expect(findings, not usage.check(option("parallel", "server"), metal).applicable,
+           "parallel wird auf Metal angeboten")
+    still = config("/models/model.strata")
+    still["user_args"] = ["--no-kv-grow"]
+    expect(findings, not usage.check(option("parallel", "server"),
+                                     environment(still, backend="cuda")).applicable,
+           "parallel wird mit wachsendem KV nicht gesperrt")
 
     for name in ("nemochonk_tier", "vram_reserve_mib"):
         expect(findings, usage.check(option(name, "server"), legacy).applicable,
@@ -373,11 +393,87 @@ def auto_catalog_test() -> list[str]:
     return findings
 
 
+def parallel_slots_test() -> list[str]:
+    """Mehrfache Ladung: Katalogzeile, Bedingungen und die Heilung, die Control nachstellt."""
+    findings: list[str] = []
+    row = option("--parallel")
+    expect(findings, (row.min, row.max) == (1, 4) and row.values == ("1", "2", "3", "4"),
+           f"parallel-Grenzen weichen von PARALLEL_CHOICES ab: {row.min}..{row.max} {row.values}")
+
+    eine_karte = environment(config("/models/model.strata"), backend="cuda")
+    zwei_karten = environment(config("/models/model.strata", cards=2), backend="cuda", cards=2)
+    expect(findings, usage.check(row, eine_karte).applicable,
+           "parallel wird auf einer Karte abgelehnt")
+    grund = usage.check(row, zwei_karten)
+    expect(findings, not grund.applicable and grund.reason == "apply.condition.one_card",
+           f"parallel wird bei zwei Karten nicht gesperrt: {grund.reason}")
+    still = config("/models/model.strata")
+    still["user_args"] = ["--no-kv-grow"]
+    grund = usage.check(row, environment(still, backend="cuda"))
+    expect(findings, not grund.applicable and grund.reason == "apply.condition.kv_grow",
+           f"parallel wird bei stillem KV nicht gesperrt: {grund.reason}")
+    grund = usage.check(row, environment(config("/models/model.strata"), backend="hip"))
+    expect(findings, not grund.applicable,
+           "parallel wird auf HIP angeboten (Control will CUDA)")
+    grund = usage.check(row, environment(config("/models/community.gguf"), backend="cuda"))
+    expect(findings, not grund.applicable and grund.reason == "apply.condition.nemo_ncx",
+           f"parallel wird der Legacy-Engine angeboten: {grund.reason}")
+
+    # Control 0.1.100 (serve/nemochonk_kind.py:627-635) nimmt die Entwuerfe und das ruhende KV
+    # beim Start selbst heraus: die Heilung muss dasselbe tun, damit keine Fehlermeldung kommt.
+    daten = config("/models/model.strata")
+    daten["user_args"] = ["--parallel", "3", "--dmtp5", "/models/dmtp5.strata", "--spec", "6",
+                          "--no-kv-grow", "--kv-resident", "32768"]
+    daten["args"] = daten["args"] + ["--dmtp5", "/models/dmtp5.strata", "--spec", "6",
+                                     "--no-kv-grow", "--kv-resident", "32768"]
+    daten["parallel"] = 3
+    meldungen = strata_io.heal_parallel_slots(daten)
+    geblieben = [str(g) for g in strata_io.groups(daten["user_args"])]
+    expect(findings, bool(meldungen), "parallel-Heilung meldet nichts")
+    for flag in ("--dmtp5", "--spec", "--no-kv-grow", "--kv-resident"):
+        expect(findings, flag not in geblieben,
+               f"parallel-Heilung lässt {flag} stehen: {daten['user_args']}")
+        expect(findings, flag not in [str(t) for t in daten["args"]],
+               f"parallel-Heilung lässt {flag} in args stehen")
+    expect(findings, strata_io.arguments(daten).get("--parallel") == "3",
+           f"parallel-Heilung nimmt die Ladung selbst weg: {daten['user_args']}")
+
+    # Zwei Karten: Control lehrt ab, und nur der Mensch weiss, welche Karte dienen soll.
+    daten = config("/models/model.strata", cards=2)
+    daten["user_args"] = ["--parallel", "3", "--dmtp5", "/models/dmtp5.strata"]
+    daten["parallel"] = 3
+    expect(findings, strata_io.heal_parallel_slots(daten) == [],
+           f"parallel-Heilung rührt ein Mehrenkarten-Start an: {daten['user_args']}")
+
+    # Eine Anfrage: nichts zu tun.
+    daten = config("/models/model.strata")
+    daten["user_args"] = ["--dmtp5", "/models/dmtp5.strata"]
+    expect(findings, strata_io.heal_parallel_slots(daten) == [],
+           "parallel-Heilung rückt einer einfachen Ladung an")
+
+    # start_check meldet, was Control beim Start selbst abbricht.
+    with tempfile.TemporaryDirectory() as ordner:
+        for name, karten, zusatz, suchtext in (
+                ("ruhendes KV", 1, ["--no-kv-grow"], "GPU KV cache"),
+                ("zwei Karten", 2, [], "one card"),
+        ):
+            daten = config("/models/model.strata", cards=karten)
+            daten["user_args"] = ["--parallel", "3", *zusatz]
+            pfad = Path(ordner) / f"{name}.json"
+            pfad.write_text(json.dumps(daten), encoding="utf-8")
+            bericht = strata_io.start_check(str(pfad))
+            regeln = [str(f.get("text") or "") for f in (bericht.get("prüfung") or [])
+                      if f.get("punkt") == "regeln" and f.get("befund") == "fehler"]
+            expect(findings, any(suchtext in text for text in regeln),
+                   f"start_check meldet {name} nicht: {regeln}")
+    return findings
+
+
 def main() -> int:
     findings: list[str] = []
     probes = (
         catalog_and_locale_test, abi_constants_test, abi_test, config_keys_test,
-        value_forms_test, peer_pool_test, auto_catalog_test,
+        value_forms_test, peer_pool_test, auto_catalog_test, parallel_slots_test,
     )
     for probe in probes:
         try:

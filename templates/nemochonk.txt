@@ -1,4 +1,4 @@
-# nemochonk: 65 Optionen
+# nemochonk: 66 Optionen
 --ctx
 drafting
 --mtp-depth
@@ -35,6 +35,7 @@ drafting
 --kv-resident
 --kv-grow
 --no-kv-grow
+--parallel
 --gpu-ids
 --gpus
 --expert-profile

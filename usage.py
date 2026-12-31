@@ -137,6 +137,16 @@ def conditions(u: Environment) -> dict[str, tuple[bool, str, dict[str, object]]]
     set_value("nemo_ncx", pack and not metal, "apply.condition.nemo_ncx")
     set_value("nemo_legacy", not pack and not metal, "apply.condition.nemo_legacy")
     set_value("layer_split", bool(split), "apply.condition.layer_split")
+    # Several chat slots on one card need growing GPU KV: Control 0.1.100
+    # (serve/nemochonk_kind.py:629) aborts the start when `--no-kv-grow` stands or
+    # `--kv-resident` moves cells out of the streaming, and says
+    # "NemoChonk --parallel requires growing GPU KV".
+    kv_resident = str(u.value("--kv-resident") or "").strip()
+    try:
+        resident = float(kv_resident.split()[0]) > 0 if kv_resident else False
+    except ValueError:
+        resident = False
+    set_value("kv_grow", "--no-kv-grow" not in a and not resident, "apply.condition.kv_grow")
     set_value("serve_on", bool(u.konfig.get("serve", True)), "apply.condition.serve_on")
     set_value("vram_reserve", u.value("--vram-reserve-mib") is not None or u.konfig.get("vram_reserve_mib") is not None,
           "apply.condition.vram_reserve")
