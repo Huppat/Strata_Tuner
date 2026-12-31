@@ -255,16 +255,23 @@ def check(opt: Opt, u: Environment, *, action: str = "") -> Verdict:
     if _is_nemo_pack(u):
         # Die Pack-Engine ignoriert fremde Flags stillschweigend. drafting ist eine logische
         # Option und wird über nemochonk_dmtp5 abgebildet; Metal nutzt dafür --spec-pack.
-        if action != "environment" and opt.name.startswith("--") and \
-                opt.name not in strata_io.pack_engine_flags(u.konfig, u.backend):
+        # Only Engine-class rows: --port (Server) belongs to the launcher, not the engine.
+        if (action != "environment" and opt.class_name == "engine"
+                and opt.name.startswith("--")
+                and opt.name not in strata_io.pack_engine_flags(u.konfig, u.backend)):
             return Verdict(False, "apply.pack_flag_unsupported", values={"flag": opt.name})
     # Eine Legacy-Option ist die allgemeine Qwen-Reihe: eine Familie, die ihre eigenen Stufen
     # kennt, nimmt sie nicht. DETAIL_FAMILIES ist dieselbe Liste, die auch im Katalog steht.
     if opt.legacy and u.model_family in DETAIL_FAMILIES:
         return Verdict(False, "apply.own_reasoning")
 
-    if action != "environment" and opt.name.startswith("--") and u.flags_of_engine and \
-            opt.name not in u.flags_of_engine:
+    # Only Engine-class rows hand their switch to the engine; a Server-class row
+    # (--port, the only one) belongs to the launcher's command line, which the
+    # engine's flag set says nothing about (0.1.97: the check page wrongly said
+    # "the engine does not have this flag" for --port).
+    if (action != "environment" and opt.class_name == "engine"
+            and opt.name.startswith("--") and u.flags_of_engine
+            and opt.name not in u.flags_of_engine):
         return Verdict(False, "apply.flag_unknown", unknown=True,
                       values={"version": f" {u.engine_version}" if u.engine_version else ""})
 
