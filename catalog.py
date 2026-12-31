@@ -1823,7 +1823,12 @@ START_TEMPLATES: tuple[Template, ...] = (
     Template("component:strata-q4-lite", "qwen4", "Qwen4-35B-A3B",
             ("none", "low", "high", "xhigh"),
             ("none", "low", "high", "xhigh"),
-            options=("qwen4",)),
+            # The engine is a compile of the Strata engine program at the q4_lite
+            # geometry (control 0.1.99, qwen4_family.py: "its command line is the
+            # Strata engine's"), and ENGINE_FILE_FLAGS hands it the generic
+            # Strata switches (--native, --mtp, --vision; verified by Q4-GGUF
+            # running the real model): so the generic Qwen rows belong here too.
+            options=("qwen4", "qwen")),
     Template("component:strata-inkling", "inkling2", "Inkling-2-Mini",
             ("none", "low", "medium", "high"),
             ("none", "minimal", "low", "medium", "high", "xhigh", "max"),
