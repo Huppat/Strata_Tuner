@@ -275,6 +275,20 @@ async function modelSetup(folder, family, build, title) {
   } catch (errors) { notice(errors.message); }
 }
 
+async function modelUpdate(family, build, folder) {
+  // the current revision of a file the tools know: Strata fetches to the model's own
+  // folder (or the freshly chosen one) — byte-identical files link or copy there first,
+  // and only what the table changed downloads (31.12.2026, user: both ways keep open)
+  try {
+    await ask("/api/models/install", { method: "POST",
+      body: JSON.stringify({ familie: family, modell: build, download: true,
+                             ...(folder ? { ordner: folder } : {}) }) });
+    notice("");
+    await redraw();
+    pollSet();
+  } catch (errors) { notice(errors.message); }
+}
+
 async function modelDownload(family, build, title) {
   // the setup stopped on missing files: let Strata download them, its own note says
   // "drop --gguf-dir to download it" — the helper runs exactly that without the folder
@@ -437,6 +451,14 @@ function modelCheckShow(report) {
     const note = document.createElement("span");
     note.textContent = " " + t("helper.check.tabelle_variant_note");
     item.append(note);
+    // the table knows the newer revision: say what it would cost before asking (31.12.2026,
+    // user: "the user wants to test — maybe the newer one is not better at all")
+    if (one.update && one.soll_bytes) {
+      const neuer = document.createElement("span");
+      neuer.textContent = " · " + t("helper.check.tabelle_variant_newer",
+                                    { soll: gb(one.soll_bytes) });
+      item.append(neuer);
+    }
     line.append(item);
     field.append(line);
   }
@@ -642,6 +664,48 @@ function checkActions(report) {
         body: JSON.stringify({ modellname: report.modell }) }));
     });
     wrap.append(button);
+  }
+  // A known older revision on the disk, with the newer one known to the table: two offers
+  // (31.12.2026, user: keep every way open — update in place, or keep the old revision and
+  // install the newer one beside it, so both can be tested against each other). The repair
+  // button above already runs the same setup command when it also downloads, so these
+  // buttons only appear when no repair does; they are explicit actions of their own.
+  const neu = tab.variant || [];
+  if (neu.length && report.reparat && !(reason && report.reparat)) {
+    const byte = neu.reduce((sum, f) => sum + (f.soll_bytes || 0), 0);
+    const orte = neu.map((f) => f.ordner).filter(Boolean);
+    const update = document.createElement("button");
+    update.className = "primary";
+    update.textContent = t("helper.check.tabelle_update");
+    update.addEventListener("click", async () => {
+      if (!window.confirm(t("helper.check.tabelle_update_ask",
+                            { datei: neu.map((f) => f.name).join(", "),
+                              download: gb(byte) })
+                          + "\n\n" + t("ui.defekt.ask_start"))) return;
+      update.disabled = true;
+      await modelUpdate(report.reparat.familie, report.reparat.modell, orte[0] || "");
+    });
+    wrap.append(update);
+    const weg = document.createElement("button");
+    weg.textContent = t("helper.check.tabelle_new_folder");
+    weg.title = t("helper.check.tabelle_new_folder");
+    weg.addEventListener("click", async () => {
+      // the folder picked here is registered as a model folder right away: the newer
+      // revision then sits in the official list beside the older one
+      let gewaehlt;
+      try {
+        gewaehlt = await ask("/api/models/folders", { method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ aktion: "waehlen" }) });
+      } catch (errors) { notice(errors.message); return; }
+      if (!gewaehlt.ok || !gewaehlt.wahl) return;      // dialog closed without a choice
+      if (!window.confirm(t("helper.check.tabelle_new_folder_ask",
+                            { ordner: String(gewaehlt.wahl), download: gb(byte) })
+                          + "\n\n" + t("ui.defekt.ask_start"))) return;
+      weg.disabled = true;
+      await modelUpdate(report.reparat.familie, report.reparat.modell, String(gewaehlt.wahl));
+    });
+    wrap.append(weg);
   }
   // Freshness by explicit action, never by the check going online (30.12.2026): a file
   // the tools know but the table does not is usually an older upstream revision — the
