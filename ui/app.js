@@ -2195,9 +2195,10 @@ function tunerUpdateAnschluss() {
 // darunter, weil die Frage nach einem Update am Anfang steht.
 const megBen = (bytes) => bytes > 0 ? " (" + Math.round(bytes / 1000 / 1000) + " MB" + ")" : "";
 
-// The helper has just started and the table knows newer revisions of installed models
-// (31.12.2026, user: ask right away — yes installs, no hears where the model page offers
-// it later). Once per page load; the check page keeps the buttons either way.
+// Known model update cases (tuner.UPDATE_FAELLE names model, revision and folder —
+// nothing is guessed, 31.12.2026, user). The helper asks once per machine inside the
+// case's version window: "ja" starts the built-in setup run, "spaeter" leaves it to
+// the Models page. The helper stores the answer; the question never comes back.
 let updateFrageGellaufen = false;
 
 async function modellUpdateFrage() {
@@ -2207,22 +2208,21 @@ async function modellUpdateFrage() {
   try {
     bericht = await frage("/api/model_updates");
   } catch (errors) { return; }
-  for (const eintrag of (bericht.modelle || [])) {
-    if (eintrag.aktuell) continue;   // the newer revision is installed already — the
-    // Models page only shows the older one's track, there is nothing to ask here
-    const titel = String(eintrag.titel || eintrag.modellname || "");
-    if (!window.confirm(t("helper.update_modelle_ask",
-                          { titel: titel,
-                            datei: (eintrag.dateien || []).join(", "),
-                            groesse: engineGroesse(eintrag.bytes) }))) {
-      notice(t("helper.update_modelle_nein", { titel: titel }));
-      continue;
-    }
+  for (const fall of (bericht.faelle || [])) {
+    const ja = window.confirm(t("ui.update_fall_frage",
+                                { titel: String(fall.titel || ""),
+                                  groesse: engineGroesse(fall.neue_bytes) }));
     try {
-      await send("/api/models/install", { familie: eintrag.familie, modell: eintrag.modell,
-                                          download: true,
-                                          ...(eintrag.ordner ? { ordner: eintrag.ordner } : {}) });
-      notice(t("helper.update_modelle_angekommen"));
+      await send("/api/model_updates/antwort",
+                 { fall: fall.id, aktion: ja ? "ja" : "spaeter" });
+    } catch (errors) { /* the answer stays open until the marker can be written */ }
+    if (!ja) { notice(t("ui.update_fall_spaeter")); continue; }
+    try {
+      // no folder named: the built-in Setup-Lauf decides, as every install button does,
+      // and links the files the table says stay the same from the folders that hold them
+      await send("/api/models/install", { familie: fall.familie, modell: fall.modell,
+                                          download: true });
+      notice(t("ui.update_fall_ja"));
     } catch (errors) { notice(errors.message); }
   }
 }
