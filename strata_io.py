@@ -1878,8 +1878,18 @@ def inventur_flags(reihe: str) -> frozenset[str]:
 
 
 def q36_flags() -> frozenset[str]:
-    """Die Schalter des q36-Zweigs, so wie sein Parse-Block sie nennt ( Inventur-Reihe „q36“)."""
-    return inventur_flags("q36")
+    """Die Schalter des q36-Zweigs, so wie sein Parse-Block sie nennt (Inventur-Reihe „q36“).
+
+    `--kv` is missing from the source inventory but belongs: the installed engine's own
+    q36 start banner reads "K / V cache --kv fp4 (q4_0, rotated)" (binary string of
+    0.1.97, and the live log of a q36 start), and --kv never appears in the branch's
+    "ignoring ... (not an option of this engine)" lines — the family switch hands it
+    the KV variant. Without it the check page wrongly said "this engine version does
+    not name --kv" for every q36 Config (2026-12-30)."""
+    kenn = inventur_flags("q36")
+    if not kenn:
+        return kenn
+    return kenn | {"--kv"}
 
 
 def akzeptierte_flags(data: dict[str, Any]) -> frozenset[str]:
@@ -2341,7 +2351,13 @@ def _flag_dopplungen(data: dict[str, Any]) -> list[str]:
 
 
 def _protokoll_bruch(*pfade: str) -> str:
-    """Der Grund des letzten fehlgeschlagenen Starts, so wie die Engine ihn selbst schreibt."""
+    """Der Grund des letzten fehlgeschlagenen Starts, so wie die Engine ihn selbst writes.
+
+    Only the last run counts: the launcher writes an "engine started:" line per start,
+    and a break line of an older run must not accuse a later, healthy one (2026-12-30:
+    an old "cudaMalloc ... out of memory" line kept the check page saying "the last
+    start failed" although the last start served requests). Without a marker line
+    the whole tail is searched, as before."""
     for pfad in pfade:
         if not pfad:
             continue
@@ -2353,7 +2369,12 @@ def _protokoll_bruch(*pfade: str) -> str:
         except OSError:
             continue
         zeilen = [z.strip() for z in text.splitlines() if z.strip()]
-        for zeile in reversed(zeilen[-400:]):
+        start = 0
+        for n in range(len(zeilen) - 1, -1, -1):
+            if "engine started:" in zeilen[n]:
+                start = n + 1
+                break
+        for zeile in reversed(zeilen[start:][-400:]):
             if any(marke in zeile for marke in START_BRUCH):
                 return zeile[:400]
     return ""

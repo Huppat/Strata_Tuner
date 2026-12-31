@@ -89,9 +89,14 @@ def hauptlauf(ordner: Path) -> None:
     annimmt = strata_io.akzeptierte_flags(lauf)
     if "--chunk" not in annimmt or "--hybrid-rows" not in annimmt:
         fund("akzeptierte_flags: die q36-eigenen Schalter fehlen")
-    for fremd in ("--resident-experts", "--pcie-mode", "--kv", "--pool-tasks"):
+    for fremd in ("--resident-experts", "--pcie-mode", "--pool-tasks"):
         if fremd in annimmt:
             fund(f"akzeptierte_flags: der q36-Lauf nimmt {fremd}")
+    # --kv belongs: the installed 0.1.97 engine's own q36 banner reads "K / V cache --kv
+    # fp4 (q4_0, rotated)" and --kv never appears in its "ignoring ... not an option"
+    # lines (live log 2026-12-30); the source inventory misses it, q36_flags() adds it.
+    if "--kv" not in annimmt:
+        fund("akzeptierte_flags: --kv missing, the installed q36 engine takes it")
     if strata_io.akzeptierte_umgebung(lauf) and "STRATA_KVA" in strata_io.akzeptierte_umgebung(lauf):
         fund("akzeptierte_umgebung: der q36-Lauf kennt eine Varilate der allgemeinen Engine")
     if "STRATA_Q36_CHUNK" not in strata_io.akzeptierte_umgebung(lauf):
@@ -111,7 +116,7 @@ def hauptlauf(ordner: Path) -> None:
     seite = tuner.options_for(str(datei))
     anwendbar = [zeile for zeile in seite["optionen"] if zeile["urteil"].get("anwendbar")]
     namen = [zeile["opt"]["name"] for zeile in anwendbar]
-    for fremd in ("--resident-experts", "--pcie-mode", "--kv", "--pool-tasks", "--mmap-experts",
+    for fremd in ("--resident-experts", "--pcie-mode", "--pool-tasks", "--mmap-experts",
                   "--prompt-cache", "--conversation-cache-mib", "--vram-reserve-mib", "--seed",
                   "STRATA_KVA", "STRATA_IO_PREFETCH",
                   # drei Config-Schluessel, deren Schalter der q36-Zweig beim Start verwirft:
