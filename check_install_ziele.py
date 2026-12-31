@@ -155,6 +155,45 @@ def main() -> int:
         if not tuner._fond_haelt_hauptdatei(str(grund), "qwen4-35b-a3b", "UD-Q8_K_XL"):
             fund("the view folder does not count as holding the main file")
 
+    # 9. The update of a known older revision (31.12.2026): a `models_dir` given from outside
+    #    is the target Strata downloads into — the update fetches the newer revision into the
+    #    folder the model itself stands in, and the "new folder beside the old" way names its
+    #    target right away. An empty target keeps the old rule: the first chosen folder. A
+    #    gone target says so before any run starts.
+    import threading
+    gefaengt: list[dict] = []
+    lauf_lost = threading.Event()
+
+    def faux_lauf(**kwargs):
+        gefaengt.append(kwargs)
+        tuner.INSTALL.update({"laufend": False, "status": 0})
+        lauf_lost.set()
+
+    tuner._install_run = faux_lauf
+    tuner._install_daten_loeschen = lambda: None
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus)
+        if tuner.install_start("qwen4-35b-a3b", "IQ3_S", trotz_download=True,
+                               models_dir=str(grund / "weg")) .get("fehler", "")[:7] != "folder ":
+            fund("ein fehlender Zielordner wird nicht gemeldet")
+        if tuner.install_start("qwen4-35b-a3b", "IQ3_S", trotz_download=True,
+                               models_dir=str(grund)) .get("ok") is not True:
+            fund("der gesetzte Zielordner wird abgelehnt")
+        if not lauf_lost.wait(2) or not gefaengt:
+            fund("der Lauf läuft nicht")
+        else:
+            if gefaengt[-1]["models_dir"] != str(grund) or gefaengt[-1]["gguf_dir"]:
+                fund(f"der Lauf lädt nicht in den gesetzten Ordner: {gefaengt[-1]}")
+        gefaengt.clear()
+        lauf_lost.clear()
+        if tuner.install_start("qwen4-35b-a3b", "IQ3_S", trotz_download=True).get("ok") is not True:
+            fund("der leere Zielordner läuft nicht")
+        if not lauf_lost.wait(2) or not gefaengt:
+            fund("der leere Zielordner läuft nicht")
+        else:
+            if gefaengt[-1]["models_dir"] != "/mnt/disk/modelle":
+                fund(f"der leere Zielordner wartet nicht den ersten gewählten: {gefaengt[-1]}")
+
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0
 

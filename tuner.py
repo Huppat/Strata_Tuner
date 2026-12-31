@@ -835,11 +835,14 @@ def _setup_ordner_pruefen(familie: str, modell: str, gguf_dir: str) -> dict:
 
 
 def install_start(familie: str, modell: str, gguf_dir: str = "", *,
-                  trotz_download: bool = False) -> dict:
+                  trotz_download: bool = False, models_dir: str = "") -> dict:
     """`strata install --family … --model … --yes` anstoßen (auch als Reparatur eines defekten
     Modells: Strata prüft die vorhandenen Dateien an ihren Pins und lädt nur die fehlenden
     nach); mit `gguf_dir` wird dasselbe Setup aus einem eigenen Ordner gebaut — die Dateien,
-    die schon dastehen, werden erkannt, nichts wird nachgeladen. Stand und Protokoll liest
+    die schon dastehen, werden erkannt, nichts wird nachgeladen. Ein `models_dir` von außen
+    setzt das Ziel des Nachladens: die Datei-Erneuerung holt die neue Fassung in den Ordner,
+    in dem das Modell selbst steht, und der Weg „neue Fassung neben der alten" legt die
+    bytegleichen Dateien zuerst dorthin (31.12.2026). Stand und Protokoll liest
     die Modellseite, der Kopf der Optionsseite zeigt denselben Lauf, egal auf welcher Seite
     man steht."""
     menue = models_menu_cached()
@@ -850,16 +853,21 @@ def install_start(familie: str, modell: str, gguf_dir: str = "", *,
                    None)
     if gewahlt is None:
         return {"fehler": language.t("helper.model_build_unknown", values={"modell": modell})}
-    models_dir = ""
+    models_dir = str(models_dir or "").strip()
+    if models_dir and not Path(models_dir).is_dir():
+        return {"fehler": f"folder is gone: {models_dir}"}
     if not gguf_dir:
         if trotz_download:
-            # Das Angebot nach einem gestoppten Setup: Strata lädt selbst herunter — in den
-            # ersten gewählten Modellordner, nicht in den Fundordner. Das ist Stratas eigener
-            # Rat aus der eigenen Meldung („drop --gguf-dir to download it“), und der
-            # Fundordner würde sonst sofort wieder abbrechen (Benutzer, 28.12.2026: Setup
-            # stoppt bei fehlender Shard, ohne etwas anzubieten).
-            gewaehlt = strata_io.modell_ordner_lesen()
-            models_dir = str(gewaehlt[0]) if gewaehlt else ""
+            if models_dir:
+                pass     # the caller names the target: the update downloads right there
+            else:
+                # Das Angebot nach einem gestoppten Setup: Strata lädt selbst herunter — in den
+                # ersten gewählten Modellordner, nicht in den Fundordner. Das ist Stratas eigener
+                # Rat aus der eigenen Meldung („drop --gguf-dir to download it“), und der
+                # Fundordner würde sonst sofort wieder abbrechen (Benutzer, 28.12.2026: Setup
+                # stoppt bei fehlender Shard, ohne etwas anzubieten).
+                gewaehlt = strata_io.modell_ordner_lesen()
+                models_dir = str(gewaehlt[0]) if gewaehlt else ""
         else:
             gguf_dir, models_dir = _install_ziele(familie, modell)
     if str(gewahlt.get("weg") or "") in ("datei", "alt") and not gguf_dir:
@@ -2439,7 +2447,8 @@ class Treatment(BaseHTTPRequestHandler):
                 self._json(self._after_measure(body))
             elif path == "/api/models/install":
                 self._json(install_start(str(body.get("familie", "")), str(body.get("modell", "")),
-                                            trotz_download=bool(body.get("download"))))
+                                            trotz_download=bool(body.get("download")),
+                                            models_dir=str(body.get("ordner") or "")))
             elif path == "/api/models/install/pause":
                 self._json(install_pause())
             elif path == "/api/models/install/resume":
