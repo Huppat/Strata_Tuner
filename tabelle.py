@@ -12,7 +12,9 @@ broken and offered 41.65 GB — see the states in abgleich):
   • not_needed — a cut view (`trunk40-<Build>.gguf`) stands in for the shards
   • variant    — the checksum is one the tools know (Strata Control's build data, the
                  view's own `*.prepared.json`, another row of this family): an older
-                 revision, not a defect, and never a download offer
+                 revision, not a defect, and never a download offer; the entry carries
+                 `update` and `ordner` — the table knows the newer file, and an explicit
+                 action (never the repair button) offers it as an update
   • size_note  — the size differs from the table and no marker decides: information only
   • pruefsummen — matches nothing known: the only checksum state that offers a repair
 
@@ -394,6 +396,8 @@ def abgleich(daten: dict[str, Any], modell: str, ordner: list[str], *,
     Every File gets one state (see the module docstring): `fehlt`, `angebote`,
     `not_needed`, `variant`, `size_note`, `pruefsummen`. Only `fehlt`, `angebote` and
     `pruefsummen` may lead to a download; the card shows the size a repair would pull.
+    A `variant` entry is never a repair reason — an update of its own offers it instead,
+    with the table's size and the folder the disk file stands in (`update`, `ordner`).
     `control` names the known variants per File name (Strata Control's build data): the
     Checkers pass a fake one, without it the installed Packages are read. `read` names
     the files the Config actually refers to (lower names); a checksum deviation of a
@@ -467,10 +471,14 @@ def abgleich(daten: dict[str, Any], modell: str, ordner: list[str], *,
             why = variant_reason(name, ist_summe, control=control, sources=sources,
                                  family_shas=family_pruefummen(daten, name))
             if why:
+                # by definition the table knows the newer revision here (that is why the
+                # marker differs); `ordner` names where the disk file stands, so the
+                # update action can target the model's own folder (31.12.2026)
                 variant.append({"name": name, "art": art, "soll": soll_summe,
                                 "ist": ist_summe, "known": why,
                                 "soll_bytes": soll_bytes, "ist_bytes": ist_bytes,
-                                "view": sources.get(ist_summe, "")})
+                                "view": sources.get(ist_summe, ""),
+                                "update": True, "ordner": str(ort.parent)})
             else:
                 pruefsummen.append({"name": name, "art": art, "soll": soll_summe,
                                     "ist": ist_summe, "soll_bytes": soll_bytes,

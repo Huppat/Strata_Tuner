@@ -167,6 +167,13 @@ def main() -> int:
             fund(f"a known variant offers a repair: {bericht['pruefsummen']}")
         if [(s["name"], s["known"]) for s in bericht["variant"]] != [("a.gguf", "control")]:
             fund(f"variant (control): {bericht['variant']}")
+        # 31.12.2026 — the entry names the newer revision's size and the folder the disk
+        # file stands in: the check page offers it as an update, not as a repair
+        satz = bericht["variant"][0]
+        if not satz.get("update") or satz.get("ordner") != str(grund):
+            fund(f"variant ohne Update-Ort: {satz}")
+        if satz.get("soll_bytes") != 10 or satz.get("ist_bytes") != 1:
+            fund(f"variant Größen: {satz}")
 
     # the ancestry of the cut view: `*.prepared.json` names this checksum as its source
     with tempfile.TemporaryDirectory() as haus:
