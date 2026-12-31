@@ -253,8 +253,8 @@ def check(opt: Opt, u: Environment, *, action: str = "") -> Verdict:
             if not ok:
                 return Verdict(False, reason, values=values)
     if _is_nemo_pack(u):
-        # Die Pack-Engine ignoriert fremde Flags stillschweigend. drafting ist eine logische
-        # Option und wird über nemochonk_dmtp5 abgebildet; Metal nutzt dafür --spec-pack.
+        # The pack engine ignores unknown flags silently. drafting is a logical
+        # option, mapped through nemochonk_dmtp5; Metal uses --spec-pack for it.
         # Only Engine-class rows: --port (Server) belongs to the launcher, not the engine.
         if (action != "environment" and opt.class_name == "engine"
                 and opt.name.startswith("--")

@@ -211,6 +211,27 @@ def check_helper_page() -> None:
                                    f"vs. Platzhalter {sorted(should) or '—'}")
 
 
+def check_favicon(tuner: str) -> None:
+    """The tab icon: every page links one, the helper serves what it links, and a file
+    stands behind it (2026-12-31: the pages had no icon at all, so the tab stayed grey)."""
+    lan = tuner[tuner.index("def _lan_get"):]
+    for name in ("ui/index.html", "ui/models.html", "ui/ergebnis.html", "ui/lan.html"):
+        page = (PROJEKT / name).read_text(encoding="utf-8")
+        m = re.search(r'<link rel="icon" href="([^"]+)"', page)
+        if not m:
+            hit_place.append(f"{name}: no favicon link")
+            continue
+        href = m.group(1)
+        if f'"{href}"' not in tuner:
+            hit_place.append(f"{name}: the helper does not serve {href}")
+            continue
+        if name == "ui/lan.html" and f'"{href}"' not in lan:
+            hit_place.append(f"{name}: {href} is not served in the LAN branch")
+        target = PROJEKT / ("icon.svg" if href.endswith(".svg") else "ui" / href.lstrip("/"))
+        if not target.is_file():
+            hit_place.append(f"{name}: nothing stands behind {href}")
+
+
 def quell_code(text: str) -> str:
     """Der reine Code eines Bildschirmtextes: Kommentare und echte Zeichenketten werden
     abgezogen, der ${…}-Innenraum von Mustern aber behalten — so bleibt ein `${li(...)` Code."""
@@ -315,6 +336,7 @@ def main() -> int:
     check_language({k: v for k, v in files.items() if k.endswith((".js", ".html"))})
     check_undefined_names({k: v for k, v in files.items() if k.endswith(".js")})
     check_helper_page()
+    check_favicon(tuner)
     for hit in hit_place:
         print("  Fund:", hit)
     print(f"Fundstellen: {len(hit_place)}")

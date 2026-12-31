@@ -2265,6 +2265,14 @@ class Treatment(BaseHTTPRequestHandler):
         elif path in ("/app.js", "/ergebnis.js", "/models.js", "/style.css", "/app.css"):
             self._file(UI / path.lstrip("/"), "text/javascript; charset=utf-8" if path.endswith(".js")
                         else "text/css; charset=utf-8")
+        elif path in ("/favicon.svg", "/favicon.ico"):
+            # The tab icon. One source: the SVG the page links is the package's icon.svg,
+            # so the tab and the desktop icon cannot drift apart. The .ico route answers the
+            # request a browser makes when it does not honour the link element; there the
+            # small PNG (ui/favicon.png, 64 px, made by tools/make_icon.py) is served,
+            # because a 1024 px picture costs 320 KB in a tab for nothing.
+            self._file(WURZEL / "icon.svg" if path.endswith(".svg") else UI / "favicon.png",
+                       "image/svg+xml" if path.endswith(".svg") else "image/png")
         elif path == "/api/beginning":
             self._json(beginning())
         elif path == "/api/models":
@@ -2342,6 +2350,10 @@ class Treatment(BaseHTTPRequestHandler):
             name = path.lstrip("/")
             typ = "text/javascript; charset=utf-8" if name.endswith(".js") else "text/css; charset=utf-8"
             self._file(UI / name, typ)
+        elif path in ("/favicon.svg", "/favicon.ico"):
+            # Same tab icon as the full page; static, read-only, no state.
+            self._file(WURZEL / "icon.svg" if path.endswith(".svg") else UI / "favicon.png",
+                       "image/svg+xml" if path.endswith(".svg") else "image/png")
         elif path == "/api/helper":
             self._json(helper_state())
         elif path == "/api/lan/state":

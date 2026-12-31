@@ -98,18 +98,24 @@ def build_svg() -> str:
 def main() -> None:
     svg = ROOT / "icon.svg"
     png = ROOT / "icon.png"
+    # The browser tab asks for a small picture: a 1024 px PNG costs 320 KB there for
+    # nothing. ui/favicon.png (64 px) is the fallback for a browser without SVG favicons;
+    # the SVG the page links is this same source file, so the two cannot drift apart.
+    favicon = ROOT / "ui" / "favicon.png"
     svg.write_text(build_svg(), encoding="utf-8")
     converter = shutil.which("rsvg-convert")
     if converter:
         subprocess.run([converter, "-w", str(SIZE), "-h", str(SIZE), "-o", str(png), str(svg)], check=True)
+        subprocess.run([converter, "-w", "64", "-h", "64", "-o", str(favicon), str(svg)], check=True)
     else:
         converter = shutil.which("convert") or shutil.which("magick")
         if converter:
             subprocess.run([converter, str(svg), str(png)], check=True)
+            subprocess.run([converter, "-resize", "64x64", str(svg), str(favicon)], check=True)
         else:
-            print(f"SVG erstellt: {svg} (PNG-Konverter fehlt)")
+            print(f"SVG created: {svg} (no PNG converter found)")
             return
-    print(f"Icon erstellt: {svg} und {png}")
+    print(f"Icon created: {svg}, {png} and {favicon}")
 
 
 if __name__ == "__main__":

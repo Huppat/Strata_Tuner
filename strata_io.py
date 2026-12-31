@@ -1897,7 +1897,7 @@ def inventur_flags(reihe: str) -> frozenset[str]:
 
 
 def q36_flags() -> frozenset[str]:
-    """Die Schalter des q36-Zweigs, so wie sein Parse-Block sie nennt (Inventur-Reihe „q36“).
+    """The switches of the q36 branch, as its parse block names them (inventory row "q36").
 
     `--kv` is missing from the source inventory but belongs: the installed engine's own
     q36 start banner reads "K / V cache --kv fp4 (q4_0, rotated)" (binary string of
@@ -2384,7 +2384,7 @@ def _flag_dopplungen(data: dict[str, Any]) -> list[str]:
 
 
 def _protokoll_bruch(*pfade: str) -> str:
-    """Der Grund des letzten fehlgeschlagenen Starts, so wie die Engine ihn selbst writes.
+    """The reason of the last failed start, as the engine itself wrote it.
 
     Only the last run counts: the launcher writes an "engine started:" line per start,
     and a break line of an older run must not accuse a later, healthy one (2026-12-30:
