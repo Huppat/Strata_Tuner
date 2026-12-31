@@ -1100,18 +1100,33 @@ function rowButton(build, family, report) {
       spur.title = (upd.alt_ordner || []).map(homePath).join(" · ");
       actionsBox.appendChild(spur);
     } else if (upd.bytes || (upd.dateien || []).length) {
+      const teil = Number(upd.teil_bytes || 0);
       const chip = document.createElement("span");
       chip.className = "model-badge installiert";
       chip.textContent = t("ui.model.update_chip");
       actionsBox.appendChild(chip);
+      if (teil) {
+        // a half download is standing there (31.12.2026, user: the page said nothing of
+        // the kind) — the next run continues where the stopped one left its pieces
+        const halb = document.createElement("span");
+        halb.className = "model-about";
+        halb.textContent = t("ui.model.update_part",
+                             { haben: gb(teil), ganz: gb(upd.bytes || 0) });
+        halb.title = upd.teil_ordner || "";
+        actionsBox.appendChild(halb);
+      }
       const hoch = document.createElement("button");
       hoch.className = "primary";
-      hoch.textContent = t("helper.check.tabelle_update");
+      hoch.textContent = t(teil ? "ui.model.update_continue" : "helper.check.tabelle_update");
       hoch.disabled = running;
       hoch.addEventListener("click", async () => {
-        if (!window.confirm(t("helper.check.tabelle_update_ask",
-                              { datei: (upd.dateien || []).join(", "),
-                                download: gb(upd.bytes || 0) }))) return;
+        const frage = t("helper.check.tabelle_update_ask",
+                        { datei: (upd.dateien || []).join(", "),
+                          download: gb(Math.max(0, (upd.bytes || 0) - teil)) });
+        if (!window.confirm(teil ? frage + "\n" + t("ui.model.update_part",
+                                                    { haben: gb(teil),
+                                                      ganz: gb(upd.bytes || 0) })
+                                 : frage)) return;
         hoch.disabled = true;
         await modelUpdate(family.schlussel, build.size, upd.ordner || "");
       });

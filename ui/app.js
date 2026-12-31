@@ -2209,9 +2209,15 @@ async function modellUpdateFrage() {
     bericht = await frage("/api/model_updates");
   } catch (errors) { return; }
   for (const fall of (bericht.faelle || [])) {
-    const ja = window.confirm(t("ui.update_fall_frage",
-                                { titel: String(fall.titel || ""),
-                                  groesse: engineGroesse(fall.neue_bytes) }));
+    const teil = Number(fall.teil_bytes || 0);
+    const frage = t("ui.update_fall_frage",
+                    { titel: String(fall.titel || ""),
+                      groesse: engineGroesse(Math.max(0, (fall.neue_bytes || 0) - teil)) });
+    const ja = window.confirm(teil
+                              ? frage + "\n" + t("ui.model.update_part",
+                                                { haben: engineGroesse(teil),
+                                                  ganz: engineGroesse(fall.neue_bytes) })
+                              : frage);
     try {
       await send("/api/model_updates/antwort",
                  { fall: fall.id, aktion: ja ? "ja" : "spaeter" });
