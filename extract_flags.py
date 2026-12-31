@@ -93,12 +93,19 @@ EXTRA_FLAGS = {
 
 
 def last_control() -> Path | None:
-    """Die neueste Control-Fassung auf der Platte, wenn es eine gibt."""
+    """The newest Control on the plate, if there is one.
+
+    Sorted by its numbers, not by its name: 0.1.100 is newer than 0.1.99, and a name sort
+    would put 0.1.99 last (2026-12-31, found while reading the 0.1.100 modules)."""
     if not CONTROL_ROOT.is_dir():
         return None
-    for version in sorted((p for p in CONTROL_ROOT.iterdir() if p.is_dir()), reverse=True):
-        if (version / "strata_control").is_dir():
-            return version
+    def version(p: Path) -> tuple[int, ...]:
+        return tuple(int(part) for part in re.findall(r"\d+", p.name)) or (-1,)
+    for version_folder in sorted((p for p in CONTROL_ROOT.iterdir()
+                                 if p.is_dir() and re.match(r"\d+\.", p.name)),
+                                 key=version, reverse=True):
+        if (version_folder / "strata_control").is_dir():
+            return version_folder
     return None
 
 
@@ -112,14 +119,17 @@ NOT_TAKEN = {
     "glimmer": ("--vram-reserve-mib", "--resident-budget-gib", "--batch"),
     "ling32": ("--vram-reserve-mib", "--resident-budget-gib", "--batch"),
     "hy4": ("--vram-reserve-mib", "--resident-budget-gib", "--pool-workers", "--batch"),
-    "nemochonk": ("--vram-reserve-mib", "--batch"),
+    #: `--batch` is out of this list on purpose: Control 0.1.100 (serve/nemochonk_kind.py:603)
+    #: reads it as an alias of `--parallel`, so the pack engine takes it (0.1.99 said "takes
+    #: none of … --batch", and that sentence is gone from the 0.1.100 module).
+    "nemochonk": ("--vram-reserve-mib",),
 }
 
 NOT_TAKEN_DOC = {
     "glimmer": "serve/muse_kind.py: takes none of the Flash-Next flags",
     "ling32": "serve/ling32_kind.py: takes none of the Flash-Next flags",
     "hy4": "serve/hy4_kind.py: strata-hy4 does not have these flags",
-    "nemochonk": "serve/nemochonk_kind.py: takes none of the Flash-Next flags",
+    "nemochonk": "serve/nemochonk_kind.py: own short flag list (0.1.100)",
 }
 
 

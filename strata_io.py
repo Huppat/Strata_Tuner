@@ -2444,7 +2444,9 @@ def steuerung_ordner() -> Path:
     gewaehlt = str(_load(ordner / "active.json").get("folder") or "")
     if gewaehlt and (ordner / gewaehlt).is_dir():
         return ordner / gewaehlt
-    moeglich = [p for p in sorted(ordner.glob("*")) if p.is_dir() and re.match(r"\d+\.", p.name)]
+    moeglich = [p for p in ordner.glob("*") if p.is_dir() and re.match(r"\d+\.", p.name)]
+    # by the numbers, not the name: 0.1.100 is newer than 0.1.99 (found 31.12.2026)
+    moeglich.sort(key=lambda p: (_version_key(p), p.name))
     return moeglich[-1] if moeglich else ordner
 
 

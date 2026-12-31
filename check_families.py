@@ -9,6 +9,7 @@ Vier Behauptungen, jede mit Grund, warum sie den Tuner etwas angeht:
    läuft eine Form unter `qwen` durch den Tuner und bekommt Schalter, die ihre Engine nicht kennt.
 3. Jede Familie des Kataloges hat einen Eintrag in `data/inventur.json` und mindestens eine Option.
 4. Jede Reasoning-Stufe, die eine Vorlage zuläßt, steht wörtlich in den Modulen dieser Familie.
+5. Jeder Engine-Bau auf der Platte steht in `data/inventur.json`.
 
 Kein Modellstart, kein Messlauf, kein Schreiben. Die Begründung der einzelnen Schalter prüft
 `check_catalog_gaps.py`; hier geht es um die Familien selbst.
@@ -76,7 +77,11 @@ def last_control() -> Path | None:
     """Die neueste Control-Fassung auf der Platte, wenn es eine gibt."""
     if not CONTROL_ROOT.is_dir():
         return None
-    for version in sorted((p for p in CONTROL_ROOT.iterdir() if p.is_dir()), reverse=True):
+    def numbers(probe: Path) -> tuple[int, ...]:
+        return tuple(int(part) for part in re.findall(r"\d+", probe.name)) or (-1,)
+
+    for version in sorted((p for p in CONTROL_ROOT.iterdir() if p.is_dir()),
+                          key=numbers, reverse=True):
         if (version / "strata_control").is_dir():
             return version
     return None
@@ -239,6 +244,41 @@ def negative_kontrolle(control: Path) -> int:
     return len(blind)
 
 
+def prüfe_inventur_bauten() -> int:
+    """5. Weist die Inventur jeden Engine-Bau aus, der auf der Platte steht?
+
+    Fund 31.12.2026: nach dem Stand-Update 0.1.100 nannte die mitgebrachte Inventur weiter die
+    0.1.99er Bauten. Jede neue Option dieser Bauten galt damit der Optionsseite als unbekannt und
+    der Prüfseite als Schalter, „den diese Engine-Fassung nicht nennt“ — ein Falschfehler, bevor
+    eine einzige Zeile der neuen Engines gelesen war. Genannt wird dasselbe wie in der Inventur:
+    Familie und Bauordner-Name, weil die Pfade auf jeder Installation gleich sind."""
+    if not INVENTUR.is_file():
+        print("  keine Inventur da — der Engine-Stand ist nicht prüfbar")
+        return 0
+    data = json.loads(INVENTUR.read_text(encoding="utf-8"))
+    genannt = {(str(e.get("family") or ""), str(e.get("build") or ""))
+               for e in (data.get("engines") or []) if isinstance(e, dict)}
+    try:
+        import extract_flags
+        bauten = extract_flags.engine_binaries()
+    except Exception as exc:  # noqa: BLE001 - die Builderkennung ist nur ein Prüfmittel
+        print(f"  Engine-Bauten nicht lesbar: {type(exc).__name__}: {exc}")
+        return 0
+    fehlend = []
+    for pfad, familie in bauten:
+        bau = pfad.parent.name
+        if (familie, bau) not in genannt:
+            fehlend.append(f"{familie or 'qwen'}: Bau {bau} fehlt in data/inventur.json "
+                           f"(`python3 extract_flags.py` laufen lassen)")
+    for familie, bau in sorted(genannt):
+        if not bau:
+            fehlend.append("eine Inventur-Reihe ohne Bauangabe")
+    print(f"Engine-Bauten der Inventur: {', '.join(sorted(b for _, b in genannt)) or 'keine'}")
+    for grund in fehlend:
+        print("  ", grund)
+    return len(fehlend)
+
+
 def main() -> int:
     control = last_control()
     if control is None:
@@ -252,6 +292,7 @@ def main() -> int:
     fehler += prüfe_familien()
     fehler += prüfe_reasoning(control)
     fehler += negative_kontrolle(control)
+    fehler += prüfe_inventur_bauten()
     print("Fehler:", fehler)
     return fehler
 

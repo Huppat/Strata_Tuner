@@ -49,7 +49,9 @@ def active_version() -> tuple[str, Path] | None:
             return folder, path
     candidates = [p.name for p in CONTROL_ROOT.iterdir()
                  if (p / "strata_control" / "tune_knobs.py").is_file()]
-    for name in sorted(candidates, reverse=True):
+    for name in sorted(candidates, key=lambda name: tuple(int(x) for x in
+                                                         re.findall(r"\d+", name)),
+                       reverse=True):
         return name, CONTROL_ROOT / name
     return None
 

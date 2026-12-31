@@ -20,6 +20,7 @@ def fund(text: str) -> None:
     print("  Fund:", text)
 import copy
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -48,7 +49,9 @@ def control_fassung() -> Path:
     if (CONTROL_ROOT / ordner / "serve" / "nemochonk_kind.py").is_file():
         return CONTROL_ROOT / ordner
     candidates = sorted((p.name for p in CONTROL_ROOT.iterdir()
-                   if (p / "serve" / "nemochonk_kind.py").is_file()), reverse=True)
+                         if (p / "serve" / "nemochonk_kind.py").is_file()),
+                        key=lambda name: tuple(int(x) for x in re.findall(r"\d+", name)),
+                        reverse=True)
     return CONTROL_ROOT / candidates[0] if candidates else CONTROL_ROOT
 CONTROL = control_fassung()
 REAL_CONFIG = Path.home() / ".local/state/strata/launch/mistral-5-nano-ultra-200k-2.json"
