@@ -1478,6 +1478,25 @@ Engine 0.1.93, obwohl die Heilung das gekonnt hätte."""
     return meldungen
 
 
+def heal_config_file(path: str) -> list[str]:
+    """Repair one single start file: the whole heal chain.
+
+    The Options-page repair button uses this: the same rules the Update-Lauf applies to
+    every file (heal_paths, heal_dopplungen, heal_grenzen, heal_chunk_kontext, heal_foreign_flags)
+    run on the one file the page shows; the file is written only when something changed,
+    and write_config keeps the old Fassung in the Backup folder."""
+    try:
+        daten = read_config(path)
+    except (OSError, ValueError):
+        return []
+    changed = heal_paths(daten) + heal_dopplungen(daten) + heal_grenzen(daten)
+    changed += heal_chunk_kontext(daten) + heal_foreign_flags(daten)
+    if not changed:
+        return []
+    write_config(daten)
+    return changed
+
+
 def _pfad_rest(match: re.Match) -> str:
     """Was im Wert nach dem Paketordner steht, z. B. `/strata-vision`. In einer Zeile mit
     Anführungszeichen oder Leerzeichen zählt nur der Teil bis zum nächsten Trenner."""
@@ -2270,26 +2289,41 @@ def heal_chunk_kontext(data: dict[str, Any]) -> list[str]:
     return meldungen
 
 
-#: The general Qwen switches of the catalogue — heal_foreign_flags removes only those names,
-#: so a flag the engine's --help simply did not list stays in the file.
-QWEN_ENGINE_FLAGS = frozenset(o.name for o in catalog.ALL_ITEMS_OPTS
-                             if o.name.startswith("--") and "qwen" in o.families)
+#: Every engine switch of the catalogue, all families — the family rule of heal_foreign_flags
+#: works on these names.
+ALL_ENGINE_FLAGS = frozenset(o.name for o in catalog.ALL_ITEMS_OPTS
+                             if o.name.startswith("--") and o.class_name == "engine")
 
 
 def heal_foreign_flags(data: dict[str, Any]) -> list[str]:
-    """Remove the general Qwen switches a Q4 start carries but its engine does not name.
+    """Remove from the Arg-Lists the switches that do not belong to this model family's engine.
 
-    The q4exp compile at the q4_lite geometry takes a narrower flag set (control 0.1.99
-    qwen4_family.py: ENGINE_FILE_FLAGS hands it --native, --ple-gguf, --mtp, --vision,
-    --loop-*; the engine rejects a flag it does not know). A start file that still holds
-    --pcie-mode, --expert-profile-save-every, ... gets those groups dropped here — in
-    every Arg-List, as in heal_grenzen, so Control does not read the snapshot as a hand
-    change. Only names from the general Qwen catalogue are touched, and only when the
-    engine's flag set is known (engine installed); everything else stays untouched."""
-    if model_family(data) != "qwen4":
+    Two rules:
+
+    - Family-foreign: a catalogue engine switch that is not in the option palette of the
+      Config's Template (2026-12-30: the Mistral 5 nano starts carried the Qwen-only
+      --vram-elastic and --conversation-cache-min-free-mib, and the check page warned
+      about them without any way to repair it).
+    - q4: the q4exp compile names a narrower set than the palette (control 0.1.99
+      qwen4_family.py: ENGINE_FILE_FLAGS hands it --native, --ple-gguf, --mtp, --vision,
+      --loop-*; the engine rejects a flag it does not know), so a palette switch the
+      installed q4 binary does not name is removed as well.
+
+    A switch that fits the family but only this engine version lacks (an older Qwen
+    engine) stays: that is a version question, not a wrong entry. Only catalogue names
+    are touched, so a flag the --help merely did not list, and every unknown entry,
+    stay untouched."""
+    template = catalog.template_for(str((data or {}).get("exe") or ""))
+    if not template:
         return []
-    annimmt = akzeptierte_flags(data)
-    if not annimmt:
+    fein = model_family(data)
+    palette = {o.name for o in catalog.options_for_template(template.start_file, fein)}
+    foreign = {f for f in ALL_ENGINE_FLAGS if f not in palette}
+    if fein == "qwen4":
+        annimmt = akzeptierte_flags(data)
+        if annimmt:
+            foreign |= {f for f in palette if f.startswith("--") and f not in annimmt}
+    if not foreign:
         return []
     meldungen: list[str] = []
     for schluessel in ("args", "user_args", "args_written", "args_derived"):
@@ -2297,15 +2331,14 @@ def heal_foreign_flags(data: dict[str, Any]) -> list[str]:
         if not isinstance(liste, list):
             continue
         gruppen = groups(liste)
-        foreign = {str(g[0]) for g in gruppen
-                   if g and str(g[0]).startswith("--")
-                   and str(g[0]) in QWEN_ENGINE_FLAGS and str(g[0]) not in annimmt}
-        if not foreign:
+        found = {str(g[0]) for g in gruppen
+                 if g and str(g[0]).startswith("--") and str(g[0]) in foreign}
+        if not found:
             continue
         data[schluessel] = [str(t) for g in gruppen
-                            if not (g and str(g[0]) in foreign) for t in g]
-        meldungen.append(f"{', '.join(sorted(foreign))}: this Q4 engine does not name "
-                         f"{'them' if len(foreign) > 1 else 'it'} — removed from {schluessel}")
+                            if not (g and str(g[0]) in found) for t in g]
+        meldungen.append(f"{', '.join(sorted(found))}: this engine does not name "
+                         f"{'them' if len(found) > 1 else 'it'} — removed from {schluessel}")
     return meldungen
 
 

@@ -2416,6 +2416,37 @@ function checkShow(bericht, manuell) {
     lines.className = "check-lines";
     for (const fund of wichtig) lines.append(checkZeile(fund));
     field.append(lines);
+    // Right where the findings are: the repair button. It runs the same heal chain the
+    // Update-Lauf applies to every file (strata_io.heal_config_file) on this one file,
+    // lists what was repaired, and re-runs the check so the card shows the new state.
+    const repair = document.createElement("button");
+    repair.className = "secondary check-repair";
+    repair.textContent = t("ui.check.repair");
+    repair.onclick = async () => {
+      try {
+        const answer = await send("/api/repair", { pfad: bericht.pfad });
+        const meldungen = (answer && answer.meldungen) || [];
+        const done = document.createElement("p");
+        done.className = "note check-repaired";
+        done.textContent = meldungen.length
+          ? t("ui.check.repaired", { zahl: meldungen.length })
+          : t("ui.check.repaired_none");
+        field.append(done);
+        for (const m of meldungen) {
+          const p = document.createElement("p");
+          p.className = "note check-repaired";
+          p.textContent = m;
+          field.append(p);
+        }
+        configCheck(true);
+      } catch (err) {
+        const fail = document.createElement("p");
+        fail.className = "note check-repaired";
+        fail.textContent = (err && err.message) || String(err);
+        field.append(fail);
+      }
+    };
+    field.append(repair);
   } else {
     // Nichts zu melden: der Hinweis sitzt in der Kopfzeile, die Karte bleibt eine Zeile hoch.
     const ok = document.createElement("span");

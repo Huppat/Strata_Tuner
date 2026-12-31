@@ -2459,6 +2459,8 @@ class Treatment(BaseHTTPRequestHandler):
                 self._json(model_reparatur_all())
             elif path == "/api/check":
                 self._json(check_config(str(body.get("pfad", ""))))
+            elif path == "/api/repair":
+                self._json({"meldungen": strata_io.heal_config_file(str(body.get("pfad", "")))})
             elif path == "/api/engine/info":
                 self._json(form_info(str(body.get("form", ""))))
             elif path == "/api/engine/fetch":
