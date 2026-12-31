@@ -1433,6 +1433,7 @@ Engine 0.1.93, obwohl die Heilung das gekonnt hätte."""
         geändert += heal_dopplungen(daten)
         geändert += heal_grenzen(daten)
         geändert += heal_chunk_kontext(daten)
+        geändert += heal_foreign_flags(daten)
         if not geändert:
             return
         try:
@@ -2256,6 +2257,45 @@ def heal_chunk_kontext(data: dict[str, Any]) -> list[str]:
         setze("--mtp", "7")
         meldungen.append(f"--mtp {entwurf} nimmt der q36-Zweig nicht "
                          f"(src/qwen35/q36_engine.cu:3794: --mtp takes 0 .. 7 drafts) — auf 7 gesetzt")
+    return meldungen
+
+
+#: The general Qwen switches of the catalogue — heal_foreign_flags removes only those names,
+#: so a flag the engine's --help simply did not list stays in the file.
+QWEN_ENGINE_FLAGS = frozenset(o.name for o in catalog.ALL_ITEMS_OPTS
+                             if o.name.startswith("--") and "qwen" in o.families)
+
+
+def heal_foreign_flags(data: dict[str, Any]) -> list[str]:
+    """Remove the general Qwen switches a Q4 start carries but its engine does not name.
+
+    The q4exp compile at the q4_lite geometry takes a narrower flag set (control 0.1.99
+    qwen4_family.py: ENGINE_FILE_FLAGS hands it --native, --ple-gguf, --mtp, --vision,
+    --loop-*; the engine rejects a flag it does not know). A start file that still holds
+    --pcie-mode, --expert-profile-save-every, ... gets those groups dropped here — in
+    every Arg-List, as in heal_grenzen, so Control does not read the snapshot as a hand
+    change. Only names from the general Qwen catalogue are touched, and only when the
+    engine's flag set is known (engine installed); everything else stays untouched."""
+    if model_family(data) != "qwen4":
+        return []
+    annimmt = akzeptierte_flags(data)
+    if not annimmt:
+        return []
+    meldungen: list[str] = []
+    for schluessel in ("args", "user_args", "args_written", "args_derived"):
+        liste = data.get(schluessel)
+        if not isinstance(liste, list):
+            continue
+        gruppen = groups(liste)
+        foreign = {str(g[0]) for g in gruppen
+                   if g and str(g[0]).startswith("--")
+                   and str(g[0]) in QWEN_ENGINE_FLAGS and str(g[0]) not in annimmt}
+        if not foreign:
+            continue
+        data[schluessel] = [str(t) for g in gruppen
+                            if not (g and str(g[0]) in foreign) for t in g]
+        meldungen.append(f"{', '.join(sorted(foreign))}: this Q4 engine does not name "
+                         f"{'them' if len(foreign) > 1 else 'it'} — removed from {schluessel}")
     return meldungen
 
 
@@ -3323,7 +3363,7 @@ def new_start(profil: str | None = None, config: str | None = None, port: int | 
         try:
             daten = read_config(config)
             geaendert = (heal_paths(daten) + heal_dopplungen(daten) + heal_grenzen(daten)
-                         + heal_chunk_kontext(daten))
+                         + heal_chunk_kontext(daten) + heal_foreign_flags(daten))
             if geaendert:
                 write_config(daten)
                 if reporter:

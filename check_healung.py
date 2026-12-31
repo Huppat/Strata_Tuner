@@ -273,6 +273,38 @@ def heilungsregeln() -> int:
         if strata_io.heal_chunk_kontext(daten) or daten["args"] != ["--max-context", "45012", "--chunk", "8192"]:
             fund(f"heal_chunk_kontext: fremde Engine wurde angerührt: {daten['args']}")
 
+        # 11. heal_foreign_flags: the q4exp compile names a narrower flag set (control 0.1.99
+        # qwen4_family.py: ENGINE_FILE_FLAGS hands it --native, --ple-gguf, --mtp, --vision,
+        # --loop-*). A Q4 start that still carries a general Qwen switch gets that group
+        # dropped in every Arg-List; a flag outside the general Qwen catalogue stays (the
+        # --help might simply not list it), a foreign start stays untouched, and without a
+        # known flag set nothing is changed.
+        kenn_bef = strata_io.akzeptierte_flags
+        strata_io.akzeptierte_flags = lambda data: frozenset(
+            {"--native", "--ple-gguf", "--mtp", "--vision", "--loop-adapter",
+             "--loop-passes", "--loop-coda", "--max-context", "--serve", "--port"})
+        q4 = {"arch": "qwen4exp_q4_lite", "exe": "component:strata-q4-lite",
+              "args": ["--native", "/tmp/m.gguf", "--max-context", "32768",
+                       "--pcie-mode", "balanced", "--expert-profile-save-every", "10"],
+              "user_args": ["--pcie-mode", "balanced"]}
+        meld = strata_io.heal_foreign_flags(q4)
+        if " ".join(q4["args"]) != "--native /tmp/m.gguf --max-context 32768":
+            fund(f"heal_foreign_flags: args: {q4['args']}")
+        if q4["user_args"] != []:
+            fund(f"heal_foreign_flags: user_args: {q4['user_args']}")
+        if not meld:
+            fund("heal_foreign_flags: Meldung fehlt")
+        q4b = {"arch": "qwen4exp_q4_lite", "exe": "component:strata-q4-lite",
+               "args": ["--native", "/tmp/m.gguf", "--custom-flag", "x"]}
+        if strata_io.heal_foreign_flags(q4b) or \
+                q4b["args"] != ["--native", "/tmp/m.gguf", "--custom-flag", "x"]:
+            fund("heal_foreign_flags: unknown flag was touched")
+        qwen = {"exe": "component:strata-engine", "args": ["--pcie-mode", "balanced"]}
+        if strata_io.heal_foreign_flags(qwen) or \
+                qwen["args"] != ["--pcie-mode", "balanced"]:
+            fund("heal_foreign_flags: fremde Engine was touched")
+        strata_io.akzeptierte_flags = kenn_bef
+
     print(f"Fehler: {FEHLER}")
     return FEHLER
 

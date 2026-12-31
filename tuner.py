@@ -1036,7 +1036,8 @@ def nach_install_pruefung(familie: str, modell: str, notify) -> None:
     for pfad in dateien:
         try:
             daten = strata_io.read_config(pfad)
-            meldungen = strata_io.heal_dopplungen(daten) + strata_io.heal_grenzen(daten)
+            meldungen = (strata_io.heal_dopplungen(daten) + strata_io.heal_grenzen(daten)
+                         + strata_io.heal_foreign_flags(daten))
             if meldungen:
                 strata_io.write_config(daten)
                 for zeile in meldungen:
