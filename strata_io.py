@@ -1835,6 +1835,51 @@ def flags_of_engine(path: str) -> frozenset[str]:
     return ergebnis
 
 
+_HILFS_TEXT: dict[str, tuple[float, str]] = {}
+
+
+def engine_help(path: str) -> str:
+    """The help text of the engine that stands at this path, read from the binary itself.
+
+    Cached like flags_of_engine(); empty when no engine file is there."""
+    merke = str(path or "")
+    if not merke:
+        return ""
+    vorrat = _HILFS_TEXT.get(merke)
+    if vorrat and time.time() - vorrat[0] < FLAG_ALT:
+        return vorrat[1]
+    text = ""
+    if Path(merke).is_file():
+        try:
+            proc = subprocess.run([merke, "--help"], capture_output=True, text=True, timeout=30,
+                                  preexec_fn=_core_sperren())
+            text = f"{proc.stdout or ''}\n{proc.stderr or ''}"
+        except (OSError, subprocess.SubprocessError):
+            text = ""
+    _HILFS_TEXT[merke] = (time.time(), text)
+    return text
+
+
+def kv_resident_floor(data: dict[str, Any]) -> int:
+    """The lower bound of `--kv-resident`, as this engine writes it in its own help line.
+
+    The bound moved with 0.1.100: the q4_lite build of that state says "(min 4096;
+    STRATA_KV_RESIDENT_MIN=N overrides)" while the general engine 0.1.97 still says
+    "(min 20480)" — reading the line keeps one Tuner honest for engines of several ages.
+    `STRATA_KV_RESIDENT_MIN` in the config's environment lifts the bound when the engine
+    names it. Without a help line the fallback is 20480, the rule read on 25.12.2026."""
+    hilfe = engine_help(str((engine_info(data) or {}).get("pfad") or ""))
+    zeile = next((z for z in hilfe.splitlines() if re.match(r"\s*--kv-resident\b", z)), "")
+    treffer = re.search(r"\bmin\s+(\d+)", zeile)
+    boden = int(treffer.group(1)) if treffer else 20480
+    umgebung = (data or {}).get("env")
+    if treffer and "STRATA_KV_RESIDENT_MIN" in zeile and isinstance(umgebung, dict):
+        gesetzt = str(umgebung.get("STRATA_KV_RESIDENT_MIN") or "").strip()
+        if gesetzt.isdigit():
+            boden = int(gesetzt)
+    return boden
+
+
 _INVENTUR: dict[str, Any] | None = None
 
 
@@ -2062,16 +2107,18 @@ START_REGELN: tuple[dict[str, Any], ...] = (
 START_GRENZEN: tuple[dict[str, Any], ...] = (
     {
         "flag": "--kv-resident",
-        "prüfung": lambda value: value > 0 and value < 20480,
+        "boden": kv_resident_floor,
+        "prüfung": lambda value, boden: 0 < value < boden,
         "heilung": lambda value: 32768,
-        "text": "--kv-resident takes 0 or at least 20480 cells",
-        "quelle": "--help of engine 0.1.94 and of the q4_lite builds 0.1.89 and 0.1.93 on the "
-                  "mounted install (read 25.12.2026): '--kv-resident N ... (min 20480)'; this "
-                  "PC's four other configs all serve with 32768",
+        "text": "--kv-resident takes 0 or at least {boden} cells",
+        "quelle": "the engine's own help line, read at the installed build: 0.1.94 and the "
+                  "q4_lite builds 0.1.89 and 0.1.93 say '--kv-resident N ... (min 20480)' "
+                  "(read 25.12.2026), the q4_lite build 0.1.100 says '(min 4096; "
+                  "STRATA_KV_RESIDENT_MIN=N overrides)'; this PC's other configs serve with 32768",
     },
     {
         "flag": "--logits-stride",
-        "prüfung": lambda value: value > 1,
+        "prüfung": lambda value, boden: value > 1,
         "mit": ("--max-new", 1),
         "text": "--logits-stride N with N > 1 requires --max-new 1",
         "quelle": "--help of engine 0.1.94: '--logits-stride N ... N>1 requires --max-new 1'",
@@ -2104,7 +2151,8 @@ def heal_grenzen(data: dict[str, Any]) -> list[str]:
             zahl = number_value(text[0])
         except (TypeError, ValueError):
             continue
-        if not isinstance(zahl, (int, float)) or not grenze["prüfung"](zahl):
+        boden = grenze["boden"](data) if grenze.get("boden") else 0
+        if not isinstance(zahl, (int, float)) or not grenze["prüfung"](zahl, boden):
             continue
         neu = str(heilung(zahl))
         geändert = False
@@ -2122,7 +2170,8 @@ def heal_grenzen(data: dict[str, Any]) -> list[str]:
                 geändert = True
         if geändert:
             meldungen.append(f"{flag}: der Wert {zahl} steht unter der Engine-Grenze — "
-                             f"auf {neu} gesetzt ({grenze['text']})")
+                             f"auf {neu} gesetzt ("
+                             + str(grenze["text"]).replace("{boden}", str(boden)) + ")")
     return meldungen
 
 
