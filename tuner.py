@@ -620,6 +620,10 @@ def models_state() -> dict:
         if fond.get("familie") and not fond.get("installiert"):
             Fondkarte.setdefault((str(fond["familie"]), str(fond["modell"])), fond)
     andere_namen: dict[str, dict] = {}     # Modellname -> {familie, modell, weg, defekt}
+    #: the table's better knowledge per build (31.12.2026, user: the Models page offers the
+    #: update later too — the chip, the update and the second-folder way live on the row)
+    aktualisierungen = {(str(e.get("familie")), str(e.get("modell"))): e
+                        for e in model_updates().get("modelle") or []}
     familien = []
     for schluessel, spec in sorted(menue.items(), key=lambda e: str(e[1].get("title") or e[0])):
         bauten = []
@@ -640,6 +644,13 @@ def models_state() -> dict:
             if gefunden:
                 eintrag["installiert"] = gefunden["modellname"]
                 eintrag["bytes"] = gefunden["gesamt_bytes"]
+                meta = aktualisierungen.get((schluessel, str(bau.get("size") or "")))
+                if meta:
+                    eintrag["update"] = {"bytes": int(meta.get("bytes") or 0),
+                                         "dateien": list(meta.get("dateien") or []),
+                                         "ordner": str(meta.get("ordner") or ""),
+                                         "alt_ordner": list(meta.get("alt_ordner") or []),
+                                         "aktuell": bool(meta.get("aktuell"))}
                 andere_namen[str(gefunden["modellname"])] = {"familie": schluessel,
                                                              "modell": str(bau.get("size") or ""),
                                                              "weg": str(bau.get("weg") or "strata"),
@@ -1993,11 +2004,23 @@ def model_updates() -> dict:
     """Which installed models the file table knows a newer revision for (31.12.2026,
     user: the helper asks right after its restart — yes starts the update, no says the
     model page offers it later). Read-only like the table check: nothing heals, nothing
-    downloads; the buttons named by the answer do the work, and `ordner` names where the
-    older file stands — the same two ways the check page offers."""
+    downloads; the buttons named by the answer do the work.
+
+    Every family folder of the build is compared on its own: a folder that still holds a
+    known older revision lands in `alt_ordner`. A model whose own folder already holds
+    the current revision keeps the note only (`aktuell` true) — the older revision just
+    stays beside it and is startable from its Start files (31.12.2026, user: keep every
+    revision selectable). Without a current folder the entry carries `ordner` and both
+    update ways, the same the check page and the Models page offer."""
     modelle: list[dict] = []
     gesehen: set = set()
-    for datensatz in strata_io.models_installed():
+    installiert = strata_io.models_installed()
+    such_roots: list[Path] = []
+    for datensatz in installiert:
+        such_roots.extend(Path(str(pfad)).parent for pfad in datensatz.get("pfade") or [])
+    such_roots += [Path(str(p)) for p in (strata_io.modell_ordner_lesen()
+                                          + modell_ordner_auto(installriert=installiert))]
+    for datensatz in installiert:
         name = str(datensatz.get("modellname") or "")
         if not name or name in gesehen:
             continue
@@ -2005,28 +2028,44 @@ def model_updates() -> dict:
         reparat = reparat_info(name)
         if not reparat:
             continue
-        orte: list[str] = []
-        for pfad in datensatz.get("pfade") or []:
-            grund = Path(str(pfad)).parent
-            for kandidat in (grund, grund.parent):      # mmproj and tokenizer live beside
-                if str(kandidat) not in orte and kandidat.is_dir():
-                    orte.append(str(kandidat))
-        if not orte:
+        schluessel = str(reparat["familie"])
+        roots: list[Path] = []
+        for grund in such_roots:
+            if not grund.is_dir():
+                continue
+            kind = grund if grund.name.lower() == schluessel else grund / schluessel
+            if kind.is_dir() and kind not in roots:
+                roots.append(kind)
+        daten = tabelle.laden(schluessel)
+        if not daten or not roots:
             continue
-        try:
-            vergleich = tabelle.abgleich(tabelle.laden(str(reparat["familie"])),
-                                         str(reparat["modell"]), orte)
-        except Exception:                                # noqa: BLE001 - one model per row
+        aktuell, alt, dateien, groessen = False, [], [], 0
+        for grund in roots:
+            try:
+                vergleich = tabelle.abgleich(daten, str(reparat["modell"]), [str(grund)])
+            except Exception:                            # noqa: BLE001 - one model per row
+                continue
+            if not vergleich:
+                continue
+            if not (vergleich.get("fehlt") or vergleich.get("pruefsummen")
+                    or vergleich.get("variant")):
+                aktuell = True
+            for satz in vergleich.get("variant") or []:
+                if not satz.get("update"):
+                    continue
+                if str(satz.get("ordner")) not in alt:
+                    alt.append(str(satz.get("ordner")))
+                if satz.get("name") not in dateien:
+                    dateien.append(str(satz.get("name")))
+                    groessen += int(satz.get("soll_bytes") or 0)
+        if not alt:
             continue
-        neu = [satz for satz in (vergleich.get("variant") or []) if satz.get("update")]
-        if neu:
-            modelle.append({"modellname": name, "familie": str(reparat["familie"]),
-                            "modell": str(reparat["modell"]),
-                            "titel": str(reparat.get("titel") or name),
-                            "dateien": [str(satz.get("name") or "") for satz in neu],
-                            "bytes": sum(int(satz.get("soll_bytes") or 0) for satz in neu),
-                            "ordner": str(next((satz.get("ordner") for satz in neu
-                                                if satz.get("ordner")), "") or "")})
+        modelle.append({"modellname": name, "familie": schluessel,
+                        "modell": str(reparat["modell"]),
+                        "titel": str(reparat.get("titel") or name),
+                        "dateien": dateien, "bytes": groessen,
+                        "alt_ordner": alt if aktuell else [],
+                        "aktuell": aktuell, "ordner": alt[0]})
     return {"modelle": modelle}
 
 

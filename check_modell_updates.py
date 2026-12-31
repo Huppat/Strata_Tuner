@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Checks `tuner.model_updates`: the installed models whose file table knows a newer
 revision than the disk holds. The helper asks with it right after its restart; yes
-starts the update, no points to the Models page (31.12.2026, user).
+starts the update, no points to the Models page (31.12.2026, user). Since 31.12.2026
+the Models page answers too: every family folder is compared on its own.
 
-The answer must name family, build, title, the deviating files, the table's size and
-the folder the older file stands in — everything the question and the install call
-need. Models without a menu build stay out; a family without a table stays out.
+Scenarios: an older revision only on disk — the entry offers both update ways
+(`aktuell` false, `ordner` names where the older file stands). A current folder and
+an older folder beside it — the entry keeps the note only (`aktuell` true,
+`alt_ordner` names the older track). A current disk without older files — nothing.
 
 The checker builds fake folders; nothing real is read or written.
 
@@ -44,13 +46,16 @@ def main() -> int:
                                         "titel": "Test Familie"}
                                        if name == "q4-alt" else {})
 
+    # 1. the older revision only: both ways open, the folder is the model's own
     with tempfile.TemporaryDirectory() as haus:
-        grund = Path(haus)
+        grund = Path(haus) / "testfamilie"
+        grund.mkdir()
         (grund / "a.gguf").write_bytes(b"x")
         (grund / "a.gguf.done").write_text("sha256 " + "9" * 64 + "\n")
         strata_io.models_installed = lambda: [
             {"modellname": "q4-alt", "pfade": [str(grund / "a.gguf")]},
             {"modellname": "ohne-menue", "pfade": [str(grund / "a.gguf")]}]
+        strata_io.modell_ordner_lesen = lambda: []
         antwort = tuner.model_updates()
         modelle = antwort.get("modelle") or []
         if len(modelle) != 1:
@@ -62,8 +67,33 @@ def main() -> int:
                 fund(f"die Zuordnung: {eintrag}")
             if eintrag.get("dateien") != ["a.gguf"] or eintrag.get("bytes") != 10:
                 fund(f"die Dateien: {eintrag}")
-            if eintrag.get("ordner") != str(grund):
-                fund(f"der Ordner des alten Standes: {eintrag}")
+            if eintrag.get("ordner") != str(grund) or eintrag.get("aktuell"):
+                fund(f"der Update-Weg: {eintrag}")
+            if eintrag.get("alt_ordner"):
+                fund(f"die Spur der alten Fassung, obwohl nirgends aktuell: {eintrag}")
+
+        # 2. the current file in the model's own folder, the older one in a chosen folder:
+        #    note only — `alt_ordner` names the older track, no update is asked for
+        (grund / "a.gguf").write_bytes(b"x")
+        (grund / "a.gguf.done").write_text("sha256 " + "a" * 64 + "\n")
+        alt = Path(haus) / "andere-platte" / "testfamilie"
+        alt.mkdir(parents=True)
+        (alt / "a.gguf").write_bytes(b"x")
+        (alt / "a.gguf.done").write_text("sha256 " + "9" * 64 + "\n")
+        strata_io.modell_ordner_lesen = lambda: [str(Path(haus) / "andere-platte")]
+        antwort = tuner.model_updates()
+        modelle = antwort.get("modelle") or []
+        if len(modelle) != 1:
+            fund(f"die Altspur fehlt: {modelle}")
+        else:
+            eintrag = modelle[0]
+            if not eintrag.get("aktuell") or eintrag.get("alt_ordner") != [str(alt)]:
+                fund(f"die Altspur wird nicht gemeldet: {eintrag}")
+
+        # 3. only the current file on disk: nothing to say at all
+        strata_io.modell_ordner_lesen = lambda: []
+        if tuner.model_updates().get("modelle"):
+            fund("bei aktuellem Stand wird gemeldet")
 
     # a family without a table image says nothing at all
     tuner.tabelle.laden = lambda familie: {}
