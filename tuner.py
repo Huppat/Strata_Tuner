@@ -1267,6 +1267,17 @@ def options_for(path: str) -> dict:
     # (oder ohne options in der Vorlage) bleibt der Katalog vollständig.
     relevante_optionen = catalog.options_for_template(data.get("exe", ""),
                                                        info.get("modellfamilie", ""))
+    # The q4exp compile names its own, narrower flag set (the --help of the installed
+    # binary; control 0.1.99 qwen4_family.py: ENGINE_FILE_FLAGS hands it only
+    # --native, --ple-gguf, --mtp, --vision, --loop-*). An option this engine
+    # binary does not name is not this engine's option at all, so the page drops
+    # the row instead of grey-listing a foreign switch. Without a known flag set
+    # (engine not installed) the template palette stays complete.
+    if info.get("modellfamilie") == "qwen4" and environment.flags_of_engine:
+        relevant = environment.flags_of_engine
+        relevante_optionen = tuple(o for o in relevante_optionen
+                                  if not o.name.startswith("--")
+                                  or o.name in relevant)
     zeilen: list[tuple] = []
     for opt in relevante_optionen:
         # Auch pro Anfrage einstellbare Werte werden mit ihrer eigenen Familie und Werteliste

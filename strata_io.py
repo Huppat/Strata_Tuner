@@ -2679,8 +2679,9 @@ def start_check(path: str, *, suche: dict[str, Any] | None = None,
     annimmt = akzeptierte_flags(data) or (flags_of_engine(engine) if engine else frozenset())
     for flag in sorted(args):
         if annimmt and flag.startswith("--") and flag not in annimmt:
+            # The flag stands in the text already; repeating it as the value showed it twice.
             punkt("flags", "warnung", language.t("helper.check.flag_unknown",
-                                                 values={"flag": flag}), flag)
+                                                 values={"flag": flag}), "")
     for regel in START_REGELN:
         if regel["wenn"] not in args:
             continue
