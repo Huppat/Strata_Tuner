@@ -194,6 +194,23 @@ def main() -> int:
             if gefaengt[-1]["models_dir"] != "/mnt/disk/modelle":
                 fund(f"der leere Zielordner wartet nicht den ersten gewählten: {gefaengt[-1]}")
 
+        # 31.12.2026: nennt ein Update-Knopf den Ordner der Datei, holt der Helfer die
+        # Ebene, auf die Strata schreibt — `setup` setzt in `<models-dir>/<familie>`
+        eigern = grund / "modelle" / "hersteller-qwen4-35b-a3b" / "ud-q8_k_xl"
+        eigern.mkdir(parents=True)
+        gefaengt.clear()
+        lauf_lost.clear()
+        if tuner.install_start("qwen4-35b-a3b", "IQ3_S", trotz_download=True,
+                               models_dir=str(eigern)).get("ok") is not True:
+            fund("der eigene Ordner des Modells wird abgelehnt")
+        if not lauf_lost.wait(2) or not gefaengt:
+            fund("der eigene Ordner läuft nicht")
+        else:
+            if gefaengt[-1]["models_dir"] != str(grund / "modelle"):
+                fund(f"das Ziel steht eine Ebene zu tief: {gefaengt[-1]}")
+            if gefaengt[-1]["shared_dir"] != str(grund / "modelle" / "qwen4-35b-a3b"):
+                fund(f"die Neben-Dateien gehen an den falschen Ort: {gefaengt[-1]}")
+
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0
 

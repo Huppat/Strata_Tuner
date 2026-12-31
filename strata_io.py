@@ -5269,6 +5269,19 @@ def pack_neubau(ordner: str, gguf_ordner: str, familie: str = "", modell: str = 
     return ruf.returncode, " · ".join(zeilen[-4:])
 
 
+def _gemeinsam_pfad(name: str, modell: str) -> str:
+    """Der Pfad, unter dem Strata eine Datei dieses Baus selbst hält: die Tabelle nennt den
+    HF-Pfad mit Ordner (`UD-Q8_K_XL/Qwen4-…`), Strata hält die GGUF-Dateien eines Baus aber
+    flach in seinem Familienordner — `qwen4_family.GGUF_FILES` nennt reine Dateinamen und
+    `install_qwen4_gguf` setzt sie unter `<models-dir>/<familie>` (aus dem installierten
+    Paket gelesen, 31.12.2026, statische Quelltextprüfung). Darum fällt der Ordner weg, der
+    genau dem Baunamen entspricht; andere Ordner (`tokenizer/`, `mtp-patch/` …) bleiben."""
+    ordner, _, rest = str(name).replace("\\", "/").rpartition("/")
+    if ordner and ordner.lower() == str(modell).lower():
+        return rest
+    return str(name)
+
+
 def gemeinsame_dateien(familie: str, modell: str, ziel_ordner: str,
                        such_ordner: list[str]) -> list[dict[str, Any]]:
     """Dateien, die ein andrer Bau derselben Familie bytegleich hat, vor dem Setup-Lauf in den
@@ -5294,7 +5307,7 @@ def gemeinsame_dateien(familie: str, modell: str, ziel_ordner: str,
         sha = str(satz.get("sha256") or "")
         if not name or not sha or name.lower().endswith(".safetensors"):
             continue
-        if (zield / name).is_file():
+        if (zield / _gemeinsam_pfad(name, modell)).is_file():
             continue
         gesucht[name.lower()] = {"name": name, "sha": sha, "bytes": int(satz.get("bytes") or 0)}
     if not gesucht:
@@ -5316,7 +5329,7 @@ def gemeinsame_dateien(familie: str, modell: str, ziel_ordner: str,
         quelle = funde.get(satz["sha"])
         if quelle is None:
             continue
-        ziel = zield / satz["name"]
+        ziel = zield / _gemeinsam_pfad(satz["name"], modell)
         try:
             ziel.parent.mkdir(parents=True, exist_ok=True)
             try:

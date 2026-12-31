@@ -854,6 +854,24 @@ def _setup_ordner_pruefen(familie: str, modell: str, gguf_dir: str) -> dict:
                                  values={"ordner": gguf_dir, "werklich": wahl, "gewaehlt": modell})}
 
 
+def _models_ziel(models_dir: str, familie: str) -> str:
+    """Stratas Zielordner für ein vorgegebenes Modellordner-Ziel: `setup` schreibt in
+    `<models-dir>/<familie>/…`, nennt also die Modellebene über dem Familienordner. Die
+    Update-Knöpfe nennen den Ordner, in dem die Datei steht (der Familienordner heisst bei
+    einer eigenen Aufstellung auch `<hersteller>-<familie>`) — dieser Pfad wird hier auf
+    dieselbe Ebene gebracht. Ohne erkennbaren Familienordner bleibt der genannte Ordner
+    stehen; dann gilt wie bei jedem andern Knopf die Regel des leeren Zieles nicht."""
+    ordner = Path(str(models_dir or ""))
+    if not str(models_dir or "").strip():
+        return ""
+    for kandidat in (ordner, *ordner.parents):
+        # the family folder itself, or the person's own `<hersteller>-<familie>` folder
+        name = kandidat.name.lower()
+        if name == familie or name.endswith(f"-{familie}"):
+            return str(kandidat.parent)
+    return str(ordner)
+
+
 def install_start(familie: str, modell: str, gguf_dir: str = "", *,
                   trotz_download: bool = False, models_dir: str = "") -> dict:
     """`strata install --family … --model … --yes` anstoßen (auch als Reparatur eines defekten
@@ -876,6 +894,11 @@ def install_start(familie: str, modell: str, gguf_dir: str = "", *,
     models_dir = str(models_dir or "").strip()
     if models_dir and not Path(models_dir).is_dir():
         return {"fehler": f"folder is gone: {models_dir}"}
+    grund = _models_ziel(models_dir, familie)
+    # `setup` writes at `<models-dir>/<family>`; the update buttons name the folder the
+    # file stands in, so the shared files go beside the folder setup will read
+    neben = str(Path(grund) / familie) if grund and grund != models_dir else ""
+    models_dir = grund
     if not gguf_dir:
         if trotz_download:
             if models_dir:
@@ -914,7 +937,7 @@ def install_start(familie: str, modell: str, gguf_dir: str = "", *,
     try:
         threading.Thread(target=_install_run,
                          kwargs={"familie": familie, "modell": modell, "gguf_dir": gguf_dir,
-                                 "models_dir": models_dir},
+                                 "models_dir": models_dir, "shared_dir": neben},
                          daemon=True).start()
     except Exception as exc:  # noqa: BLE001 - a failed start must not leave a permanent run state
         INSTALL.update({"laufend": False, "status": -1,
@@ -1087,7 +1110,8 @@ def nach_install_pruefung(familie: str, modell: str, notify) -> None:
             continue
 
 
-def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: str = "") -> None:
+def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: str = "",
+                 shared_dir: str = "") -> None:
     """Den Einstands-Lauf beim Terminal mitlesen: jede Zeile ins Protokoll, die Prozentzahl in
     den Fortschritt. Strata schreibt seinen Download-Fortschritt mit \r — im Textmodus werden
     daraus eigene Zeilen, und die letzte Fortschrittszeile hält im Protokoll nur eine Zeile.
@@ -1122,7 +1146,8 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
                                       + modell_ordner_auto(strata_io.models_installed())))
             if gguf_dir and gguf_dir not in such:
                 such.insert(0, gguf_dir)
-            for satz in strata_io.gemeinsame_dateien(familie, modell, models_dir, such):
+            for satz in strata_io.gemeinsame_dateien(familie, modell, shared_dir or models_dir,
+                                                    such):
                 notify(language.t("helper.install.gemeinsam_geholt",
                                   values={"datei": satz["name"], "ort": satz["von"],
                                           "weg": satz["weg"],

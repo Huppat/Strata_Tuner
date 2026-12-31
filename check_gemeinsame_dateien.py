@@ -64,6 +64,29 @@ def main() -> int:
         if any(e["name"].endswith("ngram-BF16.gguf") for e in gelegt):
             fund("die Datei wird erneut gelegt, obwohl sie im Ziel steht")
 
+        # der Ordner, der genau dem Baunamen entspricht, entfaellt: Strata haelt die
+        # Shard-Dateien flach in seinem Familienordner (31.12.2026)
+        scherb = grund / "fund-bau"
+        scherb.mkdir()
+        zeile = next((s for s in daten.get("gemeinsam") or []
+                      if str(s.get("name") or "").startswith("UD-Q6_K/")
+                      and str(s.get("name") or "").endswith("00002-of-00002.gguf")
+                      and str(s.get("art")) == "scherb"), None)
+        if not zeile:
+            fund("die Familien-JSON fuehrt die geteilte UD-Q6_K-Scherbe nicht")
+        else:
+            (scherb / "Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf").write_bytes(b"z" * 512)
+            (scherb / "Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf.done").write_text(
+                f"sha256 {zeile['sha256']}", encoding="utf-8")
+            gelegt = strata_io.gemeinsame_dateien("qwen4-35b-a3b", "UD-Q6_K",
+                                                  str(ziel), [str(scherb)])
+            nach = [e for e in gelegt
+                    if e["nach"].endswith("UD-Q6_K-00002-of-00002.gguf")]
+            if not nach:
+                fund(f"die geteilte Scherbe wird nicht gelegt: {gelegt}")
+            elif Path(nach[0]["nach"]).parent != ziel:
+                fund(f"die Scherbe liegt nicht flach im Zielordner: {nach[0]['nach']}")
+
         # abweichende Pruefumme im Marker: die Datei gilt nicht als gleich
         falsch = grund / "falsch"
         (falsch / "ngram").mkdir(parents=True)
