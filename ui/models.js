@@ -289,6 +289,22 @@ async function modelUpdate(family, build, folder) {
   } catch (errors) { notice(errors.message); }
 }
 
+async function updateNeuerOrdner(familie, build, upd) {
+  // the folder picked here is registered as a model folder right away: the newer
+  // revision then sits in the official list beside the older one (31.12.2026, user)
+  let gewaehlt;
+  try {
+    gewaehlt = await ask("/api/models/folders", { method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ aktion: "waehlen" }) });
+  } catch (errors) { notice(errors.message); return; }
+  if (!gewaehlt.ok || !gewaehlt.wahl) return;      // dialog closed without a choice
+  if (!window.confirm(t("helper.check.tabelle_new_folder_ask",
+                        { ordner: String(gewaehlt.wahl),
+                          download: gb(((upd || {}).bytes) || 0) }))) return;
+  await modelUpdate(familie, build, String(gewaehlt.wahl));
+}
+
 async function modelDownload(family, build, title) {
   // the setup stopped on missing files: let Strata download them, its own note says
   // "drop --gguf-dir to download it" — the helper runs exactly that without the folder
@@ -690,20 +706,8 @@ function checkActions(report) {
     weg.textContent = t("helper.check.tabelle_new_folder");
     weg.title = t("helper.check.tabelle_new_folder");
     weg.addEventListener("click", async () => {
-      // the folder picked here is registered as a model folder right away: the newer
-      // revision then sits in the official list beside the older one
-      let gewaehlt;
-      try {
-        gewaehlt = await ask("/api/models/folders", { method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ aktion: "waehlen" }) });
-      } catch (errors) { notice(errors.message); return; }
-      if (!gewaehlt.ok || !gewaehlt.wahl) return;      // dialog closed without a choice
-      if (!window.confirm(t("helper.check.tabelle_new_folder_ask",
-                            { ordner: String(gewaehlt.wahl), download: gb(byte) })
-                          + "\n\n" + t("ui.defekt.ask_start"))) return;
-      weg.disabled = true;
-      await modelUpdate(report.reparat.familie, report.reparat.modell, String(gewaehlt.wahl));
+      await updateNeuerOrdner(report.reparat.familie, report.reparat.modell,
+                              { bytes: byte, ordner: orte[0] || "" });
     });
     wrap.append(weg);
   }
@@ -1084,6 +1088,43 @@ function rowButton(build, family, report) {
     actionsBox.appendChild(checkButton(build.installiert));
     const status = statusChip(build.installiert);
     if (status) actionsBox.appendChild(status);
+    // the table knows more than the disk holds (31.12.2026, user: the page must offer
+    // the update later too — chip, update and second folder live right on this row)
+    const upd = build.update || {};
+    if ((upd.alt_ordner || []).length) {
+      // the current revision is installed and an older revision still stands beside it:
+      // startable from the Start files, said here so the track is not lost
+      const spur = document.createElement("span");
+      spur.className = "model-about";
+      spur.textContent = t("ui.model.update_alt", { ordner: homePath(upd.alt_ordner[0]) });
+      spur.title = (upd.alt_ordner || []).map(homePath).join(" · ");
+      actionsBox.appendChild(spur);
+    } else if (upd.bytes || (upd.dateien || []).length) {
+      const chip = document.createElement("span");
+      chip.className = "model-badge installiert";
+      chip.textContent = t("ui.model.update_chip");
+      actionsBox.appendChild(chip);
+      const hoch = document.createElement("button");
+      hoch.className = "primary";
+      hoch.textContent = t("helper.check.tabelle_update");
+      hoch.disabled = running;
+      hoch.addEventListener("click", async () => {
+        if (!window.confirm(t("helper.check.tabelle_update_ask",
+                              { datei: (upd.dateien || []).join(", "),
+                                download: gb(upd.bytes || 0) }))) return;
+        hoch.disabled = true;
+        await modelUpdate(family.schlussel, build.size, upd.ordner || "");
+      });
+      actionsBox.appendChild(hoch);
+      const weg = document.createElement("button");
+      weg.className = "secondary";
+      weg.textContent = t("helper.check.tabelle_new_folder");
+      weg.disabled = running;
+      weg.addEventListener("click", async () => {
+        await updateNeuerOrdner(family.schlussel, build.size, upd);
+      });
+      actionsBox.appendChild(weg);
+    }
     const del = document.createElement("button");
     del.className = "secondary danger";
     del.textContent = t("ui.model.delete");

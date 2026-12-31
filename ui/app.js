@@ -2208,6 +2208,8 @@ async function modellUpdateFrage() {
     bericht = await frage("/api/model_updates");
   } catch (errors) { return; }
   for (const eintrag of (bericht.modelle || [])) {
+    if (eintrag.aktuell) continue;   // the newer revision is installed already — the
+    // Models page only shows the older one's track, there is nothing to ask here
     const titel = String(eintrag.titel || eintrag.modellname || "");
     if (!window.confirm(t("helper.update_modelle_ask",
                           { titel: titel,

@@ -1798,6 +1798,8 @@
  "ui.model.scan_skipped": "the scan stopped early — pick a folder closer to the model files",
  "ui.model.serving": "serving now",
  "ui.model.setup": "Setup (uses your files)",
+ "ui.model.update_chip": "newer revision available",
+ "ui.model.update_alt": "the older revision still stands in {ordner} — startable from the Start files",
  "ui.model.setup.ask": "Set {titel} up from {ordner}? Strata checks your files and writes the run settings, and it installs the engine this build needs if it is missing; if the files fit, nothing is downloaded. Start?",
  "ui.model.start": "Start",
  "ui.model.start.ask": "Serve {titel} from {datei}? The model starts on its port; a model that serves there right now is stopped first. Nothing is downloaded. Start?",
