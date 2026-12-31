@@ -489,6 +489,12 @@ ENGINE_OPTS: tuple[Opt, ...] = (
     Opt("--conversation-cache-park-gain", "cache", "option.conversation_cache_park_gain.text",
         "int", "engine", min=0, max=262144, default="0 = jeden Umschwung", answer="exact", families=QWEN,
         result="option.conversation_cache_park_gain.result"),
+    # Only the q4_lite engine names this one (0.1.100 help); the general engine 0.1.97 does
+    # not, so the row belongs to the Qwen4 page and not to the generic Qwen rows.
+    Opt("--conversation-cache-side-prefix", "cache", "option.conversation_cache_side_prefix.text",
+        "int", "engine", min=0, default="0 = auto", answer="neutral", families=QWEN4,
+        result="option.conversation_cache_side_prefix.result",
+        origin="option.conversation_cache_side_prefix.origin"),
     Opt("--memory-limit-mib", "cache", "option.memory_limit_mib.text",
         "int", "engine", min=0, default="option.memory_limit_mib.default", answer="neutral", families=QWEN,
         result="option.memory_limit_mib.result"),
