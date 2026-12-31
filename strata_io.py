@@ -124,7 +124,7 @@ def neu_verankern(text: str, haus: str) -> str:
 MEHRWERT = {"--control-vector-layer-range": 2}
 #: Optionen ohne Wert (da = an, weg = aus)
 BOOLEAN = frozenset({
-    "--kv-grow", "--no-kv-grow", "--trim-stage-weights", "--no-host-worker", "--no-pool", "--mmap-experts",
+    "--kv-grow", "--no-kv-grow", "--peer-auto", "--peer-pool", "--trim-stage-weights", "--no-host-worker", "--no-pool", "--mmap-experts",
     "--resident-experts", "--prompt-cache-tail", "--vram-elastic", "--split-skip-if-fits",
     "--resident-cpu-experts", "--no-hit-poke", "--expert-cache-per-layer", "--batch-mtp", "--vision",
     "--vram-elastic", "--session-save-reclaim", "--prompt-cache-spread", "--prefill-head-alias",
@@ -147,14 +147,28 @@ STARTPFLICHTIG = frozenset({"--model", "--pack", "--native", "--ple-gguf", "--gp
 #: Keep the spellings here, because the tuner writes these flags itself and must not rely on an
 #: installed Control version being importable from the tuner process.
 PACK_ENGINE_FLAGS = frozenset({
-    "--model", "--ctx", "--vision", "--vision-mode", "--dmtp5", "--peer-device", "--peer-auto",
-    "--vram-gib", "--vram-gib1", "--ram-gib", "--cpu-experts", "--prefix-cache",
+    "--model", "--ctx", "--kv", "--vision", "--vision-mode", "--dmtp5", "--peer-device",
+    "--peer-auto", "--peer-pool", "--vram-gib", "--vram-gib1", "--ram-gib", "--cpu-experts",
+    "--prefix-cache", "--kv-resident", "--kv-grow", "--no-kv-grow",
 })
 
-#: The Metal pack engine has its own small ABI.  In particular --spec-pack is its DMTP5 shard
-#: flag; it must not be confused with the GGUF engine's --spec or with ncx's --dmtp5.
+#: Additional ncx flags which a person can put in user_args. Control's pack planner does not
+#: generate them, but serve/nemochonk_kind.py merges user_args into every start and the
+#: installed 03bfd7fa6b43 parser reads and uses all four values. Keep these separate from
+#: Control's PACK_ENGINE_FLAGS: that set describes generated arguments, not the whole manual ABI.
+NCX_USER_ARGS_FLAGS = frozenset({
+    "--max-ckpts", "--conversation-cache-mib", "--conversation-cache-slots",
+    "--conversation-cache-min-tokens",
+})
+
+#: The Metal pack engine has its own small ABI, kept here only for compatibility with existing
+#: Metal configs.  It is not part of the Linux option catalogue.  In particular --spec-pack is
+#: its DMTP5 shard flag; it must not be confused with the GGUF engine's --spec or with ncx's
+#: --dmtp5.  Vision and the KV controls are shared with ncx; the other Metal-only flags are not.
 METAL_PACK_ENGINE_FLAGS = frozenset({
     "--model", "--ctx", "--eos", "--metallib", "--spec-pack",
+    "--vision", "--vision-mode", "--no-vision",
+    "--kv-resident", "--kv-grow", "--no-kv-grow",
 })
 
 #: NemoChonk flags of the community GGUF engine which a pack engine silently ignores.  They are
@@ -164,7 +178,7 @@ NEMO_GGUF_ONLY_FLAGS = frozenset({
     "--chunk", "--kv", "--promote", "--elastic", "--kv-init", "--lookup", "--mtp", "--mtp-dir",
     "--mtp-gguf", "--mtp-depth", "--mtp-sample", "--mtp-adaptive", "--mmproj", "--expert-profile",
     "--vram-reserve-gb", "--vram-experts-gb", "--cpu-threads", "--pool-workers", "--gpus", "--gpu-ids",
-    "--peer-direct", "--max-ckpts", "--kv-grow", "--no-kv-grow", "--overlap", "--cuda-graph",
+    "--peer-direct", "--kv-grow", "--no-kv-grow", "--overlap", "--cuda-graph",
     "--max-context", "--threads", "--draft", "--draft-model", "--draft-conf", "--draft-fallback",
     "--spec",
 })
@@ -172,8 +186,47 @@ NEMO_GGUF_ONLY_FLAGS = frozenset({
 #: Flags of the other pack ABI.  They are useful for cleaning an old config when the backend
 #: changes; they are not all GGUF-only flags.
 NEMO_OTHER_PACK_FLAGS = frozenset({
-    "--dmtp5", "--vision", "--vision-mode", "--peer-device", "--peer-auto", "--vram-gib",
-    "--vram-gib1", "--ram-gib", "--cpu-experts", "--prefix-cache", "--spec-pack", "--eos", "--metallib",
+    "--dmtp5", "--vision", "--vision-mode", "--peer-device", "--peer-auto", "--peer-pool",
+    "--vram-gib", "--vram-gib1", "--ram-gib", "--cpu-experts", "--prefix-cache",
+    "--kv-resident", "--spec-pack", "--eos", "--metallib", "--no-vision",
+    *NCX_USER_ARGS_FLAGS,
+})
+
+#: The five official ISTA-DASLab GGUFs use the same unified ncx runtime as .strata packs
+#: (Control 0.1.99 serve/nemochonk_kind.py::_is_ncx_model).  Other community GGUFs stay on
+#: the legacy engine and must not inherit the pack flag filter.
+NEMOCHONK_GSQRCO_FILES = frozenset({
+    "nemochonk-nano-95b-a7b-preview-gsq-rco-iq3_s.gguf",
+    "nemochonk-nano-95b-a7b-preview-gsq-rco-iq3_xxs.gguf",
+    "nemochonk-nano-95b-a7b-preview-gsq-rco-iq2_s.gguf",
+    "nemochonk-nano-95b-a7b-preview-gsq-rco-iq2_xs.gguf",
+    "nemochonk-nano-95b-a7b-preview-gsq-rco-iq2_xxs.gguf",
+})
+#: Control's two shared .strata companions are not main models.  Keep the exact
+#: names here; a pack with another word in its name is not a companion merely
+#: because it contains "vision" or "dmtp5".
+NEMOCHONK_COMPANION_FILES = frozenset({
+    "nemochonk-nano-95b-a7b-dmtp5.strata",
+    "nemochonk-nano-95b-a7b-vision.strata",
+})
+
+#: Flags that exist only on one of the two Linux ABIs.  These are deliberately
+#: separate from PACK_ENGINE_FLAGS/ENGINE_FLAGS: --ctx, --kv and --peer-device are
+#: shared, while the other flags must not be silently ignored by the wrong engine.
+#: A few ncx flags (Vision and KV growth/resident cells) are also accepted by Metal;
+#: usage.py makes that compatibility exception explicitly.  Control 0.1.99
+#: nemochonk_fit.py and serve/nemochonk_kind.py, read from source.
+NEMO_NCX_ONLY_FLAGS = frozenset({
+    "--dmtp5", "--vision", "--vision-mode", "--peer-auto", "--peer-pool",
+    "--vram-gib", "--vram-gib1", "--ram-gib", "--cpu-experts", "--prefix-cache",
+    "--kv-resident", "--kv-grow", "--no-kv-grow", *NCX_USER_ARGS_FLAGS,
+})
+NEMO_LEGACY_ONLY_FLAGS = frozenset({
+    "--chunk", "--promote", "--elastic", "--kv-init", "--lookup", "--mtp",
+    "--mtp-depth", "--mtp-dir", "--mtp-gguf", "--mmproj", "--expert-profile",
+    "--vram-reserve-gb", "--vram-experts-gb", "--cpu-threads", "--gpus",
+    "--gpu-ids", "--peer-direct", "--pool-workers", "--overlap",
+    "--cuda-graph", "--mtp-adaptive", "--mtp-sample",
 })
 
 
@@ -716,12 +769,35 @@ def _raw_model_path(data: dict[str, Any]) -> str:
 
 
 def model_kind(data: dict[str, Any]) -> str:
-    """``pack`` für eine .strata-Datei, sonst ``gguf``.
+    """``pack``/ncx für .strata und the five official GSQ-RCO GGUFs, else legacy ``gguf``.
 
-    NemoChonk hat für beide Modellarten unterschiedliche Engine-Flags. Die Endung steht im
-    Modellpfad, nicht im Engine-Namen: dieselbe Engine kann ein Pack und ein GGUF laden.
+    The file name, not the engine name, decides.  Control 0.1.99 treats exactly those five
+    GGUFs as ncx; an arbitrary community GGUF keeps the larger legacy flag set.
     """
-    return "pack" if _raw_model_path(data).lower().endswith(".strata") else "gguf"
+    model = _raw_model_path(data)
+    basis = model.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    if basis in NEMOCHONK_COMPANION_FILES or basis.startswith(("mtp-", "mmproj-")):
+        return "gguf"
+    if model.lower().endswith(".strata") or basis in NEMOCHONK_GSQRCO_FILES:
+        return "pack"
+    # This is the other half of Control's is_gsqrco_path: old staging names are
+    # accepted too, while mmproj/MTP companions never are.
+    if basis.endswith(".gguf") and basis.startswith("nemochonk") and "gsq-rco" in basis \
+            and not basis.startswith(("mtp-", "mmproj-")):
+        return "pack"
+    return "gguf"
+
+
+def _nemochonk_ncx_datei(name: str) -> bool:
+    """A NemoChonk main file (not a DMTP5/Vision or legacy community companion)."""
+    nied = str(name).replace("\\", "/").rsplit("/", 1)[-1].lower()
+    if not nied.startswith("nemochonk") or nied.startswith(("mtp-", "mmproj-")):
+        return False
+    if nied in NEMOCHONK_COMPANION_FILES:
+        return False
+    if nied.endswith(".strata"):
+        return True
+    return model_kind({"args": ["--model", nied]}) == "pack"
 
 
 def is_nemochonk_pack(data: dict[str, Any]) -> bool:
@@ -738,9 +814,17 @@ def is_nemochonk_metal(data: dict[str, Any]) -> bool:
     return backend == "metal" or "metal" in program
 
 
-def pack_engine_flags(data: dict[str, Any]) -> frozenset[str]:
-    """Die Engine-Flags, die dieser NemoChonk-Pack-Start tatsächlich parsed."""
-    return METAL_PACK_ENGINE_FLAGS if is_nemochonk_metal(data) else PACK_ENGINE_FLAGS
+def pack_engine_flags(data: dict[str, Any], backend: str = "") -> frozenset[str]:
+    """Die Engine-Flags, die dieser NemoChonk-Pack-Start tatsächlich parsed.
+
+    ``backend`` kommt aus der Laufzeitumgebung. Sie ist wichtig, wenn eine Config das Backend
+    nicht selbst speichert: ``usage.Environment.backend`` darf sonst nicht als Linux-ABI behandelt
+    werden, nur weil das Config-Dict leer ist.
+    """
+    metal = str(backend or "").strip().lower() == "metal" or is_nemochonk_metal(data)
+    if metal:
+        return METAL_PACK_ENGINE_FLAGS
+    return PACK_ENGINE_FLAGS | NCX_USER_ARGS_FLAGS
 
 
 NEMO_DMTP5_NAME = "NemoChonk-Nano-95B-A7B-DMTP5.strata"
@@ -1166,14 +1250,15 @@ def normalize_nemochonk_pack(data: dict[str, Any]) -> dict[str, Any]:
     ncx und die Metal-Engine ignorieren unbekannte Flags stillschweigend. Das ist besonders
     gefährlich beim Tuning: ein Kandidat könnte sonst als gemessen gelten, obwohl seine
     Engine-Kommandozeile nur einen wirkungslosen Schalter enthält. Der zulässige Satz hängt vom
-    Backend ab: Metal braucht --spec-pack statt --dmtp5 und hat keine Vision-Flags. Nur bekannte
+    Backend ab: Metal braucht --spec-pack statt --dmtp5; Vision und KV-Regelung sind dort gemeinsam
+    mit ncx. Nur bekannte
     NemoChonk-Flags werden entfernt; Server- und Worker-Flags bleiben unangetastet. Auch die
     Snapshots args_written/args_derived werden bereinigt, damit Control keine entfernte Option
     als manuelle Änderung wieder einsetzt. Die alte Datei bleibt als Backup erhalten.
     """
     if not is_nemochonk_pack(data):
         return data
-    allowed = pack_engine_flags(data)
+    allowed = pack_engine_flags(data, engine_info(data).get("backend", ""))
     ignored = (NEMO_GGUF_ONLY_FLAGS | NEMO_OTHER_PACK_FLAGS) - allowed
     for key in ("args", "user_args", "args_written", "args_derived"):
         listing = data.get(key)
@@ -4923,10 +5008,11 @@ def gemeinsame_dateien(familie: str, modell: str, ziel_ordner: str,
     zield = Path(str(ziel_ordner))
     if not daten or not zield.is_dir():
         return []
-    soll = list(tabelle.bau_dateien(daten, modell))
-    for satz in daten.get("gemeinsam") or []:
-        if str(satz.get("art") or "") in ("scherb", "haupt", "mmproj", "mtp"):
-            soll.append(satz)
+    soll = list(tabelle.setup_dateien(daten, modell))
+    if familie != "nemochonk":
+        # The generic setup shares main/shard/mmproj/MTP rows, but not tokenizer rows.
+        soll += [satz for satz in (daten.get("gemeinsam") or [])
+                 if str(satz.get("art") or "") in ("scherb", "haupt", "mmproj", "mtp")]
     gesucht: dict[str, dict[str, Any]] = {}
     for satz in soll:
         name = str(satz.get("name") or "").replace("\\", "/")
@@ -5594,21 +5680,35 @@ def _sidecar_bau_ordner(datei: Path, grund: Path, menue: dict[str, Any],
         return None
     kandidat: list[Path] = [Path(str(z["nach"])) for z in zuege
                             if Path(str(z["von"])).parent == grund
-                            and str(z["nach"]).lower().endswith(".strata")]
+                            and _nemochonk_ncx_datei(str(z["nach"]))]
     try:
         for kind in grund.iterdir():
             if kind.is_dir():
-                kandidat += [p for p in kind.glob("*.strata") if p.is_file()]
+                kandidat += [p for p in kind.glob("*.strata")
+                             if p.is_file() and _nemochonk_ncx_datei(p.name)]
+                kandidat += [p for p in kind.glob("*.gguf")
+                             if p.is_file() and _nemochonk_ncx_datei(p.name)]
     except OSError:
         return None
     baute = [str(bau.get("size") or "") for spec in menue.values()
              for bau in (spec.get("bauten") or []) if str(bau.get("size") or "")]
     for pack in kandidat:
         stamm = _stamm_datei(str(pack.name)).lower()
-        for b in sorted(baute, key=len, reverse=True):
+        # The catalog knows the local CHiPS and GSQ-RCO names even when a menu
+        # fixture does not list every build.  Prefer that exact build suffix.
+        tipp = tabelle.zuordnung([pack.name])
+        bau_namen = [str(tipp.get("modell") or "")] + baute
+        for b in sorted((b for b in bau_namen if b), key=len, reverse=True):
             if stamm.endswith("-" + b.lower()):
                 stamm = stamm[: -len(b) - 1]
                 break
+        # CHiPS inserts its local marker before Ultra/Compact; GSQ-RCO inserts
+        # Preview before the build.  The shared shard has neither marker.  Strip
+        # the complete local suffix as well when the menu has no plain Ultra/Compact row.
+        stamm = re.sub(r"-chips-abliterated-(ultra|compact)$", "", stamm)
+        stamm = stamm.replace("-chips-abliterated", "")
+        if stamm.endswith("-preview"):
+            stamm = stamm[:-len("-preview")]
         if stamm and stamm == kern:
             return pack.parent
     return None
@@ -6022,12 +6122,11 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                 dateien = [f for f in kind.iterdir() if f.is_file()]
             except OSError:
                 continue
-            if any(f.name.lower().endswith(".strata") and _echt_datei(f.name) for f in dateien):
+            if any(_nemochonk_ncx_datei(f.name) for f in dateien):
                 pack_ordner.add(kind)
         for z in zuege:      # the build folders this family's groups move into
             nach = Path(str(z["nach"]))
-            if (nach.parent.parent == grund_pfad and str(nach).lower().endswith(".strata")
-                    and _echt_datei(nach.name)):
+            if nach.parent.parent == grund_pfad and _nemochonk_ncx_datei(nach.name):
                 pack_ordner.add(nach.parent)
         for ordner in sorted(pack_ordner):
             ziel = ordner / "tokenizer"

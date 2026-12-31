@@ -65,7 +65,7 @@ def _config(folder: Path) -> Path:
         "exe": "component:strata-nemochonk", "arch": "nemochonk", "family": "nemochonk",
         "model_name": "nemochonk-ultra", "model": str(model),
         "args": ["--model", str(model), "--ctx", "32768", "--kv", "q8_0", "--elastic"],
-        "user_args": ["--max-ckpts", "12", "--cpu-threads", "4"],
+        "user_args": ["--cpu-threads", "4"],
         "args_written": ["--model", str(model), "--ctx", "32768", "--kv", "q8_0", "--elastic"],
         "drafting": "off", "port": 8080,
     }
@@ -90,16 +90,16 @@ def pack_test() -> list[str]:
             return ["Test-Config wird nicht als NemoChonk-Pack erkannt"]
         environment = usage.Environment(family="nemochonk", model_family="nemochonk",
                                         konfig=original, args=strata_io.arguments(original))
-        for name in ("--kv", "--elastic", "--mtp-depth", "--max-ckpts", "--cpu-threads"):
+        for name in ("--elastic", "--mtp-depth", "--cpu-threads"):
             if usage.check(_option(name), environment).applicable:
                 findings.append(f"{name} ist für ncx-Pack fälschlich erlaubt")
-        for name in ("--ctx", "--prefix-cache", "--vram-gib", "--ram-gib", "--vision", "--vision-mode"):
+        for name in ("--ctx", "--kv", "--prefix-cache", "--vram-gib", "--ram-gib", "--vision", "--vision-mode"):
             if not usage.check(_option(name), environment).applicable:
                 findings.append(f"{name} ist für ncx-Pack fälschlich abgelehnt")
 
         offered = auto_tune.catalog_options(original)
         names = {item.options_id for item in offered}
-        for name in ("kv", "elastic", "mtp_depth", "max_ckpts", "cpu_threads"):
+        for name in ("elastic", "mtp_depth", "cpu_threads"):
             if name in names:
                 findings.append(f"Auto-Tuning bietet wirkungsloses {name} an")
         for name in ("vision", "vram_gib", "ram_gib"):
@@ -137,16 +137,36 @@ def pack_test() -> list[str]:
             findings.append("Ein alter --dmtp5-Flag überstimmt den Shard-Schlüssel")
         if written.get("user_args", []) and written["user_args"][-1] == "--vision":
             findings.append("--vision wurde als Boolean ohne Pfad geschrieben")
-        if any(entry["name"] == "--kv" and "refused" in str(entry.get("erg", ""))
-               for entry in answer["protokoll"]):
-            pass
-        else:
-            findings.append("Apply lehnt --kv für ein Pack nicht ab")
+        kv_result = next((entry for entry in answer["protokoll"]
+                          if entry["name"] == "--kv"), {})
+        if "refused" in str(kv_result.get("erg", "")):
+            findings.append("Apply lehnt --kv für ein Pack ab, obwohl Control es parsed")
+
+        manual = copy.deepcopy(original)
+        manual["user_args"] = [*(manual.get("user_args") or []), "--max-ckpts", "12",
+                               "--conversation-cache-mib", "4096",
+                               "--conversation-cache-slots", "12",
+                               "--conversation-cache-min-tokens", "1024"]
+        manual_args = _engine_args(manual)
+        for flag, value in (("--max-ckpts", "12"), ("--conversation-cache-mib", "4096"),
+                            ("--conversation-cache-slots", "12"),
+                            ("--conversation-cache-min-tokens", "1024")):
+            if flag not in manual_args or manual_args[manual_args.index(flag) + 1] != value:
+                findings.append(f"Control verliert manuelles ncx-Flag {flag} {value}")
+        strata_io.normalize_nemochonk_pack(manual)
+        if any(flag not in manual.get("user_args", []) for flag in
+               ("--max-ckpts", "--conversation-cache-mib", "--conversation-cache-slots",
+                "--conversation-cache-min-tokens")):
+            findings.append("ncx-Normalisierung entfernt gültige manuelle Cache-Flags")
 
         args = _engine_args(written)
-        unsupported = [flag for flag in strata_io.NEMO_GGUF_ONLY_FLAGS if flag in args]
+        ignored = (strata_io.NEMO_GGUF_ONLY_FLAGS | strata_io.NEMO_OTHER_PACK_FLAGS) - \
+            strata_io.pack_engine_flags(written)
+        unsupported = [flag for flag in ignored if flag in args]
         if unsupported:
-            findings.append(f"engine_args enthält GGUF-only-Flags: {unsupported}")
+            findings.append(f"engine_args enthält Flags eines anderen ABI: {unsupported}")
+        if "--kv" not in args or args[args.index("--kv") + 1] != "q4_0":
+            findings.append("engine_args verliert das zulässige --kv q4_0")
         if "--dmtp5" not in args:
             findings.append("engine_args enthält nach drafting=mtp kein --dmtp5")
         if "--vision" in args:
@@ -199,19 +219,30 @@ def pack_test() -> list[str]:
         model = strata_io._raw_model_path(original)
         metal["args"] = ["--model", model, "--ctx", "32768", "--dmtp5", shard,
                          "--vision", str(Path(temporary) / "vision.strata"), "--kv", "q8_0"]
-        metal["user_args"] = ["--spec-pack", shard, "--cpu-threads", "4"]
+        metal["user_args"] = ["--spec-pack", shard, "--cpu-threads", "4",
+                              "--max-ckpts", "12", "--conversation-cache-mib", "4096",
+                              "--conversation-cache-slots", "12",
+                              "--conversation-cache-min-tokens", "1024"]
         metal["args_written"] = list(metal["args"])
         metal["args_derived"] = list(metal["args"])
         metal["nemochonk_dmtp5"] = shard
         strata_io.normalize_nemochonk_pack(metal)
         for key in ("args", "user_args", "args_written", "args_derived"):
             listing = metal.get(key) or []
-            if any(token in listing for token in ("--dmtp5", "--vision", "--kv", "--cpu-threads")):
+            if any(token in listing for token in ("--dmtp5", "--kv", "--cpu-threads", "--max-ckpts",
+                                                   "--conversation-cache-mib", "--conversation-cache-slots",
+                                                   "--conversation-cache-min-tokens")):
                 findings.append(f"Metal-Normalisierung lässt unwirksames Flag in {key}")
+            if key != "user_args" and "--vision" not in listing:
+                findings.append(f"Metal-Normalisierung entfernt das gemeinsam zulässige --vision in {key}")
         metal_args = _engine_args(metal)
         if "--spec-pack" not in metal_args:
             findings.append("Metal engine_args verliert den gültigen --spec-pack-Flag")
-        if any(token in metal_args for token in ("--dmtp5", "--vision", "--kv", "--cpu-threads")):
+        # Control's Metal ABI also accepts --vision/--vision-mode; only the
+        # ncx/legacy flags must not leak into that start.
+        if any(token in metal_args for token in ("--dmtp5", "--kv", "--cpu-threads", "--max-ckpts",
+                                                  "--conversation-cache-mib", "--conversation-cache-slots",
+                                                  "--conversation-cache-min-tokens")):
             findings.append("Metal engine_args enthält Flags eines anderen Pack-ABI")
         strata_io.set_draft(metal, "off")
         for key in ("args", "user_args", "args_written", "args_derived"):
@@ -311,10 +342,18 @@ def pack_regression() -> int:
 FAMILY = "nemochonk"
 SWITCH = ("--ctx", "drafting", "--mtp-depth", "--kv", "--elastic", "--prefix-cache",
             "--vram-gib", "--ram-gib", "--cpu-threads", "--vision", "--vision-mode")
-PACK_SWITCH = ("--ctx", "drafting", "--prefix-cache", "--vram-gib", "--ram-gib", "--vision", "--vision-mode")
-PACK_METAL_SWITCH = ("--ctx", "drafting")
-PACK_UNSUPPORTED = ("--mtp-depth", "--kv", "--elastic", "--max-ckpts", "--cpu-threads")
-PACK_METAL_UNSUPPORTED = PACK_UNSUPPORTED + ("--prefix-cache", "--vram-gib", "--ram-gib", "--vision", "--vision-mode")
+PACK_SWITCH = ("--ctx", "--kv", "drafting", "--prefix-cache", "--vram-gib", "--ram-gib", "--vision", "--vision-mode",
+               "--max-ckpts", "--conversation-cache-mib", "--conversation-cache-slots",
+               "--conversation-cache-min-tokens")
+PACK_METAL_SWITCH = ("--ctx", "drafting", "--vision", "--vision-mode",
+                     "--kv-resident", "--kv-grow", "--no-kv-grow")
+PACK_UNSUPPORTED = ("--mtp-depth", "--elastic", "--cpu-threads")
+PACK_METAL_UNSUPPORTED = PACK_UNSUPPORTED + (
+    "--kv", "--prefix-cache", "--vram-gib", "--vram-gib1", "--ram-gib",
+    "--cpu-experts", "--peer-auto", "--peer-pool", "--peer-device",
+    "--max-ckpts", "--conversation-cache-mib", "--conversation-cache-slots",
+    "--conversation-cache-min-tokens",
+)
 SAMPLING = ("sampling.temperature", "sampling.top_p", "sampling.top_k", "sampling.min_p")
 def the_config() -> str:
     """Die echte Start-Config dieses Modells, falls sie auf der Platte liegt."""

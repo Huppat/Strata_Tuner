@@ -77,16 +77,23 @@ def zeiger() -> dict[str, list[dict[str, str]]]:
     for pfad in sorted(GRUND.glob("*/*.json")):
         daten = laden_frei(pfad)
         familie = str(daten.get("familie") or pfad.stem)
+        reihen = [(None, "", satz) for satz in (daten.get("gemeinsam") or [])]
         for hersteller, baue in (daten.get("hersteller") or {}).items():
             for bau, info in (baue or {}).items():
-                for satz in info.get("dateien") or []:
-                    name = str(satz.get("name") or "").rsplit("/", 1)[-1].lower()
-                    if not name:
-                        continue
-                    index.setdefault(name, []).append({
-                        "familie": familie, "modell": str(bau), "geber": str(hersteller),
-                        "art": str(satz.get("art") or "")
-                    })
+                reihen += [(hersteller, bau, satz) for satz in info.get("dateien") or []]
+        for hersteller, bau, satz in reihen:
+            raw = str(satz.get("name") or "").replace("\\", "/").lower().removeprefix("./")
+            if not raw:
+                continue
+            # Keep the repository-relative path as well as the historical basename key.
+            # ``tokenizer/params.json`` and an original model's ``params.json`` are different
+            # files; indexing only the basename makes the tokenizer row disappear or become
+            # ambiguous.  Existing callers that pass a basename keep working unchanged.
+            for name in {raw, raw.rsplit("/", 1)[-1]}:
+                index.setdefault(name, []).append({
+                    "familie": familie, "modell": str(bau or ""),
+                    "geber": str(hersteller or ""), "art": str(satz.get("art") or "")
+                })
     _ZEIGER = index
     return index
 
@@ -156,11 +163,37 @@ def zuordnung(dateinamen: list[str]) -> dict[str, str]:
 
 
 def bau_dateien(daten: dict[str, Any], modell: str) -> list[dict[str, Any]]:
-    """Die Soll-Liste eines Baus: die Dateien aller Hersteller mit dieser Größe."""
+    """Die Soll-Liste eines Baus: die Dateien aller Hersteller mit dieser Größe.
+
+    `gemeinsam` ist keine Herstellerzeile und wird deshalb nicht stillschweigend zu jedem
+    Bau addiert.  `setup_dateien` ergänzt sie nur für die Familie, deren Setup sie wirklich
+    gelesen; andere Familien behalten ihre bisherige Liste.
+    """
     out: list[dict[str, Any]] = []
     for baue in (daten.get("hersteller") or {}).values():
         info = baue.get(str(modell)) or {}
         out += list(info.get("dateien") or [])
+    return out
+
+
+def setup_dateien(daten: dict[str, Any], modell: str) -> list[dict[str, Any]]:
+    """Die Dateien, die ein Setup für diesen Bau erwartet.
+
+    NemoChonk's official packs and its five GSQ-RCO GGUFs read the shared DMTP5/Vision
+    sidecars and the files below ``tokenizer/`` beside the main file.  The original
+    BF16-MXFP4 folder already carries its own params.json and tekken.json and must not
+    receive that pack layout.  Other families keep `bau_dateien` unchanged.
+    """
+    out = list(bau_dateien(daten, modell))
+    familie = str(daten.get("familie") or "")
+    ncx = modell in {
+        "Ultra", "Compact", "CHiPS-Ultra", "CHiPS-Compact",
+        "GSQ-RCO-IQ3_S", "GSQ-RCO-IQ3_XXS", "GSQ-RCO-IQ2_S",
+        "GSQ-RCO-IQ2_XS", "GSQ-RCO-IQ2_XXS",
+    }
+    if familie == "nemochonk" and ncx:
+        out += [satz for satz in (daten.get("gemeinsam") or [])
+                if str(satz.get("art") or "") in ("draft", "mmproj", "tokenizer")]
     return out
 
 
@@ -299,7 +332,7 @@ def ordner_pruefen(daten: dict[str, Any], modell: str, ordner: str) -> dict[str,
     the Build. A cut view replaces the shards here as well (30.12.2026: without it a
     folder that holds only the view counts as "no main file", and setup downloads a
     build that is already there)."""
-    soll = bau_dateien(daten, modell)
+    soll = setup_dateien(daten, modell)
     if not soll:
         return {}
     vorhanden: dict[str, Path] = {}
@@ -321,7 +354,8 @@ def ordner_pruefen(daten: dict[str, Any], modell: str, ordner: str) -> dict[str,
             if ansicht and art in PLICHT:
                 not_needed.append({"name": name, "art": art, "grund": "fehlt"})
                 continue
-            fehlt.append({"name": name, "art": art, "hf": str(satz.get("hf") or "")})
+            fehlt.append({"name": name, "art": art, "hf": str(satz.get("hf") or ""),
+                          "remote_name": str(satz.get("remote_name") or "")})
             continue
         da += 1
         groesse = int(satz.get("bytes") or 0)
@@ -369,7 +403,7 @@ def abgleich(daten: dict[str, Any], modell: str, ordner: list[str], *,
     on this machine, the UD-Q8_K_XL shard carries `30782cc4…` where the table says
     `2a199b17…` because unsloth re-uploaded that shard on 28.12.2026 (1069 MB larger),
     the model reads the cut view instead of the shards, and the card offered 41.65 GB."""
-    soll = bau_dateien(daten, modell)
+    soll = setup_dateien(daten, modell)
     if not soll:
         return {}
     vorhanden: dict[str, Path] = {}
@@ -402,7 +436,8 @@ def abgleich(daten: dict[str, Any], modell: str, ordner: list[str], *,
                                    "why": "view", "bytes": int(satz.get("bytes") or 0)})
                 continue
             satz_str = {"name": name, "art": art, "bytes": int(satz.get("bytes") or 0),
-                        "hf": str(satz.get("hf") or ""), "tempo": art in TEMPO}
+                        "hf": str(satz.get("hf") or ""), "tempo": art in TEMPO,
+                        "remote_name": str(satz.get("remote_name") or "")}
             (fehlt if art in PLICHT else angebote).append(satz_str)
             continue
         soll_bytes = int(satz.get("bytes") or 0)
@@ -524,7 +559,8 @@ def refresh(familie: str, *, apply: bool = False) -> dict[str, Any]:
             unknown.extend(str(s.get("name") or "") for s in rows)
             continue
         for satz in rows:
-            name = str(satz.get("name") or "").replace("\\", "/").rsplit("/", 1)[-1].lower()
+            remote = str(satz.get("remote_name") or satz.get("name") or "")
+            name = remote.replace("\\", "/").rsplit("/", 1)[-1].lower()
             ist = online.get(name)
             if ist is None:
                 unknown.append(str(satz.get("name") or ""))
@@ -549,7 +585,8 @@ def refresh(familie: str, *, apply: bool = False) -> dict[str, Any]:
     for (repo, folder), rows in groups.items():
         online = online_by_group[(repo, folder)]
         for satz in rows:
-            name = str(satz.get("name") or "").replace("\\", "/").rsplit("/", 1)[-1].lower()
+            remote = str(satz.get("remote_name") or satz.get("name") or "")
+            name = remote.replace("\\", "/").rsplit("/", 1)[-1].lower()
             ist = online.get(name)
             if ist is None:
                 continue

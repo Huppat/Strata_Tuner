@@ -659,7 +659,8 @@ class Run:
             change = normalize_change(data, change)
             pack = strata_io.is_nemochonk_pack(data)
             if pack and change.class_name == "engine" and change.action != "environment" and \
-                    change.name.startswith("--") and change.name not in strata_io.pack_engine_flags(data):
+                    change.name.startswith("--") and change.name not in strata_io.pack_engine_flags(
+                        data, strata_io.engine_info(data).get("backend", "")):
                 raise ValueError(language.t("apply.pack_flag_unsupported", values={"flag": change.name}))
 
             # Diese Ausnahme betrifft den Server-Schlüssel drafting, nicht einen beliebigen

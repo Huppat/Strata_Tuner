@@ -5929,6 +5929,27 @@
    "accepted_by_source": true,
    "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
+  "--conversation-cache-mib": {
+   "help": [],
+   "metavars": ["N"],
+   "help_default": "auto; 0 = off",
+   "accepted_by_source": true,
+   "source_doc": "engine 03bfd7fa6b43 ncx_main.cu:8120-8121,8189,8413-8433; manual user_args"
+  },
+  "--conversation-cache-slots": {
+   "help": [],
+   "metavars": ["N"],
+   "help_default": "12",
+   "accepted_by_source": true,
+   "source_doc": "engine 03bfd7fa6b43 ncx_main.cu:8120-8121,8190,8432-8433; manual user_args"
+  },
+  "--conversation-cache-min-tokens": {
+   "help": [],
+   "metavars": ["N"],
+   "help_default": "1024",
+   "accepted_by_source": true,
+   "source_doc": "engine 03bfd7fa6b43 ncx_main.cu:8120-8121,8191,8432-8433; manual user_args"
+  },
   "--cpu-experts": {
    "help": [],
    "metavars": [],
@@ -6034,6 +6055,13 @@
    "accepted_by_source": true,
    "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
   },
+  "--max-ckpts": {
+   "help": [],
+   "metavars": ["N"],
+   "help_default": "12",
+   "accepted_by_source": true,
+   "source_doc": "engine 03bfd7fa6b43 ncx_main.cu:8120,8188,8432; manual user_args"
+  },
   "--metallib": {
    "help": [],
    "metavars": [],
@@ -6124,6 +6152,13 @@
    "help_default": null,
    "accepted_by_source": true,
    "source_doc": "control 0.1.98: strata_control/nemochonk_fit.py"
+  },
+  "--peer-pool": {
+   "help": [],
+   "metavars": [],
+   "help_default": null,
+   "accepted_by_source": true,
+   "source_doc": "control 0.1.99: strata_control/nemochonk_fit.py PACK_ENGINE_FLAGS and pack_args"
   },
   "--peer-direct": {
    "help": [],
@@ -6329,13 +6364,6 @@
    "not_taken": true,
    "accepted_by_source": false,
    "source_doc": "serve/nemochonk_kind.py: takes none of the Flash-Next flags (0.1.98)"
-  },
-  "--max-ckpts": {
-   "help": [],
-   "metavars": [],
-   "help_default": null,
-   "accepted_by_source": true,
-   "source_doc": "vom Nutzer geliefertes Cache-Material: --max-ckpts 12"
   }
  },
  "glimmer": {

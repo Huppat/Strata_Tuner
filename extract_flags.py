@@ -79,10 +79,16 @@ SHAPE_TO_FAMILY = {"q4_lite": "qwen4", "inkling2": "inkling2", "nemochonk": "nem
 #: nur, was die Steuerung nennt — und das ist gelesene Quelle, kein Messwert.
 NO_HELP_ENGINES = ("dsv41", "glimmer", "ling32", "hy4", "inkling2", "qwen4")
 
-#:Vom Nutzer bestätigte Flags, die nicht im Control-Quelltext stehen. Sie müssen bei jeder
-#: Extraktion erhalten bleiben, sonst verschwindet die Option wieder aus dem Tuner.
+#: Vom Engine-Parser belegte Flags, die nicht in Controls automatisch erzeugten Flag-Tabellen
+#: stehen. Sie müssen bei jeder Extraktion erhalten bleiben, sonst verschwindet die Option wieder
+#: aus dem Tuner. Control merged diese manuellen user_args bei jedem Start in den Engine-argv.
 EXTRA_FLAGS = {
-    "nemochonk": {"--max-ckpts": "vom Nutzer geliefertes Cache-Material: --max-ckpts 12"},
+    "nemochonk": {
+        "--max-ckpts": "engine 03bfd7fa6b43 ncx_main.cu:8120,8188,8432; manual user_args",
+        "--conversation-cache-mib": "engine 03bfd7fa6b43 ncx_main.cu:8120-8121,8189,8413-8433; manual user_args",
+        "--conversation-cache-slots": "engine 03bfd7fa6b43 ncx_main.cu:8120-8121,8190,8432-8433; manual user_args",
+        "--conversation-cache-min-tokens": "engine 03bfd7fa6b43 ncx_main.cu:8120-8121,8191,8432-8433; manual user_args",
+    },
 }
 
 

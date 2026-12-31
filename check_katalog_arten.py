@@ -7,8 +7,8 @@ Scherben als Pflicht (`tabelle.PLICHT`) und meldete die 39-KB-Textdatei mit
 „the table says this file must be there — it is gone", obwohl Strata die Texte
 selbst nie herunterlädt und alle anderen Kataloge sie als `beiwerk` führen.
 
-Geprüft: jede `scherb` endet auf `.gguf`, jede `haupt` auf `.gguf` oder
-`.strata`. Dazu die Negativ-Probe: eine absichtlich gebrochene Tabelle muß die
+Geprüft: jede `scherb` endet auf `.gguf` oder `.safetensors`, jede `haupt` auf
+`.gguf` oder `.strata`. Dazu die Negativ-Probe: eine absichtlich gebrochene Tabelle muß die
 Regel melden, sonst ist das Prüfstück blind. Kein Modellstart, kein Schreiben.
 
 Aufruf: python3 check_katalog_arten.py
@@ -24,8 +24,9 @@ BASE = Path(__file__).resolve().parent
 GRUND = BASE / "katalog"
 
 #: Welche Endung eine Art haben darf — alles andere ist ein Etikettenfehler.
-#: `scherb` ist ein GGUF-Schnitt, `haupt` die Startdatei (GGUF oder `.strata`).
-SIEHE = {"scherb": (".gguf",), "haupt": (".gguf", ".strata")}
+#: `scherb` ist ein GGUF- oder Original-Safetensors-Schnitt, `haupt` die Startdatei
+#: (GGUF oder `.strata`).
+SIEHE = {"scherb": (".gguf", ".safetensors"), "haupt": (".gguf", ".strata")}
 
 
 def dateien(daten: Any):

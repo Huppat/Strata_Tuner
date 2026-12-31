@@ -17,6 +17,7 @@ Die Gründe und Warnungen sind Schlüssel in die Sprachdatei (`apply.condition.�
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
 from typing import Any
 
 import language
@@ -75,6 +76,50 @@ def number(value: Any) -> float | None:
         return None
 
 
+def _card_count(u: Environment) -> int:
+    """Karten aus der Config lesen, auch wenn auto_tune keinen separaten Zähler setzt.
+
+    Die manuelle Anwendung übergibt ``cards`` schon. Der automatische Kataloglauf nicht;
+    dort stehen die IDs in ``gpus`` oder in den Engine-Argumenten. Ein expliziter Zähler
+    größer als eins hat Vorrang, damit ein bereits bekanntes Lauf-Ergebnis nicht verändert wird.
+    """
+    if u.cards > 1:
+        return u.cards
+    raw = (u.konfig or {}).get("gpus") or (u.konfig or {}).get("gpu")
+    if isinstance(raw, (list, tuple)):
+        if raw:
+            return len(raw)
+    elif raw is not None and str(raw).strip():
+        word = str(raw).strip()
+        if word.isdigit():
+            return max(1, int(word))
+        parts = [part for part in re.split(r"[;,\s]+", word) if part]
+        if parts:
+            return len(parts)
+    for flag in ("--gpu-ids", "--gpu", "--gpu-roles"):
+        value = u.value(flag)
+        if value:
+            parts = [part for part in re.split(r"[;,\s]+", value) if part]
+            if parts:
+                return len(parts)
+    value = u.value("--gpus")
+    if value and value.strip().isdigit():
+        return max(1, int(value.strip()))
+    return max(1, int(u.cards or 1))
+
+
+def _is_nemo_pack(u: Environment) -> bool:
+    """Pack-Erkennung auch mit der Familie aus dem Environment verwenden.
+
+    Manche Aufrufer übergeben nur ``Environment.family`` und die Modell-Argumente;
+    die Config selbst enthält dann noch kein Familienfeld.
+    """
+    data = u.konfig or {}
+    if u.family == "nemochonk" and not data.get("family"):
+        data = {**data, "family": u.family}
+    return strata_io.is_nemochonk_pack(data)
+
+
 def conditions(u: Environment) -> dict[str, tuple[bool, str, dict[str, object]]]:
     """Name -> (erfüllt, Schlüssel des Grundes, Werte für die Platzhalter des Grundes)."""
     a = u.args
@@ -84,8 +129,13 @@ def conditions(u: Environment) -> dict[str, tuple[bool, str, dict[str, object]]]
     def set_value(name: str, ok: bool, keys: str, **values: object) -> None:
         meets[name] = (ok, "" if ok else keys, {} if ok else values)
 
-    set_value("one_card", u.cards <= 1, "apply.condition.one_card", cards=u.cards)
-    set_value("two_cards", u.cards >= 2, "apply.condition.two_cards")
+    cards = _card_count(u) if u.family == "nemochonk" else u.cards
+    set_value("one_card", cards <= 1, "apply.condition.one_card", cards=cards)
+    set_value("two_cards", cards >= 2, "apply.condition.two_cards")
+    pack = _is_nemo_pack(u)
+    metal = strata_io.is_nemochonk_metal(u.konfig) or str(u.backend or "").strip().lower() == "metal"
+    set_value("nemo_ncx", pack and not metal, "apply.condition.nemo_ncx")
+    set_value("nemo_legacy", not pack and not metal, "apply.condition.nemo_legacy")
     set_value("layer_split", bool(split), "apply.condition.layer_split")
     set_value("serve_on", bool(u.konfig.get("serve", True)), "apply.condition.serve_on")
     set_value("vram_reserve", u.value("--vram-reserve-mib") is not None or u.konfig.get("vram_reserve_mib") is not None,
@@ -114,7 +164,7 @@ def conditions(u: Environment) -> dict[str, tuple[bool, str, dict[str, object]]]
     # Schlüssel „drafting“ baut (serve/qwen4_kind.py; die Modi in strata_control/drafting.py:46).
     # Der Schlüssel ist die Quelle, --draft ist die Ausgabe beim Start.
     mode = (u.konfig.get("drafting") or u.value("--draft") or "").strip().lower()
-    if strata_io.is_nemochonk_pack(u.konfig):
+    if _is_nemo_pack(u):
         # Für Packs ist der Shard-Schlüssel die eigentliche Quelle; drafting ist nur die UI-Spur.
         mode = strata_io.nemo_drafting_mode(u.konfig)
     if not mode and u.konfig.get("mtp") is True:
@@ -179,11 +229,34 @@ def check(opt: Opt, u: Environment, *, action: str = "") -> Verdict:
     if not family_fits(opt.families, u.family, u.model_family):
         return Verdict(False, "apply.other_family",
                       values={"andere": ", ".join(f for f in opt.families)})
-    if strata_io.is_nemochonk_pack(u.konfig):
+    # Die ABI-Bedingungen kommen vor dem allgemeinen Pack-Filter. So erhält ein
+    # Community-Flag auf ncx und ein ncx-Flag auf der alten Engine einen eindeutigen
+    # Grund, statt nur einen fremden Schalter zu melden.
+    abi_needs = tuple(name for name in ("nemo_ncx", "nemo_legacy") if name in opt.needs)
+    if u.family == "nemochonk":
+        # Apply the same ABI split to the older NemoChonk rows too.  Without this
+        # central rule an ncx-only memory flag could still be written to a legacy
+        # community GGUF start (and vice versa).  Vision and KV growth/resident
+        # cells are the exception: Metal accepts them too, but only inside its
+        # own pack ABI.  They remain in the Linux catalogue because ncx accepts
+        # them there as well; Metal-only flags never get a catalogue row.
+        metal = strata_io.is_nemochonk_metal(u.konfig) or str(u.backend or "").strip().lower() == "metal"
+        if opt.name in strata_io.NEMO_NCX_ONLY_FLAGS:
+            if not metal or opt.name not in strata_io.METAL_PACK_ENGINE_FLAGS:
+                abi_needs = (*abi_needs, "nemo_ncx")
+        elif opt.name in strata_io.NEMO_LEGACY_ONLY_FLAGS:
+            abi_needs = (*abi_needs, "nemo_legacy")
+    if abi_needs:
+        abi = conditions(u)
+        for name in abi_needs:
+            ok, reason, values = abi.get(name, (True, "", {}))
+            if not ok:
+                return Verdict(False, reason, values=values)
+    if _is_nemo_pack(u):
         # Die Pack-Engine ignoriert fremde Flags stillschweigend. drafting ist eine logische
         # Option und wird über nemochonk_dmtp5 abgebildet; Metal nutzt dafür --spec-pack.
         if action != "environment" and opt.name.startswith("--") and \
-                opt.name not in strata_io.pack_engine_flags(u.konfig):
+                opt.name not in strata_io.pack_engine_flags(u.konfig, u.backend):
             return Verdict(False, "apply.pack_flag_unsupported", values={"flag": opt.name})
     # Eine Legacy-Option ist die allgemeine Qwen-Reihe: eine Familie, die ihre eigenen Stufen
     # kennt, nimmt sie nicht. DETAIL_FAMILIES ist dieselbe Liste, die auch im Katalog steht.
@@ -233,7 +306,7 @@ def check(opt: Opt, u: Environment, *, action: str = "") -> Verdict:
 
     warning = opt.outside
     values: dict[str, object] = {}
-    if opt.name == "--kv-resident":
+    if opt.name == "--kv-resident" and opt.families == ("qwen",):
         n = number(u.value("--kv-resident"))
         context = number(u.value("--max-context")) or 0
         if n is not None and context and n < context and not (context >= 98304 and n in (49152, 65536)):
@@ -244,6 +317,6 @@ def check(opt: Opt, u: Environment, *, action: str = "") -> Verdict:
             warning, values = "apply.warning.spec", {"spec": int(n)}
     if opt.name == "--pcie-frac" and 0 < u.grafikspeicher_mib < 24000:
         warning = "apply.warning.pcie_frac"
-    if opt.name == "sampling.presence_penalty" and strata_io.is_nemochonk_pack(u.konfig):
+    if opt.name == "sampling.presence_penalty" and _is_nemo_pack(u):
         warning = "apply.warning.nemo_presence_penalty"
     return Verdict(True, "", warning, values=values)

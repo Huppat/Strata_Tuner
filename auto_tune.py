@@ -111,7 +111,7 @@ def unsupported_pack_changes(data: dict[str, Any], changes: list[sweep.Change]) 
     """Flags, die ncx für ein .strata-Pack stillschweigend ignorieren würde."""
     if not strata_io.is_nemochonk_pack(data):
         return []
-    allowed = strata_io.pack_engine_flags(data)
+    allowed = strata_io.pack_engine_flags(data, backend_of_config(data))
     return [change.name for change in changes
             if change.class_name == "engine" and change.action != "environment"
             and change.name.startswith("--") and change.name not in allowed]
