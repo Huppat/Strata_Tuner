@@ -624,6 +624,10 @@ def models_state() -> dict:
     #: update later too — the chip, the update and the second-folder way live on the row)
     aktualisierungen = {(str(e.get("familie")), str(e.get("modell"))): e
                         for e in model_updates().get("modelle") or []}
+    #: the helper's own list of known cases (31.12.2026, user: the case is known exactly —
+    #: no guessing). The Models page keeps its buttons even after the one-time hint was
+    #: answered, and for a model that runs from its cut view the table check says nothing
+    faelle = {(str(f["familie"]), str(f["modell"]).lower()): f for f in update_faelle(False)}
     familien = []
     for schluessel, spec in sorted(menue.items(), key=lambda e: str(e[1].get("title") or e[0])):
         bauten = []
@@ -645,6 +649,11 @@ def models_state() -> dict:
                 eintrag["installiert"] = gefunden["modellname"]
                 eintrag["bytes"] = gefunden["gesamt_bytes"]
                 meta = aktualisierungen.get((schluessel, str(bau.get("size") or "")))
+                fall = faelle.get((schluessel, str(bau.get("size") or "").lower()))
+                if fall:
+                    meta = {**(meta or {}), "bytes": int(fall["neue_bytes"]),
+                            "dateien": list(fall["dateien"]), "ordner": "",
+                            "alt_ordner": [], "aktuell": False}
                 if meta:
                     eintrag["update"] = {"bytes": int(meta.get("bytes") or 0),
                                          "dateien": list(meta.get("dateien") or []),
@@ -2069,6 +2078,192 @@ def model_updates() -> dict:
     return {"modelle": modelle}
 
 
+#: Bekannte Modell-Update-Faelle (31.12.2026, Benutzer: der Tuner weiss Bescheid — welches
+#: Modell, welche neue und alte Pruefumme, gueltiges Fenster; pro Runde eine Zeile, kein
+#: Raten). Der Helfer fragt einmal je Rechner im Gueltigkeitsfenster: „ja" startet den
+#: eingebauten Setup-Lauf, „spaeter" ueberlaesst die Modellseite. Die Antwort bleibt in
+#: daten/update_antworten.json und uebersteht jedes Tuner-Update; das Fenster endet von
+#: selbst, das Modell ist ja nur eine Weile neu.
+UPDATE_FAELLE: tuple = (
+    {
+        "id": "q4-ud-q8_k_xl-v35",
+        "familie": "qwen4-35b-a3b", "modell": "UD-Q8_K_XL",
+        "titel": "Qwen Qwen4-35B-A3B · UD-Q8_K_XL (Unsloth Dynamic v3.5)",
+        "dateien": ("Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",),
+        "neu": ("2a199b175fe27557ead317ce53982960ea8c9d507fa35cee965664155fe572de",
+                41_651_081_312),
+        "alt": ("30782cc438e6bf541166a1794252426276413fcb038ad1acd742ebc543011ee8",
+                40_530_169_952),
+        "ab": (0, 1, 84), "bis": (0, 1, 87),
+    },
+)
+
+UPDATE_ANTWORTEN_DATEN = WURZEL / "daten" / "update_antworten.json"
+
+
+def _fassung_punkte(fassung: str) -> tuple:
+    try:
+        return tuple(int(part) for part in str(fassung).split("."))
+    except ValueError:
+        return (0,)
+
+
+def _fall_ordner(familie: str, modell: str) -> list[Path]:
+    """Die Ordner, die Dateien dieses Baus halten koennen — der Reihe nach: die Ordner der
+    Installationsdatensaetze (Strata richtet in `<modellordner>/<hersteller>-<familie>/<bau>`
+    ein, Weg B legt die neue Fassung gern daneben), die Familienordner neben ihnen und ihre
+    Bauordner. Nur die Ordner mit diesem Familiennamen oder diesem Baunamen werden angesehen
+    — ein Durchsuchen aller Modellordner ist auf grossen Platten zu teuer."""
+    installiert = strata_io.models_installed()
+    grund = [Path(str(pfad)).parent for datensatz in installiert
+             for pfad in datensatz.get("pfade") or []]
+    grund += [Path(str(p)) for p in strata_io.modell_ordner_lesen()
+              + modell_ordner_auto(installriert=installiert)]
+    baust = str(modell).lower()
+
+    def passend(name: str) -> bool:
+        nied = str(name).lower()
+        return nied == baust or nied == familie or nied.endswith(familie)
+
+    out: list[Path] = []
+
+    def aufnahme(pfad: Path) -> None:
+        if pfad.is_dir() and pfad not in out:
+            out.append(pfad)
+
+    for p in grund:
+        if not p.is_dir():
+            continue
+        name = p.name.lower()
+        if passend(name):                             # the build's own or the family folder
+            aufnahme(p)
+            try:
+                for kind in p.iterdir():              # the build folder beside it
+                    if kind.is_dir() and passend(kind.name):
+                        aufnahme(kind)
+            except OSError:
+                continue
+            continue
+        aufnahme(p / familie)                         # <modellordner>/<familie>/<bau>
+        try:                                          # <modellordner>/<hersteller>-familie
+            for kind in p.iterdir():
+                kinder = kind.name.lower()
+                if not kind.is_dir() or not (kinder == familie or kinder.endswith(familie)):
+                    continue
+                aufnahme(kind)
+                for unter in kind.iterdir():
+                    if unter.is_dir() and passend(unter.name):
+                        aufnahme(unter)
+        except OSError:
+            continue
+    return out
+
+
+def _fall_zustand(fall: dict) -> tuple[str, str]:
+    """("aktuell", ordner): die neue Fassung steht — als Datei mit Marker, nach Groesse,
+    oder als Ansicht, die aus ihr geschnitten wurde. („alt", ordner): die alte Fassung
+    steht — ebenso erkannt; der Ordner ist der, in dem die Datei steht (derselbe Ordner,
+    den die Modellseite dem Update-Lauf nennt). („fehlt", ""): der Bau ist nicht
+    installiert; sein Einstands-Menue bietet ihn schon an."""
+    neu_summe, neu_bytes = str(fall["neu"][0]), int(fall["neu"][1])
+    alt_summe, alt_bytes = str(fall["alt"][0]), int(fall["alt"][1])
+    dateien = {str(name).lower() for name in fall.get("dateien") or ()}
+    alt_ordner = ""
+    for grund in _fall_ordner(str(fall["familie"]), str(fall["modell"])):
+        try:
+            for pfad in grund.iterdir():
+                if not pfad.is_file():
+                    continue
+                nied = pfad.name.lower()
+                if nied in dateien:
+                    summe = tabelle.marker_pruefumme(pfad)
+                    if summe == neu_summe:
+                        return ("aktuell", str(pfad.parent))
+                    if summe == alt_summe:
+                        alt_ordner = alt_ordner or str(pfad.parent)
+                    elif not summe:
+                        # kein Marker: die Groesse weiss, welche Fassung dort liegt
+                        try:
+                            groesse = pfad.stat().st_size
+                        except OSError:
+                            continue
+                        if groesse == neu_bytes:
+                            return ("aktuell", str(pfad.parent))
+                        if groesse == alt_bytes:
+                            alt_ordner = alt_ordner or str(pfad.parent)
+                elif nied.endswith(".prepared.json"):
+                    # Strata's own cut view: its stamp names the shard it was cut from,
+                    # and setup cuts a new view from a new shard all by itself
+                    try:
+                        quelle = json.loads(pfad.read_text(encoding="utf-8")).get("source")
+                    except (OSError, ValueError):
+                        continue
+                    summe = str((quelle or {}).get("sha256") or "").lower()
+                    if summe == neu_summe:
+                        return ("aktuell", str(pfad.parent))
+                    if summe == alt_summe:
+                        alt_ordner = alt_ordner or str(pfad.parent)
+        except OSError:
+            continue
+    if alt_ordner:
+        return ("alt", alt_ordner)
+    for datensatz in strata_io.models_installed():
+        reparat = reparat_info(str(datensatz.get("modellname") or ""))
+        if (reparat.get("familie") == str(fall["familie"])
+                and reparat.get("modell") == str(fall["modell"])):
+            return ("alt", "")          # installiert, aber ohne Dateistand: auch ein Upgrade-Fall
+    return ("fehlt", "")
+
+
+def update_faelle(antworten: bool = True) -> list[dict]:
+    """Die bekannten Update-Faelle, die dieser Rechner noch nicht beantwortet hat und
+    die zur laufenden Helfer-Fassung passen (Gueltigkeitsfenster). Ein Fall meldet sich
+    nur, wenn die alte Fassung auf der Platte steht — die neue ist schon da, dann ist
+    nichts zu fragen; ohne Modell kuettert sich das Einstands-Menue der Modellseite.
+    Die Modellseite (`antworten=False`) bietet den Fall weiter an, auch nachdem die
+    Frage beantwortet ist — dort ist der Hinweis nur der bequeme Einstieg."""
+    try:
+        stand = json.loads(UPDATE_ANTWORTEN_DATEN.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        stand = {}
+    jetzt = _fassung_punkte(FASSUNG)
+    out = []
+    for fall in UPDATE_FAELLE:
+        if antworten and str(fall["id"]) in stand:
+            continue
+        if not (tuple(fall["ab"]) <= jetzt <= tuple(fall["bis"])):
+            continue
+        zustand, ordner = _fall_zustand(fall)
+        if zustand != "alt":
+            continue
+        out.append({"id": str(fall["id"]), "titel": str(fall["titel"]),
+                    "familie": str(fall["familie"]), "modell": str(fall["modell"]),
+                    "dateien": [str(name) for name in fall.get("dateien") or ()],
+                    "neue_bytes": int(fall["neu"][1]), "ordner": ordner})
+    return out
+
+
+def update_faelle_antwort(fall_id: str, aktion: str) -> dict:
+    """Die Antwort auf einen Update-Fall speichern: „ja" oder „spaeter" — danach fragt
+    dieser Rechner nie wieder nach diesem Fall (die Modellseite bietet weiter an)."""
+    if not any(str(fall["id"]) == str(fall_id) for fall in UPDATE_FAELLE):
+        return {"fehler": f"unknown update case: {fall_id}"}
+    if str(aktion) not in ("ja", "spaeter"):
+        return {"fehler": f"unknown answer: {aktion}"}
+    try:
+        try:
+            alt = json.loads(UPDATE_ANTWORTEN_DATEN.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            alt = {}
+        alt[str(fall_id)] = {"antwort": str(aktion), "am": int(time.time())}
+        UPDATE_ANTWORTEN_DATEN.parent.mkdir(parents=True, exist_ok=True)
+        UPDATE_ANTWORTEN_DATEN.write_text(json.dumps(alt, ensure_ascii=False),
+                                          encoding="utf-8")
+    except OSError as exc:
+        return {"fehler": str(exc)}
+    return {"ok": True}
+
+
 def model_startdateien() -> dict:
     """Die Startdateien zu jedem installierten Modell — dieselben Einträge, die die Optionsseite
     zeigt, nur nach Modellname sortiert: die Modellseite holt das nach dem Rendern und füllt
@@ -2371,7 +2566,8 @@ class Treatment(BaseHTTPRequestHandler):
         elif path == "/api/models/startdateien":
             self._json(model_startdateien())
         elif path == "/api/model_updates":
-            self._json(model_updates())
+            self._json({"modelle": model_updates().get("modelle") or [],
+                        "faele": update_faelle()})
         elif path == "/api/config":
             oneself = frage.get("pfad", [""])[0]
             try:
@@ -2563,6 +2759,9 @@ class Treatment(BaseHTTPRequestHandler):
                 self._json(model_reparatur(str(body.get("modellname", ""))))
             elif path == "/api/models/repair_all":
                 self._json(model_reparatur_all())
+            elif path == "/api/model_updates/antwort":
+                self._json(update_faelle_antwort(str(body.get("fall") or ""),
+                                                 str(body.get("aktion") or "")))
             elif path == "/api/check":
                 self._json(check_config(str(body.get("pfad", ""))))
             elif path == "/api/repair":
