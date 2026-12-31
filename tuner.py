@@ -477,6 +477,12 @@ _INSTALL_PROC: "subprocess.Popen | None" = None
 #: sie nicht, ist nichts aktiv.
 INSTALL_DATEN = WURZEL / "daten" / "install.json"
 
+#: The last finished run (31.12.2026, user: an update that stopped halfway left no word
+#: on the page — the answer line was in memory only and was gone after the next helper
+#: start). The tail of that run stays on the disk; the Models page shows it until the
+#: next run begins, so "failed" and "incomplete" survive a helper restart.
+ZULETZT_DATEN = WURZEL / "daten" / "zuletzt_gelaufen.json"
+
 #: Das Menü der Control-Fassung zu lesen braucht Sekunden — der Stand bleibt deshalb stehen und
 #: wird nach jedem Einstand, jeder Löschung und auf den Knopf „Liste auffrischen" neu geholt.
 MODELLE = {"menue": None, "zeit": 0.0}
@@ -653,7 +659,10 @@ def models_state() -> dict:
                 if fall:
                     meta = {**(meta or {}), "bytes": int(fall["neue_bytes"]),
                             "dateien": list(fall["dateien"]), "ordner": "",
-                            "alt_ordner": [], "aktuell": False}
+                            "alt_ordner": [], "aktuell": False,
+                            "teil_bytes": int(fall["teil_bytes"] or 0),
+                            "teil_ordner": str(fall["teil_ordner"] or ""),
+                            "teil_am": float(fall["teil_am"] or 0.0)}
                 if meta:
                     eintrag["update"] = {"bytes": int(meta.get("bytes") or 0),
                                          "dateien": list(meta.get("dateien") or []),
@@ -929,6 +938,7 @@ def install_start(familie: str, modell: str, gguf_dir: str = "", *,
         return {"fehler": language.t("helper.install_running_already",
                                      values={"titel": INSTALL["titel"]})}
     _install_daten_loeschen()   # ein frischer Lauf beginnt: der alte Pause-Merkzettel ist hinfällig
+    _zuletzt_schreiben(unterbrochen=True)   # bricht der Helfer hier ab, findet der nächste Start den Stand
     INSTALL.update({"laufend": True, "familie": familie, "modell": modell,
                     "titel": f"{spec.get('title') or familie} · {modell}",
                     "protokoll": "", "meldung": "", "status": None, "fortschritt": None,
@@ -996,6 +1006,51 @@ def _install_daten_loeschen() -> None:
         INSTALL_DATEN.unlink()
     except OSError:
         pass
+
+
+def _zuletzt_schreiben(*, unterbrochen: bool = False) -> None:
+    """Vom Lauf auf der Platte zurückbehalten: Titel, Stand, Meldung und der Schwanz des
+    Protokolls. Die Modelleseite zeigt das, bis ein neuer Lauf anfängt — ein Update, das
+    halb stehen blieb, durfte bisher nichts zurücklassen (31.12.2026, Benutzer: „keine
+    Rückmeldung"). `unterbrochen` setzt der Start: endet der Helfer mitten im Lauf, findet
+    der nächste Start diesen Stand und sagt es."""
+    try:
+        ZULETZT_DATEN.parent.mkdir(parents=True, exist_ok=True)
+        ZULETZT_DATEN.write_text(json.dumps({
+            "familie": str(INSTALL.get("familie") or ""),
+            "modell": str(INSTALL.get("modell") or ""),
+            "titel": str(INSTALL.get("titel") or ""),
+            "status": INSTALL.get("status"),
+            "meldung": str(INSTALL.get("meldung") or ""),
+            "protokoll": "\n".join(str(INSTALL.get("protokoll") or "").splitlines()[-12:]),
+            "unterbrochen": bool(unterbrochen),
+            "am": time.time()}, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _zuletzt_lesen() -> None:
+    """Beim Helfer-Start: der letzte Lauf, damit die Seite nicht schweigt. Ein Lauf, der beim
+    Helfer-Neustart mitten inne stand, meldet das; ein beendeter meldet seine eigene Antwort.
+    Ein noch angehaltener Lauf (Resume-Knopf) überdeckt das."""
+    try:
+        stand = json.loads(ZULETZT_DATEN.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(stand, dict) or not str(stand.get("familie") or ""):
+        return
+    if INSTALL.get("laufend") or INSTALL.get("pausiert"):
+        return
+    titel = str(stand.get("titel") or f"{stand.get('familie')} · {stand.get('modell')}")
+    meldung = str(stand.get("meldung") or "")
+    if stand.get("unterbrochen"):
+        meldung = language.t("helper.install_interrupted", values={"titel": titel})
+    INSTALL.update({"laufend": False, "familie": str(stand["familie"]),
+                    "modell": str(stand["modell"]), "titel": titel,
+                    "protokoll": str(stand.get("protokoll") or ""), "meldung": meldung,
+                    "status": stand.get("status"), "fortschritt": None,
+                    "fertig_am": float(stand.get("am") or 0.0), "beginn_am": 0.0,
+                    "pausiert": False})
 
 
 def _install_daten_wiederherstellen() -> None:
@@ -1210,6 +1265,7 @@ def _install_run(*, familie: str, modell: str, gguf_dir: str = "", models_dir: s
         INSTALL["fertig_am"] = time.time()
         if not INSTALL.get("pausiert"):
             _install_daten_loeschen()   # fertig oder fehlgeschlagen: kein ausstehender Download mehr
+            _zuletzt_schreiben()        # die Antwort bleibt auf der Platte stehen
 
 
 def models_delete(name: str, bestaetigt: bool) -> dict:
@@ -2184,16 +2240,22 @@ def _fall_ordner(familie: str, modell: str) -> list[Path]:
     return out
 
 
-def _fall_zustand(fall: dict) -> tuple[str, str]:
+def _fall_zustand(fall: dict) -> tuple[str, str, dict]:
     """("aktuell", ordner): die neue Fassung steht — als Datei mit Marker, nach Groesse,
     oder als Ansicht, die aus ihr geschnitten wurde. („alt", ordner): die alte Fassung
     steht — ebenso erkannt; der Ordner ist der, in dem die Datei steht (derselbe Ordner,
     den die Modellseite dem Update-Lauf nennt). („fehlt", ""): der Bau ist nicht
-    installiert; sein Einstands-Menue bietet ihn schon an."""
+    installiert; sein Einstands-Menue bietet ihn schon an.
+
+    Der dritte Wert meldet einen halben Download: haelt ein Ordner `<Datei>.part` nebst
+    `*.part.src`, das denselben Bau nennt, steht dort schon die Haelfte der neuen Fassung —
+    der naechste Setup-Lauf setzt dort fort (Strata: „the download resumes where it
+    stopped", 31.12.2026, Benutzer: die Modelleseite sagte dazu nichts)."""
     neu_summe, neu_bytes = str(fall["neu"][0]), int(fall["neu"][1])
     alt_summe, alt_bytes = str(fall["alt"][0]), int(fall["alt"][1])
     dateien = {str(name).lower() for name in fall.get("dateien") or ()}
     alt_ordner = ""
+    teil: dict = {}
     for grund in _fall_ordner(str(fall["familie"]), str(fall["modell"])):
         try:
             for pfad in grund.iterdir():
@@ -2203,7 +2265,7 @@ def _fall_zustand(fall: dict) -> tuple[str, str]:
                 if nied in dateien:
                     summe = tabelle.marker_pruefumme(pfad)
                     if summe == neu_summe:
-                        return ("aktuell", str(pfad.parent))
+                        return ("aktuell", str(pfad.parent), teil)
                     if summe == alt_summe:
                         alt_ordner = alt_ordner or str(pfad.parent)
                     elif not summe:
@@ -2213,9 +2275,12 @@ def _fall_zustand(fall: dict) -> tuple[str, str]:
                         except OSError:
                             continue
                         if groesse == neu_bytes:
-                            return ("aktuell", str(pfad.parent))
+                            return ("aktuell", str(pfad.parent), teil)
                         if groesse == alt_bytes:
                             alt_ordner = alt_ordner or str(pfad.parent)
+                elif nied.endswith(".part") and not teil:
+                    if nied[:-len(".part")] in dateien:
+                        teil = _fall_teil(pfad, dateien)
                 elif nied.endswith(".prepared.json"):
                     # Strata's own cut view: its stamp names the shard it was cut from,
                     # and setup cuts a new view from a new shard all by itself
@@ -2225,19 +2290,38 @@ def _fall_zustand(fall: dict) -> tuple[str, str]:
                         continue
                     summe = str((quelle or {}).get("sha256") or "").lower()
                     if summe == neu_summe:
-                        return ("aktuell", str(pfad.parent))
+                        return ("aktuell", str(pfad.parent), teil)
                     if summe == alt_summe:
                         alt_ordner = alt_ordner or str(pfad.parent)
         except OSError:
             continue
     if alt_ordner:
-        return ("alt", alt_ordner)
+        return ("alt", alt_ordner, teil)
     for datensatz in strata_io.models_installed():
         reparat = reparat_info(str(datensatz.get("modellname") or ""))
         if (reparat.get("familie") == str(fall["familie"])
                 and reparat.get("modell") == str(fall["modell"])):
-            return ("alt", "")          # installiert, aber ohne Dateistand: auch ein Upgrade-Fall
-    return ("fehlt", "")
+            return ("alt", "", teil)  # installiert, aber ohne Dateistand: auch ein Upgrade-Fall
+    return ("fehlt", "", teil)
+
+
+def _fall_teil(part: Path, dateien: set) -> dict:
+    """Der Stand eines halben Downloads: nur wenn `*.part.src` denselben Bau nennt, ist die
+    halbe Datei fuer diesen Fall brauchbar — eine alte Restdatei eines andern Zweiges nicht."""
+    try:
+        groesse = part.stat().st_size
+    except OSError:
+        return {}
+    quell = Path(str(part) + ".src")
+    try:
+        quelle = json.loads(quell.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    url = str(quelle.get("url") or "").lower()
+    if not url or not any(name in url for name in dateien):
+        return {}
+    return {"bytes": int(groesse), "ordner": str(part.parent),
+            "am": part.stat().st_mtime}
 
 
 def update_faelle(antworten: bool = True) -> list[dict]:
@@ -2258,13 +2342,16 @@ def update_faelle(antworten: bool = True) -> list[dict]:
             continue
         if not (tuple(fall["ab"]) <= jetzt <= tuple(fall["bis"])):
             continue
-        zustand, ordner = _fall_zustand(fall)
+        zustand, ordner, teil = _fall_zustand(fall)
         if zustand != "alt":
             continue
         out.append({"id": str(fall["id"]), "titel": str(fall["titel"]),
                     "familie": str(fall["familie"]), "modell": str(fall["modell"]),
                     "dateien": [str(name) for name in fall.get("dateien") or ()],
-                    "neue_bytes": int(fall["neu"][1]), "ordner": ordner})
+                    "neue_bytes": int(fall["neu"][1]), "ordner": ordner,
+                    "teil_bytes": int(teil.get("bytes") or 0),
+                    "teil_ordner": str(teil.get("ordner") or ""),
+                    "teil_am": float(teil.get("am") or 0.0)})
     return out
 
 
@@ -3215,6 +3302,9 @@ def hauptlauf() -> int:
         # beim Start zurückholen, damit die Models-Seite ihn gleich mit Resume-Knopf zeigt — nach
         # einem Update sonst verloren (29.12.2026, Benutzer).
         _install_daten_wiederherstellen()
+        # Und der letzte beendete Lauf: eine Antwort, die nur im Speicher stand, war nach
+        # einem Helfer-Neustart verloren (31.12.2026, Benutzer: „keine Rückmeldung").
+        _zuletzt_lesen()
         # Das Start-Icon heilt sich selbst: ein übergeschiebener Ordner verliert gern die
         # Ausführungsrechte, und ein altes Icon zeigte schon mal auf einen anderen Ordner.
         # Der Helfer schreibt beim Start denselben Starter, den der Installer schreibt —

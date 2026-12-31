@@ -77,6 +77,26 @@ def main() -> int:
             fund(f"der Ordner der alten Fassung: {eintrag}")
         if eintrag.get("dateien") != ["Bau-Eins-00001-of-00002.gguf"]:
             fund(f"die Datei des Falls: {eintrag}")
+        if eintrag.get("teil_bytes"):
+            fund(f"ohne halben Download wird ein Teil gemeldet: {eintrag}")
+
+    # 1b. the half download of the case: the run that stopped left its pieces there —
+    #     the next run continues there, so the page must say what stands where
+    (bau / (scherb.name + ".part")).write_bytes(b"x" * 60)
+    (bau / (scherb.name + ".part.src")).write_text(json.dumps(
+        {"url": "https://example/unsloth/x/-/UD-Q8_K_XL/" + scherb.name,
+         "etag": "0" * 40}), encoding="utf-8")
+    found = meldung()
+    if not found or found[0].get("teil_bytes") != 60 or found[0].get("teil_ordner") != str(bau):
+        fund(f"der halbe Download: {found}")
+    (bau / (scherb.name + ".part.src")).write_text(
+        json.dumps({"url": "https://example/andere-baugestalt/andewiter.gguf"}),
+        encoding="utf-8")
+    found = meldung()
+    if found and found[0].get("teil_bytes"):
+        fund(f"ein fremder halber Download wird benutzt: {found}")
+    (bau / (scherb.name + ".part")).unlink()
+    (bau / (scherb.name + ".part.src")).unlink()
 
     # 2. without a marker the size says which revision it is
     scherb.unlink()
