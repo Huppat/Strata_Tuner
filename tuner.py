@@ -1989,6 +1989,47 @@ def reparat_info(name: str) -> dict:
     return {}
 
 
+def model_updates() -> dict:
+    """Which installed models the file table knows a newer revision for (31.12.2026,
+    user: the helper asks right after its restart — yes starts the update, no says the
+    model page offers it later). Read-only like the table check: nothing heals, nothing
+    downloads; the buttons named by the answer do the work, and `ordner` names where the
+    older file stands — the same two ways the check page offers."""
+    modelle: list[dict] = []
+    gesehen: set = set()
+    for datensatz in strata_io.models_installed():
+        name = str(datensatz.get("modellname") or "")
+        if not name or name in gesehen:
+            continue
+        gesehen.add(name)
+        reparat = reparat_info(name)
+        if not reparat:
+            continue
+        orte: list[str] = []
+        for pfad in datensatz.get("pfade") or []:
+            grund = Path(str(pfad)).parent
+            for kandidat in (grund, grund.parent):      # mmproj and tokenizer live beside
+                if str(kandidat) not in orte and kandidat.is_dir():
+                    orte.append(str(kandidat))
+        if not orte:
+            continue
+        try:
+            vergleich = tabelle.abgleich(tabelle.laden(str(reparat["familie"])),
+                                         str(reparat["modell"]), orte)
+        except Exception:                                # noqa: BLE001 - one model per row
+            continue
+        neu = [satz for satz in (vergleich.get("variant") or []) if satz.get("update")]
+        if neu:
+            modelle.append({"modellname": name, "familie": str(reparat["familie"]),
+                            "modell": str(reparat["modell"]),
+                            "titel": str(reparat.get("titel") or name),
+                            "dateien": [str(satz.get("name") or "") for satz in neu],
+                            "bytes": sum(int(satz.get("soll_bytes") or 0) for satz in neu),
+                            "ordner": str(next((satz.get("ordner") for satz in neu
+                                                if satz.get("ordner")), "") or "")})
+    return {"modelle": modelle}
+
+
 def model_startdateien() -> dict:
     """Die Startdateien zu jedem installierten Modell — dieselben Einträge, die die Optionsseite
     zeigt, nur nach Modellname sortiert: die Modellseite holt das nach dem Rendern und füllt
@@ -2290,6 +2331,8 @@ class Treatment(BaseHTTPRequestHandler):
             self._json(models_state())
         elif path == "/api/models/startdateien":
             self._json(model_startdateien())
+        elif path == "/api/model_updates":
+            self._json(model_updates())
         elif path == "/api/config":
             oneself = frage.get("pfad", [""])[0]
             try:
