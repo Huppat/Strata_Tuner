@@ -668,7 +668,10 @@ def models_state() -> dict:
                                          "dateien": list(meta.get("dateien") or []),
                                          "ordner": str(meta.get("ordner") or ""),
                                          "alt_ordner": list(meta.get("alt_ordner") or []),
-                                         "aktuell": bool(meta.get("aktuell"))}
+                                         "aktuell": bool(meta.get("aktuell")),
+                                         "teil_bytes": int(meta.get("teil_bytes") or 0),
+                                         "teil_ordner": str(meta.get("teil_ordner") or ""),
+                                         "teil_am": float(meta.get("teil_am") or 0.0)}
                 andere_namen[str(gefunden["modellname"])] = {"familie": schluessel,
                                                              "modell": str(bau.get("size") or ""),
                                                              "weg": str(bau.get("weg") or "strata"),

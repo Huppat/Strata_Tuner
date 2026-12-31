@@ -173,6 +173,10 @@ def main() -> int:
     tuner._install_daten_loeschen = lambda: None
     with tempfile.TemporaryDirectory() as haus:
         grund = Path(haus)
+        # the run records stay inside the checker's own folder: the helper's data dir
+        # must not be written by a test (31.12.2026)
+        tuner.INSTALL_DATEN = grund / "install.json"
+        tuner.ZULETZT_DATEN = grund / "zuletzt_gelaufen.json"
         if tuner.install_start("qwen4-35b-a3b", "IQ3_S", trotz_download=True,
                                models_dir=str(grund / "weg")) .get("fehler", "")[:7] != "folder ":
             fund("ein fehlender Zielordner wird nicht gemeldet")
@@ -210,6 +214,8 @@ def main() -> int:
                 fund(f"das Ziel steht eine Ebene zu tief: {gefaengt[-1]}")
             if gefaengt[-1]["shared_dir"] != str(grund / "modelle" / "qwen4-35b-a3b"):
                 fund(f"die Neben-Dateien gehen an den falschen Ort: {gefaengt[-1]}")
+        if not tuner.ZULETZT_DATEN.is_file():
+            fund("der frische Lauf bleibt nicht auf der Platte stehen")
 
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0
