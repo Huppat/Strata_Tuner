@@ -1812,49 +1812,59 @@ class Template:
     deutsch: str
     reasoning_live: tuple[str, ...]      # was POST /settings und die Config-Prüfung annehmen
     reasoning_request: tuple[str, ...]   # was die einzelne Anfrage annimmt
+    options: tuple[str, ...] = ()         # Namen der Optionen, die zu diesem Template gehören
 
 
 START_TEMPLATES: tuple[Template, ...] = (
     Template("component:strata-engine", "qwen3", "Strata selbst (Qwen3.8 flash-next, Qwen3.6)",
             ("none", "low", "medium", "high"),
-            ("none", "low", "medium", "high", "xhigh")),
+            ("none", "low", "medium", "high", "xhigh"),
+            options=("qwen", "qwen3", "qwen36")),
     Template("component:strata-q4-lite", "qwen4", "Qwen4-35B-A3B",
             ("none", "low", "high", "xhigh"),
-            ("none", "low", "high", "xhigh")),
+            ("none", "low", "high", "xhigh"),
+            options=("qwen4",)),
     Template("component:strata-inkling", "inkling2", "Inkling-2-Mini",
             ("none", "low", "medium", "high"),
-            ("none", "minimal", "low", "medium", "high", "xhigh", "max")),
+            ("none", "minimal", "low", "medium", "high", "xhigh", "max"),
+            options=("inkling2",)),
     Template("component:strata-nemochonk", "nemochonk", "Nemotron/Mistral 5 Nano",
             ("none", "low", "medium", "high", "max"),
-            ("none", "low", "high", "max")),
+            ("none", "low", "high", "max"),
+            options=("nemochonk",)),
     # NemoChonk: die Config-Prüfung kennt medium und max (xhigh→max, serve/server_parts/http_api.py::
     # clean_shared_defaults), die Anfrage selbst nur low/high/max (serve/nemochonk_dialect.py:344, 350).
     # Vorgabe der Familie ist high (serve/nemochonk_kind.py:90).
     Template("component:strata-dsv41", "dsv41", "DeepSeek-V4.1-Flash-1214",
             ("none", "low", "medium", "high"),
-            ("none", "low", "medium", "high", "max")),
+            ("none", "low", "medium", "high", "max"),
+            options=("dsv41",)),
     # DeepSeek: die Config-Prüfung des servers lässt nur none/low/medium/high zu (http_api.py:401,
     # dsv41 ist dort keine eigene Gruppe), die Familie selbst nennt none/low/medium/high/max
     # (strata_control/dsv41_family.py::REASONING_LEVELS, Vorgabe high).
     Template("component:strata-muse", "glimmer", "Meta Muse-Glimmer 1.5 30B",
             ("none", "low", "medium", "high", "xhigh"),
-            ("none", "low", "medium", "high", "xhigh")),
+            ("none", "low", "medium", "high", "xhigh"),
+            options=("glimmer",)),
     Template("component:strata-glimmer", "glimmer", "Meta Muse-Glimmer 1.5 30B",
             ("none", "low", "medium", "high", "xhigh"),
-            ("none", "low", "medium", "high", "xhigh")),
+            ("none", "low", "medium", "high", "xhigh"),
+            options=("glimmer",)),
     # Muse-Glimmer: die Config-Prüfung nimmt none/off/low/medium/high/xhigh (http_api.py:403, muse)
     # und kehrt max auf xhigh um; die Anfrage nimmt dasselbe, hat aber kein Aus — ihr nächster Wert
     # ist low (serve/muse_dialect.py::EFFORT und OFF_KWARGS). Beide Startdateien gehören zu ihr:
     # `strata-muse` und `strata-glimmer` (serve/muse_kind.py::EXE_PREFIXES).
     Template("component:strata-ling32", "ling32", "inclusionAI Ling-3.2-Air",
             ("none", "low", "medium", "high", "max"),
-            ("none", "low", "medium", "high", "max")),
+            ("none", "low", "medium", "high", "max"),
+            options=("ling32",)),
     # Ling 3.2: die Config-Prüfung nimmt none/low/medium/high/max (http_api.py:401). Die einzelne
     # Anfrage entscheidet dagegen nur an: jede Stufe macht Denken an, nur none/off machen aus
     # (serve/ling32_dialect.py::wants_thinking). Vorgabe ist aus (P1, ling32_kind.py).
     Template("component:strata-hy4", "hy4", "Tencent Hy4-Flash",
             ("none", "low", "medium", "high", "max"),
-            ("none", "low", "medium", "high", "max")),
+            ("none", "low", "medium", "high", "max"),
+            options=("hy4",)),
     # Hy4-Flash: die Config-Prüfung nimmt none/low/medium/high/max und kehrt xhigh auf max um
     # (http_api.py:395, 401). Die eigene Vorlage der Familie kennt nur no_think/high/max
     # (serve/hy4_dialect.py::EFFORT) — low und medium landen dort bei high.
@@ -1878,6 +1888,24 @@ def template_for(exe: str) -> Template | None:
         if _start_file_name(template.start_file) == name:
             return template
     return None
+
+
+def options_for_template(exe: str, model_family: str = "") -> tuple[Opt, ...]:
+    """Die Optionen, die zu dieser Startdatei und Modellfamilie gehören.
+
+    Ein Template nennt seine Familien in ``options``. Eine Option gehört dazu, wenn eine ihrer
+    Familien in der Liste steht. Ohne Template (unbekannte Startdatei) oder ohne ``options``
+    in der Vorlage werden alle Optionen zurückgegeben — der Katalog bleibt dann vollständig.
+    """
+    template = template_for(exe)
+    if not template or not template.options:
+        return ALL_ITEMS_OPTS
+    wanted = set(template.options)
+    if model_family:
+        wanted.add(model_family)
+        wanted.update(familien_wörter(model_family))
+    return tuple(opt for opt in ALL_ITEMS_OPTS
+                 if any(f in wanted for f in opt.families))
 
 
 def templates_lack(components: list[dict]) -> list[dict]:

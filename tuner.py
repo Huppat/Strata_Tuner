@@ -1261,8 +1261,14 @@ def options_for(path: str) -> dict:
                         flags_of_engine=strata_io.akzeptierte_flags(data),
                         umgebung_of_engine=strata_io.akzeptierte_umgebung(data),
                         args=info["args"], env=info["env"], konfig=data)
+    # Nur die Optionen des passenden Templates anzeigen: die Vorlage nennt ihre Familien,
+    # und eine Option gehört dazu, wenn eine ihrer Familien in der Liste steht. So kommen
+    # NemoChonk-Schalter nicht auf die Qwen-Seite und umgekehrt. Ohne bekannte Vorlage
+    # (oder ohne options in der Vorlage) bleibt der Katalog vollständig.
+    relevante_optionen = catalog.options_for_template(data.get("exe", ""),
+                                                       info.get("modellfamilie", ""))
     zeilen: list[tuple] = []
-    for opt in catalog.ALL_ITEMS_OPTS:
+    for opt in relevante_optionen:
         # Auch pro Anfrage einstellbare Werte werden mit ihrer eigenen Familie und Werteliste
         # angezeigt; nur das direkte Schreiben in die Config bleibt für diese Klasse gesperrt.
         verdict = check(opt, environment)
