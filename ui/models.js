@@ -289,6 +289,29 @@ async function modelUpdate(family, build, folder) {
   } catch (errors) { notice(errors.message); }
 }
 
+async function modelTakeover(fall_id) {
+  // the newer revision is already on this disk; only the start files still read the older
+  // one. The helper links or copies the new files into the model's own folder and points
+  // the start files at them — nothing downloads (31.12.2026, user: the run had downloaded
+  // to the family folder while the model kept starting from its own)
+  try {
+    await ask("/api/model_updates/uebernehmen", { method: "POST",
+      body: JSON.stringify({ fall: fall_id }) });
+    notice("");
+    await redraw();
+  } catch (errors) { notice(errors.message); }
+}
+
+async function modelFreigeben(fall_id) {
+  // the older revision's files, for good: only what no start file reads any more
+  try {
+    await ask("/api/model_updates/freigeben", { method: "POST",
+      body: JSON.stringify({ fall: fall_id, bestaetigt: true }) });
+    notice("");
+    await redraw();
+  } catch (errors) { notice(errors.message); }
+}
+
 async function updateNeuerOrdner(familie, build, upd) {
   // the folder picked here is registered as a model folder right away: the newer
   // revision then sits in the official list beside the older one (31.12.2026, user)
@@ -1099,46 +1122,85 @@ function rowButton(build, family, report) {
       spur.textContent = t("ui.model.update_alt", { ordner: homePath(upd.alt_ordner[0]) });
       spur.title = (upd.alt_ordner || []).map(homePath).join(" · ");
       actionsBox.appendChild(spur);
+      if (upd.fall_id && (upd.alt_dateien || []).length) {
+        // the newer revision runs and the older files still cost space (31.12.2026, user:
+        // the update left 79 GB of the old revision on the disk without one word about it)
+        const auf = document.createElement("button");
+        auf.className = "secondary";
+        auf.textContent = t("ui.model.update_free", { groesse: gb(Number(upd.alt_bytes || 0)) });
+        auf.title = (upd.alt_dateien || []).join(" · ");
+        auf.disabled = running;
+        auf.addEventListener("click", async () => {
+          if (!window.confirm(t("ui.model.update_free_ask", {
+            dateien: (upd.alt_dateien || []).join("\n"),
+            groesse: gb(Number(upd.alt_bytes || 0)) }))) return;
+          await modelFreigeben(upd.fall_id);
+        });
+        actionsBox.appendChild(auf);
+      }
     } else if (upd.bytes || (upd.dateien || []).length) {
       const teil = Number(upd.teil_bytes || 0);
       const chip = document.createElement("span");
       chip.className = "model-badge installiert";
       chip.textContent = t("ui.model.update_chip");
       actionsBox.appendChild(chip);
-      if (teil) {
-        // a half download is standing there (31.12.2026, user: the page said nothing of
-        // the kind) — the next run continues where the stopped one left its pieces
-        const halb = document.createElement("span");
-        halb.className = "model-about";
-        halb.textContent = t("ui.model.update_part",
-                             { haben: gb(teil), ganz: gb(upd.bytes || 0) });
-        halb.title = upd.teil_ordner || "";
-        actionsBox.appendChild(halb);
+      if (upd.uebernehmen) {
+        // the newer revision is already on this disk, only the start files still read the
+        // older one (31.12.2026, user: the run downloaded to the family folder while the
+        // model kept starting from its own folder) — take it over, nothing is downloaded
+        const bereit = document.createElement("span");
+        bereit.className = "model-about";
+        bereit.textContent = t("ui.model.update_bereit",
+                               { orte: (upd.neu_dateien || []).map(homePath).join(" · ") });
+        bereit.title = (upd.neu_dateien || []).join(" · ");
+        actionsBox.appendChild(bereit);
+        const tauschen = document.createElement("button");
+        tauschen.className = "primary";
+        tauschen.textContent = t("ui.model.update_takeover");
+        tauschen.disabled = running;
+        tauschen.addEventListener("click", async () => {
+          if (!window.confirm(t("ui.model.update_takeover_ask",
+                                { dateien: (upd.dateien || []).join(", "),
+                                  ordner: homePath(upd.ordner || "") }))) return;
+          await modelTakeover(upd.fall_id);
+        });
+        actionsBox.appendChild(tauschen);
+      } else {
+        if (teil) {
+          // a half download is standing there (31.12.2026, user: the page said nothing of
+          // the kind) — the next run continues where the stopped one left its pieces
+          const halb = document.createElement("span");
+          halb.className = "model-about";
+          halb.textContent = t("ui.model.update_part",
+                               { haben: gb(teil), ganz: gb(upd.bytes || 0) });
+          halb.title = upd.teil_ordner || "";
+          actionsBox.appendChild(halb);
+        }
+        const hoch = document.createElement("button");
+        hoch.className = "primary";
+        hoch.textContent = t(teil ? "ui.model.update_continue" : "helper.check.tabelle_update");
+        hoch.disabled = running;
+        hoch.addEventListener("click", async () => {
+          const frage = t("helper.check.tabelle_update_ask",
+                          { datei: (upd.dateien || []).join(", "),
+                            download: gb(Math.max(0, (upd.bytes || 0) - teil)) });
+          if (!window.confirm(teil ? frage + "\n" + t("ui.model.update_part",
+                                                      { haben: gb(teil),
+                                                        ganz: gb(upd.bytes || 0) })
+                                   : frage)) return;
+          hoch.disabled = true;
+          await modelUpdate(family.schlussel, build.size, upd.ordner || "");
+        });
+        actionsBox.appendChild(hoch);
+        const weg = document.createElement("button");
+        weg.className = "secondary";
+        weg.textContent = t("helper.check.tabelle_new_folder");
+        weg.disabled = running;
+        weg.addEventListener("click", async () => {
+          await updateNeuerOrdner(family.schlussel, build.size, upd);
+        });
+        actionsBox.appendChild(weg);
       }
-      const hoch = document.createElement("button");
-      hoch.className = "primary";
-      hoch.textContent = t(teil ? "ui.model.update_continue" : "helper.check.tabelle_update");
-      hoch.disabled = running;
-      hoch.addEventListener("click", async () => {
-        const frage = t("helper.check.tabelle_update_ask",
-                        { datei: (upd.dateien || []).join(", "),
-                          download: gb(Math.max(0, (upd.bytes || 0) - teil)) });
-        if (!window.confirm(teil ? frage + "\n" + t("ui.model.update_part",
-                                                    { haben: gb(teil),
-                                                      ganz: gb(upd.bytes || 0) })
-                                 : frage)) return;
-        hoch.disabled = true;
-        await modelUpdate(family.schlussel, build.size, upd.ordner || "");
-      });
-      actionsBox.appendChild(hoch);
-      const weg = document.createElement("button");
-      weg.className = "secondary";
-      weg.textContent = t("helper.check.tabelle_new_folder");
-      weg.disabled = running;
-      weg.addEventListener("click", async () => {
-        await updateNeuerOrdner(family.schlussel, build.size, upd);
-      });
-      actionsBox.appendChild(weg);
     }
     const del = document.createElement("button");
     del.className = "secondary danger";

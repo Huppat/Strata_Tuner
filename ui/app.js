@@ -2210,6 +2210,23 @@ async function modellUpdateFrage() {
   } catch (errors) { return; }
   for (const fall of (bericht.faelle || [])) {
     const teil = Number(fall.teil_bytes || 0);
+    if (fall.uebernehmen) {
+      // the download finished already and only the start files still read the older
+      // revision: taking it over needs no download and no new folder
+      const ja = window.confirm(t("ui.update_fall_bereit",
+                                 { titel: String(fall.titel || ""),
+                                   orte: (fall.neu_dateien || []).join("\n") }));
+      try {
+        await send("/api/model_updates/antwort",
+                   { fall: fall.id, aktion: ja ? "ja" : "spaeter" });
+      } catch (errors) { /* the answer stays open until the marker can be written */ }
+      if (!ja) { notice(t("ui.update_fall_spaeter")); continue; }
+      try {
+        await send("/api/model_updates/uebernehmen", { fall: fall.id });
+        notice(t("ui.update_fall_uebernommen"));
+      } catch (errors) { notice(errors.message); }
+      continue;
+    }
     const frage = t("ui.update_fall_frage",
                     { titel: String(fall.titel || ""),
                       groesse: engineGroesse(Math.max(0, (fall.neue_bytes || 0) - teil)) });
