@@ -45,7 +45,9 @@ def marke(pfad: Path, summe: str) -> None:
 
 
 def main() -> int:
+    faelle_echt = tuner.UPDATE_FAELLE
     tuner.UPDATE_FAELLE = FAELL
+    fassung_echt = tuner.FASSUNG
     tuner.FASSUNG = "0.1.85"
     haus = tempfile.TemporaryDirectory()
     grund = Path(haus.name)
@@ -202,6 +204,10 @@ def main() -> int:
                    encoding="utf-8")
     strata_io.BACKEN_FOLDER = grund / "backen"
     strata_io._dateien_eines_modells = lambda name: [cfg]
+    if tuner.update_faelle():
+        fund("die Startfrage legt sich vor die Modellseite, wenn die neue Fassung schon steht")
+    if not tuner.update_faelle(False):
+        fund("die Modellseite sieht den Übernehm-Fall nicht")
     gefunden = tuner.update_faelle(False)
     if not gefunden or not gefunden[0].get("uebernehmen") or gefunden[0].get("ordner") != str(bau):
         fund(f"die neue Fassung auf der Platte, der Start auf der alten: {gefunden}")
@@ -236,6 +242,15 @@ def main() -> int:
         fund("die neue Fassung ist beim Freigeben weg")
     if tuner.update_faelle(False):
         fund("der Fall nach dem Freigeben")
+
+        # 9. the real case list keeps its window up to the helper's own version: a version
+    #    bump must not drop a hint the Models page still offers (01.01.2027, Benutzer:
+    #    the hint stays as long as it only stands at the model row)
+    tuner.FASSUNG = fassung_echt
+    tuner.UPDATE_ANTWORTEN_DATEN = grund / "antworten-weg.json"
+    for fall in faelle_echt:
+        if not (tuple(fall["ab"]) <= tuner._fassung_punkte(fassung_echt) <= tuple(fall["bis"])):
+            fund(f"der Fall {fall['id']} steht ausserhalb der Helfer-Fassung {fassung_echt}")
 
     haus.cleanup()
     print(f"Fehler: {FEHLER}")

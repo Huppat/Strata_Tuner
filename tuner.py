@@ -2193,7 +2193,9 @@ UPDATE_FAELLE: tuple = (
                 41_651_081_312),
         "alt": ("30782cc438e6bf541166a1794252426276413fcb038ad1acd742ebc543011ee8",
                 40_530_169_952),
-        "ab": (0, 1, 84), "bis": (0, 1, 87),
+        "ab": (0, 1, 84), "bis": (0, 1, 99),
+        # das Fenster bleibt offen: der Hinweis steht nur direkt an der Modellzeile und
+        # fragt nirgends dazwischen (01.01.2027, Benutzer: „kann erstmal drin bleiben")
     },
 )
 
@@ -2424,7 +2426,9 @@ def update_faelle(antworten: bool = True) -> list[dict]:
     Die Modellseite (`antworten=False`) bietet den Fall weiter an, auch nachdem die
     Frage beantwortet ist — dort ist der Hinweis nur der bequeme Einstieg. Und die
     Modellseite sieht den Fall auch, wenn die neue Fassung schon laeuft und die alten
-    Blaetter noch Platz kosten: dort fragt die Seite nach dem Aufraeumen (0.1.86)."""
+    Blaetter noch Platz kosten: dort fragt die Seite nach dem Aufraeumen (0.1.86).
+    Steht die neue Fassung schon auf der Platte, fragt der Start nicht mehr: die
+    Modellseite uebernimmt sie dann ohne Befehl dazwischen (01.01.2027, Benutzer)."""
     try:
         antworten_stand = json.loads(UPDATE_ANTWORTEN_DATEN.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -2440,6 +2444,8 @@ def update_faelle(antworten: bool = True) -> list[dict]:
         aktuell = lage["zustand"] == "aktuell"
         if aktuell and (antworten or not lage["alt"]):
             continue                      # the page only wants the leftover files
+        if antworten and lage["uebernehmen"]:
+            continue                      # nothing to download: the model row takes it
         if lage["zustand"] not in ("aktuell", "alt"):
             continue
         out.append({"id": str(fall["id"]), "titel": str(fall["titel"]),
