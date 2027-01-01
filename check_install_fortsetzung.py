@@ -35,6 +35,7 @@ LEER = {"laufend": False, "familie": "", "modell": "", "titel": "", "protokoll":
 def main() -> int:
     temporaer = Path(tempfile.mkdtemp())
     tuner.INSTALL_DATEN = temporaer / "install.json"
+    tuner.ZULETZT_DATEN = temporaer / "zuletzt_gelaufen.json"
 
     def zuruecksetzen():
         tuner.INSTALL.clear()

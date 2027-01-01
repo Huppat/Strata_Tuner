@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import os
 import signal
+import tempfile
+from pathlib import Path
 
 os.environ["STRATA_TUNER_PRUEFUNG"] = "1"
 
@@ -52,6 +54,13 @@ def main() -> int:
     grund_start = tuner.install_start
     grund_getpgid = os.getpgid
     grund_killpg = os.killpg
+    # der Pause-Merkzettel bleibt im eigenen Ordner: die Helfer-Daten dirfen einer Pruefung
+    # nicht geschrieben werden (31.12.2026, Benutzer: ein Pruefstueck hinterliess dort
+    # `daten/install.json`)
+    haus = tempfile.TemporaryDirectory()
+    grund_daten = Path(haus.name)
+    tuner.INSTALL_DATEN = grund_daten / "install.json"
+    tuner.ZULETZT_DATEN = grund_daten / "zuletzt_gelaufen.json"
     killpgs: list = []
     os.getpgid = lambda pid: pid
     os.killpg = lambda pgid, sig: killpgs.append((pgid, sig))
@@ -74,6 +83,12 @@ def main() -> int:
         fund("das Pause-Flag fehlt")
     if killpgs != [(424242, signal.SIGTERM)]:
         fund(f"die Prozessgruppe wurde nicht angehalten: {killpgs}")
+    if not tuner.INSTALL_DATEN.is_file():
+        fund("der Pause-Merkzettel liegt nicht im Pruefungsordner")
+    if (grund_daten / "install.json").read_text(encoding="utf-8").find('"titel": "Test · X"') < 0:
+        fund("der Pause-Merkzettel meldet den falschen Lauf")
+    if tuner.ZULETZT_DATEN.is_file():
+        fund("die Pause schreibt den letzten Lauf")
 
     # 3. Resume: derselbe Befehl mit den gemerkten Ordnern — und nur nach einer Pause.
     aufgerufen: list = []
@@ -95,6 +110,7 @@ def main() -> int:
         tuner._INSTALL_PROC = grund_proc
         os.getpgid = grund_getpgid
         os.killpg = grund_killpg
+        haus.cleanup()
 
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0
