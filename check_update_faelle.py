@@ -180,6 +180,57 @@ def main() -> int:
     if not meldung():
         fund("der Fall im Fenster fehlt")
 
+    # 8. what the start files read decides the state: the newer revision is on the disk,
+    #    but the model still starts from the older one — take it over, then free the space
+    (zweit / scherb.name).write_bytes(b"neu")
+    marke(zweit / scherb.name, NEU)
+    neue_ansicht = zweit / "trunk40-Bau-Eins.gguf"
+    neue_ansicht.write_bytes(b"new view")
+    (neue_ansicht.parent / (neue_ansicht.name + ".prepared.json")).write_text(
+        json.dumps({"tool": "qwen4_split_gguf", "version": 1,
+                    "source": {"size": 200, "sha256": NEU}}), encoding="utf-8")
+    alte_ansicht = bau / "trunk40-Bau-Eins.gguf"
+    alte_ansicht.write_bytes(b"old view")
+    (alte_ansicht.parent / (alte_ansicht.name + ".prepared.json")).write_text(
+        json.dumps({"tool": "qwen4_split_gguf", "version": 1,
+                    "source": {"size": 100, "sha256": ALT}}), encoding="utf-8")
+    cfg = grund / "strata-testfamilie-bau-eins.json"
+    cfg.write_text(json.dumps({"model_name": "testfamilie-bau-eins", "tokenizer": str(bau),
+                               "args": ["--native", str(alte_ansicht),
+                                        "--native-dense-gguf", str(alte_ansicht)]}),
+                   encoding="utf-8")
+    strata_io.BACKEN_FOLDER = grund / "backen"
+    strata_io._dateien_eines_modells = lambda name: [cfg]
+    gefunden = tuner.update_faelle(False)
+    if not gefunden or not gefunden[0].get("uebernehmen") or gefunden[0].get("ordner") != str(bau):
+        fund(f"die neue Fassung auf der Platte, der Start auf der alten: {gefunden}")
+    if tuner.update_freigeben("bau-eins-v2").get("ok"):
+        fund("das Freigeben ohne Zustimmung löscht Dateien")
+    übernehm = tuner.update_uebernehmen("bau-eins-v2")
+    if not übernehm.get("ok"):
+        fund(f"das Übernehmen: {übernehm}")
+    else:
+        stellen = json.loads(cfg.read_text(encoding="utf-8"))["args"]
+        if stellen != ["--native", str(neue_ansicht), "--native-dense-gguf", str(neue_ansicht)]:
+            fund(f"die Startdatei nach dem Übernehmen: {stellen}")
+        if set(übernehm.get("frei_geben") or []) != {str(scherb), str(alte_ansicht)}:
+            fund(f"was nach dem Übernehmen Platz gibt: {übernehm}")
+    if tuner.update_faelle():
+        fund("der Startfrage-Fall nach dem Übernehmen")
+    nach = tuner.update_faelle(False)
+    if not nach or not nach[0].get("aktuell") or not nach[0].get("alt_dateien"):
+        fund(f"die Modellseite nach dem Übernehmen: {nach}")
+    if not tuner.update_freigeben("bau-eins-v2", bestaetigt=True).get("ok"):
+        fund("das Freigeben nach der Zustimmung")
+    if scherb.exists() or alte_ansicht.exists():
+        fund("die alten Blätter stehen noch")
+    if (alte_ansicht.parent / (alte_ansicht.name + ".prepared.json")).exists():
+        fund("der alte Quellstempel bleibt stehen")
+    if not neue_ansicht.is_file():
+        fund("die neue Fassung ist beim Freigeben weg")
+    if tuner.update_faelle(False):
+        fund("der Fall nach dem Freigeben")
+
     haus.cleanup()
     print(f"Fehler: {FEHLER}")
     return 1 if FEHLER else 0

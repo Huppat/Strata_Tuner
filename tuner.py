@@ -657,9 +657,19 @@ def models_state() -> dict:
                 meta = aktualisierungen.get((schluessel, str(bau.get("size") or "")))
                 fall = faelle.get((schluessel, str(bau.get("size") or "").lower()))
                 if fall:
+                    # the helper knows this build exactly: the folders that still hold the
+                    # older revision are named only once the model runs the newer one, so
+                    # the page can ask about freeing them
+                    ordner_alt = (sorted({str(Path(pfad).parent) for pfad in fall["alt_dateien"]})
+                                  if fall.get("aktuell") else [])
                     meta = {**(meta or {}), "bytes": int(fall["neue_bytes"]),
                             "dateien": list(fall["dateien"]), "ordner": "",
-                            "alt_ordner": [], "aktuell": False,
+                            "alt_ordner": ordner_alt, "aktuell": bool(fall.get("aktuell")),
+                            "fall_id": str(fall["id"]),
+                            "uebernehmen": bool(fall["uebernehmen"]),
+                            "alt_bytes": int(fall["alt_bytes"]),
+                            "alt_dateien": list(fall["alt_dateien"]),
+                            "neu_dateien": list(fall["neu_dateien"]),
                             "teil_bytes": int(fall["teil_bytes"] or 0),
                             "teil_ordner": str(fall["teil_ordner"] or ""),
                             "teil_am": float(fall["teil_am"] or 0.0)}
@@ -669,6 +679,11 @@ def models_state() -> dict:
                                          "ordner": str(meta.get("ordner") or ""),
                                          "alt_ordner": list(meta.get("alt_ordner") or []),
                                          "aktuell": bool(meta.get("aktuell")),
+                                         "fall_id": str(meta.get("fall_id") or ""),
+                                         "uebernehmen": bool(meta.get("uebernehmen")),
+                                         "alt_bytes": int(meta.get("alt_bytes") or 0),
+                                         "alt_dateien": list(meta.get("alt_dateien") or []),
+                                         "neu_dateien": list(meta.get("neu_dateien") or []),
                                          "teil_bytes": int(meta.get("teil_bytes") or 0),
                                          "teil_ordner": str(meta.get("teil_ordner") or ""),
                                          "teil_am": float(meta.get("teil_am") or 0.0)}
@@ -2243,21 +2258,78 @@ def _fall_ordner(familie: str, modell: str) -> list[Path]:
     return out
 
 
-def _fall_zustand(fall: dict) -> tuple[str, str, dict]:
-    """("aktuell", ordner): die neue Fassung steht — als Datei mit Marker, nach Groesse,
-    oder als Ansicht, die aus ihr geschnitten wurde. („alt", ordner): die alte Fassung
-    steht — ebenso erkannt; der Ordner ist der, in dem die Datei steht (derselbe Ordner,
-    den die Modellseite dem Update-Lauf nennt). („fehlt", ""): der Bau ist nicht
-    installiert; sein Einstands-Menue bietet ihn schon an.
+def _fall_fassung(pfad: Path, fall: dict) -> str:
+    """("neu") | ("alt") | (""): welche Fassung dieses Blatt auf der Platte haelt — die Datei
+    selbst, ihr `.done`-Marker, ihre Groesse, und bei einer Ansich der Quellstempel
+    `*.prepared.json`, den Strata beim Schneiden daneben legt (31.12.2026, Benutzer)."""
+    nied = str(pfad.name).lower()
+    if nied.endswith(".prepared.json"):
+        pass                                   # Strata's own view stamp: it names its source
+    elif nied.endswith(".gguf"):
+        pass
+    else:                                      # markers, half files, notes: never a revision
+        return ""
+    grund = pfad
+    if nied.endswith(".prepared.json"):
+        grund = Path(str(pfad)[: -len(".prepared.json")])
+    if not grund.is_file():
+        return ""
+    summe = tabelle.marker_pruefumme(grund)
+    if not summe:
+        try:
+            stempel = json.loads(Path(str(grund) + ".prepared.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            stempel = {}
+        quelle = stempel.get("source") if isinstance(stempel, dict) else None
+        summe = str((quelle or {}).get("sha256") or "").lower()
+    if summe:
+        if summe == str(fall["neu"][0]).lower():
+            return "neu"
+        if summe == str(fall["alt"][0]).lower():
+            return "alt"
+        return ""
+    try:                              # no marker and no stamp: the size says which revision
+        groesse = grund.stat().st_size
+    except OSError:
+        return ""
+    if groesse == int(fall["neu"][1]):
+        return "neu"
+    if groesse == int(fall["alt"][1]):
+        return "alt"
+    return ""
 
-    Der dritte Wert meldet einen halben Download: haelt ein Ordner `<Datei>.part` nebst
-    `*.part.src`, das denselben Bau nennt, steht dort schon die Haelfte der neuen Fassung —
-    der naechste Setup-Lauf setzt dort fort (Strata: „the download resumes where it
-    stopped", 31.12.2026, Benutzer: die Modelleseite sagte dazu nichts)."""
-    neu_summe, neu_bytes = str(fall["neu"][0]), int(fall["neu"][1])
-    alt_summe, alt_bytes = str(fall["alt"][0]), int(fall["alt"][1])
+
+def _fall_gelesen(fall: dict) -> dict:
+    """Was die Startdateien des Baus wirklich lesen — ueber die Datei-Ordnung decides the
+    model which revision it runs, not which file was last downloaded (31.12.2026, Benutzer:
+    the update had landed and the page still started the older one). The run configs and the
+    install records name the paths the engine reads; their markers say which revision
+    each of those files holds."""
+    name = f"{fall['familie']}-{str(fall['modell']).lower()}"
+    gealternate: list[Path] = []
+    geleseneue: list[Path] = []
+    for cfg in strata_io._dateien_eines_modells(name):
+        try:
+            daten = strata_io.read_config(cfg)
+        except (OSError, ValueError):
+            continue
+        for wert in strata_io._pfad_stellen(daten):
+            fassung = _fall_fassung(Path(wert), fall)
+            if fassung == "alt" and Path(wert) not in gealternate:
+                gealternate.append(Path(wert))
+            elif fassung == "neu" and Path(wert) not in geleseneue:
+                geleseneue.append(Path(wert))
+    return {"alt": gealternate, "neu": geleseneue}
+
+
+def _fall_scan(fall: dict) -> tuple[list[Path], list[Path], dict]:
+    """Die Blaetter dieses Falls auf der Platte: [alte Fassung], [neue Fassung], und der
+    halbe Download. `*.part` nebst `*.part.src`, das denselben Bau nennt, steht dort die
+    Haelfte der neuen Fassung — der naechste Setup-Lauf setzt dort fort (Strata: „the
+    download resumes where it stopped", 31.12.2026, Benutzer: die Seite sagte dazu nichts)."""
     dateien = {str(name).lower() for name in fall.get("dateien") or ()}
-    alt_ordner = ""
+    alt: list[Path] = []
+    neu: list[Path] = []
     teil: dict = {}
     for grund in _fall_ordner(str(fall["familie"]), str(fall["modell"])):
         try:
@@ -2265,47 +2337,60 @@ def _fall_zustand(fall: dict) -> tuple[str, str, dict]:
                 if not pfad.is_file():
                     continue
                 nied = pfad.name.lower()
-                if nied in dateien:
-                    summe = tabelle.marker_pruefumme(pfad)
-                    if summe == neu_summe:
-                        return ("aktuell", str(pfad.parent), teil)
-                    if summe == alt_summe:
-                        alt_ordner = alt_ordner or str(pfad.parent)
-                    elif not summe:
-                        # kein Marker: die Groesse weiss, welche Fassung dort liegt
-                        try:
-                            groesse = pfad.stat().st_size
-                        except OSError:
-                            continue
-                        if groesse == neu_bytes:
-                            return ("aktuell", str(pfad.parent), teil)
-                        if groesse == alt_bytes:
-                            alt_ordner = alt_ordner or str(pfad.parent)
-                elif nied.endswith(".part") and not teil:
-                    if nied[:-len(".part")] in dateien:
-                        teil = _fall_teil(pfad, dateien)
-                elif nied.endswith(".prepared.json"):
-                    # Strata's own cut view: its stamp names the shard it was cut from,
-                    # and setup cuts a new view from a new shard all by itself
-                    try:
-                        quelle = json.loads(pfad.read_text(encoding="utf-8")).get("source")
-                    except (OSError, ValueError):
-                        continue
-                    summe = str((quelle or {}).get("sha256") or "").lower()
-                    if summe == neu_summe:
-                        return ("aktuell", str(pfad.parent), teil)
-                    if summe == alt_summe:
-                        alt_ordner = alt_ordner or str(pfad.parent)
+                if nied.endswith(".part") and not teil and nied[: -len(".part")] in dateien:
+                    teil = _fall_teil(pfad, dateien)
+                    continue
+                if nied.endswith((".prepared.json", ".done")):
+                    continue      # the stamps beside a file: its own Blatt names the revision
+                fassung = _fall_fassung(pfad, fall)
+                if fassung == "neu" and pfad not in neu:
+                    neu.append(pfad)
+                elif fassung == "alt" and pfad not in alt:
+                    alt.append(pfad)
         except OSError:
             continue
-    if alt_ordner:
-        return ("alt", alt_ordner, teil)
+    return alt, neu, teil
+
+
+def _fall_zustand(fall: dict) -> dict:
+    """Der Stand des Falls — zuerst danach, was die Startdateien lesen, denn eine herunter-
+    geladene neue Fassung ist nicht dasselbe wie ein Start aus ihr (31.12.2026, Benutzer:
+    das Update war geladen, das Modell lief weiter auf der alten Fassung):
+
+    („aktuell", ordner): die Startdateien lesen die neue Fassung.
+    („alt", ordner): sie lesen die alte — auch dann, wenn die neue schon auf der Platte
+    steht; dann ist `uebernehmen` wahr und die Modellseite bietet das Uebernehmen an.
+    Ohne Startdateien entscheidet der Plattenstand (wie bisher).
+    („fehlt", ""): der Bau ist nicht installiert; sein Einstands-Menue bietet ihn an.
+
+    Der Bericht haelt ausserdem die alten und neuen Blaetter auf der Platte (Groessen und
+    Wege), damit die Seite sagen kann, was Platz kostet und was uebernommen werden kann."""
+    alt, neu, teil = _fall_scan(fall)
+    gelesen = _fall_gelesen(fall)
+    gealternate = gelesen["alt"]
+    geleseneue = gelesen["neu"]
+
+    def bericht(zustand: str, ordner: str, uebernehmen: bool) -> dict:
+        groessen = {str(pfad): int(pfad.stat().st_size) for pfad in alt if pfad.is_file()}
+        return {"zustand": zustand, "ordner": ordner, "teil": teil,
+                "alt": [str(pfad) for pfad in alt], "neu": [str(pfad) for pfad in neu],
+                "gelesen_alt": [str(pfad) for pfad in gealternate],
+                "alt_bytes": sum(groessen.values()), "uebernehmen": uebernehmen}
+
+    if geleseneue:
+        return bericht("aktuell", str(geleseneue[0].parent), False)
+    if gealternate:
+        return bericht("alt", str(gealternate[0].parent), bool(neu))
+    if neu:
+        return bericht("aktuell", str(neu[0].parent), False)
+    if alt:
+        return bericht("alt", str(alt[0].parent), False)
     for datensatz in strata_io.models_installed():
         reparat = reparat_info(str(datensatz.get("modellname") or ""))
         if (reparat.get("familie") == str(fall["familie"])
                 and reparat.get("modell") == str(fall["modell"])):
-            return ("alt", "", teil)  # installiert, aber ohne Dateistand: auch ein Upgrade-Fall
-    return ("fehlt", "", teil)
+            return bericht("alt", "", False)  # installiert, aber ohne Dateistand: auch ein Fall
+    return bericht("fehlt", "", False)
 
 
 def _fall_teil(part: Path, dateien: set) -> dict:
@@ -2333,28 +2418,38 @@ def update_faelle(antworten: bool = True) -> list[dict]:
     nur, wenn die alte Fassung auf der Platte steht — die neue ist schon da, dann ist
     nichts zu fragen; ohne Modell kuettert sich das Einstands-Menue der Modellseite.
     Die Modellseite (`antworten=False`) bietet den Fall weiter an, auch nachdem die
-    Frage beantwortet ist — dort ist der Hinweis nur der bequeme Einstieg."""
+    Frage beantwortet ist — dort ist der Hinweis nur der bequeme Einstieg. Und die
+    Modellseite sieht den Fall auch, wenn die neue Fassung schon laeuft und die alten
+    Blaetter noch Platz kosten: dort fragt die Seite nach dem Aufraeumen (0.1.86)."""
     try:
-        stand = json.loads(UPDATE_ANTWORTEN_DATEN.read_text(encoding="utf-8"))
+        antworten_stand = json.loads(UPDATE_ANTWORTEN_DATEN.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        stand = {}
+        antworten_stand = {}
     jetzt = _fassung_punkte(FASSUNG)
     out = []
     for fall in UPDATE_FAELLE:
-        if antworten and str(fall["id"]) in stand:
+        if antworten and str(fall["id"]) in antworten_stand:
             continue
         if not (tuple(fall["ab"]) <= jetzt <= tuple(fall["bis"])):
             continue
-        zustand, ordner, teil = _fall_zustand(fall)
-        if zustand != "alt":
+        lage = _fall_zustand(fall)
+        aktuell = lage["zustand"] == "aktuell"
+        if aktuell and (antworten or not lage["alt"]):
+            continue                      # the page only wants the leftover files
+        if lage["zustand"] not in ("aktuell", "alt"):
             continue
         out.append({"id": str(fall["id"]), "titel": str(fall["titel"]),
                     "familie": str(fall["familie"]), "modell": str(fall["modell"]),
                     "dateien": [str(name) for name in fall.get("dateien") or ()],
-                    "neue_bytes": int(fall["neu"][1]), "ordner": ordner,
-                    "teil_bytes": int(teil.get("bytes") or 0),
-                    "teil_ordner": str(teil.get("ordner") or ""),
-                    "teil_am": float(teil.get("am") or 0.0)})
+                    "neue_bytes": int(fall["neu"][1]), "ordner": str(lage["ordner"]),
+                    "aktuell": aktuell,
+                    "uebernehmen": bool(lage["uebernehmen"]),
+                    "alt_bytes": int(lage["alt_bytes"]),
+                    "alt_dateien": [str(pfad) for pfad in lage["alt"]],
+                    "neu_dateien": [str(pfad) for pfad in lage["neu"]],
+                    "teil_bytes": int((lage["teil"] or {}).get("bytes") or 0),
+                    "teil_ordner": str((lage["teil"] or {}).get("ordner") or ""),
+                    "teil_am": float((lage["teil"] or {}).get("am") or 0.0)})
     return out
 
 
@@ -2377,6 +2472,182 @@ def update_faelle_antwort(fall_id: str, aktion: str) -> dict:
     except OSError as exc:
         return {"fehler": str(exc)}
     return {"ok": True}
+
+
+def _fall_markierer(quelle: Path) -> list[Path]:
+    """Die Begleitblaetter einer Datei, die beim Umzug mit muessen: der `.done`-Marker (er
+    nennt die Pruefumme, damit die Tabelle die Datei nicht erneut laden will) und Strata's
+    Quellstempel einer Ansich."""
+    neben: list[Path] = []
+    for anhang in (".done", ".prepared.json"):
+        pfad = Path(str(quelle) + anhang)
+        if anhang == ".prepared.json" and not pfad.is_file():
+            pfad = Path(str(quelle)[: -len(".gguf")] + anhang) if str(quelle).endswith(".gguf") \
+                else pfad
+        if pfad.is_file():
+            neben.append(pfad)
+    return neben
+
+
+def update_uebernehmen(fall_id: str) -> dict:
+    """Die neue Fassung da hin legen, wo das Modell wohnt, und seine Startdateien darauf
+    stellen: kein Download, keine neue Modellmapse — die Dateien stehen schon auf der Platte
+    (31.12.2026, Benutzer: der Update-Lauf lud nach Strata's Familienordner, das Modell
+    startete weiter aus dem eigenen Ordner auf der alten Fassung).
+
+    Auf derselben Platte wird hart verknuepft (kein zweiter Datenblock), sonst kopiert — vor
+    dem Kopieren fragt die Platzpruefung nach, ob der Zielordner die Datei aufnimmt. Danach
+    meldet der Bericht, welche alten Blaetter Platz freigeben koennen."""
+    fall = next((f for f in UPDATE_FAELLE if str(f["id"]) == str(fall_id)), None)
+    if fall is None:
+        return {"fehler": f"unknown update case: {fall_id}"}
+    stand = _fall_zustand(fall)
+    if stand["zustand"] == "aktuell":
+        return {"fehler": "this model already runs the newer revision"}
+    quellen = [Path(pfad) for pfad in stand["neu"] if not str(pfad).endswith(".prepared.json")]
+    if not quellen:
+        return {"fehler": "the newer revision is not on the disk yet — run the update first"}
+    gealternate = [Path(pfad) for pfad in stand["gelesen_alt"]]
+    ziel_ordner = gealternate[0].parent if gealternate else quellen[0].parent
+    verschoben: list[dict] = []
+    karten: dict[str, Path] = {}
+    try:
+        ziel_geraat = ziel_ordner.stat().st_dev
+    except OSError:
+        return {"fehler": f"folder is gone: {ziel_ordner}"}
+    for quelle in quellen:
+        karten.setdefault(quelle.name.lower(), quelle)
+        if quelle.parent == ziel_ordner:
+            continue
+        ziel = ziel_ordner / quelle.name
+        if ziel.exists():
+            # the model's own folder holds the older file under the very same name: the new
+            # file is left where it is and the start files are pointed there — replacing the
+            # name is the freeing step's job, and nothing is overwritten here (0.1.87)
+            continue
+        try:
+            groesse = int(quelle.stat().st_size)
+            if quelle.stat().st_dev == ziel_geraat:
+                ziel_ordner.mkdir(parents=True, exist_ok=True)
+                os.link(quelle, ziel)              # same drive: one block, two names
+                art = "verknüpft"
+            else:
+                frei = int(shutil.disk_usage(str(ziel_ordner)).free)
+                if frei < groesse:
+                    return {"fehler": language.t(
+                        "helper.update_no_space", values={
+                            "datei": quelle.name, "groesse": f"{groesse / 1e9:.1f} GB",
+                            "frei": f"{frei / 1e9:.1f} GB"})}
+                shutil.copy2(quelle, ziel)
+                art = "kopiert"
+        except OSError as exc:
+            return {"fehler": str(exc)}
+        verschoben.append({"datei": str(ziel), "weg": art, "bytes": groesse})
+        karten[quelle.name.lower()] = ziel
+        for neben in _fall_markierer(quelle):
+            ziel_neben = ziel_ordner / neben.name
+            if not ziel_neben.exists():
+                try:
+                    shutil.copy2(neben, ziel_neben)
+                except OSError:
+                    pass
+    name = f"{fall['familie']}-{str(fall['modell']).lower()}"
+    geaendert: list[dict] = []
+    for cfg in strata_io._dateien_eines_modells(name):
+        try:
+            daten = strata_io.read_config(cfg)
+        except (OSError, ValueError):
+            continue
+        tut: list[str] = []
+        for schluessel in ("args", "user_args"):
+            folgen = daten.get(schluessel)
+            if not isinstance(folgen, list):
+                continue
+            for lauf, token in enumerate(folgen):
+                text = str(token)
+                if "/" not in text or text.startswith("--"):
+                    continue
+                if _fall_fassung(Path(text), fall) != "alt":
+                    continue
+                ziel = karten.get(Path(text).name.lower())
+                if not ziel or str(ziel) == text:
+                    continue
+                folgen[lauf] = str(ziel)
+                tut.append(f"{Path(text).name} → {ziel}")
+        if not tut:
+            continue
+        try:
+            strata_io.write_config(daten)
+        except OSError as exc:
+            return {"fehler": str(exc)}
+        geaendert.append({"datei": str(cfg), "stellen": tut})
+    if not geaendert:
+        return {"fehler": "no start file of this model names the older revision"}
+    # what no start file reads any more: the older revision's files, asked again after the
+    # rewrite, so a file the model still uses is never offered for the freeing step
+    noch_gelesen = {str(pfad) for pfad in _fall_gelesen(fall)["alt"]}
+    befreit = [str(pfad) for pfad in stand["alt"] if str(pfad) not in noch_gelesen]
+    befund: dict[str, str] = {}
+    for satz in geaendert:                        # the same check the Models page runs
+        try:
+            stand_prf = strata_io.start_check(satz["datei"])
+        except Exception as exc:                  # noqa: BLE001 - the report must stay plain
+            befund[satz["datei"]] = f"fehler: {exc}"
+        else:
+            befund[satz["datei"]] = str(stand_prf.get("befund") or "")
+    return {"ok": True, "ordner": str(ziel_ordner), "verschoben": verschoben,
+            "configs": geaendert, "pruefung": befund,
+            "frei_geben": befreit,
+            "frei_bytes": sum(int(Path(pfad).stat().st_size) for pfad in befreit
+                              if Path(pfad).is_file())}
+
+
+def update_freigeben(fall_id: str, *, bestaetigt: bool = False) -> dict:
+    """Die alten Blaetter des Falls von der Platte nehmen — nur was danach keine Startdatei
+    mehr liest (31.12.2026, Benutzer: der Update-Lauf liess 79 GB alte Fassung liegen, ohne
+    ein Wort davon zu verlieren). Ohne ausdrueckliche Zustimmung geschieht nichts."""
+    fall = next((f for f in UPDATE_FAELLE if str(f["id"]) == str(fall_id)), None)
+    if fall is None:
+        return {"fehler": f"unknown update case: {fall_id}"}
+    if not bestaetigt:
+        return {"fehler": "freeing the older revision needs an explicit answer"}
+    stand = _fall_zustand(fall)
+    # every start file on this machine: a shared file of another build must never be
+    # deleted because one model finished its update (0.1.87, user: the older revision
+    # cost 79 GB and the page said nothing)
+    gelesen: set[str] = set()
+    for eintrag in strata_io.configs():
+        pfad = str(eintrag.get("pfad") or "")
+        if not pfad:
+            continue
+        try:
+            daten = strata_io.read_config(pfad)
+        except (OSError, ValueError):
+            continue
+        for wert in strata_io._pfad_stellen(daten):
+            gelesen.add(str(Path(wert)))
+            gelesen.add(str(Path(wert).resolve()))
+    if gelesen & {str(Path(pfad).resolve()) for pfad in stand["alt"]}:
+        return {"fehler": "a start file still reads the older revision — take it over first"}
+    geloescht: list[dict] = []
+    Bytes = 0
+    for pfad in stand["alt"]:
+        quelle = Path(pfad)
+        if quelle.parent not in _fall_ordner(str(fall["familie"]), str(fall["modell"])):
+            continue
+        try:
+            groesse = int(quelle.stat().st_size)
+            quelle.unlink()
+        except OSError:
+            continue
+        Bytes += groesse
+        geloescht.append({"datei": str(quelle), "bytes": groesse})
+        for neben in _fall_markierer(quelle):
+            try:
+                neben.unlink()
+            except OSError:
+                pass
+    return {"ok": True, "geloescht": geloescht, "bytes": Bytes}
 
 
 def model_startdateien() -> dict:
@@ -2877,6 +3148,11 @@ class Treatment(BaseHTTPRequestHandler):
             elif path == "/api/model_updates/antwort":
                 self._json(update_faelle_antwort(str(body.get("fall") or ""),
                                                  str(body.get("aktion") or "")))
+            elif path == "/api/model_updates/uebernehmen":
+                self._json(update_uebernehmen(str(body.get("fall") or "")))
+            elif path == "/api/model_updates/freigeben":
+                self._json(update_freigeben(str(body.get("fall") or ""),
+                                            bestaetigt=bool(body.get("bestaetigt"))))
             elif path == "/api/check":
                 self._json(check_config(str(body.get("pfad", ""))))
             elif path == "/api/repair":
