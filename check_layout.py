@@ -405,6 +405,77 @@ def main() -> int:
             if ort in zuege or any(h["von"] == ort for h in plan["hilfsdateien"]):
                 fund(f"das Beiwerk im Familienordner wird gezogen: {ort}")
 
+    # 9. (01.01.2027) A build whose start file already reads it in the plain family
+    # folder stays there.  The other build in the same mixed folder still moves, so this
+    # checks the new exception without hiding the rest of the reorganize plan.
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus) / "models"
+        familie_ordner = grund / "qwen4-35b-a3b"
+        familie_ordner.mkdir(parents=True)
+        (grund / "unsloth-qwen4-35b-a3b" / "ud-q8_k_xl").mkdir(parents=True)
+        namen = ("Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+                 "Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf")
+        for name in namen:
+            (familie_ordner / name).write_bytes(b"x" * 2_000_000)
+        config = Path(haus) / "strata-qwen4-35b-a3b-ud-q8_k_xl.json"
+        config.write_text(json.dumps({
+            "model_name": "qwen4-35b-a3b-ud-q8_k_xl",
+            "model": str(familie_ordner / namen[0])}), encoding="utf-8")
+        original = strata_io._dateien_eines_modells
+        strata_io._dateien_eines_modells = lambda name: [config] if name == \
+            "qwen4-35b-a3b-ud-q8_k_xl" else []
+        try:
+            plan = strata_io.layout_plan([str(grund)], MENUE)
+        finally:
+            strata_io._dateien_eines_modells = original
+        bewegte_namen = {Path(str(z["von"])).name for z in plan["zuege"]}
+        if namen[0] in bewegte_namen:
+            fund("der im Startfile gelesene Bau wird aus dem Familienordner gezogen")
+        if namen[1] not in bewegte_namen:
+            fund("der andere Bau im Mischordner wird nicht umgezogen")
+
+    # 10. (01.01.2027) A byte-identical sidecar at the target is a duplicate, not a
+    # path error.  The config makes the sidecar follow the moving build's target folder.
+    with tempfile.TemporaryDirectory() as haus:
+        grund = Path(haus) / "models"
+        familie_ordner = grund / "qwen4-35b-a3b"
+        ziel_ordner = grund / "unsloth-qwen4-35b-a3b" / "ud-q8_k_xl"
+        familie_ordner.mkdir(parents=True)
+        ziel_ordner.mkdir(parents=True)
+        namen = ("Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+                 "Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf")
+        for name in namen:
+            (familie_ordner / name).write_bytes(b"x" * 2_000_000)
+        quelle = familie_ordner / "expert-profile-40x256.bin"
+        ziel = ziel_ordner / quelle.name
+        quelle.write_bytes(b"same-profile")
+        ziel.write_bytes(b"same-profile")
+        install = Path(haus) / "install"
+        launch = Path(haus) / "launch"
+        install.mkdir()
+        launch.mkdir()
+        (install / "strata-qwen4-35b-a3b-ud-q8_k_xl.json").write_text(json.dumps({
+            "model_name": "qwen4-35b-a3b-ud-q8_k_xl",
+            "model": str(familie_ordner / namen[0]),
+            "args": ["--expert-profile", str(quelle)]}), encoding="utf-8")
+        alt_run, alt_inst = strata_io.RUN_FOLDER, strata_io.INSTALL_FOLDER
+        original = strata_io._dateien_eines_modells
+        strata_io.RUN_FOLDER, strata_io.INSTALL_FOLDER = launch, install
+        # Keep the home-rule input empty here: this test exercises sidecar handling,
+        # while the preceding section tests the home rule itself.
+        strata_io._dateien_eines_modells = lambda name: []
+        try:
+            plan = strata_io.layout_plan([str(grund)], MENUE)
+        finally:
+            strata_io.RUN_FOLDER, strata_io.INSTALL_FOLDER = alt_run, alt_inst
+            strata_io._dateien_eines_modells = original
+        if not any(d.get("pfad") == str(quelle) and d.get("behalten") == str(ziel)
+                   for d in plan["dubletten"]):
+            fund(f"die identische Beilage fehlt in den Dubletten: {plan['dubletten']}")
+        if any(e.get("grund") == "a file or folder stands at the target"
+               for e in plan["uebersprungen"]):
+            fund(f"die identische Beilage wird als Pfadfehler gemeldet: {plan['uebersprungen']}")
+
     print(f"Fehler: {FEHLER}")
     return FEHLER
 

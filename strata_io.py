@@ -6139,6 +6139,23 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
                         k.name.lower() == f"{m}-{str(f).lower()}"
                         for k in kinder for m in maker_kuerzel):
                     familien_exact.setdefault(str(f), str(kind))
+    #: the folders the start files of a build really read: a build that already stands in
+    #: them is home and the reorganize plan leaves it alone, instead of dragging it into a
+    #: maker folder (01.01.2027, user: the update had put the view into the family folder
+    #: and the plan wanted to move it back into the old one)
+    lese_ordner: dict[str, set[str]] = {}
+    for name in {f"{familie}-{modell.lower()}" for familie, modell, _ in gruppen}:
+        pfade: set[str] = set()
+        for cfg in _dateien_eines_modells(name):
+            try:
+                daten = read_config(cfg)
+            except (OSError, ValueError):
+                continue
+            for wert in _pfad_stellen(daten):
+                if Path(wert).is_file():
+                    pfade.add(str(Path(wert).parent))
+        lese_ordner[name] = pfade
+
     for (familie, modell, stamm), fonds in sorted(gruppen.items()):
         if any(name == familie or name.startswith(familie + "-") for name in dienende):
             uebersprungen.append({"ordner": fonds[0]["ordner"], "grund": "model is serving",
@@ -6149,6 +6166,12 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
             maker = _tabelle_maker(fonds, menue)   # the table knows the maker of these files
         ist_sicht = _ist_sicht(fonds, menue)
         ort = {str(f["ordner"]) for f in fonds}
+        lese = lese_ordner.get(f"{familie}-{modell.lower()}") or set()
+        plain_zu_hause = any(Path(o).name.lower() == str(familie).lower() for o in ort)
+        if plain_zu_hause and lese and ort <= lese:
+            # only the plain family folder is home: a config path in a maker folder
+            # must not disable the planned cleanup
+            continue
         alt = familien_exact.get(str(familie))
         # a group that stands outside the plain family folder of its family is not clean:
         # `strata-nemochonk` merges back into `nemochonk` (28.12.2026)
@@ -6375,8 +6398,16 @@ def layout_plan(ordner_list: list[str], menue: dict[str, Any],
             if ziel_pfad == str(datei):              # already next to its model
                 continue
             if Path(ziel_pfad).exists():             # something already stands at the target
-                uebersprungen.append({"ordner": ort, "grund": "a file or folder stands at the target",
-                                      "familie": ziel_familie})
+                wenn = Path(ziel_pfad)
+                if datei.is_file() and wenn.is_file() and _dateien_gleich(wenn, datei):
+                    # a byte-identical copy already stands there: one file is enough, the
+                    # plan names the duplicate instead of reporting a path error
+                    # (01.01.2027, user: `expert-profile-40x256.bin` stood identically
+                    # in the target folder and was reported as a path error)
+                    dubletten.append({"pfad": str(datei), "behalten": str(wenn)})
+                else:
+                    uebersprungen.append({"ordner": ort, "grund": "a file or folder stands at the target",
+                                          "familie": ziel_familie})
                 continue
             vorher = next((h for h in hilfs if h["nach"] == ziel_pfad), None)
             if vorher:                               # the same name stands in two folders
