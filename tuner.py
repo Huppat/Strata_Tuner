@@ -2377,10 +2377,14 @@ def _fall_zustand(fall: dict) -> dict:
                 "gelesen_alt": [str(pfad) for pfad in gealternate],
                 "alt_bytes": sum(groessen.values()), "uebernehmen": uebernehmen}
 
+    if gealternate:
+        # the older revision wins the question: a start file that still reads it means the
+        # model can start from it, no matter how many newer files the same file also names
+        # (31.12.2026, Benutzer: Strata stellte `vision.model` auf die neue Ansicht, die
+        # `--native`-Zeile blieb auf der alten — das Modell lief weiter auf V2)
+        return bericht("alt", str(gealternate[0].parent), bool(neu))
     if geleseneue:
         return bericht("aktuell", str(geleseneue[0].parent), False)
-    if gealternate:
-        return bericht("alt", str(gealternate[0].parent), bool(neu))
     if neu:
         return bericht("aktuell", str(neu[0].parent), False)
     if alt:
@@ -2574,6 +2578,28 @@ def update_uebernehmen(fall_id: str) -> dict:
                     continue
                 folgen[lauf] = str(ziel)
                 tut.append(f"{Path(text).name} → {ziel}")
+        for schluessel, wert in list(daten.items()):
+            # the same rule for the plain fields: `vision.model` and its kin name the
+            # very files the engine reads (31.12.2026, Benutzer)
+            if schluessel in ("args", "user_args", "_pfad") or not isinstance(wert, str):
+                continue
+            if _fall_fassung(Path(wert), fall) != "alt":
+                continue
+            ziel = karten.get(Path(wert).name.lower())
+            if not ziel or str(ziel) == wert:
+                continue
+            daten[schluessel] = str(ziel)
+            tut.append(f"{Path(wert).name} → {ziel}")
+        bild = daten.get("vision")
+        if isinstance(bild, dict):
+            for schluessel, wert in list(bild.items()):
+                if not isinstance(wert, str) or _fall_fassung(Path(wert), fall) != "alt":
+                    continue
+                ziel = karten.get(Path(wert).name.lower())
+                if not ziel or str(ziel) == wert:
+                    continue
+                bild[schluessel] = str(ziel)
+                tut.append(f"{Path(wert).name} → {ziel}")
         if not tut:
             continue
         try:

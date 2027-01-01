@@ -196,6 +196,7 @@ def main() -> int:
                     "source": {"size": 100, "sha256": ALT}}), encoding="utf-8")
     cfg = grund / "strata-testfamilie-bau-eins.json"
     cfg.write_text(json.dumps({"model_name": "testfamilie-bau-eins", "tokenizer": str(bau),
+                               "vision": {"model": str(alte_ansicht)},
                                "args": ["--native", str(alte_ansicht),
                                         "--native-dense-gguf", str(alte_ansicht)]}),
                    encoding="utf-8")
@@ -213,6 +214,11 @@ def main() -> int:
         stellen = json.loads(cfg.read_text(encoding="utf-8"))["args"]
         if stellen != ["--native", str(neue_ansicht), "--native-dense-gguf", str(neue_ansicht)]:
             fund(f"die Startdatei nach dem Übernehmen: {stellen}")
+        if (json.loads(cfg.read_text(encoding="utf-8")).get("vision") or {}).get("model") \
+                != str(neue_ansicht):
+            fund("die vision-Datei der Startdatei wird nicht umgestellt")
+        if übernehm.get("ordner") != str(bau):
+            fund(f"der Zielordner des Übernehmens: {übernehm}")
         if set(übernehm.get("frei_geben") or []) != {str(scherb), str(alte_ansicht)}:
             fund(f"was nach dem Übernehmen Platz gibt: {übernehm}")
     if tuner.update_faelle():
